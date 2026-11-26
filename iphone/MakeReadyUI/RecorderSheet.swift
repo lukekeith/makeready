@@ -74,14 +74,16 @@ struct RecorderSheet: View {
     var onOpenSettings: () -> Void = {}
     var onClose: () -> Void = {}
 
-    /// R-02: the finger's vertical translation while it is down. It resets with the snap
-    /// animation, so the sheet settles in one motion whether or not the caller moves `expansion`.
-    @GestureState(resetTransaction: Transaction(animation: Token.Motion.sheetSnap))
-    private var dragTranslation: CGFloat = 0
+    /// R-02: the finger's vertical translation. Held as `@State`, as C-066's ActionMenuLayer holds
+    /// its drag (owner 2026-11-26: swipe to dismiss the same as the action menus), so a dismissing
+    /// release leaves the sheet where the finger let go and it slides out from there. Every other
+    /// release returns it to 0 inside `settle`, in the same motion as the detent.
+    @State private var dragTranslation: CGFloat = 0
 
-    /// §2 Presentation (R-02): false until the sheet appears, then animated true with
-    /// `motion-sheet-present`; back to false when `visible` turns false. A hosted overlay gets no
-    /// presenting transaction, so the sheet slides itself (as ActionMenuLayer does).
+    /// §2 Presentation (R-02): false until the sheet appears, then animated true with the action
+    /// menus' slide (`ActionMenuMotion.slide`, owner 2026-11-26); back to false when `visible` turns
+    /// false. A hosted overlay gets no presenting transaction, so the sheet slides itself (as
+    /// ActionMenuLayer does).
     @State private var shown = false
     /// True only beneath the capture harness's element map (UI2Element.swift).
     @Environment(\.ui2ElementCollecting) private var capturing
@@ -161,6 +163,8 @@ struct RecorderSheet: View {
             let rect = layout.frame(at: effective)
             // §2 Presentation: the distance from the sheet's top to the bottom edge.
             let hiddenOffset = layout.height - rect.minY
+            // The + menu's pull (C-066): follows the finger down, resists upward.
+            let pull = pullsLikeMenu ? ActionMenuMotion.dragOffset(dragTranslation) : 0
             ZStack(alignment: .topLeading) {
                 dim
                 sheet(layout: layout, effective: effective)
@@ -168,8 +172,8 @@ struct RecorderSheet: View {
                     // The reader's origin is the safe-area corner; the sheet's rect is full-screen.
                     .offset(x: rect.minX - insets.leading, y: rect.minY - insets.top)
                     // The whole sheet rides the slide together; nothing inside has a transition.
-                    .visualEffect { [shown, hiddenOffset] effect, _ in
-                        effect.offset(y: shown ? 0 : hiddenOffset)
+                    .visualEffect { [shown, hiddenOffset, pull] effect, _ in
+                        effect.offset(y: (shown ? 0 : hiddenOffset) + pull)
                     }
                     .gesture(dragGesture(layout), including: phase == .micDenied ? .none : .all)
                     .accessibilityAction(.escape, onDismiss)
@@ -181,15 +185,15 @@ struct RecorderSheet: View {
             // The capture harness snapshots at once, so a captured preview shows the sheet at
             // rest (presented) rather than the first frame of its slide-up.
             if capturing { shown = true; return }
-            withAnimation(Token.Motion.sheetPresent) { shown = true }
+            withAnimation(ActionMenuMotion.slide) { shown = true }
         }
         .onChange(of: visible) { _, nowVisible in
             // Re-presented mid slide-out: slide back up from wherever it is.
             guard !nowVisible else {
-                withAnimation(Token.Motion.sheetPresent) { shown = true }
+                withAnimation(ActionMenuMotion.slide) { shown = true; dragTranslation = 0 }
                 return
             }
-            withAnimation(Token.Motion.sheetPresent) {
+            withAnimation(ActionMenuMotion.slide) {
                 shown = false
             } completion: {
                 onHidden()
@@ -290,11 +294,18 @@ struct RecorderSheet: View {
 
     // MARK: - Drag
 
+    /// Whether the finger moves the sheet the way it moves the + menu (C-066 ActionMenuLayer,
+    /// owner 2026-11-26) rather than between the detents: a downward pull at the compact detent,
+    /// and any pull while `isReady` pins the sheet compact.
+    private var pullsLikeMenu: Bool {
+        isReady || (expansion <= 0 && dragTranslation > 0)
+    }
+
     /// §2 Drag: `expansion` plus the finger's translation (upward = toward expanded), with
-    /// travel past either detent damped to one third (FL-4).
+    /// travel past either detent damped to one third (FL-4). A menu-style pull leaves the
+    /// detent alone; the sheet moves by `pull` instead.
     private func effectiveExpansion(_ layout: Layout) -> Double {
-        // `isReady` pins the compact detent: an upward drag does not move the sheet.
-        let translation = isReady ? max(dragTranslation, 0) : dragTranslation
+        let translation = pullsLikeMenu ? 0 : dragTranslation
         let raw = expansion - Double(translation / layout.travel)
         if raw > 1 { return 1 + (raw - 1) * Geometry.overscrollDamping }
         if raw < 0 { return raw * Geometry.overscrollDamping }
@@ -304,13 +315,12 @@ struct RecorderSheet: View {
     private func dragGesture(_ layout: Layout) -> some Gesture {
         // pan-ok: the sheet's drag is vertical, between its two detents (C-016 §2 Drag).
         DragGesture(minimumDistance: Geometry.minimumDragDistance, coordinateSpace: .global)
-            .updating($dragTranslation) { value, state, _ in
-                state = value.translation.height
-            }
+            .onChanged { dragTranslation = $0.translation.height }
             .onEnded { value in
                 // §2 Dismiss: a downward swipe that starts at the compact detent calls
                 // `onDismiss` once past the + menu's threshold, in every phase; short of it the
-                // sheet snaps back to compact.
+                // sheet snaps back to compact. A dismiss keeps the sheet where the finger let go,
+                // so it slides out from there, as the + menu does.
                 if isReady || expansion <= 0, value.translation.height > 0 {
                     if ActionMenuMotion.shouldDismiss(
                         translation: value.translation.height,
@@ -328,12 +338,14 @@ struct RecorderSheet: View {
             }
     }
 
-    /// Reports the detent and animates to it with `motion-sheet-snap`. While the microphone is
-    /// denied the sheet stays where `expansion` puts it (deviation 8).
+    /// Reports the detent and animates to it with `motion-sheet-snap`, returning the finger's
+    /// translation to 0 in the same motion. While the microphone is denied the sheet stays where
+    /// `expansion` puts it (deviation 8).
     private func settle(on detent: Double) {
-        guard phase != .micDenied else { return }
-        // `isReady` pins the compact detent.
-        let target = isReady ? 0 : detent
-        withAnimation(Token.Motion.sheetSnap) { onExpansionChange(target) }
+        withAnimation(Token.Motion.sheetSnap) {
+            dragTranslation = 0
+            // `isReady` pins the compact detent.
+            if phase != .micDenied { onExpansionChange(isReady ? 0 : detent) }
+        }
     }
 }
