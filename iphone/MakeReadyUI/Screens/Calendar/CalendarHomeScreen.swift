@@ -85,6 +85,10 @@ struct CalendarHomeScreen: View {
     @SwiftUI.State private var pageDrag: CGFloat = 0
     @SwiftUI.State private var stripDrag: CGFloat = 0
     @SwiftUI.State private var pageWidth: CGFloat = 0
+    /// The body region's laid-out height (#10): the region fills what the app offers instead of
+    /// the reference device's 813, and the pinned sub-regions below derive from it. Starts at the
+    /// reference value so the first pass (and a zero-height capture pass) lays out as designed.
+    @SwiftUI.State private var regionHeight: CGFloat = Geometry.region
 
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -166,6 +170,8 @@ struct CalendarHomeScreen: View {
         // GAP — calendar-home §2.2: weekday header "y 168–187" (18 letters + hairline).
         static let monthHeader: CGFloat = 19
         // GAP — calendar-home §2.2/§2.3: body "to y 872" = TabBar top, less the 59 pt inset.
+        // The reference device's value only: the live region fills what it is offered (#10) and
+        // `regionHeight` carries the measured height; this seeds it and the static placement math.
         static let region: CGFloat = 813
         // GAP — calendar-home §2.2: month body "y 187 to y 872".
         static let monthBody: CGFloat = 685
@@ -287,27 +293,40 @@ struct CalendarHomeScreen: View {
     var body: some View {
         // D22: no ScrollView at the root — the canvas is the device; the month body, the
         // timeline and the results list scroll inside their own pinned regions (§2.2–§2.4).
-        VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                if bodyKind == .month { monthMode.transition(.opacity) }
-                if bodyKind == .day { dayMode.transition(.opacity) }
-                if bodyKind == .cleared { clearedBody.transition(.opacity) }
-                if bodyKind == .results { resultsList.transition(.opacity) }
-                if mode == .search && state.searchFetching && isQuerying { fetchingSpinner }
-                if mode == .search { searchChrome } else { controlRow }
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: Geometry.region, alignment: .top)
-            .clipped()
+        // #10: the page takes exactly the height it is offered — no reference-device 813 region,
+        // so a shorter phone (402×874) never overflows and gets centred off both edges.
+        CalendarHomeFill {
+            VStack(spacing: 0) {
+                ZStack(alignment: .top) {
+                    if bodyKind == .month { monthMode.transition(.opacity) }
+                    if bodyKind == .day { dayMode.transition(.opacity) }
+                    if bodyKind == .cleared { clearedBody.transition(.opacity) }
+                    if bodyKind == .results { resultsList.transition(.opacity) }
+                    if mode == .search && state.searchFetching && isQuerying { fetchingSpinner }
+                    if mode == .search { searchChrome } else { controlRow }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .clipped()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { regionHeight = $0 }
 
-            // §2.1: C-084 pinned bottom, Calendar selected; re-tapping Calendar is a no-op here.
-            TabBar(selected: .calendar, onSelect: { if $0 != .calendar { onSelectTab($0) } }, onAdd: onAdd)
-                .ui2Element("C-084 TabBar")
+                // §2.1: C-084 pinned bottom, Calendar selected; re-tapping Calendar is a no-op here.
+                TabBar(selected: .calendar, onSelect: { if $0 != .calendar { onSelectTab($0) } }, onAdd: onAdd)
+                    .ui2Element("C-084 TabBar")
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(maxWidth: .infinity, alignment: .top)
         .background(Token.layoutBackground)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
     }
+
+    // MARK: §2.2–§2.4 pinned sub-region heights, derived from the live region (#10)
+
+    /// §2.2 month body: the region less what sits above it (813 − 685 on the reference device).
+    private var monthBodyHeight: CGFloat { max(regionHeight - (Geometry.region - Geometry.monthBody), 0) }
+    /// §2.3 timeline viewport: the region less the control row and day header (813 − 653).
+    private var dayViewportHeight: CGFloat { max(regionHeight - (Geometry.region - Geometry.dayViewport), 0) }
+    /// §2.4 results list: the region less the search band (813 − 754).
+    private var listHeight: CGFloat { max(regionHeight - (Geometry.region - Geometry.listHeight), 0) }
 
     // MARK: §2.1 Control row
 
@@ -346,7 +365,7 @@ struct CalendarHomeScreen: View {
                 .ui2Element("C-114 WeekdayHeader")
                 .frame(height: Geometry.monthHeader, alignment: .top)
             monthScroll
-                .frame(height: Geometry.monthBody)
+                .frame(height: monthBodyHeight)
         }
     }
 
@@ -382,9 +401,9 @@ struct CalendarHomeScreen: View {
         let offsets = sectionOffsets(months)
         let total = offsets.last ?? 0
         let anchorOffset = sectionTop(of: anchorMonth, months: months, offsets: offsets)
-        let range = max(total - Geometry.monthBody, 0)
+        let range = max(total - monthBodyHeight, 0)
         let visible = months.indices.filter {
-            offsets[$0 + 1] > anchorOffset && offsets[$0] < anchorOffset + Geometry.monthBody
+            offsets[$0 + 1] > anchorOffset && offsets[$0] < anchorOffset + monthBodyHeight
         }
         return ScrollView(.vertical) {
             VStack(spacing: 0) {
@@ -452,7 +471,7 @@ struct CalendarHomeScreen: View {
             Color.clear.frame(height: Geometry.controlBottom)
             dayHeader
             dayTimeline
-                .frame(height: Geometry.dayViewport)
+                .frame(height: dayViewportHeight)
         }
     }
 
@@ -597,8 +616,8 @@ struct CalendarHomeScreen: View {
         let target = groups.firstIndex { $0.day >= today }.map { offsets[$0] } ?? 0
         // GAP — calendar-home §3 state 10: the first event on or after today "is at the list's
         // top"; the tail is padded so the list can scroll that far.
-        let tail = max(Geometry.listHeight - (content - target), 0)
-        let range = max(content + tail - Geometry.listHeight, 0)
+        let tail = max(listHeight - (content - target), 0)
+        let range = max(content + tail - listHeight, 0)
         // Row numbering for the part highlights, running across groups.
         let firstRow = groups.reduce(into: [0]) { $0.append(($0.last ?? 0) + $1.rows.count) }
         return VStack(spacing: 0) {
@@ -623,7 +642,7 @@ struct CalendarHomeScreen: View {
             .scrollDismissesKeyboard(.interactively)
             .scrollPosition($listPosition)
             .defaultScrollAnchor(UnitPoint(x: 0, y: range > 0 ? min(target / range, 1) : 0), for: .initialOffset)
-            .frame(height: Geometry.listHeight)
+            .frame(height: listHeight)
         }
     }
 
@@ -746,7 +765,7 @@ struct CalendarHomeScreen: View {
         case .month:
             let months = monthRange
             let target = sectionTop(of: today, months: months, offsets: sectionOffsets(months))
-            if abs(target - monthOffset) <= Geometry.monthBody {
+            if abs(target - monthOffset) <= monthBodyHeight {
                 withAnimation(motion(Motion.todayScroll)) { monthPosition.scrollTo(y: target) }
             } else {
                 monthPosition.scrollTo(y: target)
@@ -936,6 +955,32 @@ struct CalendarHomeScreen: View {
         let base = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_700_000_000))
         let date = calendar.date(byAdding: .minute, value: minute % 1440, to: base) ?? base
         return clockFormatter.string(from: date)
+    }
+}
+
+// MARK: - Page frame
+
+/// Takes the height it is offered. With none offered (the capture's sizing pass proposes zero)
+/// it states the reference device's page height — a fallback, never a floor (the video-editor
+/// `VideoEditorFill` precedent).
+private struct CalendarHomeFill: Layout {
+    /// GAP — calendar-home §2: the page's content height on the reference device (body region 813
+    /// + C-084 84 = the 956 canvas less its 59 top inset, iphone-16-pro-max); no device-size
+    /// token. Used only when no height is proposed.
+    private static let pageHeight: CGFloat = 897
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = proposal.height ?? 0
+        return CGSize(
+            width: proposal.width ?? 0,
+            height: height > 0 && height.isFinite ? height : Self.pageHeight
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
     }
 }
 

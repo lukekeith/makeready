@@ -117,11 +117,6 @@ struct EditCoverScreen<Canvas: View>: View {
     private static var doneLabel: String { "Done" }
     /// GAP — edit-cover §2 item 2: "44pt tall" toolbar row; no sizing token.
     private static var toolbarHeight: CGFloat { 44 }
-    /// GAP — edit-cover §2 item 3: the canvas "fills the remaining height to the bottom safe
-    /// area" — the device canvas (956) minus its top (59) and bottom (34) insets on
-    /// iphone-16-pro-max; no device-size token. The page still fills whatever height the app
-    /// proposes; this is only its floor (the harness proposes zero height).
-    private static var contentRegionHeight: CGFloat { 863 }
     /// GAP — edit-cover §2 item 3 Dim: `color-layout-background` "at 0.6 opacity"; no opacity token.
     private static var dimOpacity: Double { 0.6 }
     /// GAP — edit-cover §2 item 3 Grid: "0.5pt" lines (both densities); no stroke token.
@@ -167,24 +162,27 @@ struct EditCoverScreen<Canvas: View>: View {
     // MARK: - Body (§2 top → bottom)
 
     var body: some View {
+        // The page takes exactly the height it is offered — no reference-device floor, so a
+        // shorter phone (402×874) never overflows and gets centred off both edges (#10).
         // §2 Frame position: the device midline in the page's own coordinates — the page sits
         // between the safe areas, so the screen spans −top … height + bottom — read in the same
         // layout pass as the canvas.
-        GeometryReader { page in
-            // D22: no ScrollView at the root — §2 "No scroll: the page is fixed."
-            VStack(spacing: 0) {
-                header
-                toolbar
-                    .padding(.top, Token.Space.elementGap)          // §2: `space-element-gap` below the header
-                canvasArea(screenMidY: (page.size.height + page.safeAreaInsets.bottom - page.safeAreaInsets.top) / 2)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                dial
-                    .padding(.horizontal, Token.Space.pageMargin)
-                    .padding(.bottom, Token.Space.pageMargin)        // §2 item 4: above the bottom safe area
+        EditCoverFill {
+            GeometryReader { page in
+                // D22: no ScrollView at the root — §2 "No scroll: the page is fixed."
+                VStack(spacing: 0) {
+                    header
+                    toolbar
+                        .padding(.top, Token.Space.elementGap)          // §2: `space-element-gap` below the header
+                    canvasArea(screenMidY: (page.size.height + page.safeAreaInsets.bottom - page.safeAreaInsets.top) / 2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    dial
+                        .padding(.horizontal, Token.Space.pageMargin)
+                        .padding(.bottom, Token.Space.pageMargin)        // §2 item 4: above the bottom safe area
+                }
             }
+            .coordinateSpace(.named(Self.pageSpace))
         }
-        .coordinateSpace(.named(Self.pageSpace))
-        .frame(maxWidth: .infinity, minHeight: Self.contentRegionHeight, maxHeight: .infinity, alignment: .top)
         .background(Token.layoutBackground)                         // §2: full-bleed
     }
 
@@ -512,6 +510,32 @@ private struct EditCoverPreviewCanvas: View {
             Color.clear
         }
         .padding(.horizontal, Token.Space.pageMargin)
+    }
+}
+
+// MARK: - Page frame
+
+/// Takes the height it is offered. With none offered (the capture's sizing pass proposes zero)
+/// it states the reference device's content-region height — a fallback, never a floor (the
+/// video-editor `VideoEditorFill` precedent).
+private struct EditCoverFill: Layout {
+    /// GAP — edit-cover §2 item 3: the canvas "fills the remaining height to the bottom safe
+    /// area" — the device canvas (956) minus its top (59) and bottom (34) insets on
+    /// iphone-16-pro-max; no device-size token. Used only when no height is proposed.
+    private static let contentRegionHeight: CGFloat = 863
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = proposal.height ?? 0
+        return CGSize(
+            width: proposal.width ?? 0,
+            height: height > 0 && height.isFinite ? height : Self.contentRegionHeight
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
     }
 }
 

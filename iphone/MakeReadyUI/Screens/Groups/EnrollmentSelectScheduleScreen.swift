@@ -97,14 +97,6 @@ struct EnrollmentSelectScheduleScreen: View {
 
     // MARK: - §2 geometry the screen owns
 
-    // GAP — enrollment-select-schedule §2 L2: the body "fills everything between the header and the
-    // footer (713 pt on this frame)", no sizing token. A floor so the footer sits above the bottom
-    // safe area when the harness proposes no height; flexible above it.
-    private static let calendarHeight: CGFloat = 713
-    // GAP — enrollment-select-schedule §2 *needs-program body*: the area below the block is
-    // `color-layout-background` down to the bottom safe area (y 103 → 910 = 807 pt), no sizing
-    // token. A floor so the page is painted when the harness proposes no height.
-    private static let bodyAreaHeight: CGFloat = 807
     // GAP — enrollment-select-schedule §2 *needs-program body* 1: the stop mark is 100×100, no size
     // token (the groups-enroll-program / invite-member precedent).
     private static let markSize: CGFloat = 100
@@ -124,16 +116,20 @@ struct EnrollmentSelectScheduleScreen: View {
 
     var body: some View {
         // D22: no ScrollView at the root — only C-128 scrolls (§2). The status bar is the harness's.
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            if state.programChosen {
-                calendar
-                footer
-            } else {
-                needsProgram
+        // The page takes exactly the height it is offered — no reference-device floors, so a
+        // shorter phone (402×874) never overflows and gets centred off both edges (#10).
+        EnrollmentScheduleFill {
+            VStack(alignment: .leading, spacing: 0) {
+                header
+                if state.programChosen {
+                    calendar
+                    footer
+                } else {
+                    needsProgram
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(maxWidth: .infinity, alignment: .top)
         .background(Token.layoutBackground)                       // §2: the page background
         .onAppear { reportSchedule() }
         .onChange(of: startDate) { reportSchedule() }
@@ -179,7 +175,8 @@ struct EnrollmentSelectScheduleScreen: View {
             onOverriddenDatesChange: { overriddenDates = $0 },
             onPromptChange: { prompt = $0 }
         )
-        .frame(maxWidth: .infinity, minHeight: Self.calendarHeight, maxHeight: .infinity)
+        // §2 L2: fills everything between the header and the footer (#10: no reference floor).
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         // §2 L2: no body fill — C-128 sits on the page's `color-layout-background` (OQ-001, reversed)
         .ui2Element("C-128 DateRangePicker")
     }
@@ -221,7 +218,8 @@ struct EnrollmentSelectScheduleScreen: View {
         .padding(Token.Space.sectionGap)
         .frame(maxWidth: .infinity)
         .padding(Token.Space.pageMargin)
-        .frame(maxWidth: .infinity, minHeight: Self.bodyAreaHeight, maxHeight: .infinity, alignment: .top)
+        // §2 *needs-program body*: down to the bottom safe area (#10: no reference floor).
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     /// §2 *needs-program body* 1: screen-owned (not C-109) — a `color-negative` circle carrying the
@@ -330,6 +328,32 @@ struct EnrollmentSelectScheduleScreen: View {
             return .override(date)
         }
         return .none
+    }
+}
+
+// MARK: - Page frame
+
+/// Takes the height it is offered. With none offered (the capture's sizing pass proposes zero)
+/// it states the reference device's content height — a fallback, never a floor (the
+/// video-editor `VideoEditorFill` precedent).
+private struct EnrollmentScheduleFill: Layout {
+    /// GAP — enrollment-select-schedule §2: header (56) + body (713) + footer, or header + the
+    /// needs-program body (807), = the device canvas 956 less its 59 top and 34 bottom safe areas
+    /// (iphone-16-pro-max); no device-size token. Used only when no height is proposed.
+    private static let contentHeight: CGFloat = 863
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = proposal.height ?? 0
+        return CGSize(
+            width: proposal.width ?? 0,
+            height: height > 0 && height.isFinite ? height : Self.contentHeight
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
     }
 }
 

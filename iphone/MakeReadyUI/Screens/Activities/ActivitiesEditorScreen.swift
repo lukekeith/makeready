@@ -1358,7 +1358,11 @@ struct ActivitiesEditorScreen: View {
             // §10.10: drag, pinch and rotate are the canvas-wide recognizers' (`CanvasManipulation`);
             // the object only says it is under the first touch.
             manipulation: .host,
-            editing: isEdited && !isLocked,
+            // #12: a page rail (Background, tool 2 · Actions, tool 7) open over the edit drops the
+            // keyboard — C-092 resigns its input while `editing` is false. The mode stays Editing
+            // and every keystroke is already applied, so nothing is committed or discarded; the
+            // caret returns when the rail closes (§10.6: ending the edit would close the rail).
+            editing: isEdited && !isLocked && !isPageRailOpen,
             // §20.1 (D11): C-092 itself refuses text input on a locked object.
             isLocked: isLocked,
             // §20.2 (D21): the highlighting object takes C-092's hold-drag selection.
@@ -2972,6 +2976,9 @@ struct ActivitiesEditorScreen: View {
     /// D42: the text editor is active (Editing, or Highlighting within an edit).
     private var isEditingText: Bool { mode == .editing || mode == .highlighting }
 
+    /// §10.6: a page rail — Background (tool 2) or Actions (tool 7) — is open.
+    private var isPageRailOpen: Bool { openTool == .background || openTool == .actions }
+
     /// §21.2: the edited object is page-laid-out — no C-093 wedge, no width handles.
     private var editedIsPageLaidOut: Bool { edited?.pageLaidOut ?? false }
 
@@ -3447,7 +3454,9 @@ struct ActivitiesEditorScreen: View {
     private static let thumbnailSize: CGFloat = 44
     /// FLAGGED LITERAL — activities-editor §10.1: the top rail's pinned height — two C-106 rows
     /// (52 each) and a single-line C-045 (44), whole rows; the rest scrolls inside the rail.
-    private static let topRailMaxHeight: CGFloat = 148
+    /// Raised from 148 (#12): the Background rail's Image tab stands ~180pt (the 44pt thumbnail
+    /// rail plus its rows), and at 148 its thumbnails were cut in half; 190 shows it whole.
+    private static let topRailMaxHeight: CGFloat = 190
     /// §10.3: a canvas touch that moves less than this is a tap, not a focal drag.
     private static let tapSlop: CGFloat = 10
     /// §13.2 FLAGGED LITERAL — activities-editor §3 Transitions (no `motion-*` token holds it):

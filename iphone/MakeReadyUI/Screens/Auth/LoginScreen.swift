@@ -48,11 +48,6 @@ struct LoginScreen: View {
     /// smaller than the frame's trimmed vector (reported as a glyph-library gap).
     private static let logoWidth: CGFloat = 96
     private static let logoHeight: CGFloat = 84
-    /// GAP — login §2: "centred both horizontally and vertically in the inner box" needs the
-    /// content region's height — the device canvas (956) minus its top safe-area inset (59) on
-    /// iphone-16-pro-max — and no device-size token exists. The region still fills whatever
-    /// height the app proposes (`maxHeight: .infinity`); this is only its floor.
-    private static let contentRegionHeight: CGFloat = 897
 
     // MARK: - Body (§2 top → bottom)
 
@@ -60,11 +55,14 @@ struct LoginScreen: View {
         // D22: no ScrollView at the root. §2: the content region starts at the device's top
         // safe-area inset (the harness draws the status bar); `space-page-margin` on all four
         // sides; everything inside is ONE stack centred both ways in the inner box.
-        stack
-            .frame(maxWidth: .infinity, maxHeight: .infinity)      // §2: centred in the inner box
-            .padding(Token.Space.pageMargin)                       // §2: `space-page-margin` ×4
-            .frame(maxWidth: .infinity, minHeight: Self.contentRegionHeight, maxHeight: .infinity)
-            .background(Token.layoutBackground)                    // §2: `color-layout-background`
+        // The region takes exactly the height it is offered — no reference-device floor, so a
+        // shorter phone (402×874) never overflows and gets centred off both edges (#10).
+        LoginFill {
+            stack
+                .frame(maxWidth: .infinity, maxHeight: .infinity)  // §2: centred in the inner box
+                .padding(Token.Space.pageMargin)                   // §2: `space-page-margin` ×4
+        }
+        .background(Token.layoutBackground)                        // §2: `color-layout-background`
     }
 
     /// §2: logo, welcome line, C-104 — gap `space-section-gap` between items, hugging its
@@ -107,6 +105,32 @@ struct LoginScreen: View {
     private var providerButton: some View {
         AuthProviderButton(provider: .google, loading: state.authenticating, onTap: onSignIn)
             .ui2Element("C-104 AuthProviderButton")
+    }
+}
+
+// MARK: - Page frame
+
+/// Takes the height it is offered. With none offered (the capture's sizing pass proposes zero)
+/// it states the reference device's content-region height — a fallback, never a floor (the
+/// video-editor `VideoEditorFill` precedent).
+private struct LoginFill: Layout {
+    /// GAP — login §2: "centred both horizontally and vertically in the inner box" needs the
+    /// content region's height — the device canvas (956) minus its top safe-area inset (59) on
+    /// iphone-16-pro-max — and no device-size token exists. Used only when no height is proposed.
+    private static let contentRegionHeight: CGFloat = 897
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = proposal.height ?? 0
+        return CGSize(
+            width: proposal.width ?? 0,
+            height: height > 0 && height.isFinite ? height : Self.contentRegionHeight
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
     }
 }
 
