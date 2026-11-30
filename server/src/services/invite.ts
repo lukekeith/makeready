@@ -13,6 +13,8 @@ export interface SendInviteResult {
   inviteId?: string;
   inviteUrl?: string;
   error?: string;
+  /** True when the invite failed at the SMS step (owner 2026-11-29: SMS isn't supported yet). */
+  smsFailed?: boolean;
 }
 
 /**
@@ -72,8 +74,12 @@ export async function sendGroupInvite(
     }).catch((error: unknown) => ({ success: false, error: error instanceof Error ? error.message : 'Failed to send SMS' }));
 
     const committed = await finishInvitationSend(invite.id, prepared.crossRequest, inviterId, recipientPhone, smsResult.success);
-    if (!smsResult.success || !committed) {
-      return { success: false, error: smsResult.error || (!smsResult.success ? 'Failed to send SMS' : 'Invite is no longer valid') };
+    if (!smsResult.success) {
+      console.error(`[Invite] SMS step failed for group ${groupId}: ${smsResult.error ?? 'unknown error'}`);
+      return { success: false, smsFailed: true, error: smsResult.error || 'Failed to send SMS' };
+    }
+    if (!committed) {
+      return { success: false, error: 'Invite is no longer valid' };
     }
 
     console.log(`[Invite] Sent group invite to ${recipientPhone} for group ${groupId}`);

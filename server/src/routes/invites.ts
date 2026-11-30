@@ -453,6 +453,11 @@ router.post('/send', requireAuth, async (req, res) => {
     );
 
     if (!result.success) {
+      // Owner 2026-11-29: SMS isn't supported yet — a stable code the apps match on, instead of
+      // the provider/template error (logged by the service).
+      if (result.smsFailed) {
+        return res.status(400).json({ success: false, code: 'SMS_UNAVAILABLE', error: 'SMS invite unavailable' });
+      }
       return res.status(400).json({
         success: false,
         error: result.error || 'Failed to send invite',
