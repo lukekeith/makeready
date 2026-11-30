@@ -99,6 +99,14 @@ struct StudyProgramHomeContainer: View {
                         },
                         // ui2-enrollment-create D2: enrollments `add` → the checklist with this program preloaded.
                         onAddEnrollment: { EnrollEntry.open(groupId: nil, studyProgramId: programId, push: navigator.push) },
+                        // ui2-enrollments-browse D28: an Active-enrollments row pushes that enrollment's
+                        // page (the rows map `programEnrollmentsFor` in order — StudyProgramHomeMapper).
+                        onOpenEnrollment: { index in
+                            let enrollments = AppState.shared.programEnrollmentsFor(programId: programId)
+                            guard enrollments.indices.contains(index) else { return }
+                            let programName = AppState.shared.programs[programId]?.name ?? name
+                            navigator.push(.enrollmentHome(id: enrollments[index].id, name: programName))
+                        },
                         onAddLesson: { Task { await addLesson() } },
                         // D7/OQ-11: select the chip and bring that day's card into view.
                         onSelectDay: { day in

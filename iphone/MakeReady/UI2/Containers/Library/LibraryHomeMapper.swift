@@ -181,12 +181,18 @@ enum LibraryHomeMapper {
     }
 
     /// D20: rows (notes or memos) win over every other state (a failed refresh keeps the cached list);
-    /// with no rows, a fetch in flight is loading, a failure is an error, a query is no-results, else empty.
+    /// with no rows, a query is no-results — even while its search is in flight or after it failed —
+    /// else a fetch in flight is loading, a failure is an error, else empty.
+    /// The query wins because the screen disables its search field in every phase but populated
+    /// (library-home §3): a search that matched nothing would otherwise lock the field — and drop the
+    /// keyboard — each time the next keystroke's debounced request went out. A failed search still
+    /// reaches the error channel (the container's `fetch`).
     static func phase(isLoading: Bool, loadFailed: Bool, rows: LibraryRows, query: String) -> Phase {
         if !rows.isEmpty { return .list }
+        if !query.trimmingCharacters(in: .whitespaces).isEmpty { return .noResults }
         if loadFailed { return .error }
         if isLoading { return .loading }
-        return query.trimmingCharacters(in: .whitespaces).isEmpty ? .empty : .noResults
+        return .empty
     }
 
     /// The screen's props for the rows (parallel arrays; `onOpenNote` gives a row index into

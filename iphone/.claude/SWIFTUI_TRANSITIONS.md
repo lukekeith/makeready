@@ -435,6 +435,15 @@ keyboard-down layout. See `keyboard(onTop:)` and `keyboardPadding(onTop:)` in `U
 **Rule:** any inset that tracks the keyboard is scoped to the visible (top) page, never to a whole
 NavigationStack or a container that also holds pages mid-transition.
 
+**Follow-up (bug #5, 2026-11-29): the shell no longer adds any keyboard inset to a page.** The
+per-page `.safeAreaPadding(.bottom, keyboardPadding(onTop:))` added above counted the keyboard twice.
+The shell's `.ignoresSafeArea(.keyboard)` stops at the NavigationStack, so every page inside it already
+gets the system keyboard inset. A full-screen page lost 2 × keyboard (the note editor's title ran off
+the top) and a TabBar page lost 2 × keyboard − 84 (the group Description editor). `keyboardPadding` is
+gone. The keyboard now reaches a page once, through the system inset, and `pageBottomPadding` still
+drops the TabBar reserve while the keyboard covers the bar. Moving the padding off the whole stack
+remains the fix for the squeeze, and the shell now never resizes any page for the keyboard.
+
 ## General Rules
 
 1. **Prefer explicit `withAnimation()` over implicit `.animation()` modifier** when the animation is triggered by a button tap or user interaction — EXCEPT for HStack slide patterns, which need the implicit `.animation()` to catch the deferred state change from the two-step pattern.

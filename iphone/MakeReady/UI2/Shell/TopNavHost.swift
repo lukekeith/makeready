@@ -96,7 +96,8 @@ struct TopNavHost: View {
             // (owner 2026-10-26; Invites owner 2026-11-02); the Groups `add` pushes create-group on the Home stack (ui2-groups-browse
             // D7/D8, OQ-groups-home-2); the Programs `add` pushes create-study-program (ui2-programs
             // D1/D8); the Enrollments `add` opens the enroll checklist with nothing preloaded
-            // (ui2-enrollment-create D2); the other add slots stay no-ops (SPEC D10).
+            // (ui2-enrollment-create D2); the Library `add` opens the Add menu with only its
+            // Library rows (owner 2026-11-29); the other add slots stay no-ops (SPEC D10).
             onAdd: { tab in
                 switch UI2Section(rawValue: tab) {
                 case .members?, .invites?: InviteEntry.open(on: .home, model: $model)
@@ -105,6 +106,7 @@ struct TopNavHost: View {
                 case .enrollments?:                                            // ui2-enrollment-create D2
                     EnrollEntry.open(groupId: nil, studyProgramId: nil, push: { model.push($0, on: .home) })
                 case .media?: model.mediaAddRequest += 1                     // media-library D13
+                case .library?: model.libraryAddRequest += 1                 // owner 2026-11-29: library rows only
                 default: return
                 }
             },

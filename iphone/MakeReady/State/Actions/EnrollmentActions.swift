@@ -234,11 +234,10 @@ private let api: APIClientProtocol
             let error: String?
         }
 
-        let response: Response = try await api.post(
-            "/api/enrollments",
-            body: body,
-            responseType: Response.self
-        )
+        // Bug #9: the status-keeping request — a 400 keeps its status and the server's `error` text
+        // (`APIHTTPError`), so `EnrollSubmit.friendlyMessage` can show it instead of "Couldn't enroll".
+        let data = try await api.requestWithStatus(endpoint: "/api/enrollments", method: "POST", body: body)
+        let response = try JSONDecoder.apiDecoder.decode(Response.self, from: data)
 
         guard response.success, let enrollment = response.enrollment else {
             throw APIError.serverError(response.error ?? "Failed to create enrollment")

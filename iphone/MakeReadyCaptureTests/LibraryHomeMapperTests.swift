@@ -39,6 +39,16 @@ final class LibraryHomeMapperTests: XCTestCase {
         XCTAssertEqual(LibraryHomeMapper.phase(isLoading: true, loadFailed: false, rows: .init(notes: [.stub(id: "a")], memos: []), query: ""), .list)
     }
 
+    /// A search in flight (or failed) with nothing matched stays no-results, so the screen keeps its
+    /// search field enabled and the keyboard up between keystrokes; the first load is still loading.
+    func testAQueryWithNoRowsIsNoResultsEvenWhileItsSearchIsInFlight() {
+        let none = LibraryHomeMapper.LibraryRows(notes: [], memos: [])
+        XCTAssertEqual(LibraryHomeMapper.phase(isLoading: true, loadFailed: false, rows: none, query: "zzz"), .noResults)
+        XCTAssertEqual(LibraryHomeMapper.phase(isLoading: false, loadFailed: true, rows: none, query: "zzz"), .noResults)
+        XCTAssertEqual(LibraryHomeMapper.phase(isLoading: true, loadFailed: false, rows: none, query: "   "), .loading)
+        XCTAssertEqual(LibraryHomeMapper.phase(isLoading: true, loadFailed: false, rows: none, query: ""), .loading)
+    }
+
     func testStateFlattensRowsAndMapsRowIndexToNoteId() {
         let now = ISO8601DateFormatter().date(from: "2026-11-20T18:00:00Z")!
         let notes = [StudyNote.stub(id: "a", title: "Walk", preview: "Psalm", contextLabel: "Youth", updatedAt: now.addingTimeInterval(-60)),

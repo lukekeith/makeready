@@ -194,8 +194,8 @@ struct ActivityNewContainer: View {
         /// D37: the activity the new one follows (the editor's grid sets it); nil = last, the New Activity page's
         /// placeholder slot.
         var afterActivityId: String?
-        /// A stopped Bible save, for Retry to resume (D14).
-        private var stopped: (plan: BibleSave.Plan, failure: BibleSave.Failure)?
+        /// A stopped Bible save, for Retry to resume (D14); the pick re-plans it onto a reloaded draft (D46).
+        private var stopped: (pick: BiblePick, plan: BibleSave.Plan, failure: BibleSave.Failure)?
         /// text-activity-v2 D27: set by the editor's in-place grid — the created activity opens there
         /// instead of replacing the page.
         var onCreated: ((String) -> Void)?
@@ -297,9 +297,7 @@ struct ActivityNewContainer: View {
             defer { isCreatingBible = false }
             do {
                 let versionId = try await actions.draftVersionId(lessonId)
-                let existing = AppState.shared.activities(forVersion: versionId).map(\.id)
-                let plan = BibleSave.plan(new: pick, version: versionId, existing: existing, after: afterActivityId)
-                await runBible(plan, from: 0, created: [])
+                await runBible(pick: pick, plan: planBible(pick, version: versionId), from: 0, created: [])
             } catch {
                 if UI2ImageLoader.isCancellation(error) { return }
                 report(error)
@@ -311,20 +309,48 @@ struct ActivityNewContainer: View {
             guard let stopped, !isCreatingBible else { return }
             isCreatingBible = true
             defer { isCreatingBible = false }
-            await runBible(stopped.plan, from: stopped.failure.step, created: stopped.failure.created)
+            await runBible(pick: stopped.pick, plan: stopped.plan, from: stopped.failure.step,
+                           created: stopped.failure.created)
         }
 
-        private func runBible(_ plan: BibleSave.Plan, from step: Int, created: [String]) async {
-            switch await BibleSave.run(plan, actions: actions, from: step, created: created) {
+        /// The pick's save onto `version`, placed after the insert point among that version's activities.
+        private func planBible(_ pick: BiblePick, version: String) -> BibleSave.Plan {
+            let existing = AppState.shared.activities(forVersion: version).map(\.id)
+            return BibleSave.plan(new: pick, version: version, existing: existing, after: afterActivityId)
+        }
+
+        private func runBible(pick: BiblePick, plan: BibleSave.Plan, from step: Int, created: [String]) async {
+            var plan = plan
+            var outcome = await BibleSave.run(plan, actions: actions, from: step, created: created)
+            // D46 (as the Text tile): the cached draft was frozen by a publish made elsewhere before the POST
+            // landed; reload it, re-plan onto the fresh draft and post once more.
+            if case .failure(let failure) = outcome, failure.created.isEmpty, Self.isNotDraft(failure.underlying) {
+                do {
+                    let fresh = try await actions.reloadDraftVersionId(lessonId)
+                    plan = planBible(pick, version: fresh)
+                    outcome = await BibleSave.run(plan, actions: actions, from: 0, created: [])
+                } catch {
+                    stopped = (pick, plan, failure)
+                    if UI2ImageLoader.isCancellation(error) { return }
+                    reportBible(error) { [weak self] in Task { await self?.retryBible() } }
+                    return
+                }
+            }
+            switch outcome {
             case .success(let ids):
                 stopped = nil
                 guard let first = ids.first else { return }
                 if let onCreated { onCreated(first) } else { navigator?.replace(with: .activitiesEditor(activityId: first)) }
             case .failure(let failure):
-                stopped = (plan, failure)
+                stopped = (pick, plan, failure)
                 if UI2ImageLoader.isCancellation(failure.underlying) { return }
                 reportBible(failure.underlying) { [weak self] in Task { await self?.retryBible() } }
             }
+        }
+
+        /// D46: a 409 `NOT_DRAFT` — the version the request named is no longer the lesson's draft.
+        static func isNotDraft(_ error: Error) -> Bool {
+            (error as? ActivityActionsError) == .notDraft
         }
 
         /// The Bible save's banner, with the Retry that resumes it.

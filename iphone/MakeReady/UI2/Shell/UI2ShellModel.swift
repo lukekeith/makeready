@@ -152,6 +152,9 @@ struct UI2ShellModel {
     var scrollOffset: CGFloat = 0
     /// media-library D13: bumped by the Media section's TopNav `add`; MediaHomeContainer starts an upload.
     var mediaAddRequest = 0
+    /// Bumped by the Library section's TopNav `add`; UI2Shell opens the Add menu with only the rows
+    /// that make Library items (owner 2026-11-29).
+    var libraryAddRequest = 0
     /// D1/D2: each tab's push path; a tab missing from the map is at its root.
     var paths: [TabBar.Tab: [UI2Destination]] = [:]
     /// Changes synchronously with each path mutation, even coalesced pop/push of equal routes.

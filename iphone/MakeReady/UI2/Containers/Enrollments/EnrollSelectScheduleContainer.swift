@@ -18,7 +18,7 @@ struct EnrollSelectScheduleContainer: View {
     var body: some View {
         let app = AppState.shared
         let draft = app.enrollmentDrafts[flowId] ?? EnrollmentDraft(id: flowId)
-        let lessonCount = draft.studyProgramId.flatMap { app.programs[$0]?.days } ?? 0   // A2: days, as the server expects
+        let lessonCount = Self.publishedLessonCount(programId: draft.studyProgramId, app: app)
         EnrollmentSelectScheduleScreen(
             state: EnrollSelectScheduleMapper.state(draft: draft, lessonCount: lessonCount,
                                                     existingLessonDates: existing.map(\.date), today: Date()),
@@ -40,6 +40,16 @@ struct EnrollSelectScheduleContainer: View {
             }
         )
         .ui2PushedPageFill()
+        // Bug #9: the published count needs the program's lessons (with their published version
+        // ids) — load them fresh, so a lesson published or added since the cache is counted right.
+        .task(id: draft.studyProgramId) {
+            guard let programId = draft.studyProgramId else { return }
+            do { try await ProgramActions().loadProgram(id: programId) } catch {
+                if GroupActions.isCancellation(error) { return }        // Silent: the user left
+                // Background read: the cached lessons (or `days`) still size the calendar — console-only.
+                AppState.shared.recordError(error, context: "EnrollSelectScheduleContainer.loadProgram")
+            }
+        }
         .task {
             // No program → the screen shows its needs-program body and never reads the dates.
             guard let groupId = draft.groupId, draft.studyProgramId != nil else { return }
@@ -67,6 +77,18 @@ struct EnrollSelectScheduleContainer: View {
     }
 
     static let noteContext = "EnrollSelectScheduleContainer.overlap"
+
+    /// Bug #9: how many dates the schedule needs. The server (`POST /api/enrollments`,
+    /// `validateScheduleDates`) wants one date per lesson of the program's CURRENT PUBLISHED
+    /// version — the live lessons that have a published version — not `program.days`, which counts
+    /// every live lesson, unpublished drafts included. Until the program's lessons are loaded the
+    /// count falls back to `days` (the `.task` above loads them).
+    static func publishedLessonCount(programId: String?, app: AppState) -> Int {
+        guard let programId, let program = app.programs[programId] else { return 0 }
+        let lessons = app.lessonsFor(programId: programId)
+        guard !lessons.isEmpty else { return program.days }
+        return lessons.filter { $0.publishedVersionId != nil }.count
+    }
 
     /// D11: the group's lesson dates across its active enrollments (as 1.0 — A6 accepted).
     @MainActor

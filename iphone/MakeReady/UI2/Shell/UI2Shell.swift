@@ -20,6 +20,9 @@ struct UI2Shell: View {
     @State private var tabBarHeight: CGFloat = 84
     /// action-menu-overlay: the TabBar's Add (+) menu is open.
     @State private var addMenuOpen = false
+    /// The rows the open Add menu shows: every row from the TabBar's +, only the Library rows from the
+    /// Library section's TopNav + (owner 2026-11-29). Set only when the menu opens.
+    @State private var addMenuActions = Self.addMenuActions
     /// notes D24: flushes the note save queue when the network comes back.
     @State private var notesConnectivity = NotesConnectivity()
     /// memo-screens D3: the recorder sheet's session while it is up; nil otherwise (D14: one at a time).
@@ -41,6 +44,12 @@ struct UI2Shell: View {
         .init(glyph: "c066-note", label: "Write a note"),
         .init(glyph: "c066-send-alt", label: "Invite a member"),
     ]
+
+    /// Owner 2026-11-29: the Library section's TopNav + shows only the rows that make a Library item —
+    /// the three kinds Library lists (a video, a voice memo, a note), in the Add menu's order.
+    static let libraryAddMenuActions: [ActionMenuOverlay.ActionItem] = addMenuActions.filter {
+        [VideoRecorderEntry.rowLabel, MemoEntry.rowLabel, NoteEntry.rowLabel].contains($0.label)
+    }
 
     /// members-search-pinned: the keyboard covers the TabBar instead of lifting it.
     static func keyboardOverlap(keyboardHeight: CGFloat, tabBarHeight: CGFloat) -> CGFloat {
@@ -97,13 +106,16 @@ struct UI2Shell: View {
             // image-framing-editor (owner walk 2026-10-27): the image editors are full-screen; the
             // bar is drawn over the pages, so removing it changes no page's layout.
             if model.showsTabBar {
-                TabBar(selected: model.tab, onSelect: { model.apply(.tab($0)) }, onAdd: { addMenuOpen = true })
+                TabBar(selected: model.tab, onSelect: { model.apply(.tab($0)) }, onAdd: {
+                    addMenuActions = Self.addMenuActions
+                    addMenuOpen = true
+                })
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
                     // action-menu-overlay: C-066 slides up over every piece of chrome (the host below).
                     .actionMenuPresentation(isPresented: addMenuOpen, onDismiss: { addMenuOpen = false },
                                             onHidden: startRequestedRecorder) {
                         ActionMenuOverlay(
-                            actions: Self.addMenuActions,
+                            actions: addMenuActions,
                             onSelect: { action in
                                 addMenuOpen = false
                                 switch action.label {
@@ -128,6 +140,11 @@ struct UI2Shell: View {
         }
         // The TabBar slides out under an editor's push and back in on its pop, on the push's timing.
         .animation(Motion.standard, value: model.showsTabBar)
+        // Owner 2026-11-29: the Library section's TopNav + opens the same Add menu, Library rows only.
+        .onChange(of: model.libraryAddRequest) {
+            addMenuActions = Self.libraryAddMenuActions
+            addMenuOpen = true
+        }
         // memo-screens D2, D3: the recorder sheet rises over the whole shell; the host keeps one overlay.
         .hostedOverlay(recorder.map { session in
             UI2HostedOverlay(view: AnyView(RecorderSheetContainer(session: session, onEnd: recorderEnded)),
@@ -225,13 +242,6 @@ struct UI2Shell: View {
     /// Library "shrinks and animates up to the left"). SWIFTUI_TRANSITIONS.md § Keyboard Insets.
     private func keyboard(onTop: Bool) -> CGFloat { onTop ? keyboardHeight : 0 }
 
-    /// members-search-pinned's keyboard overlap (the keyboard covers the TabBar instead of lifting
-    /// it), applied per page and only to the top one.
-    private func keyboardPadding(onTop: Bool) -> CGFloat {
-        Self.keyboardOverlap(keyboardHeight: keyboard(onTop: onTop),
-                             tabBarHeight: model.showsTabBar ? tabBarHeight : 0)
-    }
-
     /// members-search-pinned: track the keyboard on its own animation timing.
     private func followKeyboard(_ note: Notification, hiding: Bool = false) {
         let info = note.userInfo
@@ -250,7 +260,7 @@ struct UI2Shell: View {
             root(for: tab)
                 .ui2PageBottom(Self.pageBottomPadding(fullScreen: false, tabBarHeight: tabBarHeight, safeBottom: safeBottom,
                                                 keyboardHeight: keyboard(onTop: model.path(for: tab).isEmpty)))
-                .safeAreaPadding(.bottom, keyboardPadding(onTop: model.path(for: tab).isEmpty))
+                // Bug #5 (2026-11-29): no shell keyboard inset here — see the pushed page below.
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .toolbar(.hidden, for: .navigationBar)
                 .background(UI2InteractivePop())
@@ -260,7 +270,16 @@ struct UI2Shell: View {
                             .ui2PageBottom(Self.pageBottomPadding(fullScreen: destination.isFullScreen,
                                                                      tabBarHeight: tabBarHeight, safeBottom: safeBottom,
                                                                      keyboardHeight: keyboard(onTop: model.path(for: tab).last == destination)))
-                            .safeAreaPadding(.bottom, keyboardPadding(onTop: model.path(for: tab).last == destination))
+                            // Bug #5 (2026-11-29): the shell adds no keyboard inset to a page. The
+                            // shell's `.ignoresSafeArea(.keyboard)` stops at the NavigationStack, so
+                            // every page in it already gets the system keyboard inset (the measured
+                            // "a 344 keyboard ends the page 344 + this padding above the bottom" on
+                            // `pageBottomPadding`). 09ac66eb's per-page `keyboardOverlap` padding
+                            // counted the keyboard a second time: a full-screen page (no TabBar) lost
+                            // 2 × keyboard (the note editor's title ran off the top), a TabBar page
+                            // 2 × keyboard − 84 (the group Description editor). 09ac66eb's rule holds,
+                            // more strictly: the shell never resizes a page for the keyboard, so a page
+                            // sliding away is never squeezed. SWIFTUI_TRANSITIONS.md § Keyboard Insets.
                     }
                 }
         }

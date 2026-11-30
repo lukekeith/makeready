@@ -13,7 +13,22 @@ enum EnrollSubmit {
         if let http = error as? APIHTTPError, http.message == "already_enrolled" {
             return EnrollPickerWarnings.alreadyEnrolledMessage
         }
+        if let words = serverMessage(for: error) { return words }
         return failedMessage
+    }
+
+    /// Bug #9 (owner decision): a 400 says what the user can fix — show the server's words. A
+    /// machine code (`group_has_no_members`) carries its words in `message`; a Zod array or an empty
+    /// body has none, and any other status (404, 500) keeps the generic text.
+    static func serverMessage(for error: Error) -> String? {
+        guard let http = error as? APIHTTPError, http.status == 400 else { return nil }
+        if let words = http.details["message"]?.trimmingCharacters(in: .whitespacesAndNewlines), !words.isEmpty {
+            return words
+        }
+        if let words = http.message?.trimmingCharacters(in: .whitespacesAndNewlines), !words.isEmpty {
+            return words
+        }
+        return nil
     }
 
     /// true = enrolled. Sends nothing unless every row is done and the draft is not already
@@ -48,9 +63,13 @@ enum EnrollSubmit {
                 await onUnauthorized()                                   // ui2-shell D27
                 return false
             }
+            // A 400 is the request itself (the schedule, the program, the group): re-sending it as-is
+            // fails the same way, so it carries no Retry.
+            let retry: (() -> Void)? = serverMessage(for: error) != nil ? nil : {
+                Task { @MainActor in _ = await run(flowId: flowId, actions: actions, state: state, onUnauthorized: onUnauthorized) }
+            }
             state.recordError(error, context: "EnrollChecklistContainer.enroll", surface: true,
-                              friendlyMessage: friendlyMessage(for: error),
-                              retry: { Task { @MainActor in _ = await run(flowId: flowId, actions: actions, state: state, onUnauthorized: onUnauthorized) } })
+                              friendlyMessage: friendlyMessage(for: error), retry: retry)
             return false
         }
     }

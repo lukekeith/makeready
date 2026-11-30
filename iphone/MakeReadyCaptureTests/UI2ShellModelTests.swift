@@ -33,6 +33,14 @@ final class UI2ShellModelTests: XCTestCase {
     func testPlusMenuRecordVideoRowIsInTheMenu() {
         XCTAssertTrue(UI2Shell.addMenuActions.map(\.label).contains(VideoRecorderEntry.rowLabel))
     }
+    /// Owner 2026-11-29: the Library section's TopNav + shows only the rows that make a Library item.
+    func testLibraryAddMenuShowsOnlyTheLibraryRows() {
+        XCTAssertEqual(UI2Shell.libraryAddMenuActions.map(\.label),
+                       [VideoRecorderEntry.rowLabel, MemoEntry.rowLabel, NoteEntry.rowLabel])
+        var shell = UI2ShellModel()
+        shell.libraryAddRequest += 1
+        XCTAssertEqual(shell.libraryAddRequest, 1)
+    }
     func testSectionsMatchTopNavContract() {
         XCTAssertEqual(UI2Section.allCases.map(\.rawValue), TopNav.designedTabs)
     }
