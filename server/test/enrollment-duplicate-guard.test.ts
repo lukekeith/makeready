@@ -9,6 +9,7 @@ import { app } from '../src/index.js'
 import { prisma } from '../src/lib/prisma.js'
 import { createUserWithApiKey, bearer, type TestUserWithToken } from './helpers/api-auth.js'
 import { createSimpleProgram, destroySimplePrograms } from './helpers/published-program.js'
+import { todayInTimezone, zonedMidnight } from '../src/utils/timezone.js'
 
 describe('POST /api/enrollments refuses a second current enrollment of a pair (enroll-picker-hide-enrolled D6)', () => {
   const stamp = Date.now()
@@ -35,7 +36,7 @@ describe('POST /api/enrollments refuses a second current enrollment of a pair (e
     groupId = (await prisma.group.create({ data: { name: `DUP Group ${stamp}`, code: `dup-${stamp}`, creatorId: owner.userId, organizationId: orgId } })).id
     memberId = (await prisma.member.create({ data: { firstName: 'Pat', lastName: 'Lee', phoneNumber: `+1558${String(stamp).slice(-7)}` } })).id
     await prisma.groupMember.create({ data: { groupId, memberId, isActive: true } })
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 9; i++) {
       const p = { id: (await createSimpleProgram({ name: `DUP P${i} ${stamp}`, creatorId: owner.userId, organizationId: orgId, titles: ['Day 1', 'Day 2'] })).programId }
       programs.push(p.id)
     }
@@ -54,11 +55,16 @@ describe('POST /api/enrollments refuses a second current enrollment of a pair (e
     await prisma.user.deleteMany({ where: { id: owner.userId } })
   })
 
-  const enrollmentOf = (studyProgramId: string, startDate: Date, endDate: Date) =>
+  const enrollmentOf = (studyProgramId: string, startDate: Date, endDate: Date, timezone?: string) =>
     prisma.enrollment.create({
-      data: { groupId, studyProgramId, startDate, endDate, enabledDays: JSON.stringify(['Mon']) },
+      data: { groupId, studyProgramId, startDate, endDate, timezone, enabledDays: JSON.stringify(['Mon']) },
     })
   const day = 24 * 60 * 60 * 1000
+  // endDate is stored the way the create route stores it: 00:00 of the last lesson day in the enrollment's zone.
+  const localMidnight = (tz: string, offsetDays: number) => {
+    const [y, m, d] = todayInTimezone(tz).split('-').map(Number)
+    return zonedMidnight(new Date(Date.UTC(y, m - 1, d + offsetDays)).toISOString().slice(0, 10), tz)
+  }
 
   it('a current (active) enrollment of the pair → 409 already_enrolled, nothing created, the draft kept', async () => {
     const existing = await enrollmentOf(programs[0], new Date(Date.now() - 7 * day), new Date(Date.now() + 7 * day))
@@ -87,5 +93,37 @@ describe('POST /api/enrollments refuses a second current enrollment of a pair (e
   it('another program in the same group is unaffected', async () => {
     const res = await enroll(programs[3])
     expect(res.status).toBe(200)
+  })
+
+  // Bug #6: endDate is 00:00 of the last day, so `endDate > now` called an enrollment over on its last day.
+  it('an enrollment whose last day is today (its zone) still blocks a new one → 409', async () => {
+    const tz = 'America/Chicago'
+    const existing = await enrollmentOf(programs[4], localMidnight(tz, -14), localMidnight(tz, 0), tz)
+    const res = await enroll(programs[4])
+    expect(res.status, JSON.stringify(res.body)).toBe(409)
+    expect(res.body).toMatchObject({ error: 'already_enrolled', enrollmentId: existing.id })
+    expect(await prisma.enrollment.count({ where: { groupId, studyProgramId: programs[4] } })).toBe(1)
+  })
+
+  it("the last day is judged in the enrollment's own zone, far ahead of UTC too → 409", async () => {
+    const tz = 'Pacific/Kiritimati' // UTC+14: its "today" starts the previous UTC morning
+    await enrollmentOf(programs[5], localMidnight(tz, -14), localMidnight(tz, 0), tz)
+    const res = await enroll(programs[5])
+    expect(res.status, JSON.stringify(res.body)).toBe(409)
+  })
+
+  it('an enrollment whose last day was yesterday (its zone) does not block → 200', async () => {
+    const tz = 'America/Chicago'
+    await enrollmentOf(programs[6], localMidnight(tz, -14), localMidnight(tz, -1), tz)
+    const res = await enroll(programs[6])
+    expect(res.status, JSON.stringify(res.body)).toBe(200)
+    expect(await prisma.enrollment.count({ where: { groupId, studyProgramId: programs[6] } })).toBe(2)
+  })
+
+  it('two simultaneous creates of the same pair → exactly one 200 and one 409, one enrollment', async () => {
+    const results = await Promise.all([enroll(programs[7]), enroll(programs[7]), enroll(programs[7])])
+    const statuses = results.map((r) => r.status).sort()
+    expect(statuses, JSON.stringify(results.map((r) => r.body))).toEqual([200, 409, 409])
+    expect(await prisma.enrollment.count({ where: { groupId, studyProgramId: programs[7] } })).toBe(1)
   })
 })

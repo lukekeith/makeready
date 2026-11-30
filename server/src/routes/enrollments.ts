@@ -24,7 +24,8 @@ import { deleteLessonIn } from '../services/program-lessons.service.js'
 import { ContentError } from '../services/content-errors.js'
 import { buildMediaMap } from '../services/content-media.service.js'
 import { generateScheduleDates, validateScheduleDates } from '../services/enrollment-schedule.js'
-import { isValidTimezone } from '../utils/timezone.js'
+import { isValidTimezone, localDate, todayInTimezone } from '../utils/timezone.js'
+import type { Prisma } from '../generated/prisma/index.js'
 import { programReadFilter } from '../services/study-program.service.js'
 import { deleteDraftsForPair } from '../services/enrollment-draft.service.js'
 import { applyEnrollmentEdit, applyStudySwap, previewEnrollmentEdit, EnrollmentEditError } from '../services/enrollment-edit.js'
@@ -36,6 +37,40 @@ import {
 } from '../services/permission.js'
 
 const router = Router()
+
+type Db = Prisma.TransactionClient | typeof prisma
+
+/**
+ * enroll-picker-hide-enrolled D6 (bug #6): the pair's current (active or upcoming) enrollment, if any.
+ * endDate is 00:00 of the last lesson day in the enrollment's own zone (D16), so an enrollment stays
+ * current through that whole local day — the same rule as the directory's bucketOf (completed only once
+ * its local end date is before today). The coarse `endDate` prefilter covers every zone (UTC−12…+14).
+ */
+async function findCurrentEnrollment(db: Db, groupId: string, studyProgramId: string, now = new Date()) {
+  const candidates = await db.enrollment.findMany({
+    where: { groupId, studyProgramId, endDate: { gte: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000) } },
+    select: { id: true, endDate: true, timezone: true },
+    orderBy: { endDate: 'desc' },
+  })
+  return (
+    candidates.find((e) => {
+      const tz = e.timezone && isValidTimezone(e.timezone) ? e.timezone : 'UTC'
+      return localDate(e.endDate, tz) >= todayInTimezone(tz, now)
+    }) ?? null
+  )
+}
+
+/** Serializes creates of one group + program until the transaction ends (bug #6: concurrent duplicates). */
+async function lockEnrollmentPair(tx: Prisma.TransactionClient, groupId: string, studyProgramId: string) {
+  const key = JSON.stringify(['enrollment-pair', groupId.toLowerCase(), studyProgramId.toLowerCase()])
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${key}, 0))`
+}
+
+class AlreadyEnrolledError extends Error {
+  constructor(readonly enrollmentId: string) {
+    super('already_enrolled')
+  }
+}
 
 // ============================================================================
 // Enrollment CRUD
@@ -134,7 +169,7 @@ const router = Router()
  *             schema:
  *               $ref: '#/components/schemas/Error'
  *       409:
- *         description: "`already_enrolled` — the group already has an enrollment of this program whose endDate has not passed; the body carries its `enrollmentId`"
+ *         description: "`already_enrolled` — the group already has an enrollment of this program whose last lesson day (in its own timezone) is today or later; the body carries its `enrollmentId`"
  *         content:
  *           application/json:
  *             schema:
@@ -220,10 +255,8 @@ router.post('/enrollments', requireAuth, async (req, res) => {
     }
 
     // enroll-picker-hide-enrolled D6: one current (active or upcoming) enrollment per group + program.
-    const current = await prisma.enrollment.findFirst({
-      where: { groupId: body.groupId, studyProgramId: body.studyProgramId, endDate: { gt: new Date() } },
-      select: { id: true },
-    })
+    // Fast path here; re-checked under the pair lock inside the create transaction below.
+    const current = await findCurrentEnrollment(prisma, body.groupId, body.studyProgramId)
     if (current) {
       return res.status(409).json({ success: false, error: 'already_enrolled', enrollmentId: current.id })
     }
@@ -261,44 +294,56 @@ router.post('/enrollments', requireAuth, async (req, res) => {
         })
       : 'the scheduled time'
 
-    await prisma.$transaction(
-      async (tx) => {
-        await tx.enrollment.create({
-          data: {
-            id: enrollmentId,
-            groupId: body.groupId,
-            studyProgramId: body.studyProgramId,
-            startDate,
-            endDate,
-            enabledDays: JSON.stringify(body.enabledDays),
-            smsTime: body.smsTime,
-            timezone: body.timezone,
-            requireResponse: body.requireResponse ?? program.requireResponse, // Inherit from program if not specified
-            // Default new enrollments to AUTO so curriculum updates a leader
-            // publishes flow to the group automatically — without this, added
-            // days never reached members unless the leader also toggled sync on
-            // per enrollment (monday#12268576962).
-            syncMode: body.syncMode ?? 'AUTO',
-            lessonAccess: body.lessonAccess ?? 'ALL_AT_ONCE',
-            programVersionId,
-            createdById: userId,
-          },
-        })
-        await createScheduledLessons(tx, enrollmentId, programVersionId, scheduleDatesByLesson)
-        await tx.post.create({
-          data: {
-            groupId: body.groupId,
-            authorId: userId, // Set the group leader as the author
-            type: 'WELCOME',
-            title: `${program.name} starts ${formattedStartDate}!`,
-            content: `${group.name} is beginning the ${program.name} study program! Your first lesson link will be texted to you on ${formattedStartDate} at ${smsTimeFormatted}. Get ready for ${program.days} days of growth together!`,
-            imageUrl: program.coverImageUrl,
-            enrollmentId,
-          },
-        })
-      },
-      { timeout: 60_000 },
-    )
+    try {
+      await prisma.$transaction(
+        async (tx) => {
+          // Bug #6: two near-simultaneous creates both passed the check above. The advisory lock makes the
+          // second wait for the first to commit, then the re-check sees its enrollment.
+          await lockEnrollmentPair(tx, body.groupId, body.studyProgramId)
+          const raced = await findCurrentEnrollment(tx, body.groupId, body.studyProgramId)
+          if (raced) throw new AlreadyEnrolledError(raced.id)
+          await tx.enrollment.create({
+            data: {
+              id: enrollmentId,
+              groupId: body.groupId,
+              studyProgramId: body.studyProgramId,
+              startDate,
+              endDate,
+              enabledDays: JSON.stringify(body.enabledDays),
+              smsTime: body.smsTime,
+              timezone: body.timezone,
+              requireResponse: body.requireResponse ?? program.requireResponse, // Inherit from program if not specified
+              // Default new enrollments to AUTO so curriculum updates a leader
+              // publishes flow to the group automatically — without this, added
+              // days never reached members unless the leader also toggled sync on
+              // per enrollment (monday#12268576962).
+              syncMode: body.syncMode ?? 'AUTO',
+              lessonAccess: body.lessonAccess ?? 'ALL_AT_ONCE',
+              programVersionId,
+              createdById: userId,
+            },
+          })
+          await createScheduledLessons(tx, enrollmentId, programVersionId, scheduleDatesByLesson)
+          await tx.post.create({
+            data: {
+              groupId: body.groupId,
+              authorId: userId, // Set the group leader as the author
+              type: 'WELCOME',
+              title: `${program.name} starts ${formattedStartDate}!`,
+              content: `${group.name} is beginning the ${program.name} study program! Your first lesson link will be texted to you on ${formattedStartDate} at ${smsTimeFormatted}. Get ready for ${program.days} days of growth together!`,
+              imageUrl: program.coverImageUrl,
+              enrollmentId,
+            },
+          })
+        },
+        { timeout: 60_000 },
+      )
+    } catch (txError) {
+      if (txError instanceof AlreadyEnrolledError) {
+        return res.status(409).json({ success: false, error: 'already_enrolled', enrollmentId: txError.enrollmentId })
+      }
+      throw txError
+    }
 
     // ui2-enrollments-browse D11 + D24: the enrollment and its welcome post exist, so the pair's drafts are
     // promoted — deleted whether or not draftId was sent. A failure here is logged and the 200 stands.
