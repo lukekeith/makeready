@@ -261,6 +261,10 @@ private struct LiveField: View {
 
     /// Ephemeral UI state (R-02), reported out through `onFocusChange`.
     @FocusState private var fieldFocused: Bool
+    /// Multi's local buffer (lossless typing): the TextEditor edits this, every edit goes out
+    /// through `onChange`, and a caller-side change to `text` is copied back in — so a keystroke
+    /// is never lost waiting for the caller's round trip.
+    @State private var draft: String
 
     init(
         text: String,
@@ -278,6 +282,7 @@ private struct LiveField: View {
         self.editing = editing
         self.onChange = onChange
         self.onFocusChange = onFocusChange
+        _draft = State(initialValue: text)
     }
 
     var body: some View {
@@ -296,10 +301,64 @@ private struct LiveField: View {
             )
             .frame(maxWidth: .infinity)
             .frame(height: Token.TypeStyle.input.lineHeight ?? Token.TypeStyle.input.size)
+        } else if multiline {
+            multiField
         } else {
             plainField
         }
     }
+
+    /// Multi: a `TextEditor` (a UITextView) in place of a vertical `TextField`, so the
+    /// spacebar-hold caret move keeps working once the text scrolls. Same §2 type, colours,
+    /// caret tint and growth: a mirror run sizes the box (wrapping, 24pt line box, growing
+    /// with content) and the editor fills it — scrolling only when the caller caps the height.
+    private var multiField: some View {
+        // The mirror: the placeholder when empty (it IS the drawn placeholder — a TextEditor
+        // has none), else the draft drawn invisibly to give the box its height. A trailing
+        // newline gets a space so the empty last line counts.
+        Text(draft.isEmpty ? placeholder : (draft.hasSuffix("\n") ? draft + " " : draft))
+            // §2: Single/Multi text — Regular 14/24 `type-input`; placeholder
+            // `color-input-placeholder`.
+            .designTextStyle(Token.TypeStyle.input)
+            .foregroundColor(Token.inputPlaceholder)
+            .multilineTextAlignment(alignment)
+            .frame(maxWidth: .infinity, minHeight: Token.TypeStyle.input.lineHeight ?? Token.TypeStyle.input.size,
+                   alignment: alignment == .center ? .top : .topLeading)
+            .opacity(draft.isEmpty ? 1 : 0)
+            .accessibilityHidden(true)
+            .overlay {
+                TextEditor(text: $draft)
+                    // §2: Single/Multi text — Regular 14/24 `type-input`, value `color-input-value`.
+                    .designTextStyle(Token.TypeStyle.input)
+                    .foregroundColor(Token.inputValue)
+                    .multilineTextAlignment(alignment)
+                    .tint(Token.accent)
+                    .scrollContentBackground(.hidden)
+                    .background(Color.clear)
+                    // UITextView's own text inset (8pt top/bottom, 5pt line-fragment padding)
+                    // cancelled so the text sits exactly where the TextField drew it — §2's
+                    // p16/py9 stay the only inset.
+                    .padding(.horizontal, -Self.editorLinePadding)
+                    .padding(.vertical, -Self.editorVerticalInset)
+                    .keyboardType(editing.keyboard)
+                    .textContentType(editing.textContentType)
+                    .textInputAutocapitalization(editing.autocapitalization)
+                    .autocorrectionDisabled(!editing.autocorrect)
+                    .focused($fieldFocused)
+                    // D26: `saving` locks the input.
+                    .disabled(!editing.isEnabled)
+                    .accessibilityLabel(editing.accessibilityName.isEmpty ? placeholder : editing.accessibilityName)
+            }
+            .onChange(of: draft) { _, now in if now != text { onChange(now) } }
+            .onChange(of: text) { _, now in if now != draft { draft = now } }
+            .onChange(of: fieldFocused) { _, now in onFocusChange(now) }
+            .onAppear { if editing.focusOnAppear { fieldFocused = true } }
+    }
+
+    /// UIKit's UITextView defaults — not design values: `textContainer.lineFragmentPadding`
+    /// and `textContainerInset.top/bottom`.
+    private static let editorLinePadding: CGFloat = 5
+    private static let editorVerticalInset: CGFloat = 8
 
     private var plainField: some View {
         TextField(

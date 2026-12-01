@@ -1250,7 +1250,7 @@ struct CaptureComponent: Codable {
     let countryCode: String?                   // C-045 — Phone prefix; nil = §4's "+1"
     // ── screen invite-member ──
     // Additive; no field of these names existed. Not `name`: that field is the component name.
-    let step: String?                          // "name" | "phone" | "sent"
+    let step: String?                          // "name" | "phone" | "sent" | "sms-unavailable"
     let inviteeName: String?
     let digits: String?                        // the national number's digits, 0–10
     let sending: Bool?

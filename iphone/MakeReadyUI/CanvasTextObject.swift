@@ -650,6 +650,10 @@ struct CanvasTextObject: View {
         .foregroundStyle(.clear)
         .tint(.clear)
         .focused($focused)
+        // The field only exists while editing (the `.overlay { if isEditing }` above), so
+        // focus is requested once it is in the hierarchy — the outer `.onAppear` / `.onChange`
+        // fire before it is, and a focus request for a field not yet laid out is dropped.
+        .onAppear { focused = true }
         .padding(.horizontal, horizontalInset)
         .padding(.vertical, verticalInset)
     }

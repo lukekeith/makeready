@@ -34,4 +34,16 @@ final class InviteMemberSendTests: XCTestCase {
         XCTAssertFalse(ok)
         XCTAssertEqual(state.activeSurfacedError?.message, "Couldn't send the invite")
     }
+
+    /// Owner 2026-11-29: a send the server failed at its SMS step is the sms-unavailable result,
+    /// not an error banner.
+    func testAnSMSFailureIsSMSUnavailableAndSurfacesNothing() async {
+        let state = AppState()
+        let api = StubAPIClient()
+        api.stub("POST", "/api/invites/send", json: #"{"success":false,"code":"SMS_UNAVAILABLE","error":"SMS invite unavailable"}"#)
+        let outcome = await InviteMemberSend.outcome(groupId: "g1", name: "Ada", phone: "+15555550123",
+                                                     actions: InviteActions(api: api), state: state)
+        XCTAssertEqual(outcome, .smsUnavailable)
+        XCTAssertNil(state.activeSurfacedError)
+    }
 }

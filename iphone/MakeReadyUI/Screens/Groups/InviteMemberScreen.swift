@@ -17,17 +17,19 @@ import SwiftUI
 /// (`identifiedFrom` is null), so no D7 template applies.
 struct InviteMemberScreen: View {
 
-    /// §3's three steps — the page changes step in place.
+    /// §3's three steps — the page changes step in place. Step 3 has two result variants:
+    /// `sent` (§2 `confirmation`) and `sms-unavailable` (owner ruling 2026-11-29).
     enum Step: String {
         case name
         case phone
         case sent
+        case smsUnavailable = "sms-unavailable"
     }
 
     /// One §3 state's inputs. Every §3 state is reachable by these alone.
     struct State {
         /// The step on show: `name` (§3 `name-empty` / `name-ready`), `phone` (`phone-empty` …
-        /// `send-failed`) or `sent`. An unknown word renders `name`.
+        /// `send-failed`), `sent` or `sms-unavailable`. An unknown word renders `name`.
         var step: String
         /// The invitee's full name as typed (step 1; shown again on step 3).
         var inviteeName: String
@@ -88,6 +90,10 @@ struct InviteMemberScreen: View {
     private static let doneLabel = "Done"
     private static let viewInviteLabel = "View invite"
     private static let sentLead = "Invitation was sent to"
+    /// §2 step 3 `sms-unavailable`: the message text (heading → description).
+    private static let smsUnavailableHeading = "SMS invite unavailable"
+    private static let smsUnavailableDescription =
+        "SMS capabilities are not yet available, so this invite wasn't sent by text message."
     /// §3 `phone-ready`: "+1" fixed (C-045 OQ-C-045-002 governs any other country).
     private static let countryCode = "+1"
     /// §3 `phone-ready`: exactly 10 digits; further digit taps are ignored.
@@ -98,7 +104,7 @@ struct InviteMemberScreen: View {
     // FLAGGED LITERAL — invite-member §2 FL-2: 16 (button-stack and recipient-text gaps; same
     // value as `space-page-margin`, different role).
     private static let stackGap: CGFloat = 16
-    // FLAGGED LITERAL — invite-member §2 FL-1: 64 (confirmation block gap).
+    // FLAGGED LITERAL — invite-member §2 FL-1: 64 (result block gap, both result variants).
     private static let confirmationGap: CGFloat = 64
     // GAP — invite-member §2 step 2.2: "NumberKeypad … centred in the 408 column (x60), 320×398"
     // — no size token for the keypad's width; its height is its own.
@@ -130,6 +136,7 @@ struct InviteMemberScreen: View {
                 case .name: nameStep
                 case .phone: phoneStep
                 case .sent: sentStep
+                case .smsUnavailable: smsUnavailableStep
                 }
             }
             .padding(Token.Space.pageMargin)
@@ -255,6 +262,40 @@ struct InviteMemberScreen: View {
         }
     }
 
+    // MARK: - Step 3 — sms-unavailable
+
+    /// §2 step 3 `sms-unavailable`: the send failed at the server's SMS step. Layout identical to
+    /// `confirmation`, except the C-109 warning tone, the message text in place of the recipient
+    /// lines, and Done alone.
+    @ViewBuilder
+    private var smsUnavailableStep: some View {
+        // §2 step 3 sms-unavailable: the same result block — padding 32, centred, gap FL-1.
+        VStack(spacing: Self.confirmationGap) {
+            // §2 sms-unavailable 1: C-109 `tone: warning`, settled (as `sent`'s mark).
+            ConfirmationMark(tone: .warning, animated: false)
+                .frame(width: Self.markSize)
+                .ui2Element("C-109 ConfirmationMark")
+
+            // §2 sms-unavailable 2: message text — screen-owned, no registry row. Heading
+            // single-line, tail-truncated; description wraps, centred.
+            VStack(spacing: Token.Space.elementGap) {
+                line(Self.smsUnavailableHeading, style: Token.TypeStyle.valueHero, color: Token.textPrimary)
+                Text(Self.smsUnavailableDescription)
+                    .designTextStyle(Token.TypeStyle.bodySm)
+                    .foregroundStyle(Token.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(Token.Space.sectionGap)
+        .frame(maxWidth: .infinity)
+
+        // §2 sms-unavailable 3: Done (`affirmative`) only; no View invite.
+        PageActionButton(label: Self.doneLabel, role: .affirmative, enabled: true, onTap: onDone)
+            .ui2Element("C-048 PageActionButton")
+    }
+
     // MARK: - Parts
 
     /// §2: the two C-048 buttons, vertical, gap FL-2, each the column's full width.
@@ -303,12 +344,13 @@ struct InviteMemberScreen: View {
         digits.append(String(digit))
     }
 
-    // §3 header back: step 1 → caller; step 2 → step 1 with the name kept; step 3 → as Done.
+    // §3 header back: step 1 → caller; step 2 → step 1 with the name kept; step 3 (either
+    // variant) → as Done.
     private func back() {
         switch step {
         case .name: onBack()
         case .phone: step = .name
-        case .sent: onDone()
+        case .sent, .smsUnavailable: onDone()
         }
     }
 
@@ -344,6 +386,9 @@ extension InviteMemberScreen.State {
     static let sendFailed = Self(step: "phone", inviteeName: "Tony Stark", digits: "2148623611", sending: false)
     /// §3 `sent` — the confirmation, from what the leader entered.
     static let sent = Self(step: "sent", inviteeName: "Tony Stark", digits: "2148623611", sending: false)
+    /// §3 `sms-unavailable` — the send failed at the SMS step; no name or number shown.
+    static let smsUnavailable = Self(step: "sms-unavailable", inviteeName: "Tony Stark",
+                                     digits: "2148623611", sending: false)
 }
 
 #Preview("name-empty") {
@@ -397,6 +442,13 @@ extension InviteMemberScreen.State {
 
 #Preview("sent") {
     InviteMemberScreen(state: .sent)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("sms-unavailable") {
+    InviteMemberScreen(state: .smsUnavailable)
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)
         .frame(minHeight: 956, alignment: .top)
