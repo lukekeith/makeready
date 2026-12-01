@@ -525,6 +525,17 @@ struct VideoRecorderScreen: View {
     }
 
     @ViewBuilder private var cameraOverlays: some View {
+        // countdown-dim (owner 2026-12-01, from Scott's V2.0.0 feedback): the preview darkens
+        // under `color-scrim` while the pre-roll countdown runs, so the numeral and the
+        // teleprompter read clearly; it lifts as recording starts. Pre-roll only — the end
+        // countdown runs while recording, where the framing must stay visible. A screen layer,
+        // never in the recorded video; it takes no taps, so Stop still cancels.
+        Token.scrim
+            .opacity(phase == .preRoll ? 1 : 0)
+            .animation(reduceMotion ? nil : Token.Motion.menuFadeIn, value: phase == .preRoll)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+
         if phase == .review {
             // §3 Review: a tap on the video plays or pauses, under every control.
             Color.clear
