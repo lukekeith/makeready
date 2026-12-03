@@ -197,9 +197,12 @@ const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
   poll: z
     .object({
       type: z.literal('poll'),
-      prompt: textObject,
-      options: z.array(z.object({ id: z.string(), label: z.string() }).passthrough()),
+      prompt: z.object({ text: z.string().max(300) }).passthrough(),
+      description: z.object({ text: z.string().max(1000) }).passthrough().optional(),
+      options: z.array(z.object({ id: z.string(), label: z.string().trim().max(120) }).passthrough()).max(6),
       multiple: z.boolean().optional(),
+      responseRequired: z.boolean().optional(),
+      showResults: z.boolean().optional(),
     })
     .passthrough(),
 }
@@ -309,9 +312,16 @@ function canvasTexts(doc: any): string[] {
 /** Canvas text in reading order, or the prompt of a `write`/`poll` page, joined with newlines. */
 export function documentText(doc: any): string {
   const prompt = doc?.content?.prompt?.text
-  const texts = doc?.content?.type === 'write' || doc?.content?.type === 'poll'
-    ? (typeof prompt === 'string' ? [prompt] : [])
-    : canvasTexts(doc)
+  const isStr = (t: unknown): t is string => typeof t === 'string'
+  let texts: string[]
+  if (doc?.content?.type === 'poll') {
+    const options: any[] = Array.isArray(doc.content.options) ? doc.content.options : []
+    texts = [prompt, doc.content.description?.text, ...options.map((o) => o?.label)].filter(isStr)
+  } else if (doc?.content?.type === 'write') {
+    texts = isStr(prompt) ? [prompt] : []
+  } else {
+    texts = canvasTexts(doc)
+  }
   return texts.join('\n')
 }
 

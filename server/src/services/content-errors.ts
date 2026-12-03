@@ -5,13 +5,15 @@
 import type { Response } from 'express'
 import type { z } from 'zod'
 
-export type ContentErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'NOT_DRAFT' | 'CONFLICT' | 'TOO_LARGE' | 'IN_USE' | 'INTERNAL'
+export type ContentErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'NOT_DRAFT' | 'CONFLICT' | 'TOO_LARGE' | 'IN_USE' | 'INTERNAL' | 'POLL_LOCKED' | 'POLL_INCOMPLETE' | 'FORBIDDEN'
 
 export class ContentError extends Error {
   constructor(
     readonly status: number,
     readonly code: ContentErrorCode,
     message: string,
+    /** Extra body fields (e.g. `lessons` on POLL_INCOMPLETE), spread after `success`, `error`, `code`. */
+    readonly details?: Record<string, unknown>,
   ) {
     super(message)
     this.name = 'ContentError'
@@ -24,7 +26,7 @@ export class ContentError extends Error {
  */
 export function sendContentError(res: Response, err: unknown): Response {
   if (err instanceof ContentError) {
-    return res.status(err.status).json({ success: false, error: err.message, code: err.code })
+    return res.status(err.status).json({ success: false, error: err.message, code: err.code, ...err.details })
   }
   console.error('Unexpected error on content route:', err)
   return res.status(500).json({ success: false, error: 'Internal server error', code: 'INTERNAL' })

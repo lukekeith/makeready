@@ -24,4 +24,11 @@ describe('sendContentError', () => {
     expect(res.body.code).toBe('INTERNAL')
     spy.mockRestore()
   })
+
+  it('details are spread into the error body', () => {
+    const res = fakeRes()
+    sendContentError(res, new ContentError(422, 'POLL_INCOMPLETE', 'msg', { lessons: [{ lessonId: 'l', title: 't' }] }))
+    expect(res.statusCode).toBe(422)
+    expect(res.body).toEqual({ success: false, error: 'msg', code: 'POLL_INCOMPLETE', lessons: [{ lessonId: 'l', title: 't' }] })
+  })
 })
