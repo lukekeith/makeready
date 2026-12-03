@@ -5570,6 +5570,16 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
                     .font(.headline)
                     .foregroundStyle(.white.opacity(0.6))
             }
+        },
+        // §37.6 `poll-page`: a stand-in in the slot — the real poll page is the container's (the
+        // `poll-activity` screen), which this screen never draws.
+        pollPage: {
+            ZStack {
+                MakeReadyUI.Token.backgroundAlt
+                Text(verbatim: "Poll page")
+                    .font(.headline)
+                    .foregroundStyle(.white.opacity(0.6))
+            }
         }
     )
     .safeAreaPadding(.top, device.safeArea.top)
