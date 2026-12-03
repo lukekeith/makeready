@@ -201,10 +201,11 @@ struct StudyProgramHomeContainer: View {
         }
         // activity-slide-menu: the delete confirmation — one destructive action, Cancel keeps it.
         .actionMenuPresentation(isPresented: activityDeleteConfirmOpen, onDismiss: { cancelActivityDelete() }) {
+            let confirm = heldActivity.map { ActivitySlideMenu.deleteConfirm(for: $0) }
             ActionMenuOverlay(
-                title: ActivitySlideMenu.deleteConfirmTitle,
-                message: ActivitySlideMenu.deleteConfirmMessage,
-                actions: [ActivitySlideMenu.deleteConfirmAction],
+                title: confirm?.title ?? ActivitySlideMenu.deleteConfirmTitle,
+                message: confirm?.message ?? ActivitySlideMenu.deleteConfirmMessage,
+                actions: [confirm?.action ?? ActivitySlideMenu.deleteConfirmAction],
                 doneLabel: "Cancel",
                 onSelect: { _ in confirmActivityDelete() },
                 onDone: { cancelActivityDelete() }
