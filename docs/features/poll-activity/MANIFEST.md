@@ -1,7 +1,7 @@
 size: md
 state: built
 next: /builder:agent-walk --path docs/features/poll-activity
-head: 8b1c244a
+head: 0f7c62c4
 ticket: none
 branch: builder/poll-activity
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-03 0f7c62c4
 ui2: none
 auto: on 2026-12-02
 agent-walk: on 2026-12-02
