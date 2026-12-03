@@ -147,26 +147,7 @@ struct PollEditorScreen: View {
                 if locked { lockedNotice }
                 fields
                 answersGroup
-                // ToggleField "Response required" — after the answers, just above "Members can choose"
-                // (owner 2026-12-03; supersedes §1 deviation 4 / OQ-001's "first in every state").
-                ToggleField(
-                    title: Self.requiredTitle,
-                    helper: Self.requiredHelper,
-                    on: required,
-                    enabled: !locked,
-                    onChange: { required = $0 }
-                )
-                .ui2Element("C-164 ToggleField")
-                choiceGroup
-                // §2.3: ToggleField "Show results".
-                ToggleField(
-                    title: Self.showResultsTitle,
-                    helper: Self.showResultsHelper,
-                    on: showResults,
-                    enabled: !locked,
-                    onChange: { showResults = $0 }
-                )
-                .ui2Element("C-164 ToggleField 2")
+                settingsGroup
                 // §2.3 / §3: Save — absent when locked.
                 if !locked {
                     PageActionButton(
@@ -223,6 +204,37 @@ struct PollEditorScreen: View {
             message: Self.lockedMessage
         )
         .ui2Element("C-165 InlineNotice")
+    }
+
+    /// The three settings — Response required, Members can choose, Show results — 32pt of visible space
+    /// apart (owner 2026-12-03). C-164 ToggleField and C-047 RadioOptionRow each carry 16pt vertical
+    /// padding, so: `space-stack-gap` (16) after Response required (16 + 16 = 32 to the choose label), and
+    /// none between the last radio row and Show results (16 + 16 = 32).
+    private var settingsGroup: some View {
+        VStack(alignment: .leading, spacing: Token.Space.stackGap) {
+            // ToggleField "Response required" — after the answers, just above "Members can choose"
+            // (owner 2026-12-03; supersedes §1 deviation 4 / OQ-001's "first in every state").
+            ToggleField(
+                title: Self.requiredTitle,
+                helper: Self.requiredHelper,
+                on: required,
+                enabled: !locked,
+                onChange: { required = $0 }
+            )
+            .ui2Element("C-164 ToggleField")
+            VStack(alignment: .leading, spacing: 0) {
+                choiceGroup
+                // §2.3: ToggleField "Show results".
+                ToggleField(
+                    title: Self.showResultsTitle,
+                    helper: Self.showResultsHelper,
+                    on: showResults,
+                    enabled: !locked,
+                    onChange: { showResults = $0 }
+                )
+                .ui2Element("C-164 ToggleField 2")
+            }
+        }
     }
 
     /// §2.3 Fields — `space-stack-gap` between items.
