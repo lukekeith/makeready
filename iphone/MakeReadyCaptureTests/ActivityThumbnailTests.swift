@@ -129,12 +129,27 @@ final class ActivityThumbnailTests: XCTestCase {
                         document: .poll(content, background: "#0E4A4D"))
     }
 
-    /// D19g: an empty poll's rail chip is C-162; a filled poll keeps the `poll` glyph.
-    func testEmptyPollChipIsTheZeroState() {
+    /// D19g + owner 2026-12-03: every poll's slide is its poll page — C-162 when empty, C-163 when filled — and the key
+    /// changes with the content, so an edited poll renders again.
+    func testEveryPollSlideIsItsPollPage() {
         let filled = PollContent(question: "Q", options: [PollContent.PollOption(id: "a", label: "A")])
-        XCTAssertEqual(ActivityThumbnail.kind(for: pollSummary(.empty)), .pollZero)
-        XCTAssertEqual(ActivityThumbnail.kind(for: pollSummary(filled)), .glyph("poll"))
+        let edited = PollContent(question: "Q2", options: [PollContent.PollOption(id: "a", label: "A")])
+        XCTAssertEqual(ActivityThumbnail.kind(for: pollSummary(.empty)), .poll)
+        XCTAssertEqual(ActivityThumbnail.kind(for: pollSummary(filled)), .poll)
         XCTAssertFalse(ActivityThumbnail.key(for: pollSummary(.empty)).isEmpty)
-        XCTAssertEqual(ActivityThumbnail.key(for: pollSummary(filled)), "")
+        XCTAssertFalse(ActivityThumbnail.key(for: pollSummary(filled)).isEmpty)
+        XCTAssertNotEqual(ActivityThumbnail.key(for: pollSummary(filled)), ActivityThumbnail.key(for: pollSummary(edited)))
+    }
+
+    /// Owner 2026-12-03: a filled poll renders (C-163 at the slide's size), as an empty one does.
+    @MainActor
+    func testFilledPollRendersAtTheSlideSize() {
+        let filled = PollContent(question: "Which passage?", options: [PollContent.PollOption(id: "a", label: "John 3"),
+                                                                        PollContent.PollOption(id: "b", label: "Psalm 23")])
+        let image = ActivityThumbnail.renderPoll(filled)
+        XCTAssertNotNil(image)
+        // The renderer works in whole pixels at 3x, so the height rounds to within a pixel of the slide's.
+        XCTAssertEqual(image?.size.width ?? 0, ActivityThumbnail.size.width, accuracy: 1.0 / 3)
+        XCTAssertEqual(image?.size.height ?? 0, ActivityThumbnail.size.height, accuracy: 1.0 / 3)
     }
 }

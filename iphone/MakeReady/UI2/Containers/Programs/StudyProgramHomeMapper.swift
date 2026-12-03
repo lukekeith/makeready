@@ -76,7 +76,7 @@ enum StudyProgramHomeMapper {
         return AgeRange(min: program.ageRangeMin, max: program.ageRangeMax)
     }
 
-    /// A slide's thumbnail URL: a canvas kind's rendered page or an empty poll's C-162 (D26/D19g, the `ActivityThumbnail` key), else a video's
+    /// A slide's thumbnail URL: a canvas kind's rendered page or a poll's page — C-163, or C-162 when empty (D26/D19g, owner 2026-12-03; the `ActivityThumbnail` key), else a video's
     /// poster, else a YouTube clip's thumbnail; "" = the themed placeholder.
     static func slideImage(_ activity: ActivitySummary, media: [String: MediaMapEntry]) -> String {
         let rendered = ActivityThumbnail.key(for: activity)

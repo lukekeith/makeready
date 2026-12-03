@@ -23,10 +23,9 @@ enum ActivityThumbnail {
     enum Kind: Equatable {
         /// A canvas-kind document drawn with C-092.
         case canvas
-        /// An empty poll drawn as C-162 (`PollActivityScreen` zero state).
-        case pollZero
-        /// A filled poll keeps its slide glyph.
-        case glyph(String)
+        /// A poll drawn as its poll page: C-163 with its question and answers, or C-162 when empty (owner 2026-12-03:
+        /// a filled poll shows the poll itself, no longer the `poll` glyph).
+        case poll
         /// Everything else: the poster / thumbnail / empty tile.
         case other
     }
@@ -34,17 +33,17 @@ enum ActivityThumbnail {
     static func kind(for activity: ActivitySummary) -> Kind {
         switch activity.document.renderable {
         case .canvas where ActivityEntry.canvasKinds.contains(activity.kind): return .canvas
-        case .poll(let poll): return poll.isEmpty ? .pollZero : .glyph("poll")
+        case .poll: return .poll
         default: return .other
         }
     }
 
-    /// The cache key for a canvas-kind or empty-poll activity's thumbnail; "" for any other kind. It changes with the
+    /// The cache key for a canvas-kind or poll activity's thumbnail; "" for any other kind. It changes with the
     /// document, so an edited activity renders again.
     static func key(for activity: ActivitySummary) -> String {
         switch kind(for: activity) {
-        case .canvas, .pollZero: break
-        case .glyph, .other: return ""
+        case .canvas, .poll: break
+        case .other: return ""
         }
         var components = URLComponents()
         components.scheme = scheme
@@ -65,8 +64,8 @@ enum ActivityThumbnail {
         var seeded = false
         for activity in activities {
             guard let url = URL(string: key(for: activity)), cache.image(for: url) == nil else { continue }
-            if kind(for: activity) == .pollZero {
-                guard let image = renderPollZero() else { continue }
+            if case .poll(let content) = activity.document.renderable {
+                guard let image = renderPoll(content) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -89,11 +88,12 @@ enum ActivityThumbnail {
         return seeded
     }
 
-    /// C-162 at the slide's size: the zero-state poll page (440 wide) at the top of the 440:956 slide.
+    /// The poll page at the slide's size, as the editor's poll page draws it (`PollActivityMapper`): C-163 with the
+    /// poll's question and answers, or C-162 when it is empty — 440 wide at the top of the 440:956 slide.
     @MainActor
-    static func renderPollZero() -> UIImage? {
+    static func renderPoll(_ content: PollContent) -> UIImage? {
         let scale = size.width / referenceWidth
-        let page = PollActivityScreen(state: .init(question: "", description: "", choice: "one", answers: []))
+        let page = PollActivityScreen(state: PollActivityMapper.state(content))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             .clipped()
             .scaleEffect(scale)
