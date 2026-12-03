@@ -47,7 +47,7 @@ export async function getEnrollmentCompletionStats(
     `SELECT COUNT(*)::int AS count
        FROM group_members gm
        JOIN enrollments e ON e."groupId" = gm."groupId"
-      WHERE e.id = $1::uuid AND gm."isActive" = true`,
+      WHERE e.id::text = $1 AND gm."isActive" = true`,
     enrollmentId
   )
   const memberCount = memberRows[0]?.count ?? 0
@@ -67,7 +67,7 @@ export async function getEnrollmentCompletionStats(
          ON ap."scheduledLessonId" = sl.id
         AND ap."activityKey" = ca."activityKey"
         AND ap."completedAt" IS NOT NULL
-      WHERE sl."enrollmentId" = $1::uuid
+      WHERE sl."enrollmentId"::text = $1
         AND sl."removedAt" IS NULL
       GROUP BY sl.id, ca."activityKey"`,
     enrollmentId
@@ -82,7 +82,7 @@ export async function getEnrollmentCompletionStats(
        FROM scheduled_lessons sl
        LEFT JOIN lesson_progress lp
          ON lp."scheduledLessonId" = sl.id AND lp."completedAt" IS NOT NULL
-      WHERE sl."enrollmentId" = $1::uuid
+      WHERE sl."enrollmentId"::text = $1
         AND sl."removedAt" IS NULL
       GROUP BY sl.id`,
     enrollmentId

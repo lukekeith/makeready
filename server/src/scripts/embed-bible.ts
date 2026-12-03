@@ -42,7 +42,7 @@ interface VerseRow {
  *  The text column embedded for bible_passages is the pre-built concept card. */
 async function embedTable(table: 'verses' | 'verse_windows' | 'bible_passages' | 'passage_queries', translationId?: string) {
   const where = translationId
-    ? Prisma.sql`"translationId" = ${translationId}::uuid AND "embedding" IS NULL`
+    ? Prisma.sql`"translationId"::text = ${translationId} AND "embedding" IS NULL`
     : Prisma.sql`"embedding" IS NULL`
   const textExpr = table === 'bible_passages'
     ? Prisma.raw(`title || '. ' || summary || ' Themes: ' || array_to_string(themes, ', ') AS text`)
@@ -74,8 +74,8 @@ async function embedTable(table: 'verses' | 'verse_windows' | 'bible_passages' |
     const embeddings = vectors.map(vec => `[${vec.join(',')}]`)
     await prisma.$executeRaw(
       Prisma.sql`UPDATE ${Prisma.raw(`"${table}"`)} AS v SET "embedding" = u.emb::vector
-                 FROM unnest(${ids}::uuid[], ${embeddings}::text[]) AS u(id, emb)
-                 WHERE v.id = u.id`
+                 FROM unnest(${ids}::text[], ${embeddings}::text[]) AS u(id, emb)
+                 WHERE v.id::text = u.id`
     )
 
     processed += rows.length
@@ -221,8 +221,8 @@ async function embedBible() {
 
     const verify = await prisma.$queryRaw<[{ v: bigint; w: bigint; p: bigint; q: bigint }]>(
       Prisma.sql`SELECT
-        (SELECT count(*) FROM verses WHERE "translationId" = ${translation.id}::uuid AND "embedding" IS NULL) AS v,
-        (SELECT count(*) FROM verse_windows WHERE "translationId" = ${translation.id}::uuid AND "embedding" IS NULL) AS w,
+        (SELECT count(*) FROM verses WHERE "translationId"::text = ${translation.id} AND "embedding" IS NULL) AS v,
+        (SELECT count(*) FROM verse_windows WHERE "translationId"::text = ${translation.id} AND "embedding" IS NULL) AS w,
         (SELECT count(*) FROM bible_passages WHERE "embedding" IS NULL) AS p,
         (SELECT count(*) FROM passage_queries WHERE "embedding" IS NULL) AS q`
     )

@@ -608,7 +608,7 @@ export async function updateUserNote(input: {
   if (!UUID_RE.test(noteId)) return { success: false, notFound: true }
   return prisma.$transaction(async (tx) => {
     const [row] = await tx.$queryRaw<{ updatedAt: Date; userId: string | null; isActive: boolean }[]>`
-      SELECT "updatedAt", "userId", "isActive" FROM study_notes WHERE id = ${noteId}::uuid FOR UPDATE`
+      SELECT "updatedAt", "userId", "isActive" FROM study_notes WHERE id::text = ${noteId} FOR UPDATE`
     if (!row || row.userId !== userId || !row.isActive) return { success: false as const, notFound: true as const }
     const stomped = baseUpdatedAt ? isStomped(row.updatedAt, baseUpdatedAt) : false
     const note = await tx.studyNote.update({

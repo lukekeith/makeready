@@ -34,7 +34,7 @@ export async function backfillNoteTitles(
       if (derived.title === row.title && derived.preview === row.preview) continue
       updated++
       if (!dryRun) {
-        await prisma.$executeRaw`UPDATE study_notes SET title = ${derived.title}, preview = ${derived.preview} WHERE id = ${row.id}::uuid`
+        await prisma.$executeRaw`UPDATE study_notes SET title = ${derived.title}, preview = ${derived.preview} WHERE id::text = ${row.id}`
       }
     }
     lastId = rows[rows.length - 1].id

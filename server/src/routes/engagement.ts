@@ -69,13 +69,13 @@ async function resolveLeaderGroupIds(
  *
  * When `scopeAll` is true the group filter is omitted (API-key callers).
  * Otherwise events are constrained to enrollments in the given group IDs,
- * passed as a uuid[] in `$3`.
+ * passed as a text[] in `$3` (ids are text on the Prisma-era schema, uuid on a migrations-only one).
  */
 function engagementEventsSQL(scopeAll: boolean): string {
-  const groupFilter = scopeAll ? '' : `AND e."groupId" = ANY($3::uuid[])`
+  const groupFilter = scopeAll ? '' : `AND e."groupId"::text = ANY($3::text[])`
   const noteGroupFilter = scopeAll
     ? ''
-    : `AND e."groupId" = ANY($3::uuid[])`
+    : `AND e."groupId"::text = ANY($3::text[])`
 
   return `
     SELECT ap."completedAt" AS ts
@@ -91,7 +91,7 @@ function engagementEventsSQL(scopeAll: boolean): string {
     SELECT sn."createdAt" AS ts
     FROM study_notes sn
     JOIN note_links nl ON nl."noteId" = sn.id AND nl."refType" = 'ENROLLMENT'
-    JOIN enrollments e ON e.id = nl."refId"::uuid
+    JOIN enrollments e ON e.id::text = nl."refId"::text
     WHERE sn."isActive" = true
       AND sn."createdAt" >= $2
       ${noteGroupFilter}

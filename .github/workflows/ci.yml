@@ -205,6 +205,11 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/makeready_test
           DIRECT_URL: postgresql://postgres:postgres@localhost:5432/makeready_test
 
+      # Hand-managed partial unique indexes Prisma can't express (text-activity D31/SC13). Draft
+      # creation relies on lesson_versions_one_draft_key to dedupe concurrent reads.
+      - name: Apply Hand-Managed Indexes
+        run: PGPASSWORD=postgres psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d makeready_test -f atlas/migrations/20261107175258_text_activity_draft_index.sql
+
       - name: Run Server Tests
         # The invitations-* files below refuse any DB but a local Builder verifier lease (postgres_vt_*
         # on :5434, assertInvitationTestDatabase), so they run in the verifier gates, not here.
