@@ -4637,6 +4637,10 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
             MakeReadyUI.AnswerRow(text: text, placeholder: placeholder, mode: mode, deletable: deletable),
             PreviewFrame(width: 408)
         )
+    case "component.ui2.C-162":
+        // C-162 §4: no look props — `onEdit` keeps its no-op default. §2: width-driven; 408 is
+        // the designed width (440 − 2 × space-page-margin), so the call site fixes it.
+        return declareCase(MakeReadyUI.PollZeroState(), PreviewFrame(width: 408))
     case "screen.2.0.video-editor":
         // Out of line for the same stack-frame reason as C-083.
         return try buildScreenVideoEditor(fixture)
@@ -7573,6 +7577,7 @@ enum ViewRegistry {
         "component.ui2.C-015",
         "screen.2.0.video-detail",
         "component.ui2.C-161",
+        "component.ui2.C-162",
     ]
 }
 
