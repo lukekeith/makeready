@@ -388,11 +388,15 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
                                                     document: app.activities["a1"]!.document,
                                                     actions: ScriptedActivityActions(), newActivityActions: newActions)
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
         await model.addActivity()
         await model.pickType("poll", app: app)
         XCTAssertEqual(createdKinds, ["poll"])
         XCTAssertEqual(model.activityId, "p1")
         XCTAssertEqual(model.pendingType, "")
+        // Owner 2026-12-03: a new poll opens straight in `poll-editor`.
+        XCTAssertEqual(nav.pushed, [.pollEditor(activityId: "p1")])
     }
 
     /// poll-activity D18/D7: a poll opens as the poll page, and a tap on it pushes `poll-editor` (never an overlay).

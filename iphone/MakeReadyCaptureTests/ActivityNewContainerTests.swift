@@ -256,6 +256,7 @@ final class ActivityNewContainerTests: XCTestCase {
         XCTAssertEqual(during, "poll")
         XCTAssertEqual(model.pendingType, "")
         XCTAssertEqual(nav.replaced, [.activitiesEditor(activityId: "p1")])
+        XCTAssertEqual(nav.pushed, [.pollEditor(activityId: "p1")])  // owner 2026-12-03: straight into poll-editor
     }
 
     /// D8: a frozen cached draft reloads and posts once more, as the Text tile does.

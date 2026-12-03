@@ -10,6 +10,8 @@ struct PollEditorContainer: View {
 
     @Environment(\.ui2Navigator) private var navigator
     @State private var model: Model
+    /// Pure UI: whether the screen's question, description or an answer row has the keyboard.
+    @State private var inputFocused = false
 
     init(activityId: String) {
         route = .pollEditor(activityId: activityId)
@@ -21,13 +23,17 @@ struct PollEditorContainer: View {
         // pinned under the status bar and the form scrolls beneath it (the GroupDetailContainer
         // precedent), so Back is always tappable and nothing scrolls under the clock.
         VStack(spacing: 0) {
-            PollEditorScreen.header(onBack: { model.pop() })
+            // Owner 2026-12-03: C-040's done check (C-159) shows while an input has the keyboard and drops it.
+            PollEditorScreen.header(onBack: { model.pop() }, showsDone: inputFocused,
+                                    onDone: PollEditorScreen.dismissKeyboard)
+                .animation(.default, value: inputFocused)
             ScrollView(.vertical) {
                 PollEditorScreen(
                     state: model.state,
                     showsHeader: false,
                     onBack: { model.pop() },
-                    onSave: { poll in Task { await model.save(poll) } }
+                    onSave: { poll in Task { await model.save(poll) } },
+                    onFocusChange: { inputFocused = $0 }
                 )
                 // The screen seeds its form from `State` once, at init; a reload (the lock) re-seeds it.
                 .id(model.screenGeneration)

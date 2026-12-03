@@ -1544,6 +1544,8 @@ struct ActivitiesEditorContainer: View {
             guard let created else { return }
             await placeAfterInsertPoint(created, app: app ?? .shared)
             await selectSlide(created, app: app)
+            // Owner 2026-12-03: a new poll has nothing to show yet, so it opens straight in `poll-editor`.
+            if rawType == ActivityTypeGrid.ActivityType.poll.rawValue { openPollEditor() }
         }
 
         /// D37: the server appends a created activity; move it to the placeholder's slot (right after the activity the

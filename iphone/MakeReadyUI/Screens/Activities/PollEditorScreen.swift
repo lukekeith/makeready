@@ -10,6 +10,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 /// Poll editor — the single-screen New / Edit poll form pushed from the poll on the lesson
 /// canvas (`poll-activity`, §6). Composed only of §4's C-040, C-164, C-165, C-046, C-021, C-161,
@@ -70,6 +71,9 @@ struct PollEditorScreen: View {
     var onBack: () -> Void = {}
     /// §3: "Save → … writes the poll and returns to `poll-activity`."
     var onSave: (Poll) -> Void = { _ in }
+    /// Owner 2026-12-03: true while the question, the description or an answer row is editing, so a host
+    /// that pins C-040 shows its `showsDone` check (C-159) as the note editor does.
+    var onFocusChange: (Bool) -> Void = { _ in }
 
     // §3 UI-only rules — the form's local values, seeded from `State`.
     @SwiftUI.State private var question: String
@@ -93,12 +97,14 @@ struct PollEditorScreen: View {
         state: State,
         showsHeader: Bool = true,
         onBack: @escaping () -> Void = {},
-        onSave: @escaping (Poll) -> Void = { _ in }
+        onSave: @escaping (Poll) -> Void = { _ in },
+        onFocusChange: @escaping (Bool) -> Void = { _ in }
     ) {
         self.state = state
         self.showsHeader = showsHeader
         self.onBack = onBack
         self.onSave = onSave
+        self.onFocusChange = onFocusChange
         let seeded = state.answers.enumerated().map { Answer(id: $0.offset, text: $0.element) }
         func id(at index: Int) -> Int? { seeded.indices.contains(index) ? seeded[index].id : nil }
         _question = SwiftUI.State(initialValue: state.question)
@@ -116,6 +122,14 @@ struct PollEditorScreen: View {
     /// §3 `locked`: "any member has answered" (§5 `locked` is `responseCount > 0`).
     private var locked: Bool { state.responseCount > 0 }
 
+    /// Owner 2026-12-03: an input has the keyboard — the question, the description or an answer row.
+    private var anyFocused: Bool { questionFocused || descriptionFocused || editingID != nil }
+
+    /// The check's action: drops the keyboard; each input's own focus handler then ends its editing.
+    static func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
     var body: some View {
         // §2: top → bottom. The system status bar (§1 deviation 1) is the harness's, not drawn
         // here. The content lays out at full length (D22); the scroll and the pinned header are
@@ -124,7 +138,7 @@ struct PollEditorScreen: View {
             // §2.2: C-040 `twoIcons`, `showIcons: false`, `rightButtons: []`, title "Edit poll"
             // in every mode (§1 deviation 6, OQ-003).
             if showsHeader {
-                Self.header(onBack: onBack)
+                Self.header(onBack: onBack, showsDone: anyFocused, onDone: Self.dismissKeyboard)
             }
 
             // §2.3: inset `space-page-margin` left/right and 16 from the header; groups
@@ -159,20 +173,25 @@ struct PollEditorScreen: View {
             .padding(.bottom, Token.Space.rowGap)
         }
         .frame(maxWidth: .infinity, alignment: .top)
-        .background(Token.backgroundAlt)                    // §2: page ground
+        .background(Token.layoutBackground)                    // §2: page ground — color-layout-background, as every edit screen (owner 2026-12-03)
+        .onChange(of: anyFocused) { _, focused in onFocusChange(focused) }
     }
 
     /// §2.2: C-040 `twoIcons`, `showIcons: false`, `rightButtons: []`, title "Edit poll" in
-    /// every mode — shared with a host that pins it (`showsHeader: false`).
-    static func header(onBack: @escaping () -> Void) -> some View {
+    /// every mode — shared with a host that pins it (`showsHeader: false`). `showsDone` (owner 2026-12-03):
+    /// C-040's existing done check (C-159) while an input has the keyboard; `onDone` drops it, as the note editor.
+    static func header(onBack: @escaping () -> Void, showsDone: Bool = false,
+                       onDone: @escaping () -> Void = {}) -> some View {
         PageHeader(
             style: .twoIcons,
             title: title,
             showTitle: true,
             showIcons: false,
+            showsDone: showsDone,
             leadingGlyph: .back,
             rightButtons: [],
-            onLeading: onBack
+            onLeading: onBack,
+            onDone: onDone
         )
         .ui2Element("C-040 PageHeader")
     }

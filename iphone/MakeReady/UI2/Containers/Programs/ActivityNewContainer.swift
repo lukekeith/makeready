@@ -262,6 +262,8 @@ struct ActivityNewContainer: View {
                     onCreated(id)
                 } else {
                     navigator?.replace(with: .activitiesEditor(activityId: id))
+                    // Owner 2026-12-03: a new poll opens straight in `poll-editor`; Back lands on its poll page.
+                    if kind == "poll" { navigator?.push(.pollEditor(activityId: id)) }
                 }
             } catch {
                 if UI2ImageLoader.isCancellation(error) { return }
