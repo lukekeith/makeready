@@ -89,12 +89,14 @@ struct PollEditorContainer: View {
                 editingIndex: -1, swipedIndex: -1, draggingIndex: -1, responseCount: responseCount)
         }
 
-        /// D13: labels are trimmed; an answer whose label is unchanged keeps its option's id (each id once),
+        /// D13: labels are trimmed and a blank answer is dropped (so an untouched poll saves as the empty document); an answer whose label is unchanged keeps its option's id (each id once),
         /// any other gets a new one.
         static func content(from poll: PollEditorScreen.Poll, previous: PollContent, newID: () -> String) -> PollContent {
             var unclaimed = previous.options
-            let options = poll.answers.map { answer -> PollContent.PollOption in
-                let label = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+            let labels = poll.answers
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            let options = labels.map { label -> PollContent.PollOption in
                 if let kept = unclaimed.firstIndex(where: { $0.label == label }) {
                     return PollContent.PollOption(id: unclaimed.remove(at: kept).id, label: label)
                 }

@@ -46,6 +46,16 @@ final class PollEditorContainerTests: XCTestCase {
         XCTAssertEqual(c.question, "Q2"); XCTAssertTrue(c.multiple); XCTAssertFalse(c.responseRequired)
     }
 
+    func testSaveDropsBlankAnswersSoAnUntouchedPollStaysEmpty() {
+        let untouched = PollEditorScreen.Poll(question: "", description: "", answers: ["", ""], choice: "one", required: true, showResults: true)
+        let empty = PollEditorContainer.Model.content(from: untouched, previous: .empty, newID: { "n" })
+        XCTAssertTrue(empty.options.isEmpty); XCTAssertTrue(empty.isEmpty)
+        let partial = PollEditorScreen.Poll(question: "Q", description: "", answers: ["A", "  ", "B", ""], choice: "one", required: true, showResults: true)
+        let ids = ["n1", "n2"]; var next = 0
+        let c = PollEditorContainer.Model.content(from: partial, previous: .empty, newID: { defer { next += 1 }; return ids[next] })
+        XCTAssertEqual(c.options.map(\.label), ["A", "B"]); XCTAssertEqual(c.options.map(\.id), ["n1", "n2"])
+    }
+
     func testSavedDocumentDropsAnEmptyDescription() async {
         let spy = PollActionsSpy()
         let model = PollEditorContainer.Model(activityId: "p", actions: spy.actions, report: { _ in XCTFail("banner") })
