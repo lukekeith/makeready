@@ -52,6 +52,8 @@ export const FIXTURE_KIND = {
   studyNote: '0025',
   // memo-screens D19: the library-home and memo-detail screens' voice memos.
   voiceMemo: '0026',
+  // poll-activity Task 6: the answered poll's responses.
+  pollResponse: '0027',
 } as const
 
 export type FixtureKind = keyof typeof FIXTURE_KIND
@@ -124,6 +126,22 @@ export const BIBLE_READER_IDS = {
   lessonVersionId: fixtureId('lessonVersion', 212_001),
 }
 
+/**
+ * poll-activity Task 6 (D16): "Poll Samples" (program 213, published version 1 holding the answered poll, plus a draft
+ * with all three), enrolled by the third base group. The 14 responders are layer-owned members (reset deletes them in
+ * wipe.ts), all in that group.
+ */
+export const POLL_ACTIVITY_IDS = {
+  programId: fixtureId('program', 213),
+  lessonId: fixtureId('lesson', 213_001),
+  lessonVersionId: fixtureId('lessonVersion', 213_001),
+  draftVersionId: fixtureId('lessonVersion', 213_002),
+  enrollmentId: fixtureId('enrollment', 213),
+  scheduledLessonId: fixtureId('schedule', 213_001),
+}
+export const POLL_RESPONDER_COUNT = 14
+export const POLL_MEMBER_IDS: string[] = Array.from({ length: POLL_RESPONDER_COUNT }, (_, i) => fixtureId('member', 213_001 + i))
+
 export const FIXTURE_IDS = {
   user: FIXTURE_USER_ID,
   org: FIXTURE_ORG_ID,
@@ -138,4 +156,5 @@ export const FIXTURE_IDS = {
   activitiesEditor: ACTIVITIES_EDITOR_IDS,
   activitiesPlayer: ACTIVITIES_PLAYER_IDS,
   bibleReader: BIBLE_READER_IDS,
+  pollActivity: POLL_ACTIVITY_IDS,
 }

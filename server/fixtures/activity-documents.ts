@@ -42,6 +42,7 @@ interface Envelope {
   imageMediaId?: string
   actions?: unknown[]
   fallbackTitle?: string
+  fallbackBody?: string
 }
 
 function envelope(kind: string, content: unknown, e: Envelope = {}) {
@@ -55,7 +56,7 @@ function envelope(kind: string, content: unknown, e: Envelope = {}) {
     content,
     ...(e.actions ? { actions: e.actions } : {}),
     chrome: { topAction: 'none' },
-    fallback: { title: e.fallbackTitle ?? 'A new activity', body: 'Update the app to see this.' },
+    fallback: { title: e.fallbackTitle ?? 'A new activity', body: e.fallbackBody ?? 'Update the app to see this.' },
   }
 }
 
@@ -108,6 +109,26 @@ export function writeDocument(prompt: string, e: Envelope & { placeholder?: stri
     'write',
     { type: 'write', prompt: textObject({ id: 'p1', role: 'heading', text: prompt, size: 26, weight: 700, y: 300 }), placeholder: e.placeholder ?? null },
     e,
+  )
+}
+
+/** A poll page (poll-activity D13): `prompt`/`description` are plain `{text}`, option ids are fixed strings. */
+export function pollDocument(
+  p: { prompt: string; description?: string; options: Array<{ id: string; label: string }>; multiple?: boolean; responseRequired?: boolean; showResults?: boolean },
+  e: Envelope = {},
+) {
+  return envelope(
+    'poll',
+    {
+      type: 'poll',
+      prompt: { text: p.prompt },
+      ...(p.description ? { description: { text: p.description } } : {}),
+      options: p.options,
+      multiple: p.multiple ?? false,
+      responseRequired: p.responseRequired ?? true,
+      showResults: p.showResults ?? true,
+    },
+    { fallbackTitle: 'Poll', fallbackBody: p.prompt, ...e },
   )
 }
 
