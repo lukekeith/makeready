@@ -57,18 +57,27 @@ describe('poll responseCount, edit lock and delete cascade', () => {
     const text = (await post(w, w.draftVersionId, { kind: 'text', title: 'Text', document: TEXT })).body.activity
     await answer(poll.activityKey, 3)
     const draft = await request(app).get(`/api/lessons/${w.lessonId}/draft`).set('Authorization', auth(w))
-    expect(draft.body.activities.find((a: any) => a.id === poll.id).responseCount).toBe(3)
+    expect(draft.body.activities.find((a: any) => a.id === poll.id).responseCount).toBe(1)
     expect(draft.body.activities.find((a: any) => a.id === text.id)).not.toHaveProperty('responseCount')
     const ver = await request(app).get(`/api/lesson-versions/${w.draftVersionId}`).set('Authorization', auth(w))
-    expect(ver.body.activities.find((a: any) => a.id === poll.id).responseCount).toBe(3)
+    expect(ver.body.activities.find((a: any) => a.id === poll.id).responseCount).toBe(1)
     const ids = draft.body.activities.map((a: any) => a.id).reverse()
     const ord = await order(w, w.draftVersionId, ids)
-    expect(ord.body.activities.find((a: any) => a.id === poll.id).responseCount).toBe(3)
+    expect(ord.body.activities.find((a: any) => a.id === poll.id).responseCount).toBe(1)
     expect(ord.body.activities.find((a: any) => a.id === text.id)).not.toHaveProperty('responseCount')
     const prog = await request(app).get(`/api/programs/${w.programId}`).set('Authorization', auth(w))
     const all = prog.body.program.lessons.flatMap((l: any) => l.activities)
-    expect(all.find((a: any) => a.id === poll.id).responseCount).toBe(3)
+    expect(all.find((a: any) => a.id === poll.id).responseCount).toBe(1)
     expect(all.find((a: any) => a.id === text.id)).not.toHaveProperty('responseCount')
+  })
+
+  it('counts distinct members, not picks (one member, three picks is 1)', async () => {
+    const poll = await newPoll()
+    await answer(poll.activityKey, 3)
+    const r = await put(w, poll.id, { document: POLL({ prompt: { text: 'x' } }) })
+    expect(r.status).toBe(409)
+    const ver = await request(app).get(`/api/lesson-versions/${w.draftVersionId}`).set('Authorization', auth(w))
+    expect(ver.body.activities.find((a: any) => a.id === poll.id).responseCount).toBe(1)
   })
 
   it('replacing an answered poll is 409 POLL_LOCKED', async () => {
