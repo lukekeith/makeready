@@ -28,7 +28,7 @@ function pollContent(document: unknown): PollContent | null {
 
 /** A group member's display name: first + last trimmed, or the phone number when both are empty. */
 function memberName(m: { id: string; firstName: string | null; lastName: string | null; phoneNumber: string }): PollNamedMember {
-  const name = [m.firstName, m.lastName].filter(Boolean).join(' ').trim()
+  const name = [m.firstName, m.lastName].map((part) => part?.trim()).filter(Boolean).join(' ')
   return { id: m.id, name: name || m.phoneNumber }
 }
 
@@ -99,8 +99,10 @@ export async function getPollSummary(actor: PollSummaryActor, activityKey: strin
     select: { optionId: true, member: { select: { id: true, firstName: true, lastName: true, phoneNumber: true } } },
   })
   const answered = new Set(rows.map((r) => r.member.id))
+  const picksByOption = new Map<string, typeof rows>()
+  for (const r of rows) picksByOption.set(r.optionId, [...(picksByOption.get(r.optionId) ?? []), r])
   const options = poll.options.map((o) => {
-    const picks = rows.filter((r) => r.optionId === o.id)
+    const picks = picksByOption.get(o.id) ?? []
     return {
       id: o.id,
       label: o.label,
