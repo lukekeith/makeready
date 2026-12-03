@@ -1,0 +1,94 @@
+# Poll activity — reference for d2m
+
+Figma: Make-Ready-Mobile, page **UI v2.0**, section **Poll activity** (`4826:11362`).
+The in-file notes card "Notes — Poll proposal" (`4829:12314`) carries the same content.
+
+A poll is a new lesson activity type: one question, an optional description, and 2–6 answers that
+members pick from. Two screens:
+
+| Screen | What it is | Frames |
+|---|---|---|
+| `poll-activity` | The poll on the lesson canvas, drawn exactly as members see it | `4853:12224` zero state · `4832:11834` filled |
+| `poll-editor` | The Edit poll form that opens when the leader taps the poll | `4829:11348` empty · `4829:11659` writing · `4829:11761` ready to save (scrolled, swipe) · `4852:42111` reordering · `4829:11947` locked |
+
+## Flow
+
+New activity → Poll adds a new poll to the lesson in its **zero state**. Tapping the poll opens the
+**New poll** form. Save returns to the lesson, which now shows the poll as members see it. Tapping it
+again opens **Edit poll**.
+
+## `poll-activity` — the poll on the lesson canvas
+
+- **Zero state** (`4853:12224`): question-mark icon, "New Poll", "Tap to edit →". The same view is the
+  poll's **thumbnail** in the lesson's activity rail, including when the leader leaves before adding
+  anything.
+- **Filled** (`4832:11834`): a `POLL` eyebrow, the question (large), the optional description
+  (text/secondary, omitted when empty), a "Choose one answer" / "Choose all that apply" hint, then one
+  Radio row per answer. **Nothing is selected** in the leader's view.
+- "Tap the poll to edit it" hint under the poll.
+- **Results are not shown inside the activity.** They appear on the lesson home or the enrollment home
+  (designed separately, later).
+
+## `poll-editor` — the Edit poll form
+
+One screen, no wizard. Header style Two icons (back, title "New poll" / "Edit poll" / "Poll" when
+locked). Fields, top to bottom:
+
+1. **Response required** — toggle field. "When this is enabled, members can't move on until they've
+   answered the poll."
+2. **Question** — Field group (Text), "What would you like to ask?", required.
+3. **Description (optional)** — Field group (Multiline).
+4. **Answers** — 2 to 6, required. See *Answer rows* below. "+ Add answer" link button with the helper
+   "2 to 6 answers"; the link is hidden at 6.
+5. **Members can choose** — Radio: *One answer* ("Members pick the single answer that fits best.") /
+   *Several answers* ("Members can pick every answer that applies.").
+6. **Show results** — toggle field. "After answering, members see how the whole group voted." Results
+   are shown on the lesson or enrollment home, not in the activity.
+7. **Save** — Page button, Muted until the question and at least two answers are filled.
+
+### Answer rows (new)
+
+- At rest each answer is a **plain row**: Card/Background fill, 8 radius, 44 tall, a drag handle
+  (IBM *Draggable*, text/secondary) on the left, the answer text (14/24, white) filling the rest.
+- **Tap a row** → only that row becomes the existing Text input (Has value + Focus), full width, no
+  handle (`4829:11659`, third answer). Leaving it returns it to a plain row.
+- A new poll starts with two placeholder rows, "Answer 1" / "Answer 2", in text/secondary
+  (`4829:11348`); tapping one opens it for typing.
+- **Drag the handle to reorder** (`4852:42111`): the lifted row gets a drop shadow and floats over a
+  dashed slot (layout/border) where it will land.
+- **Swipe a row left to delete** (`4829:11761`, last answer): the row slides left to reveal a red
+  Delete action (Color/Error/error-600, trash icon + "Delete"). There is no × button. Swipe is off
+  when only two answers remain.
+
+### Locked (`4829:11947`)
+
+Once any member has answered, the poll can't be changed. Title "Poll"; a note "14 members have
+answered — A poll can't be changed once members start answering. To ask something different, add a
+new poll to the lesson."; every control dimmed and read-only; answer rows have no handles and no
+swipe; no Save and no "+ Add answer".
+
+## Decided (owner, 2026-12-02)
+
+1. No editing once members answer (locked state above).
+2. Leaders see everything, including who picked each answer; members see totals. Results live on the
+   lesson home or enrollment home, not in the activity.
+3. Radio dots for both One answer and Several answers.
+4. Server: a new Poll activity type plus a responses table that records who picked what — built in
+   `/server`, not by d2m.
+5. Show results: when on, members see the group's totals on the lesson or enrollment home after
+   answering.
+
+## New for d2m
+
+- Poll zero state (also the rail thumbnail).
+- Answer row (plain / editing / dragging / swiped).
+- Poll activity view (eyebrow + question + description + Radio rows).
+
+Everything else reuses built components: Header, Toggle field, Field group (Text, Multiline), Text
+input, Link button, Radio, Page button.
+
+## Out of scope here
+
+- Adding the Poll tile to the New Activity picker (`activity-new`) — its own change.
+- Results on the lesson / enrollment home.
+- Server model and endpoints; app wiring (views ship unwired, per ui2-shell D2/D29).
