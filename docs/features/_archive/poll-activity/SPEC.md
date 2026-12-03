@@ -1,5 +1,5 @@
 # poll-activity — spec
-> 🤖 AGENT SIGNED OFF 2026-12-03 — ee6285ef · agent walk round 2 · not human-tested · evidence: .builder/poll-activity/agent-walk/round-2/
+> ✅ SHIPPED 2026-12-03 — merged into main · no ticket · 🤖 agent signed off (walk round 2), not human-tested · quick-checked
 > md · ticket none
 
 ## Idea
@@ -234,6 +234,7 @@ confirmation naming 14 members.
 | F12 | The fixture's answered poll needs an enrollment, a ScheduledLesson whose `currentVersion` holds the key, and 14 group members; the existing "Activity Editor Samples" program is unpublished (fixtures/screens/activities-editor.ts). | build-time risk — settled by the fixtures task (with F2). |
 | F13 | Out of feature, seen in passing: the client calls `/api/programs/:id/publish-updates`, which the server does not serve (leader-program.store.ts:892). | Not this feature; noted for the owner. |
 | F14 | The iPhone has no way into the activity viewer: the owner removed the editor's Play entry on 2026-11-08 (547b8752, text-activity device walk), and no member lesson player exists on iPhone, so D19e's viewer poll page cannot be reached by a leader in the app (agent walk round 1, I6). | Restoring an entry reverses an owner ruling and is out of this feature's scope. D19e stays built; it is covered by `ActivityViewerMapperTests` (a poll is its own page kind, hosted read-only), and the walk checks C-163's read-only render on the lesson editor's poll page after Save (walk I6 reworded). The viewer's own poll page is owed to a human walk once an entry to the viewer returns. |
+| L1 | lesson for §Standing traps: iPhone — a MakeReadyUI `TextInput` (C-045, directly or inside a FieldGroup/AnswerRow) renders its static, untappable branch unless the caller passes `editing:`; wire it on every editable field or the field takes no keyboard. | proposed |
 
 ## Fixes
 
