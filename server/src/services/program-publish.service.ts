@@ -3,13 +3,15 @@
  * PUBLISHED version, an unchanged draft is discarded, one ProgramVersion names every live lesson's latest published
  * version, and AUTO enrollments move onto it. Pushes and the AI summary run after commit.
  */
-import type { ProgramVersion } from '../generated/prisma/index.js'
+import { isDeepStrictEqual } from 'node:util'
+import type { Prisma, ProgramVersion } from '../generated/prisma/index.js'
 import { prisma } from '../lib/prisma.js'
 import { hashLessonContent } from './activity-document.js'
 import { summarizeProgramChanges } from './claude.js'
 import { ContentError } from './content-errors.js'
 import { applyProgramVersion, sendSyncPushes } from './enrollment-sync.js'
 import { canManageOrgContent } from './permission.js'
+import { pollKeys, pollResponseCounts } from './poll-responses.js'
 
 export interface PublishResult {
   programVersion: ProgramVersion | null
@@ -25,6 +27,66 @@ const sameRows = (a: VersionRow[], b: VersionRow[]) => {
     const other = byLesson.get(r.lessonId)
     return other !== undefined && other.lessonVersionId === r.lessonVersionId && other.position === r.position
   })
+}
+
+const pollContent = (document: unknown) => ((document as { content?: unknown } | null)?.content ?? null) as
+  { prompt?: { text?: unknown }; options?: { label?: unknown }[] } | null
+
+/** D6: a poll needs a question and at least 2 answers with text. */
+function pollIsIncomplete(document: unknown): boolean {
+  const c = pollContent(document)
+  const hasPrompt = typeof c?.prompt?.text === 'string' && c.prompt.text.trim() !== ''
+  const answers = (c?.options ?? []).filter((o) => typeof o?.label === 'string' && o.label.trim() !== '').length
+  return !hasPrompt || answers < 2
+}
+
+const lessonTitles = (lessons: { title: string | null }[]) => lessons.map((l) => l.title ?? 'Untitled lesson').join(', ')
+
+/**
+ * poll-activity D6 and D1: resolves when no draft poll blocks publishing the program. An unfinished draft poll is 422
+ * POLL_INCOMPLETE; an answered poll whose draft content differs from the lesson's latest published copy is 409 POLL_LOCKED.
+ * Both name the lessons, in lesson position order.
+ */
+export async function assertPublishable(db: Prisma.TransactionClient, programId: string): Promise<void> {
+  const lessons = await db.lesson.findMany({
+    where: { programId, deletedAt: null },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    select: { id: true },
+  })
+  if (lessons.length === 0) return
+  const lessonIds = lessons.map((l) => l.id)
+  const drafts = await db.lessonVersion.findMany({
+    where: { lessonId: { in: lessonIds }, enrollmentId: null, status: 'DRAFT' },
+    select: { lessonId: true, title: true, activities: { where: { kind: 'poll' }, select: { kind: true, activityKey: true, document: true } } },
+  })
+  const draftOf = new Map(drafts.filter((d) => d.activities.length > 0).map((d) => [d.lessonId, d]))
+  if (draftOf.size === 0) return
+  const named = (ids: string[]) => lessons.filter((l) => ids.includes(l.id)).map((l) => ({ lessonId: l.id, title: draftOf.get(l.id)!.title }))
+  const toDetails = (rows: { lessonId: string; title: string | null }[]) => rows.map((r) => ({ lessonId: r.lessonId, title: r.title ?? 'Untitled lesson' }))
+
+  const incomplete = named([...draftOf].filter(([, d]) => d.activities.some((a) => pollIsIncomplete(a.document))).map(([id]) => id))
+  if (incomplete.length > 0) {
+    throw new ContentError(422, 'POLL_INCOMPLETE', `Finish the poll in ${lessonTitles(incomplete)}: add a question and at least 2 answers.`, { lessons: toDetails(incomplete) })
+  }
+
+  const counts = await pollResponseCounts(db, pollKeys([...draftOf.values()].flatMap((d) => d.activities)))
+  const answered = [...draftOf.keys()].filter((id) => draftOf.get(id)!.activities.some((a) => (counts.get(a.activityKey) ?? 0) > 0))
+  if (answered.length === 0) return
+  const published = await db.lessonVersion.findMany({
+    where: { lessonId: { in: answered }, enrollmentId: null, status: 'PUBLISHED' },
+    orderBy: { number: 'desc' },
+    select: { lessonId: true, activities: { where: { kind: 'poll' }, select: { activityKey: true, document: true } } },
+  })
+  const latestOf = new Map<string, (typeof published)[number]>()
+  for (const v of published) if (!latestOf.has(v.lessonId)) latestOf.set(v.lessonId, v)
+  const locked = named(answered.filter((id) => {
+    const before = new Map(latestOf.get(id)?.activities.map((a) => [a.activityKey, a.document]) ?? [])
+    return draftOf.get(id)!.activities.some((a) =>
+      (counts.get(a.activityKey) ?? 0) > 0 && before.has(a.activityKey) && !isDeepStrictEqual(pollContent(a.document), pollContent(before.get(a.activityKey))))
+  }))
+  if (locked.length > 0) {
+    throw new ContentError(409, 'POLL_LOCKED', `Members have answered the poll in ${lessonTitles(locked)}, so its question and answers can't change.`, { lessons: toDetails(locked) })
+  }
 }
 
 export async function publishProgram(
@@ -43,6 +105,7 @@ export async function publishProgram(
     if (!program || !(await canManageOrgContent(userId, program.organizationId, program.creatorId))) {
       throw new ContentError(404, 'NOT_FOUND', 'Not found')
     }
+    await assertPublishable(tx, programId)
 
     const lessons = await tx.lesson.findMany({
       where: { programId, deletedAt: null },

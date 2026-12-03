@@ -11,8 +11,8 @@ import { exportProgram, importProgram, previewProgramExport } from '../services/
 import { captureToLibrary, getUserOrgId, checkLibraryPick, LibraryPickError, recordLibraryPick } from '../services/media-library.js'
 import { extractImageMetadata } from '../services/media-metadata.js'
 import { suggestProgramTags } from '../services/claude.js'
-import { publishProgram } from '../services/program-publish.service.js'
-import { parseContentBody, sendContentError } from '../services/content-errors.js'
+import { assertPublishable, publishProgram } from '../services/program-publish.service.js'
+import { ContentError, parseContentBody, sendContentError } from '../services/content-errors.js'
 import {
   createLesson,
   createProgramFromTemplate,
@@ -749,6 +749,9 @@ router.patch('/programs/:id', requireAuth, async (req, res) => {
       }
     }
 
+    // D6: an unfinished or answered-and-changed poll refuses the toggle before anything is written
+    if (body.isPublished === true && !existingProgram.isPublished) await assertPublishable(prisma, id)
+
     // Compute publishedAt when transitioning to published
     const publishedAt = (body.isPublished === true && !existingProgram.isPublished)
       ? new Date()
@@ -811,6 +814,7 @@ router.patch('/programs/:id', requireAuth, async (req, res) => {
 
     res.json({ success: true, program })
   } catch (error) {
+    if (error instanceof ContentError) return sendContentError(res, error)
     if (error instanceof z.ZodError) {
       return res.status(400).json({ success: false, error: error.errors })
     }
