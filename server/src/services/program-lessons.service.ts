@@ -13,6 +13,7 @@ import { documentMediaRefs, estimateDocumentSeconds } from './activity-document.
 import { ContentError } from './content-errors.js'
 import { buildMediaMap, syncActivityMediaUsage, type MediaMap } from './content-media.service.js'
 import { getOrCreateDraft, resolveLessonAccess, withDraftLock } from './lesson-version.service.js'
+import { pollKeys, pollResponseCounts } from './poll-responses.js'
 import { sumEstimatedSeconds } from './lesson-estimate.service.js'
 import { canManageOrgContent } from './permission.js'
 import { PROGRAM_NAME_INCLUDE, toProgramPayload } from './study-program.service.js'
@@ -23,8 +24,15 @@ const notFound = () => new ContentError(404, 'NOT_FOUND', 'Not found')
 
 // ---- Shapes ----
 
-export function serializeActivitySummary(a: { id: string; activityKey: string; position: number; kind: string; title: string; document: unknown }) {
-  return { id: a.id, activityKey: a.activityKey, position: a.position, kind: a.kind, title: a.title, document: a.document }
+/** `responseCount` rides on `poll` summaries only (D14, SC7). */
+export function serializeActivitySummary(
+  a: { id: string; activityKey: string; position: number; kind: string; title: string; document: unknown },
+  responseCount = 0,
+) {
+  return {
+    id: a.id, activityKey: a.activityKey, position: a.position, kind: a.kind, title: a.title, document: a.document,
+    ...(a.kind === 'poll' ? { responseCount } : {}),
+  }
 }
 
 export interface LessonPayload {
@@ -64,6 +72,7 @@ async function lessonPayloads(db: Tx, lessons: Lesson[]): Promise<{ lessons: Les
     where: { lessonVersionId: { in: shown.flatMap((v) => (v ? [v.id] : [])) } },
     orderBy: { position: 'asc' },
   })
+  const counts = await pollResponseCounts(db, pollKeys(activityRows))
   const byVersion = new Map<string, typeof activityRows>()
   for (const a of activityRows) byVersion.set(a.lessonVersionId, [...(byVersion.get(a.lessonVersionId) ?? []), a])
 
@@ -78,7 +87,7 @@ async function lessonPayloads(db: Tx, lessons: Lesson[]): Promise<{ lessons: Les
       estimatedSeconds: sumEstimatedSeconds(rows),
       draftVersionId: draftOf.get(l.id)?.id ?? null,
       publishedVersionId: publishedOf.get(l.id)?.id ?? null,
-      activities: rows.map(serializeActivitySummary),
+      activities: rows.map((r) => serializeActivitySummary(r, counts.get(r.activityKey))),
       createdAt: l.createdAt,
       updatedAt: l.updatedAt,
     }

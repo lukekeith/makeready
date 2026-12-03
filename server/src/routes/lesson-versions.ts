@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { requireAuth } from '../middleware/auth.js'
 import { ContentError, parseContentBody, sendContentError } from '../services/content-errors.js'
 import { z } from 'zod'
-import { createActivity, getLessonVersion, reorderActivities, serializeContentActivity } from '../services/lesson-version.service.js'
+import { createActivity, getLessonVersion, reorderActivities } from '../services/lesson-version.service.js'
 
 const router = Router()
 const userId = (req: { user?: unknown }) => (req.user as { id: string }).id
@@ -35,8 +35,7 @@ router.post('/:id/activities', requireAuth, async (req, res) => {
 router.patch('/:id/activities/order', requireAuth, async (req, res) => {
   try {
     const { activityIds } = parseContentBody(orderBody, req.body)
-    const rows = await reorderActivities(userId(req), req.params.id, activityIds)
-    res.json({ activities: rows.map(serializeContentActivity) })
+    res.json({ activities: await reorderActivities(userId(req), req.params.id, activityIds) })
   } catch (err) {
     sendContentError(res, err)
   }
