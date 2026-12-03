@@ -4670,6 +4670,20 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
                 question: question, description: c.description, choice: choice, answers: answers),
             PreviewFrame(width: 408)
         )
+    case "component.ui2.C-165":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-165: missing state.component")
+        }
+        // C-165 §4 (R-07): `title` and `message` are both required (no default), so a nil is a
+        // fixture bug, not a value to guess. No callbacks.
+        guard let title = c.title, let message = c.message else {
+            throw ViewRegistryError.unknownView("component.ui2.C-165: missing props.title or props.message")
+        }
+        // §2: width-driven; designed at 408 (440 − 2 × space-page-margin).
+        return declareCase(
+            MakeReadyUI.InlineNotice(title: title, message: message),
+            PreviewFrame(width: 408)
+        )
     case "screen.2.0.video-editor":
         // Out of line for the same stack-frame reason as C-083.
         return try buildScreenVideoEditor(fixture)
@@ -7623,6 +7637,7 @@ enum ViewRegistry {
         "component.ui2.C-162",
         "component.ui2.C-163",
         "screen.2.0.poll-activity",
+        "component.ui2.C-165",
     ]
 }
 
