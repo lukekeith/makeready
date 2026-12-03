@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/poll-activity
-head: e3238c6e
+head: 626f3ec0
 ticket: none
 branch: builder/poll-activity
 pr: none

@@ -232,3 +232,20 @@ confirmation naming 14 members.
 | F11 | nit: the locked notice reads "1 members have answered" for one response (PollEditorScreen.swift:171). | build-time risk — raise with d2m in the D18 request; not a blocker. |
 | F12 | The fixture's answered poll needs an enrollment, a ScheduledLesson whose `currentVersion` holds the key, and 14 group members; the existing "Activity Editor Samples" program is unpublished (fixtures/screens/activities-editor.ts). | build-time risk — settled by the fixtures task (with F2). |
 | F13 | Out of feature, seen in passing: the client calls `/api/programs/:id/publish-updates`, which the server does not serve (leader-program.store.ts:892). | Not this feature; noted for the owner. |
+
+## Plan
+
+The plan, task by task: `docs/features/poll-activity/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · `PollResponse` table and its migration
+- Phase 1 · Task 2 · Poll document schema, `documentText` and the new error codes
+- Phase 1 · Task 3 · `responseCount`, the edit lock and the delete cascade
+- Phase 2 · Task 4 · Publish refuses unfinished polls and changed answered polls
+- Phase 2 · Task 5 · Submit and summary endpoints
+- Phase 2 · Task 6 · Poll fixtures, and the contract freeze
+- Phase 3 · Task 7 · Ask d2m for the editor's poll page slot
+- Phase 3 · Task 8 · Poll content, `responseCount` and `POLL_LOCKED` in the app model
+- Phase 3 · Task 9 · Both pickers create a poll
+- Phase 4 · Task 10 · The poll page in the lesson editor and the viewer
+- Phase 4 · Task 11 · `PollEditorContainer` — load, save and the locked state
+- Phase 4 · Task 12 · Answered-poll delete confirm and the empty-poll rail chip
