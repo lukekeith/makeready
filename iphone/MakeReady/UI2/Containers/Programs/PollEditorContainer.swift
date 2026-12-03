@@ -12,6 +12,10 @@ struct PollEditorContainer: View {
     @State private var model: Model
     /// Pure UI: whether the screen's question, description or an answer row has the keyboard.
     @State private var inputFocused = false
+    /// The leader's in-flight edit as the screen reports it (an edit buffer, not server data), and whether the
+    /// pinned header's Done may save it (owner 2026-12-03).
+    @State private var editedPoll: PollEditorScreen.Poll?
+    @State private var doneEnabled = false
 
     init(activityId: String) {
         route = .pollEditor(activityId: activityId)
@@ -25,7 +29,8 @@ struct PollEditorContainer: View {
         VStack(spacing: 0) {
             // Owner 2026-12-03: C-040's done check (C-159) shows while an input has the keyboard and drops it.
             PollEditorScreen.header(onBack: { model.pop() }, showsDone: inputFocused,
-                                    onDone: PollEditorScreen.dismissKeyboard)
+                                    onDone: PollEditorScreen.dismissKeyboard, doneEnabled: doneEnabled,
+                                    onSave: { if let poll = editedPoll { Task { await model.save(poll) } } })
                 .animation(.default, value: inputFocused)
             ScrollView(.vertical) {
                 PollEditorScreen(
@@ -33,10 +38,16 @@ struct PollEditorContainer: View {
                     showsHeader: false,
                     onBack: { model.pop() },
                     onSave: { poll in Task { await model.save(poll) } },
-                    onFocusChange: { inputFocused = $0 }
+                    onFocusChange: { inputFocused = $0 },
+                    onFormChange: { poll, canSave in
+                        editedPoll = poll
+                        doneEnabled = canSave
+                    }
                 )
                 // The screen seeds its form from `State` once, at init; a reload (the lock) re-seeds it.
                 .id(model.screenGeneration)
+                // A re-seeded screen (the lock) starts unedited, so the pinned Done goes dark with it.
+                .onChange(of: model.screenGeneration) { _, _ in editedPoll = nil; doneEnabled = false }
             }
             .scrollDismissesKeyboard(.interactively)
         }

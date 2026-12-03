@@ -32,17 +32,18 @@ again opens **Edit poll**.
 
 ## `poll-editor` — the Edit poll form
 
-One screen, no wizard. Header style Two icons (back, title "New poll" / "Edit poll" / "Poll" when
-locked). Fields, top to bottom:
+One screen, no wizard. Header style Back and link (back, title "Edit poll", trailing **Done** that saves —
+lit only when there are changes that can be saved; owner 2026-12-03). While a field has the keyboard the
+purple done check shows and pushes a dimmed Done left; the check drops the keyboard. Fields, top to bottom:
 
 1. **Question** — Field group (Text), "What would you like to ask?", required.
 2. **Description (optional)** — Field group (Multiline).
 3. **Answers** — 2 to 6, required. See *Answer rows* below. "+ Add answer" link button with the helper
    "2 to 6 answers"; the link is hidden at 6.
-4. **Response required** — toggle field. "When this is enabled, members can't move on until they've
-   answered the poll." Sits after the answers, just above *Members can choose* (owner 2026-12-03).
-5. **Members can choose** — Radio: *One answer* ("Members pick the single answer that fits best.") /
+4. **Members can choose** — Radio: *One answer* ("Members pick the single answer that fits best.") /
    *Several answers* ("Members can pick every answer that applies.").
+5. **Response required** — toggle field. "When this is enabled, members can't move on until they've
+   answered the poll." Sits below *Members can choose*, above *Show results* (owner 2026-12-03).
 6. **Show results** — toggle field. "After answering, members see how the whole group voted." Results
    are shown on the lesson or enrollment home, not in the activity.
 7. **Save** — Page button, Muted until the question and at least two answers are filled.

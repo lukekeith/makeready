@@ -74,6 +74,9 @@ struct PollEditorScreen: View {
     /// Owner 2026-12-03: true while the question, the description or an answer row is editing, so a host
     /// that pins C-040 shows its `showsDone` check (C-159) as the note editor does.
     var onFocusChange: (Bool) -> Void = { _ in }
+    /// Owner 2026-12-03: the form as it changes, with whether the header's Done may save it — so a host that
+    /// pins C-040 (`showsHeader: false`) can light and fire its Done. Defaulted no-op.
+    var onFormChange: (Poll, Bool) -> Void = { _, _ in }
 
     // §3 UI-only rules — the form's local values, seeded from `State`.
     @SwiftUI.State private var question: String
@@ -98,13 +101,15 @@ struct PollEditorScreen: View {
         showsHeader: Bool = true,
         onBack: @escaping () -> Void = {},
         onSave: @escaping (Poll) -> Void = { _ in },
-        onFocusChange: @escaping (Bool) -> Void = { _ in }
+        onFocusChange: @escaping (Bool) -> Void = { _ in },
+        onFormChange: @escaping (Poll, Bool) -> Void = { _, _ in }
     ) {
         self.state = state
         self.showsHeader = showsHeader
         self.onBack = onBack
         self.onSave = onSave
         self.onFocusChange = onFocusChange
+        self.onFormChange = onFormChange
         let seeded = state.answers.enumerated().map { Answer(id: $0.offset, text: $0.element) }
         func id(at index: Int) -> Int? { seeded.indices.contains(index) ? seeded[index].id : nil }
         _question = SwiftUI.State(initialValue: state.question)
@@ -138,7 +143,8 @@ struct PollEditorScreen: View {
             // §2.2: C-040 `twoIcons`, `showIcons: false`, `rightButtons: []`, title "Edit poll"
             // in every mode (§1 deviation 6, OQ-003).
             if showsHeader {
-                Self.header(onBack: onBack, showsDone: anyFocused, onDone: Self.dismissKeyboard)
+                Self.header(onBack: onBack, showsDone: anyFocused, onDone: Self.dismissKeyboard,
+                            doneEnabled: doneEnabled, onSave: { onSave(poll) })
             }
 
             // §2.3: inset `space-page-margin` left/right and 16 from the header; groups
@@ -166,23 +172,34 @@ struct PollEditorScreen: View {
         .frame(maxWidth: .infinity, alignment: .top)
         .background(Token.layoutBackground)                    // §2: page ground — color-layout-background, as every edit screen (owner 2026-12-03)
         .onChange(of: anyFocused) { _, focused in onFocusChange(focused) }
+        // Owner 2026-12-03: a host that pins the header learns the form as it changes, so its Done can save it.
+        .onChange(of: poll) { _, current in onFormChange(current, doneEnabled) }
     }
 
     /// §2.2: C-040 `twoIcons`, `showIcons: false`, `rightButtons: []`, title "Edit poll" in
     /// every mode — shared with a host that pins it (`showsHeader: false`). `showsDone` (owner 2026-12-03):
     /// C-040's existing done check (C-159) while an input has the keyboard; `onDone` drops it, as the note editor.
+    ///
+    /// Owner 2026-12-03: C-040 `backAndLink` with a trailing "Done" text action that saves, lit only when the form
+    /// has changes it can save (`doneEnabled`). While an input has the keyboard the check shows and pushes Done left
+    /// (as memo-detail's check pushes ⋯); C-040's one `onDone` serves both (owner 2026-11-21), so Done dims while
+    /// the check shows and a tap then only drops the keyboard (`onDone`); with the keyboard down it saves (`onSave`).
     static func header(onBack: @escaping () -> Void, showsDone: Bool = false,
-                       onDone: @escaping () -> Void = {}) -> some View {
+                       onDone: @escaping () -> Void = {}, doneEnabled: Bool = false,
+                       onSave: @escaping () -> Void = {}) -> some View {
         PageHeader(
-            style: .twoIcons,
+            style: .backAndLink,
             title: title,
             showTitle: true,
-            showIcons: false,
             showsDone: showsDone,
             leadingGlyph: .back,
             rightButtons: [],
+            trailingLabel: doneLabel,
+            trailingEnabled: doneEnabled && !showsDone,
             onLeading: onBack,
-            onDone: onDone
+            onDone: {
+                if showsDone { onDone() } else if doneEnabled { onSave() }
+            }
         )
         .ui2Element("C-040 PageHeader")
     }
@@ -206,13 +223,13 @@ struct PollEditorScreen: View {
         .ui2Element("C-165 InlineNotice")
     }
 
-    /// The three settings — Response required, Members can choose, Show results — 32pt of visible space
-    /// apart (owner 2026-12-03). C-164 ToggleField and C-047 RadioOptionRow each carry 16pt vertical
-    /// padding, so: `space-stack-gap` (16) after Response required (16 + 16 = 32 to the choose label), and
-    /// none between the last radio row and Show results (16 + 16 = 32).
+    /// The three settings — Members can choose, Response required, Show results (owner 2026-12-03) — 32pt of
+    /// visible space apart. C-047 RadioOptionRow and C-164 ToggleField each carry 16pt vertical padding, so they
+    /// stack with no extra gap (16 + 16 = 32 between each).
     private var settingsGroup: some View {
-        VStack(alignment: .leading, spacing: Token.Space.stackGap) {
-            // ToggleField "Response required" — after the answers, just above "Members can choose"
+        VStack(alignment: .leading, spacing: 0) {
+            choiceGroup
+            // ToggleField "Response required" — below "Members can choose", above "Show results"
             // (owner 2026-12-03; supersedes §1 deviation 4 / OQ-001's "first in every state").
             ToggleField(
                 title: Self.requiredTitle,
@@ -222,18 +239,15 @@ struct PollEditorScreen: View {
                 onChange: { required = $0 }
             )
             .ui2Element("C-164 ToggleField")
-            VStack(alignment: .leading, spacing: 0) {
-                choiceGroup
-                // §2.3: ToggleField "Show results".
-                ToggleField(
-                    title: Self.showResultsTitle,
-                    helper: Self.showResultsHelper,
-                    on: showResults,
-                    enabled: !locked,
-                    onChange: { showResults = $0 }
-                )
-                .ui2Element("C-164 ToggleField 2")
-            }
+            // §2.3: ToggleField "Show results".
+            ToggleField(
+                title: Self.showResultsTitle,
+                helper: Self.showResultsHelper,
+                on: showResults,
+                enabled: !locked,
+                onChange: { showResults = $0 }
+            )
+            .ui2Element("C-164 ToggleField 2")
         }
     }
 
@@ -464,6 +478,17 @@ struct PollEditorScreen: View {
 
     /// §3: "Save → enabled only when the question is non-empty and at least two answers are
     /// non-empty (blank answers are not counted)".
+    /// Owner 2026-12-03: the header's Done is lit when the form differs from what it opened with and could be
+    /// saved (Save's own rule), never when locked.
+    private var doneEnabled: Bool { !locked && saveEnabled && poll != openedPoll }
+
+    /// The form as it opened, in `poll`'s shape (blank answers dropped), for `doneEnabled`.
+    private var openedPoll: Poll {
+        Poll(question: state.question, description: state.description,
+             answers: state.answers.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+             choice: state.choice, required: state.required, showResults: state.showResults)
+    }
+
     private var saveEnabled: Bool {
         !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && filledAnswers.count >= Self.minAnswers
     }
@@ -503,6 +528,7 @@ struct PollEditorScreen: View {
     private static let showResultsTitle = "Show results"
     private static let showResultsHelper = "After answering, members see how the whole group voted."
     private static let saveLabel = "Save"
+    private static let doneLabel = "Done"
     private static let choiceOne = "one"
     private static let choiceSeveral = "several"
     // §5: "`answers` (2–6 ordered strings)".
