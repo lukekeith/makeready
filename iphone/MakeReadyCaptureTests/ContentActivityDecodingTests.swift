@@ -49,4 +49,21 @@ final class ContentActivityDecodingTests: XCTestCase {
         XCTAssertEqual(v.enrollmentId, "e1")
         XCTAssertNotNil(v.publishedAt)
     }
+
+    func testResponseCountDecodesOrNil() throws {
+        func decodeActivity(responseCount: Int?) throws -> ContentActivity {
+            let count = responseCount.map { #","responseCount":\#($0)"# } ?? ""
+            let json = #"{"id":"p1","lessonVersionId":"v1","activityKey":"k","position":0,"kind":"poll","title":"Poll","document":{"schemaVersion":1,"kind":"poll"},"estimatedSeconds":null\#(count)}"#
+            return try JSONDecoder.apiDecoder.decode(ContentActivity.self, from: Data(json.utf8))
+        }
+        func decodeSummary(responseCount: Int?) throws -> ActivitySummary {
+            let count = responseCount.map { #","responseCount":\#($0)"# } ?? ""
+            let json = #"{"id":"p1","activityKey":"k","position":0,"kind":"poll","title":"Poll","document":{"schemaVersion":1,"kind":"poll"}\#(count)}"#
+            return try JSONDecoder.apiDecoder.decode(ActivitySummary.self, from: Data(json.utf8))
+        }
+        XCTAssertEqual(try decodeActivity(responseCount: 14).responseCount, 14)
+        XCTAssertNil(try decodeActivity(responseCount: nil).responseCount)
+        XCTAssertEqual(try decodeSummary(responseCount: 14).responseCount, 14)
+        XCTAssertNil(try decodeSummary(responseCount: nil).responseCount)
+    }
 }

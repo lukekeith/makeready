@@ -106,6 +106,17 @@ final class ActivityActionsTests: XCTestCase {
         }
     }
 
+    func testPollLockedMapsToError() async {
+        api.errorFor = { _, _ in APIHTTPError(status: 409, message: "x", details: ["code": "POLL_LOCKED"]) }
+        do {
+            try await actions.save(activityId: "p", title: nil, document: emptyText)
+            XCTFail("expected a throw")
+        } catch ActivityActionsError.pollLocked {
+        } catch {
+            XCTFail("\(error)")
+        }
+    }
+
     func testOtherConflictsAreNotNotDraft() async {
         api.errorFor = { _, _ in APIHTTPError(status: 409, message: "x", details: ["code": "CONFLICT"]) }
         do {

@@ -241,7 +241,7 @@ enum ActivitiesEditorMapper {
     static func slideSummaries(_ slides: [ContentActivity]) -> [ActivitySummary] {
         slides.sorted { $0.position < $1.position }.map {
             ActivitySummary(id: $0.id, activityKey: $0.activityKey, position: $0.position, kind: $0.kind,
-                            title: $0.title, document: $0.document)
+                            title: $0.title, document: $0.document, responseCount: $0.responseCount)
         }
     }
 

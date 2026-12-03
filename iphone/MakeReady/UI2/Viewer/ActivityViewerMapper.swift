@@ -312,6 +312,10 @@ enum ActivityViewerMapper {
         case .youtube:
             s.pageKinds.append("youtube")
             s.appendPage(background: document.background, media: media)
+        case .poll(let poll):
+            // D19e: the viewer draws a poll with C-163 once the poll screen is wired; until then its question is the page.
+            s.pageKinds.append("fallback")
+            s.appendPage(title: "Poll", body: poll.question, background: document.background, media: media)
         case .fallback(let title, let body):
             s.pageKinds.append("fallback")
             s.appendPage(title: title, body: body, background: document.background, media: media)

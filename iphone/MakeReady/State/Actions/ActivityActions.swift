@@ -16,6 +16,8 @@ enum ActivityActionsError: Error, Equatable {
     case notDraft
     /// 404 on a draft write or delete: a publish with no changes deleted the draft and its activities (D46, D15).
     case gone
+    /// 409 `POLL_LOCKED`: the poll has answers, so its content can no longer change (poll-activity D1, D19c).
+    case pollLocked
 }
 
 /// What the activity editor calls (text-activity Task 25), so its save and back-out paths can be
@@ -160,7 +162,7 @@ struct ActivityActions {
         return try JSONDecoder.apiDecoder.decode(WriteResponse.self, from: data)
     }
 
-    /// The status-keeping request, with a 409 `NOT_DRAFT` turned into `ActivityActionsError.notDraft` and a
+    /// The status-keeping request, with a 409 `NOT_DRAFT` turned into `ActivityActionsError.notDraft`, a 409 `POLL_LOCKED` into `.pollLocked` and a
     /// 404 on a PUT or DELETE into `.gone`. Every other failure (a 409 `CONFLICT`, a 413) is thrown as the status error.
     @MainActor
     private func send(_ endpoint: String, method: String, body: [String: Any]?) async throws -> Data {
@@ -168,6 +170,8 @@ struct ActivityActions {
             return try await api.requestWithStatus(endpoint: endpoint, method: method, body: body)
         } catch let error as APIHTTPError where error.status == 409 && error.details["code"] == "NOT_DRAFT" {
             throw ActivityActionsError.notDraft
+        } catch let error as APIHTTPError where error.status == 409 && error.details["code"] == "POLL_LOCKED" {
+            throw ActivityActionsError.pollLocked
         } catch let error as APIHTTPError where error.status == 404 && (method == "PUT" || method == "DELETE") {
             throw ActivityActionsError.gone
         }
@@ -216,6 +220,7 @@ extension ActivityActions: ActivityActionsProtocol {}
 private extension ContentActivity {
     func moved(to position: Int) -> ContentActivity {
         ContentActivity(id: id, lessonVersionId: lessonVersionId, activityKey: activityKey, position: position,
-                        kind: kind, title: title, document: document, estimatedSeconds: estimatedSeconds)
+                        kind: kind, title: title, document: document, estimatedSeconds: estimatedSeconds,
+                        responseCount: responseCount)
     }
 }
