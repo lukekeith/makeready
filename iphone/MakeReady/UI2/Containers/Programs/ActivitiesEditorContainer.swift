@@ -181,13 +181,32 @@ struct ActivitiesEditorContainer: View {
             onVideoScrubbingChange: { model.setVideoScrubbing($0) },
             onReviewSave: { Task { await model.saveReview() } },
             videoLayer: model.videoLayer,
-            videoRecorder: { inlineRecorder }
+            videoRecorder: { inlineRecorder },
+            pollPage: { pollPage }
         )
     }
 
     /// The pictures the page on screen needs in the image cache: its background image and a video page's still.
     static func pageImageURLs(of state: ActivitiesEditorScreen.State) -> [String] {
         [state.pageImageURL, state.readOnlyPosterURL].filter { !$0.isEmpty }
+    }
+
+    /// poll-activity D18/D7: the poll page — C-162 or C-163 by what the poll holds; a tap pushes `poll-editor`.
+    /// It reads the stored activity, so a save from `poll-editor` shows on return; a taller poll scrolls.
+    @ViewBuilder private var pollPage: some View {
+        if model.canvasContent == .poll {
+            let document = AppState.shared.activities[model.activityId]?.document ?? model.document
+            ScrollView {
+                PollActivityScreen(state: PollActivityMapper.state(Self.pollContent(of: document)),
+                                   onEdit: { model.openPollEditor() })
+            }
+        }
+    }
+
+    /// The poll a document holds; an empty one when it holds none.
+    static func pollContent(of document: ActivityDocument) -> PollContent {
+        if case .poll(let poll) = document.renderable { return poll }
+        return .empty
     }
 
     /// P3: the recorder over the page area, whole on any phone: its preview states its own height for its width.
@@ -287,6 +306,7 @@ struct ActivitiesEditorContainer: View {
         case .readOnly: state.canvasContent = "readOnly"
         case .videoRecorder: state.canvasContent = "videoRecorder"
         case .videoPending: state.canvasContent = "videoPending"
+        case .poll: state.canvasContent = "poll"
         }
         let pending = pendingVideos(app, versionId: model.lessonVersionId)
         state = ActivitiesEditorMapper.withPendingVideos(state, pending)
@@ -453,6 +473,7 @@ struct ActivitiesEditorContainer: View {
         /// What the editor opens this document as: its canvas, a video read-only (D18), or nil for one it cannot open.
         private static func openingContent(of document: ActivityDocument) -> CanvasContent? {
             if ActivitiesEditorMapper.isEditable(document) { return .activity }
+            if ActivitiesEditorMapper.isPoll(document) { return .poll }
             return ActivitiesEditorMapper.isVideo(document) ? .readOnly : nil
         }
 
@@ -1049,6 +1070,8 @@ struct ActivitiesEditorContainer: View {
             case videoRecorder
             /// video-recorder D18: a new video the upload queue has yet to attach; `activityId` is its `local:` id.
             case videoPending
+            /// poll-activity D18: a poll's page (C-162 / C-163); tapping it pushes `poll-editor`.
+            case poll
         }
 
         private(set) var canvasContent: CanvasContent = .activity
@@ -1092,12 +1115,18 @@ struct ActivitiesEditorContainer: View {
             presentation = nil
             endEditing()
             saveError = nil
-            canvasContent = editable ? .activity : .readOnly
+            canvasContent = ActivitiesEditorMapper.isPoll(target.document) ? .poll : (editable ? .activity : .readOnly)
             screenGeneration += 1
         }
 
         /// D37: the activity the grid was opened from — its placeholder chip, and the new activity, follow it.
         private(set) var insertAfterID: String?
+
+        /// poll-activity D7: a tap on the poll page opens `poll-editor` over this page — pushed, never an overlay.
+        func openPollEditor() {
+            guard canvasContent == .poll, phase == .ready, !isDeleting else { return }
+            navigator?.push(.pollEditor(activityId: activityId))
+        }
 
         /// D27: ＋ shows the type grid in place of the canvas, once the current activity has saved.
         func addActivity() async {
