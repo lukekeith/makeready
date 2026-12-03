@@ -18,6 +18,8 @@ struct ContentActivity: Codable, Identifiable, Hashable {
     let title: String
     let document: ActivityDocument
     let estimatedSeconds: Int?
+    /// A `poll`'s answer count — the lock signal (poll-activity D14); nil for other kinds and older servers.
+    var responseCount: Int? = nil
 }
 
 /// An activity as the program home carries it; `document` feeds the rail's thumbnail slides.
@@ -28,6 +30,8 @@ struct ActivitySummary: Codable, Identifiable, Hashable {
     let kind: String
     let title: String
     let document: ActivityDocument
+    /// A `poll`'s answer count, for the slide menu's delete confirm (poll-activity D14).
+    var responseCount: Int? = nil
 }
 
 /// A lesson's content at one point in time: a mutable draft or a frozen published version.

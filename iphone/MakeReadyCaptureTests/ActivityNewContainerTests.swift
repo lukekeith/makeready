@@ -16,7 +16,7 @@ final class ActivityNewContainerTests: XCTestCase {
     private struct Boom: Error {}
 
     func testOtherTilesAreUnavailable() {
-        XCTAssertEqual(Set(ActivityNewContainer.unavailableTypes), Set(["youtube", "write", "poll"]))
+        XCTAssertEqual(Set(ActivityNewContainer.unavailableTypes), Set(["youtube", "write"]))
     }
 
     /// video-recorder D18: the Video tile draws enabled.
@@ -229,6 +229,70 @@ final class ActivityNewContainerTests: XCTestCase {
         await model.selectText()
         XCTAssertEqual(versions, ["stale", "fresh"])
         XCTAssertEqual(nav.replaced, [.activitiesEditor(activityId: "new1")])
+    }
+
+    /// poll-activity D8, D9: the Poll tile creates kind `poll`, titled "Poll", with the empty document, then opens it.
+    func testSelectPollCreatesAnEmptyPollAndOpensIt() async {
+        let nav = RecordingNavigator()
+        var created: (kind: String, title: String, document: ActivityDocument)?
+        var during: String?
+        var model: ActivityNewContainer.Model!
+        let actions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v" },
+            create: { _, kind, title, document in
+                during = model.pendingType
+                created = (kind, title, document)
+                return "p1"
+            })
+        model = ActivityNewContainer.Model(lessonId: "L", actions: actions, navigator: nav, report: { _ in XCTFail("reported") })
+        await model.selectPoll()
+        XCTAssertEqual(created?.kind, "poll")
+        XCTAssertEqual(created?.title, "Poll")
+        guard let document = created?.document, case .poll(let p) = document.renderable else { return XCTFail("not a poll") }
+        XCTAssertTrue(p.isEmpty)
+        XCTAssertTrue(p.responseRequired)
+        XCTAssertTrue(p.showResults)
+        XCTAssertFalse(p.multiple)
+        XCTAssertEqual(during, "poll")
+        XCTAssertEqual(model.pendingType, "")
+        XCTAssertEqual(nav.replaced, [.activitiesEditor(activityId: "p1")])
+    }
+
+    /// D8: a frozen cached draft reloads and posts once more, as the Text tile does.
+    func testSelectPollRetriesOnceOnNotDraft() async {
+        var versions: [String] = []
+        var reloads = 0
+        let actions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "stale" },
+            reloadDraftVersionId: { _ in reloads += 1; return "fresh" },
+            create: { version, _, _, _ in
+                versions.append(version)
+                if version == "stale" { throw ActivityActionsError.notDraft }
+                return "p1"
+            })
+        let model = ActivityNewContainer.Model(lessonId: "L", actions: actions, navigator: RecordingNavigator(),
+                                               report: { _ in XCTFail("reported") })
+        await model.selectPoll()
+        XCTAssertEqual(versions, ["stale", "fresh"])
+        XCTAssertEqual(reloads, 1)
+    }
+
+    /// D8: a failure surfaces the banner, and the tile stays enabled.
+    func testAFailedPollCreateReportsAndStaysPut() async {
+        let nav = RecordingNavigator()
+        var reported = 0
+        let model = ActivityNewContainer.Model(lessonId: "l1", actions: .stub(failing: Boom()), navigator: nav,
+                                               report: { _ in reported += 1 })
+        await model.selectPoll()
+        XCTAssertEqual(reported, 1)
+        XCTAssertTrue(nav.replaced.isEmpty)
+        XCTAssertEqual(model.pendingType, "")
+    }
+
+    /// D19f: Poll is available and its kind opens the editor.
+    func testPollIsAvailableAndOpenable() {
+        XCTAssertFalse(ActivityNewContainer.unavailableTypes.contains("poll"))
+        XCTAssertTrue(ActivityEntry.isOpenable("poll"))
     }
 
     func testThePendingTypeNamesTheTextTileWhileCreating() async {

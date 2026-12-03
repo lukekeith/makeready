@@ -22,9 +22,9 @@ struct ActivityNewContainer: View {
     let programId: String
     let lessonId: String
 
-    /// D15 (Bible verse is enabled by bible-verse-picker D15; Video by video-recorder D18): YouTube, Write and Poll —
+    /// D15 (Bible verse is enabled by bible-verse-picker D15; Video by video-recorder D18): YouTube and Write (Poll by poll-activity D19f) —
     /// C-086 raw case names.
-    static let unavailableTypes = ["youtube", "write", "poll"]
+    static let unavailableTypes = ["youtube", "write"]
 
     @Environment(\.ui2Navigator) private var navigator
     @State private var model: Model
@@ -46,6 +46,7 @@ struct ActivityNewContainer: View {
             onSelect: { type in
                 switch type {
                 case .text: Task { await model.selectText() }
+                case .poll: Task { await model.selectPoll() }
                 case .bibleVerse: model.selectBible()
                 case .video: Task { await model.selectVideo() }
                 default: return
@@ -127,6 +128,14 @@ struct ActivityNewContainer: View {
         ]))
     }
 
+    /// poll-activity D8, D9: the new Poll's document — the empty poll (responses required, results shown, one
+    /// answer) on the base colour of a generated gradient, the colour logic `textDocument` uses.
+    static func pollDocument() -> ActivityDocument {
+        var rng = SystemRandomNumberGenerator()
+        let gradient = ActivityBackgroundGenerator.make(palette: ActivityBackgroundGenerator.randomPalette(rng: &rng), rng: &rng)
+        return .poll(.empty, background: gradient.base)
+    }
+
     // MARK: - Model
 
     /// The two calls the Text tile makes, as a seam: the live ones go through `ActivityActions`.
@@ -178,6 +187,7 @@ struct ActivityNewContainer: View {
     @Observable
     final class Model {
         static let textTitle = "Text"
+        static let pollTitle = "Poll"
 
         let lessonId: String
         private let actions: Actions
@@ -187,6 +197,7 @@ struct ActivityNewContainer: View {
         private let reportBible: @MainActor (Error, @escaping () -> Void) -> Void
 
         private(set) var isCreating = false
+        private var isCreatingPoll = false
         private var isCreatingBible = false
         private var isOpeningVideo = false
         /// The open picker's flow id, until its pick arrives (D2).
@@ -204,6 +215,7 @@ struct ActivityNewContainer: View {
         var pendingType: String {
             if isCreatingBible { return ActivityTypeGrid.ActivityType.bibleVerse.rawValue }
             if isOpeningVideo { return ActivityTypeGrid.ActivityType.video.rawValue }
+            if isCreatingPoll { return ActivityTypeGrid.ActivityType.poll.rawValue }
             return isCreating ? ActivityTypeGrid.ActivityType.text.rawValue : ""
         }
 
@@ -220,19 +232,31 @@ struct ActivityNewContainer: View {
         /// D16: create the activity at once, titled "Text", then swap to its editor. A second tap while the
         /// request is in flight is ignored; a failure surfaces the banner and leaves the tile enabled.
         func selectText() async {
-            guard !isCreating else { return }
+            guard !isCreating, !isCreatingPoll else { return }
             isCreating = true
             defer { isCreating = false }
+            await create(kind: "text", title: Self.textTitle, document: ActivityNewContainer.textDocument(title: Self.textTitle))
+        }
+
+        /// poll-activity D8: the same, for the Poll tile — kind `poll`, titled "Poll", the empty poll document.
+        func selectPoll() async {
+            guard !isCreating, !isCreatingPoll else { return }
+            isCreatingPoll = true
+            defer { isCreatingPoll = false }
+            await create(kind: "poll", title: Self.pollTitle, document: ActivityNewContainer.pollDocument())
+        }
+
+        /// Posts the activity on the draft (reloading a frozen one once), then opens it; a failure surfaces the banner.
+        private func create(kind: String, title: String, document: ActivityDocument) async {
             do {
                 let versionId = try await actions.draftVersionId(lessonId)
-                let document = ActivityNewContainer.textDocument(title: Self.textTitle)
                 let id: String
                 do {
-                    id = try await actions.create(versionId, "text", Self.textTitle, document)
+                    id = try await actions.create(versionId, kind, title, document)
                 } catch ActivityActionsError.notDraft {
                     // D46: the cached draft was frozen by a publish made elsewhere; reload it and post once more.
                     let fresh = try await actions.reloadDraftVersionId(lessonId)
-                    id = try await actions.create(fresh, "text", Self.textTitle, document)
+                    id = try await actions.create(fresh, kind, title, document)
                 }
                 if let onCreated {
                     onCreated(id)

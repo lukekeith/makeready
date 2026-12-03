@@ -55,4 +55,19 @@ final class ActivitySlideMenuTests: XCTestCase {
             XCTFail("expected a throw")
         } catch {}
     }
+
+    private func pollSummary(responseCount: Int) -> ActivitySummary {
+        ActivitySummary(id: "p", activityKey: "pk", position: 0, kind: "poll", title: "Poll",
+                        document: ActivityNewContainer.pollDocument(), responseCount: responseCount)
+    }
+
+    /// D10: an answered poll's delete confirm names how many members answered.
+    func testAnsweredPollConfirmNamesTheCount() {
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 14)).message, "14 members answered this poll. Deleting it removes their answers.")
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 1)).message, "1 member answered this poll. Deleting it removes their answers.")
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 14)).action.label, "Delete")
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 14)).title, ActivitySlideMenu.deleteConfirmTitle)
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 0)).message, ActivitySlideMenu.deleteConfirmMessage)
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 0)).action.label, ActivitySlideMenu.deleteConfirmAction.label)
+    }
 }

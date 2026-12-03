@@ -745,7 +745,8 @@ final class AppState {
         let rows = activities(forVersion: versionId)
         lesson.activities = rows.map {
             ActivitySummary(id: $0.id, activityKey: $0.activityKey, position: $0.position,
-                            kind: $0.kind, title: $0.title, document: $0.document)
+                            kind: $0.kind, title: $0.title, document: $0.document,
+                            responseCount: $0.responseCount)
         }
         let seconds = rows.compactMap(\.estimatedSeconds).reduce(0, +)
         lesson.estimatedSeconds = seconds > 0 ? seconds : version.estimatedSeconds

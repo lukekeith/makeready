@@ -125,6 +125,54 @@ final class ActivityDocumentTests: XCTestCase {
         XCTAssertEqual(doc.background.gradient, gradient)
     }
 
+    // MARK: - Poll (poll-activity D13, D19a)
+
+    func testPollDecodesWithDefaults() throws {
+        let json = ##"{"schemaVersion":1,"kind":"poll","background":{"color":"#0E4A4D"},"chrome":{"topAction":"none"},"fallback":{"title":"Poll","body":""},"content":{"type":"poll","prompt":{"text":"Q"},"options":[{"id":"a","label":"A"}]}}"##
+        let doc = try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
+        guard case .poll(let p) = doc.renderable else { return XCTFail("not a poll") }
+        XCTAssertEqual(p.question, "Q"); XCTAssertEqual(p.options.map(\.label), ["A"])
+        XCTAssertFalse(p.multiple); XCTAssertTrue(p.responseRequired); XCTAssertTrue(p.showResults); XCTAssertEqual(p.description, "")
+    }
+
+    func testEmptyPollRoundTrips() throws {
+        let doc = ActivityDocument.poll(.empty, background: "#0E4A4D")
+        let back = try JSONDecoder().decode(ActivityDocument.self, from: JSONEncoder().encode(doc))
+        guard case .poll(let p) = back.renderable else { return XCTFail() }
+        XCTAssertTrue(p.isEmpty); XCTAssertTrue(p.showResults); XCTAssertTrue(p.responseRequired)
+    }
+
+    func testPollBuilderWritesTheD13EnvelopeAndOmitsAnEmptyDescription() {
+        let doc = ActivityDocument.poll(.empty, background: "#0E4A4D")
+        XCTAssertEqual(doc.raw[path: ["kind"]], .string("poll"))
+        XCTAssertEqual(doc.raw[path: ["background", "color"]], .string("#0E4A4D"))
+        XCTAssertEqual(doc.raw[path: ["chrome", "topAction"]], .string("none"))
+        XCTAssertEqual(doc.raw[path: ["fallback", "title"]], .string("Poll"))
+        XCTAssertEqual(doc.raw[path: ["fallback", "body"]], .string(""))
+        XCTAssertEqual(doc.raw[path: ["content", "prompt", "text"]], .string(""))
+        XCTAssertEqual(doc.raw[path: ["content", "options"]], .array([]))
+        XCTAssertEqual(doc.raw[path: ["content", "multiple"]], .bool(false))
+        XCTAssertNil(doc.raw[path: ["content", "description"]])
+    }
+
+    func testPollBuilderWritesDescriptionAndQuestionFallback() {
+        let content = PollContent(question: "Q?", description: "More", options: [.init(id: "a", label: "A")],
+                                  multiple: true, responseRequired: false, showResults: false)
+        let doc = ActivityDocument.poll(content, background: "#000000")
+        XCTAssertEqual(doc.raw[path: ["content", "description", "text"]], .string("More"))
+        XCTAssertEqual(doc.raw[path: ["fallback", "body"]], .string("Q?"))
+        XCTAssertEqual(doc.raw[path: ["content", "options"]], .array([.object(["id": .string("a"), "label": .string("A")])]))
+        guard case .poll(let back) = doc.renderable else { return XCTFail("not a poll") }
+        XCTAssertEqual(back, content)
+    }
+
+    func testPollKeepsUnknownFieldsInRaw() throws {
+        let json = ##"{"schemaVersion":1,"kind":"poll","futureField":"kept","background":{"color":"#000000"},"content":{"type":"poll","prompt":{"text":"Q"},"options":[],"extra":1}}"##
+        let doc = try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
+        XCTAssertEqual(doc.raw[path: ["futureField"]], .string("kept"))
+        XCTAssertEqual(doc.raw[path: ["content", "extra"]], .number(1))
+    }
+
 }
 
 extension TextObject {

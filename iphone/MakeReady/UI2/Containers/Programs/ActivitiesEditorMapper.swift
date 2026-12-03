@@ -91,6 +91,8 @@ enum ActivitiesEditorMapper {
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
         if kind == "text" || kind == "bible" { state.toolbarTone = toolbarTone(for: background) }
         if kind == "bible", let layout = placed.layout { applyBibleLayout(layout, objects: objects, to: &state) }
+        // poll-activity D18: a poll is no canvas — the page area hosts the container's poll page.
+        if kind == "poll" { state.canvasContent = "poll" }
         return state
     }
 
@@ -169,6 +171,12 @@ enum ActivitiesEditorMapper {
         return false
     }
 
+    /// poll-activity D18: whether the editor hosts this document as the poll page.
+    static func isPoll(_ document: ActivityDocument) -> Bool {
+        if case .poll = document.renderable { return true }
+        return false
+    }
+
     // MARK: - D16: untouched
 
 
@@ -241,7 +249,7 @@ enum ActivitiesEditorMapper {
     static func slideSummaries(_ slides: [ContentActivity]) -> [ActivitySummary] {
         slides.sorted { $0.position < $1.position }.map {
             ActivitySummary(id: $0.id, activityKey: $0.activityKey, position: $0.position, kind: $0.kind,
-                            title: $0.title, document: $0.document)
+                            title: $0.title, document: $0.document, responseCount: $0.responseCount)
         }
     }
 

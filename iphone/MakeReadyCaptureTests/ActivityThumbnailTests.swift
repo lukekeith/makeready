@@ -123,4 +123,18 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertTrue(ActivityThumbnail.key(for: summary("a")).contains("r=\(ActivityThumbnail.renderVersion)"))
         XCTAssertGreaterThanOrEqual(ActivityThumbnail.renderVersion, 2)
     }
+
+    private func pollSummary(_ content: PollContent) -> ActivitySummary {
+        ActivitySummary(id: "p", activityKey: "pk", position: 0, kind: "poll", title: "Poll",
+                        document: .poll(content, background: "#0E4A4D"))
+    }
+
+    /// D19g: an empty poll's rail chip is C-162; a filled poll keeps the `poll` glyph.
+    func testEmptyPollChipIsTheZeroState() {
+        let filled = PollContent(question: "Q", options: [PollContent.PollOption(id: "a", label: "A")])
+        XCTAssertEqual(ActivityThumbnail.kind(for: pollSummary(.empty)), .pollZero)
+        XCTAssertEqual(ActivityThumbnail.kind(for: pollSummary(filled)), .glyph("poll"))
+        XCTAssertFalse(ActivityThumbnail.key(for: pollSummary(.empty)).isEmpty)
+        XCTAssertEqual(ActivityThumbnail.key(for: pollSummary(filled)), "")
+    }
 }

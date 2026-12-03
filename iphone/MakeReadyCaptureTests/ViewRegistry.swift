@@ -5034,7 +5034,10 @@ private func buildScreenActivitiesPlayer(_ fixture: CaptureFixture) throws -> An
             sheetPrompt: c.sheetPrompt ?? "",
             animationStart: nil,                      // §3: Reduce Motion's rest pose — a still
             loadFailed: c.loadFailed ?? sample.loadFailed  // §3 Load failed (the editor's key)
-        )
+        ),
+        // §2 Poll page: the `poll` state's stand-in for the container's view, single-sourced on the
+        // screen; drawn only on a `poll` page.
+        pollPage: { _ in MakeReadyUI.ActivitiesPlayerScreen.pollStandIn }
     )
     // The canvas is the harness's (CaptureRunner's `screen.*` branch), but `.sizeThatFits` proposes
     // a zero height and this full-screen stack starts at the screen's top (§2): it fills the whole
@@ -5567,6 +5570,16 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             ZStack {
                 Color.black
                 Text(verbatim: "Video recorder")
+                    .font(.headline)
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        },
+        // §37.6 `poll-page`: a stand-in in the slot — the real poll page is the container's (the
+        // `poll-activity` screen), which this screen never draws.
+        pollPage: {
+            ZStack {
+                MakeReadyUI.Token.backgroundAlt
+                Text(verbatim: "Poll page")
                     .font(.headline)
                     .foregroundStyle(.white.opacity(0.6))
             }

@@ -126,6 +126,8 @@ describe('layer discovery (D2, D6)', () => {
       'members-home',
       'members-profile',
       'memo-detail',
+      'poll-activity',
+      'poll-editor',
       'request-detail',
       'search-home',
       'shared-edit-field',

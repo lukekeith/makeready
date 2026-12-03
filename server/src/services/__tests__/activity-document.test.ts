@@ -222,8 +222,40 @@ describe('activity document', () => {
 
   it('reads the prompt of write and poll pages', () => {
     expect(documentText(EXAMPLES.write)).toBe('Prompt')
-    expect(documentText(EXAMPLES.poll)).toBe('Prompt')
+    expect(documentText(EXAMPLES.poll)).toBe('Prompt\nYes\nNo')
     expect(documentText(EXAMPLES.video)).toBe('')
+  })
+
+  describe('poll documents (D13)', () => {
+    const POLL = (content: object) => ({
+      schemaVersion: 1, kind: 'poll', background: { color: '#0E4A4D' }, chrome: { topAction: 'none' },
+      fallback: { title: 'Poll', body: '' },
+      content: { type: 'poll', prompt: { text: '' }, options: [], multiple: false, responseRequired: true, showResults: true, ...content },
+    })
+
+    it('an empty poll is valid', () => { expect(parseActivityDocument(POLL({}), 'poll').ok).toBe(true) })
+
+    it('a filled poll with description is valid', () => {
+      const doc = POLL({ prompt: { text: 'Which passage?' }, description: { text: 'Pick one' }, options: [{ id: 'a', label: 'John 1' }, { id: 'b', label: 'John 3' }] })
+      expect(parseActivityDocument(doc, 'poll').ok).toBe(true)
+    })
+
+    it.each([
+      ['options', { options: Array.from({ length: 7 }, (_, i) => ({ id: `${i}`, label: `a${i}` })) }],
+      ['prompt', { prompt: { text: 'x'.repeat(301) } }],
+      ['label', { options: [{ id: 'a', label: 'x'.repeat(121) }] }],
+      ['description', { description: { text: 'x'.repeat(1001) } }],
+    ])('refuses an over-long %s', (_n, content) => { expect(parseActivityDocument(POLL(content), 'poll').ok).toBe(false) })
+
+    it('trims a label before the length check', () => {
+      const doc = POLL({ options: [{ id: 'a', label: `  ${'x'.repeat(120)}  ` }] })
+      expect(parseActivityDocument(doc, 'poll').ok).toBe(true)
+    })
+
+    it('documentText of a poll lists question, description and labels', () => {
+      const doc = POLL({ prompt: { text: 'Q' }, description: { text: 'D' }, options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] })
+      expect(documentText(doc)).toBe('Q\nD\nA\nB')
+    })
   })
 
   it('estimates seconds for canvas and write, null for video, youtube and poll', () => {

@@ -373,6 +373,45 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(model.canvasContent, .activity)
     }
 
+    /// poll-activity D19f: the in-place grid enables Poll and creates the same empty poll.
+    func testPickingPollCreatesItAndOpensItInPlace() async {
+        let app = appWithLesson([("a1", "text")])
+        var createdKinds: [String] = []
+        let newActions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v1" },
+            create: { version, kind, title, document in
+                createdKinds.append(kind)
+                app.activities.upsert(ContentActivity(id: "p1", lessonVersionId: version, activityKey: "k-p1", position: 1,
+                                                      kind: kind, title: title, document: document, estimatedSeconds: nil))
+                return "p1"
+            })
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
+                                                    document: app.activities["a1"]!.document,
+                                                    actions: ScriptedActivityActions(), newActivityActions: newActions)
+        await model.addActivity()
+        await model.pickType("poll", app: app)
+        XCTAssertEqual(createdKinds, ["poll"])
+        XCTAssertEqual(model.activityId, "p1")
+        XCTAssertEqual(model.pendingType, "")
+    }
+
+    /// poll-activity D18/D7: a poll opens as the poll page, and a tap on it pushes `poll-editor` (never an overlay).
+    func testPollPageTapPushesThePollEditor() {
+        let app = appWithLesson([("a1", "text")])
+        let poll = ActivityDocument.poll(.empty, background: "#0E4A4D")
+        app.activities.upsert(ContentActivity(id: "p1", lessonVersionId: "v1", activityKey: "k-p1", position: 1,
+                                              kind: "poll", title: "Poll", document: poll, estimatedSeconds: nil))
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
+                                                    document: app.activities["a1"]!.document, actions: ScriptedActivityActions())
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        model.open(app.activities["p1"]!)
+        XCTAssertEqual(model.canvasContent, .poll)
+        XCTAssertEqual(ActivitiesEditorContainer.screenState(model, app: app).canvasContent, "poll")
+        model.openPollEditor()
+        XCTAssertEqual(nav.pushed, [.pollEditor(activityId: "p1")])
+    }
+
     /// D37 (owner walk round 13): while the grid shows, an empty placeholder chip sits right after the selected
     /// activity and is the active chip; a chip tap closes the grid and the placeholder goes.
     func testPlusAddsAPlaceholderChipAfterTheSelectedActivity() async {

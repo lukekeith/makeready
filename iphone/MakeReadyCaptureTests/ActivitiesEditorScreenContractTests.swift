@@ -136,4 +136,12 @@ final class ActivitiesEditorScreenContractTests: XCTestCase {
         XCTAssertTrue(item.enabled)
         XCTAssertFalse(state.deleteEverywhereOn || state.videoPlaying || state.videoScrubberVisible)
     }
+
+    /// poll-activity (D18): `canvasContent == "poll"` hosts the container's poll page.
+    func testEditorAcceptsAPollPage() {
+        var state = ActivitiesEditorScreen.State.idleEmpty
+        state.canvasContent = "poll"
+        let view = ActivitiesEditorScreen(state: state, pollPage: { Text("poll") })
+        XCTAssertNotNil(view.body)
+    }
 }

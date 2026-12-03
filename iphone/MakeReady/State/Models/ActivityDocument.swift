@@ -211,6 +211,54 @@ struct YouTubeContent: Codable, Hashable {
     var endSeconds: Double?
 }
 
+/// A `poll` page's content (poll-activity D13). Decoded from `content`; absent flags take D9's defaults (D19a).
+struct PollContent: Decodable, Hashable {
+    struct PollOption: Hashable {
+        var id: String
+        var label: String
+    }
+
+    var question: String
+    /// "" when the document has none.
+    var description: String
+    var options: [PollOption]
+    var multiple: Bool
+    var responseRequired: Bool
+    var showResults: Bool
+
+    init(question: String, description: String = "", options: [PollOption], multiple: Bool = false,
+         responseRequired: Bool = true, showResults: Bool = true) {
+        self.question = question
+        self.description = description
+        self.options = options
+        self.multiple = multiple
+        self.responseRequired = responseRequired
+        self.showResults = showResults
+    }
+
+    /// D9/D13: a new poll — no question, no answers, answers required, results shown, one pick.
+    static let empty = PollContent(question: "", options: [])
+
+    /// Nothing written yet: the zero state (C-162) rather than the filled page (C-163).
+    var isEmpty: Bool { question.isEmpty && options.isEmpty }
+
+    private struct Text: Decodable { var text: String }
+    private struct Option: Decodable { var id: String; var label: String }
+    private enum CodingKeys: String, CodingKey {
+        case prompt, description, options, multiple, responseRequired, showResults
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        question = try c.decode(Text.self, forKey: .prompt).text
+        description = (try? c.decode(Text.self, forKey: .description))?.text ?? ""
+        options = try c.decodeIfPresent([Option].self, forKey: .options)?.map { PollOption(id: $0.id, label: $0.label) } ?? []
+        multiple = try c.decodeIfPresent(Bool.self, forKey: .multiple) ?? false
+        responseRequired = try c.decodeIfPresent(Bool.self, forKey: .responseRequired) ?? true
+        showResults = try c.decodeIfPresent(Bool.self, forKey: .showResults) ?? true
+    }
+}
+
 struct WriteContent: Codable, Hashable {
     var prompt: TextObject
     var placeholder: String?
@@ -349,6 +397,7 @@ struct ActivityDocument: Codable, Hashable {
         case video(VideoContent)
         case youtube(YouTubeContent)
         case write(WriteContent)
+        case poll(PollContent)
         case fallback(title: String, body: String)
     }
 
@@ -389,6 +438,29 @@ struct ActivityDocument: Codable, Hashable {
         var value = raw
         edit(&value)
         return ActivityDocument(raw: value)
+    }
+
+    // MARK: Builders
+
+    /// D13: the standard poll envelope around `content`. `description` is omitted when empty.
+    static func poll(_ content: PollContent, background: String) -> ActivityDocument {
+        var body: [String: JSONValue] = [
+            "type": .string("poll"),
+            "prompt": .object(["text": .string(content.question)]),
+            "options": .array(content.options.map { .object(["id": .string($0.id), "label": .string($0.label)]) }),
+            "multiple": .bool(content.multiple),
+            "responseRequired": .bool(content.responseRequired),
+            "showResults": .bool(content.showResults)
+        ]
+        if !content.description.isEmpty { body["description"] = .object(["text": .string(content.description)]) }
+        return ActivityDocument(raw: .object([
+            "schemaVersion": .number(1),
+            "kind": .string("poll"),
+            "background": .object(["color": .string(background)]),
+            "chrome": .object(["topAction": .string("none")]),
+            "fallback": .object(["title": .string("Poll"), "body": .string(content.question)]),
+            "content": .object(body)
+        ]))
     }
 
     // MARK: Bible passages
@@ -450,6 +522,8 @@ struct ActivityDocument: Codable, Hashable {
             return decoded(YouTubeContent.self, content, kind: kind).map(Renderable.youtube) ?? fallback
         case "write":
             return decoded(WriteContent.self, content, kind: kind).map(Renderable.write) ?? fallback
+        case "poll":
+            return decoded(PollContent.self, content, kind: kind).map(Renderable.poll) ?? fallback
         default:
             return fallback
         }

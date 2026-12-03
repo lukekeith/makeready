@@ -19,6 +19,24 @@ enum ActivitySlideMenu {
     static let deleteConfirmTitle = "Delete activity?"
     static let deleteConfirmMessage = "It's removed from this lesson. This can't be undone."
     static let deleteConfirmAction = ActionMenuOverlay.ActionItem(glyph: "", label: "Delete activity", tone: .destructive)
+
+    /// poll-activity D10: an answered poll's confirm names how many members answered; anything else keeps the plain confirm.
+    struct DeleteConfirm {
+        let title: String
+        let message: String
+        let action: ActionMenuOverlay.ActionItem
+    }
+
+    static func deleteConfirm(for summary: ActivitySummary) -> DeleteConfirm {
+        guard summary.kind == "poll", let answered = summary.responseCount, answered > 0 else {
+            return DeleteConfirm(title: deleteConfirmTitle, message: deleteConfirmMessage, action: deleteConfirmAction)
+        }
+        let who = answered == 1 ? "1 member answered" : "\(answered) members answered"
+        return DeleteConfirm(title: deleteConfirmTitle,
+                             message: "\(who) this poll. Deleting it removes their answers.",
+                             action: .init(glyph: "", label: "Delete", tone: .destructive))
+    }
+
     static let duplicateFailedMessage = "Couldn't duplicate activity"
     static let deleteFailedMessage = "Couldn't delete activity"
 

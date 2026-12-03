@@ -770,6 +770,9 @@ models:
       contentActivityProgress:
         type: one_to_many
         target: ActivityProgress
+      pollResponses:
+        type: one_to_many
+        target: PollResponse
       groupMemberships:
         type: one_to_many
         target: GroupMember
@@ -2915,6 +2918,9 @@ models:
       activityProgress:
         type: one_to_many
         target: ActivityProgress
+      pollResponses:
+        type: one_to_many
+        target: PollResponse
     indexes:
       - fields: [currentVersionId]
       - fields: [scheduledDate]
@@ -2996,6 +3002,42 @@ models:
         fields: [scheduledLessonId]
         references: [id]
         onDelete: Cascade
+
+  PollResponse:
+    table_name: poll_responses
+    fields:
+      id:
+        type: uuid
+        primary: true
+        default: uuid()
+      memberId:
+        type: string
+      scheduledLessonId:
+        type: string
+      activityKey:
+        type: string
+      optionId:
+        type: string
+      createdAt:
+        type: datetime
+        default: now()
+    relations:
+      member:
+        type: many_to_one
+        target: Member
+        fields: [memberId]
+        references: [id]
+        onDelete: Cascade
+      scheduledLesson:
+        type: many_to_one
+        target: ScheduledLesson
+        fields: [scheduledLessonId]
+        references: [id]
+        onDelete: Cascade
+    indexes:
+      - fields: [activityKey, scheduledLessonId]
+    unique:
+      - fields: [memberId, scheduledLessonId, activityKey, optionId]
 
   # ===========================================================================
   # Event Models

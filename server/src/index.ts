@@ -37,6 +37,7 @@ import programsRoutes from './routes/programs.js'
 import lessonsRoutes from './routes/lessons.js'
 import lessonVersionsRoutes from './routes/lesson-versions.js'
 import contentActivitiesRoutes from './routes/content-activities.js'
+import pollRoutes from './routes/polls.js'
 import videosRoutes from './routes/videos.js'
 import enrollmentsRoutes from './routes/enrollments.js'
 import enrollmentDraftsRoutes from './routes/enrollment-drafts.js'
@@ -472,6 +473,8 @@ app.use('/api', programsRoutes)
 app.use('/api/lessons', lessonsRoutes)
 app.use('/api/lesson-versions', lessonVersionsRoutes)
 app.use('/api/content-activities', contentActivitiesRoutes)
+// poll-activity D15/D17: a member's poll answer and the poll summary
+app.use('/api/polls', pollRoutes)
 
 // Video routes (Cloudflare Stream)
 app.use('/api/videos', videosRoutes)

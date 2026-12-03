@@ -1,8 +1,8 @@
 /**
  * Reset's delete step (SPEC ui2-fixtures D7) — exactly, in this order:
  *  1. client_events of the fixture org or a fixture member (no FKs, so explicit);
- *  2. the fixture members (cascades group_members, member_organizations, the
- *     lesson and activity progress and membership_events);
+ *  2. the fixture members, and poll-activity's 14 responders (cascades group_members, member_organizations, the
+ *     lesson and activity progress and membership_events and poll_responses);
  *  3. groups, program_version_lessons (RESTRICT to lessons and versions), study_programs and lesson_templates whose organizationId is the fixture org (a
  *     backstop: organizationId has no FK; a template's creatorId is SetNull, so reset would
  *     otherwise leave it behind — master-search T6);
@@ -14,7 +14,7 @@
  * The system Owner role is never deleted. Nothing else is.
  */
 import type { PrismaClient } from '../src/generated/prisma/index.js'
-import { FIXTURE_LEADER_EMAIL, FIXTURE_MEMBER_IDS, FIXTURE_ORG2_OWNER_EMAIL, FIXTURE_ORG_ID, FIXTURE_USER_EMAIL, FIXTURE_USER_IDS } from './ids.js'
+import { FIXTURE_LEADER_EMAIL, FIXTURE_MEMBER_IDS, FIXTURE_ORG2_OWNER_EMAIL, FIXTURE_ORG_ID, FIXTURE_USER_EMAIL, FIXTURE_USER_IDS, POLL_MEMBER_IDS } from './ids.js'
 
 export type WipeClient = Pick<PrismaClient, 'clientEvent' | 'member' | 'group' | 'studyProgram' | 'programVersionLesson' | 'lessonTemplate' | 'user'>
 
@@ -24,7 +24,7 @@ export const FIXTURE_CLIENT_EVENT_WHERE = {
 
 export async function wipeFixtures(prisma: WipeClient): Promise<void> {
   await prisma.clientEvent.deleteMany({ where: FIXTURE_CLIENT_EVENT_WHERE })
-  await prisma.member.deleteMany({ where: { id: { in: FIXTURE_MEMBER_IDS } } })
+  await prisma.member.deleteMany({ where: { id: { in: [...FIXTURE_MEMBER_IDS, ...POLL_MEMBER_IDS] } } })
   await prisma.group.deleteMany({ where: { organizationId: FIXTURE_ORG_ID } })
   // Frozen program-version rows hold their lessons and lesson versions with RESTRICT (text-activity), so they go first.
   await prisma.programVersionLesson.deleteMany({ where: { programVersion: { program: { organizationId: FIXTURE_ORG_ID } } } })

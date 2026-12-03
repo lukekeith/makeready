@@ -62,6 +62,10 @@ struct PollEditorScreen: View {
     }
 
     let state: State
+    /// poll-activity walk fix (the GroupsDetailScreen D27 precedent): false when the host pins
+    /// C-040 above its own ScrollView; true (the default) draws it in place, as every preview
+    /// and capture does.
+    var showsHeader: Bool = true
     /// §3: "Back (C-040 leading) → pops to `poll-activity` without saving."
     var onBack: () -> Void = {}
     /// §3: "Save → … writes the poll and returns to `poll-activity`."
@@ -87,10 +91,12 @@ struct PollEditorScreen: View {
 
     init(
         state: State,
+        showsHeader: Bool = true,
         onBack: @escaping () -> Void = {},
         onSave: @escaping (Poll) -> Void = { _ in }
     ) {
         self.state = state
+        self.showsHeader = showsHeader
         self.onBack = onBack
         self.onSave = onSave
         let seeded = state.answers.enumerated().map { Answer(id: $0.offset, text: $0.element) }
@@ -117,16 +123,9 @@ struct PollEditorScreen: View {
         VStack(spacing: 0) {
             // §2.2: C-040 `twoIcons`, `showIcons: false`, `rightButtons: []`, title "Edit poll"
             // in every mode (§1 deviation 6, OQ-003).
-            PageHeader(
-                style: .twoIcons,
-                title: Self.title,
-                showTitle: true,
-                showIcons: false,
-                leadingGlyph: .back,
-                rightButtons: [],
-                onLeading: onBack
-            )
-            .ui2Element("C-040 PageHeader")
+            if showsHeader {
+                Self.header(onBack: onBack)
+            }
 
             // §2.3: inset `space-page-margin` left/right and 16 from the header; groups
             // `space-section-gap` apart; `space-row-gap` (24) under the last item.
@@ -163,12 +162,35 @@ struct PollEditorScreen: View {
         .background(Token.backgroundAlt)                    // §2: page ground
     }
 
+    /// §2.2: C-040 `twoIcons`, `showIcons: false`, `rightButtons: []`, title "Edit poll" in
+    /// every mode — shared with a host that pins it (`showsHeader: false`).
+    static func header(onBack: @escaping () -> Void) -> some View {
+        PageHeader(
+            style: .twoIcons,
+            title: title,
+            showTitle: true,
+            showIcons: false,
+            leadingGlyph: .back,
+            rightButtons: [],
+            onLeading: onBack
+        )
+        .ui2Element("C-040 PageHeader")
+    }
+
+    /// C-045's live form at run time (the CreateGroupScreen precedent). §3 `locked`: "no
+    /// `editing`, no keyboard" — nil renders the static Default look.
+    private func liveEditing(name: String, focusOnAppear: Bool = false,
+                             onSubmit: (() -> Void)? = nil) -> TextInput.Editing? {
+        guard !locked else { return nil }
+        return TextInput.Editing(focusOnAppear: focusOnAppear, accessibilityName: name, onSubmit: onSubmit)
+    }
+
     // MARK: - Groups
 
     /// §2.3 Locked notice (locked only): C-165 InlineNotice, warning tone.
     private var lockedNotice: some View {
         InlineNotice(
-            title: "\(state.responseCount) members have answered",
+            title: state.responseCount == 1 ? "1 member has answered" : "\(state.responseCount) members have answered",
             message: Self.lockedMessage
         )
         .ui2Element("C-165 InlineNotice")
@@ -195,6 +217,7 @@ struct PollEditorScreen: View {
                 layout: .default,
                 text: question,
                 placeholder: Self.questionPlaceholder,
+                editing: liveEditing(name: Self.questionLabel),
                 onChange: { question = $0 },
                 onFocusChange: { questionFocused = $0 }
             )
@@ -209,6 +232,7 @@ struct PollEditorScreen: View {
                 layout: .default,
                 text: description,
                 placeholder: Self.descriptionPlaceholder,
+                editing: liveEditing(name: Self.descriptionLabel),
                 onChange: { description = $0 },
                 onFocusChange: { descriptionFocused = $0 }
             )
@@ -294,12 +318,15 @@ struct PollEditorScreen: View {
                 onTap: { startEditing(answer.id) },
                 onChange: { text in update(answer.id, text: text) },
                 onEditingEnd: { if editingID == answer.id { editingID = nil } },
-                onSwipeChange: { open in swipedID = open ? answer.id : (swipedID == answer.id ? nil : swipedID) },
+                onSwipeChange: { open in if open { endDrag() }; swipedID = open ? answer.id : (swipedID == answer.id ? nil : swipedID) },
                 onDelete: { delete(answer.id) },
                 onReorderChange: { translation in drag(answer.id, by: translation) },
                 onReorderEnd: endDrag,
                 onMoveUp: { move(answer.id, by: -1) },
-                onMoveDown: { move(answer.id, by: 1) }
+                onMoveDown: { move(answer.id, by: 1) },
+                // §3: "Editing ends on Return or loss of focus." The tapped row takes the keyboard.
+                editing: liveEditing(name: "Answer \(index + 1)", focusOnAppear: true,
+                                     onSubmit: { if editingID == answer.id { editingID = nil } })
             )
             // GAP — poll-editor §3 `reordering`: the lifted row is "416×48 at −4", no token.
             .padding(.horizontal, isDragging ? -4 : 0)
@@ -396,6 +423,7 @@ struct PollEditorScreen: View {
     /// §3: "tap Delete → the answer is removed."
     private func delete(_ id: Int) {
         guard deletable else { return }
+        endDrag()                                       // a swipe never leaves a row lifted
         if editingID == id { editingID = nil }
         if swipedID == id { swipedID = nil }
         withAnimation { answers.removeAll { $0.id == id } }

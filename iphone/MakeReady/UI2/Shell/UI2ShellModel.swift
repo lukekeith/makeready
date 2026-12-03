@@ -101,6 +101,9 @@ enum UI2Destination: Hashable {
     /// video-recorder D15, D16: one stored Library video (a queued `local:` row does not open). The TabBar
     /// stays, like the memo page.
     case videoDetail(id: String)
+    /// poll-activity D7: the poll editor, over one poll activity. Reached from the poll page's tap in the
+    /// lesson editor — pushed, never an overlay; no deep link or notification target.
+    case pollEditor(activityId: String)
 }
 
 extension UI2Destination {
@@ -120,7 +123,7 @@ extension UI2Destination {
         // text-activity D39: the viewer takes the whole screen, and the background pick is a full-screen
         // picker. Owner 2026-11-08: the editor is full screen too — its own bars are drawn in-screen,
         // so no TabBar sits under it.
-        case .activitiesEditor, .lessonVideo, .activityViewer, .chooseActivityBackground: return true
+        case .activitiesEditor, .lessonVideo, .activityViewer, .chooseActivityBackground, .pollEditor: return true
         // bible-verse-picker D2: the picker's pages carry their own header and Select, so no TabBar.
         case .bibleBooks, .bibleChapters, .bibleVerses, .bibleReader: return true
         // notes D17: the editor draws its own chrome, so no TabBar.

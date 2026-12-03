@@ -13,6 +13,16 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertEqual(s.objectFonts, ["serif", "display"])
     }
 
+    /// poll-activity D18: a poll slide hosts the container's poll page, not a canvas.
+    func testPollSlideMapsToPollCanvas() {
+        let doc = ActivityDocument.poll(.empty, background: "#0E4A4D")
+        let state = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "poll")
+        XCTAssertEqual(state.canvasContent, "poll")
+        XCTAssertEqual(ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a").canvasContent, "activity")
+        XCTAssertTrue(ActivitiesEditorMapper.isPoll(doc))
+        XCTAssertFalse(ActivitiesEditorMapper.isPoll(.fixtureTwoObjects))
+    }
+
     /// D18: an unknown font key renders as `sans`.
     func testAnUnknownFontKeyRendersAsSans() {
         let s = ActivitiesEditorMapper.state(document: .fixtureUnknownFont, media: [:], slides: [], activeID: "a")

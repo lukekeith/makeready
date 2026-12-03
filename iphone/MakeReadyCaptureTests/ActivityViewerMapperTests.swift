@@ -14,6 +14,23 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(s.pageKinds, ["canvas", "video", "fallback", "end"])
     }
 
+    /// poll-activity D19e: a poll is its own page kind, not the fallback an unknown kind takes.
+    func testViewerRendersPoll() {
+        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["poll"]), engine: .fixture(pages: 2), viewport: 440, playback: .idle)
+        XCTAssertEqual(s.pageKinds, ["poll", "end"])
+    }
+
+    /// D19e: the container hosts the poll's own content on its page (index 1 here), so a viewer that still
+    /// drew the fallback has nothing to host; no other page, and no non-poll activity, is a poll.
+    func testViewerHostsThePollContentOnItsPage() {
+        let payload = LessonVersionPayload.fixture(kinds: ["text", "poll"])
+        XCTAssertEqual(ActivityViewerMapper.poll(at: 1, in: payload)?.question, "Which?")
+        XCTAssertEqual(ActivityViewerMapper.poll(at: 1, in: payload).map(PollActivityMapper.state)?.answers, ["A", "B"])
+        XCTAssertNil(ActivityViewerMapper.poll(at: 0, in: payload))
+        XCTAssertNil(ActivityViewerMapper.poll(at: 2, in: payload))
+        XCTAssertEqual(ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 3), viewport: 440, playback: .idle).pageTitles[1], "")
+    }
+
     /// §iphone "Viewer": the active page and one neighbour each side are mounted.
     func testOnlyActiveAndNeighboursMount() {
         XCTAssertEqual(ActivityViewerMapper.mountedPages(active: 3, count: 8), [2, 3, 4])
@@ -234,6 +251,10 @@ private extension LessonVersionPayload {
         case "write":
             return .object(["type": .string("write"), "prompt": textObject("What stood out?"),
                             "placeholder": .string("Write your thoughts")])
+        case "poll":
+            return .object(["type": .string("poll"), "prompt": .object(["text": .string("Which?")]),
+                            "options": .array([.object(["id": .string("a"), "label": .string("A")]),
+                                               .object(["id": .string("b"), "label": .string("B")])])])
         default:
             return .object(["type": .string(kind)])
         }

@@ -55,6 +55,15 @@ struct AnswerRow: View {
     var onMoveUp: () -> Void = {}
     /// §4 #13: accessibility "Move down" on the handle.
     var onMoveDown: () -> Void = {}
+    /// poll-activity walk fix (C-045 T9e precedent): passed to C-045 `editing` while the row is
+    /// `editing` — nil (the default) keeps the static render every preview and capture draws;
+    /// non-nil makes the row a live text field at run time.
+    var editing: TextInput.Editing? = nil
+
+    /// Ephemeral (R-02): true while a handle drag is live. SwiftUI resets it when the drag ends
+    /// OR is cancelled (a swipe or a scroll taking over), and `onEnded` fires only on the first —
+    /// so a cancelled drag still reports `onReorderEnd` and the row never stays lifted.
+    @GestureState private var reorderActive = false
 
     var body: some View {
         content
@@ -66,7 +75,11 @@ struct AnswerRow: View {
 
     @ViewBuilder private var content: some View {
         switch mode {
-        case .resting:
+        case .resting, .dragging:
+            // §2 Dragging: the resting row plus `elevation-lifted-row`; the container places it.
+            // Drawn through the SAME view tree as resting (the lift is a modifier, not a branch):
+            // swapping trees on the first drag update would remove the handle that owns the live
+            // DragGesture, cancelling it with no `onEnded`, and the row would stay lifted.
             swipeable(open: false)
         case .editing:
             // §2 Editing: outer height stays 48; inside it C-045 TextInput single, focused, full
@@ -79,14 +92,9 @@ struct AnswerRow: View {
                 kind: .single,
                 focused: true,
                 onChange: onChange,
-                onFocusChange: { focused in if !focused { onEditingEnd() } }
+                onFocusChange: { focused in if !focused { onEditingEnd() } },
+                editing: editing
             )
-        case .dragging:
-            // §2 Dragging: the resting row plus `elevation-lifted-row`; the container places it.
-            row(handle: true)
-                // One shadow under the card's silhouette, not one per glyph inside it.
-                .compositingGroup()
-                .designShadow(Token.Elevation.liftedRow)
         case .dropSlot:
             dropSlot
         case .swiped:
@@ -104,6 +112,9 @@ struct AnswerRow: View {
     /// C-142's when `deletable` (R-17, §2 Accessibility).
     private var restingRow: some View {
         row(handle: true)
+            // Dragging: one shadow under the card's silhouette, not one per glyph inside it.
+            .compositingGroup()
+            .designShadow(rowShadow)
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
             .accessibilityElement(children: .contain)
@@ -144,9 +155,11 @@ struct AnswerRow: View {
             .gesture(
                 // pan-ok: vertical reorder drag on the handle, never a sideways pan
                 DragGesture()
+                    .updating($reorderActive) { _, active, _ in active = true }
                     .onChanged { onReorderChange($0.translation.height) }
                     .onEnded { _ in onReorderEnd() }
             )
+            .onChange(of: reorderActive) { _, active in if !active { onReorderEnd() } }
             // R-17: handle label "Reorder", actions "Move up" / "Move down".
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Reorder")
@@ -206,6 +219,13 @@ struct AnswerRow: View {
         } else {
             restingRow
         }
+    }
+
+    /// §2 Dragging: `elevation-lifted-row`; every other mode the same shadow fully transparent,
+    /// so the row's view tree never changes between resting and dragging.
+    private var rowShadow: DesignShadow {
+        let lifted = Token.Elevation.liftedRow
+        return mode == .dragging ? lifted : DesignShadow(color: .clear, x: lifted.x, y: lifted.y, blur: lifted.blur)
     }
 
     // MARK: - Geometry

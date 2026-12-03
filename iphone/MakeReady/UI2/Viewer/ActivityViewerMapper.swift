@@ -144,6 +144,14 @@ enum ActivityViewerMapper {
         return content
     }
 
+    /// poll-activity D19e: the poll page at `index`, if it is one — what the viewer hosts in the screen's `pollPage` slot.
+    static func poll(at index: Int, in payload: LessonVersionPayload) -> PollContent? {
+        let pages = pages(payload)
+        guard pages.indices.contains(index), case .activity(let activity) = pages[index],
+              case .poll(let content) = activity.document.renderable else { return nil }
+        return content
+    }
+
     /// Whether the page at `index` is a video page (C-135, whose control row claims its touch).
     static func isVideoPage(_ index: Int, in payload: LessonVersionPayload) -> Bool {
         let pages = pages(payload)
@@ -311,6 +319,10 @@ enum ActivityViewerMapper {
                        playback: playback.videos[index], at: index)
         case .youtube:
             s.pageKinds.append("youtube")
+            s.appendPage(background: document.background, media: media)
+        case .poll:
+            // D19e: the screen draws the page's ground; the container hosts the poll itself in its `pollPage` slot.
+            s.pageKinds.append("poll")
             s.appendPage(background: document.background, media: media)
         case .fallback(let title, let body):
             s.pageKinds.append("fallback")
