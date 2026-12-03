@@ -1,7 +1,7 @@
 size: md
 state: built
-next: /builder:agent-walk --path docs/features/poll-activity
-head: 36699ea7
+next: /builder:resume --path docs/features/poll-activity
+head: 64b84458
 ticket: none
 branch: builder/poll-activity
 pr: none

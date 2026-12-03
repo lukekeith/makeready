@@ -249,3 +249,10 @@ The plan, task by task: `docs/features/poll-activity/PLAN.md` (§PLAN.md).
 - Phase 4 · Task 10 · The poll page in the lesson editor and the viewer
 - Phase 4 · Task 11 · `PollEditorContainer` — load, save and the locked state
 - Phase 4 · Task 12 · Answered-poll delete confirm and the empty-poll rail chip
+
+## Fixes
+
+- [ ] iphone: poll editor text entry (walk I2/E1) — expected the question, description and answer fields to accept typing and Save to return to C-163; saw no keyboard or text field on tap and Save disabled. `PollEditorScreen.swift:191,205` FieldGroups and `AnswerRow.swift:76` `.editing` TextInput pass no `editing:`, so C-045 renders its static branch (`TextInput.swift:80`) (agent walk round 1)
+- [ ] iphone: poll editor header (walk I2/I4) — expected the title and Back below the status bar, Back responding to a tap; saw them at y≈-10 overlapping the clock, Back responding only to an edge swipe (same on the locked editor, whose notice also scrolls under the status bar); after a drag then a swipe-delete one row stayed in the lifted/drop-slot look (agent walk round 1)
+- [ ] iphone: lesson viewer preview (walk I6) — expected a leader to open the lesson in the activity viewer and see the filled poll as read-only C-163 clear of the top chrome; saw no path to `.activityViewer` (its entry was removed in 547b8752, before this branch). Ruling for the fix lane: if restoring an entry is out of this feature's scope, walk the viewer's poll page another way (e.g. the member lesson player) and reword walk.md I6 to that path (agent walk round 1)
+
