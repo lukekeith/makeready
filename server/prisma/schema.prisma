@@ -402,6 +402,7 @@ model Member {
 
   scheduledLessonProgress LessonProgress[]
   contentActivityProgress ActivityProgress[]
+  pollResponses        PollResponse[]
   groupMemberships     GroupMember[]
   organizations        MemberOrganization[]
   invitations          Invitation[]
@@ -1179,6 +1180,7 @@ model ScheduledLesson {
   aiLessonSummaries    AiLessonSummary[]
   lessonProgress       LessonProgress[]
   activityProgress     ActivityProgress[]
+  pollResponses        PollResponse[]
 
   @@unique([enrollmentId, lessonId])
   @@index([currentVersionId])
@@ -1214,6 +1216,22 @@ model ActivityProgress {
 
   @@id([memberId, scheduledLessonId, activityKey])
   @@map("activity_progress")
+}
+
+model PollResponse {
+  id                   String @id @default(uuid())
+  memberId             String
+  scheduledLessonId    String
+  activityKey          String
+  optionId             String
+  createdAt            DateTime @default(now())
+
+  member               Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  scheduledLesson      ScheduledLesson @relation(fields: [scheduledLessonId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, scheduledLessonId, activityKey, optionId])
+  @@index([activityKey, scheduledLessonId])
+  @@map("poll_responses")
 }
 
 model Event {
