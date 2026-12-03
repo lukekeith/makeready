@@ -1716,6 +1716,8 @@ struct CaptureComponent: Codable {
     let pairs: [CaptureUI2SuggestionPair]?
     // ── screen video-naming ── (`title`, `description`, `aiState`, `promptCopy` and `pairs` are reused above)
     let titlePlaceholder: String?
+    // ── preview props ── (C-161 AnswerRow reuses `text`, `placeholder` and `mode` above)
+    let deletable: Bool?                       // C-161 AnswerRow — required
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.

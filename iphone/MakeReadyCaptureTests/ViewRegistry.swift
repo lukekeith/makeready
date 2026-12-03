@@ -4616,6 +4616,27 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
         // C-160 §4: no props — nothing to decode. §1 deviation 2: container-driven width, 408
         // is the designed width, so the call site fixes it.
         return declareCase(MakeReadyUI.AIProcessing(), PreviewFrame(width: 408))
+    case "component.ui2.C-161":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-161: missing state.component")
+        }
+        // C-161 §4: `text`, `placeholder`, `mode` and `deletable` are required (no default), so a
+        // nil is a fixture bug, not a value to guess. The nine callbacks keep their no-op defaults.
+        guard let text = c.text, let placeholder = c.placeholder else {
+            throw ViewRegistryError.unknownView("component.ui2.C-161: missing props.text or props.placeholder")
+        }
+        guard let modeRaw = c.mode, let mode = MakeReadyUI.AnswerRow.Mode(rawValue: modeRaw) else {
+            throw ViewRegistryError.unknownView(
+                "component.ui2.C-161: props.mode must be resting|editing|dragging|dropSlot|swiped|locked")
+        }
+        guard let deletable = c.deletable else {
+            throw ViewRegistryError.unknownView("component.ui2.C-161: missing props.deletable")
+        }
+        // §2: width-driven; 408 in the set = 440 − 2 × space-page-margin.
+        return declareCase(
+            MakeReadyUI.AnswerRow(text: text, placeholder: placeholder, mode: mode, deletable: deletable),
+            PreviewFrame(width: 408)
+        )
     case "screen.2.0.video-editor":
         // Out of line for the same stack-frame reason as C-083.
         return try buildScreenVideoEditor(fixture)
@@ -7551,6 +7572,7 @@ enum ViewRegistry {
         "screen.2.0.memo-detail",
         "component.ui2.C-015",
         "screen.2.0.video-detail",
+        "component.ui2.C-161",
     ]
 }
 

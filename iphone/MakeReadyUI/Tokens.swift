@@ -491,5 +491,6 @@ enum Token {
         static let thumb = DesignShadow(color: Color(red: 0.0, green: 0.0, blue: 0.0, opacity: 0.25), x: 0, y: 4, blur: 4)
         static let thumbnail = DesignShadow(color: Color(red: 0.0, green: 0.0, blue: 0.0, opacity: 0.2), x: 0, y: 4, blur: 4)
         static let countdownNumeral = DesignShadow(color: Color(red: 0.0, green: 0.0, blue: 0.0, opacity: 0.4), x: 0, y: 2, blur: 12)
+        static let liftedRow = DesignShadow(color: Color(red: 0.0, green: 0.0, blue: 0.0, opacity: 0.45), x: 0, y: 8, blur: 10)
     }
 }
