@@ -17,13 +17,23 @@ struct PollEditorContainer: View {
     }
 
     var body: some View {
-        PollEditorScreen(
-            state: model.state,
-            onBack: { model.pop() },
-            onSave: { poll in Task { await model.save(poll) } }
-        )
-        // The screen seeds its form from `State` once, at init; a reload (the lock) re-seeds it.
-        .id(model.screenGeneration)
+        // poll-editor §2: "the scroll and the pinned header are the host's at run time" — C-040 is
+        // pinned under the status bar and the form scrolls beneath it (the GroupDetailContainer
+        // precedent), so Back is always tappable and nothing scrolls under the clock.
+        VStack(spacing: 0) {
+            PollEditorScreen.header(onBack: { model.pop() })
+            ScrollView(.vertical) {
+                PollEditorScreen(
+                    state: model.state,
+                    showsHeader: false,
+                    onBack: { model.pop() },
+                    onSave: { poll in Task { await model.save(poll) } }
+                )
+                // The screen seeds its form from `State` once, at init; a reload (the lock) re-seeds it.
+                .id(model.screenGeneration)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
         .ui2PushedPageFill()
         .onAppear { model.pop = { [navigator, route] in navigator.popIfTop(route) } }
     }
