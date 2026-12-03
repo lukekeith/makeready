@@ -1722,6 +1722,9 @@ struct CaptureComponent: Codable {
     let question: String?                      // C-163 PollActivityView — required
     let choice: String?                        // C-163 — "one" | "several", required
     let answers: [String]?                     // C-163 — required
+    // ── preview props ── (C-164 ToggleField reuses `title` and `enabled` above)
+    let helper: String?                        // C-164 ToggleField — required
+    let on: Bool?                              // C-164 — required
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.
