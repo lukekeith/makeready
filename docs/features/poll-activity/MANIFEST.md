@@ -1,7 +1,7 @@
 size: md
-state: building
-next: /builder:resume --path docs/features/poll-activity
-head: 321a7aba
+state: built
+next: /builder:agent-walk --path docs/features/poll-activity
+head: 36699ea7
 ticket: none
 branch: builder/poll-activity
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-03 36699ea7
 ui2: none
 auto: on 2026-12-02
 agent-walk: on 2026-12-02
