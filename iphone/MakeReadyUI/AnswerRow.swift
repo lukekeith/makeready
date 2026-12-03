@@ -120,7 +120,9 @@ struct AnswerRow: View {
         }
         .padding(.leading, handle ? Token.Space.step12 : Token.Space.cardPadding)
         .padding(.trailing, Token.Space.cardPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        // §2: the card itself is 48 tall — inside C-142 (which sizes its content to fit) a
+        // fill-the-frame row would collapse to its text height.
+        .frame(maxWidth: .infinity, minHeight: Self.rowHeight, maxHeight: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: Token.Radius.card)
                 .fill(Token.cardBackground)
