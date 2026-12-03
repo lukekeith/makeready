@@ -152,4 +152,24 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertEqual(image?.size.width ?? 0, ActivityThumbnail.size.width, accuracy: 1.0 / 3)
         XCTAssertEqual(image?.size.height ?? 0, ActivityThumbnail.size.height, accuracy: 1.0 / 3)
     }
+
+    /// Owner 2026-12-03: a poll's slide is one solid ground — its bottom row (below the 775pt page) is painted,
+    /// the same colour as its top, never left transparent for the card behind to show through.
+    @MainActor
+    func testPollSlideIsOneSolidGround() throws {
+        let image = try XCTUnwrap(ActivityThumbnail.renderPoll(.empty)?.cgImage)
+        let top = try pixel(image, x: 2, y: 2)
+        let bottom = try pixel(image, x: 2, y: image.height - 3)
+        XCTAssertEqual(bottom.a, 255)
+        XCTAssertEqual([bottom.r, bottom.g, bottom.b], [top.r, top.g, top.b])
+    }
+
+    private func pixel(_ image: CGImage, x: Int, y: Int) throws -> (r: UInt8, g: UInt8, b: UInt8, a: UInt8) {
+        var data = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: -x, y: -(image.height - 1 - y), width: image.width, height: image.height))
+        return (data[0], data[1], data[2], data[3])
+    }
 }

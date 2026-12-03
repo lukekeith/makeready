@@ -200,6 +200,10 @@ struct ActivitiesEditorContainer: View {
                 PollActivityScreen(state: PollActivityMapper.state(Self.pollContent(of: document)),
                                    onEdit: { model.openPollEditor() })
             }
+            // Owner 2026-12-03: a tap anywhere on the poll page opens `poll-editor`, not only on the poll itself
+            // (the screen's own C-162 / C-163 taps still win where they are).
+            .contentShape(Rectangle())
+            .onTapGesture { model.openPollEditor() }
         }
     }
 

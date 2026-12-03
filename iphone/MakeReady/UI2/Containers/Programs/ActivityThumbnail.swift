@@ -15,8 +15,9 @@ enum ActivityThumbnail {
     static let size = CGSize(width: 112, height: 112 * referenceHeight / referenceWidth)
 
     /// Bumped whenever the render's geometry changes, so slides cached by an earlier render draw again.
-    /// 1 = the 33×44 centre crop (C-061); 2 = the whole page at C-079's size; 3 = a `bible` page laid out by D26 (top 956 of a tall one).
-    static let renderVersion = 3
+    /// 1 = the 33×44 centre crop (C-061); 2 = the whole page at C-079's size; 3 = a `bible` page laid out by D26 (top 956 of a tall one);
+    /// 4 = a poll's slide is one solid ground (owner 2026-12-03).
+    static let renderVersion = 4
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
@@ -95,6 +96,9 @@ enum ActivityThumbnail {
         let scale = size.width / referenceWidth
         let page = PollActivityScreen(state: PollActivityMapper.state(content))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
+            // Owner 2026-12-03: one solid ground — the poll page paints its 775pt page, so the rest of the 956pt
+            // slide takes the same `color-background-alt` instead of showing the card behind it.
+            .background(Token.backgroundAlt)
             .clipped()
             .scaleEffect(scale)
             .frame(width: size.width, height: size.height)
