@@ -373,6 +373,28 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(model.canvasContent, .activity)
     }
 
+    /// poll-activity D19f: the in-place grid enables Poll and creates the same empty poll.
+    func testPickingPollCreatesItAndOpensItInPlace() async {
+        let app = appWithLesson([("a1", "text")])
+        var createdKinds: [String] = []
+        let newActions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v1" },
+            create: { version, kind, title, document in
+                createdKinds.append(kind)
+                app.activities.upsert(ContentActivity(id: "p1", lessonVersionId: version, activityKey: "k-p1", position: 1,
+                                                      kind: kind, title: title, document: document, estimatedSeconds: nil))
+                return "p1"
+            })
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
+                                                    document: app.activities["a1"]!.document,
+                                                    actions: ScriptedActivityActions(), newActivityActions: newActions)
+        await model.addActivity()
+        await model.pickType("poll", app: app)
+        XCTAssertEqual(createdKinds, ["poll"])
+        XCTAssertEqual(model.activityId, "p1")
+        XCTAssertEqual(model.pendingType, "")
+    }
+
     /// D37 (owner walk round 13): while the grid shows, an empty placeholder chip sits right after the selected
     /// activity and is the active chip; a chip tap closes the grid and the placeholder goes.
     func testPlusAddsAPlaceholderChipAfterTheSelectedActivity() async {

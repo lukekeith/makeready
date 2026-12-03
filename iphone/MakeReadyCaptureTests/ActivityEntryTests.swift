@@ -6,7 +6,7 @@ import XCTest
 final class ActivityEntryTests: XCTestCase {
     func testCanvasKindsOpenTheEditorOthersCannotEdit() {
         XCTAssertEqual(ActivityEntry.destination(for: "bible", activityId: "a"), .open(.activitiesEditor(activityId: "a")))
-        XCTAssertEqual(ActivityEntry.destination(for: "poll", activityId: "a"), .cannotEdit(message: "This activity can't be edited yet."))
+        XCTAssertEqual(ActivityEntry.destination(for: "poll", activityId: "a"), .open(.activitiesEditor(activityId: "a")))
     }
 
     /// video-recorder D18: a video opens the editor too, for its Replace video menu.
@@ -17,7 +17,7 @@ final class ActivityEntryTests: XCTestCase {
     func testTextOpensTheEditorAndEveryOtherKindCannotEdit() {
         XCTAssertEqual(ActivityEntry.canvasKinds, ["text", "bible"])
         XCTAssertEqual(ActivityEntry.destination(for: "text", activityId: "t"), .open(.activitiesEditor(activityId: "t")))
-        for kind in ["youtube", "write", "poll", "someFutureKind"] {
+        for kind in ["youtube", "write", "someFutureKind"] {
             XCTAssertEqual(ActivityEntry.destination(for: kind, activityId: "a"), .cannotEdit(message: ActivityEntry.cannotEditMessage), kind)
         }
     }
@@ -51,7 +51,8 @@ final class ActivityEntryTests: XCTestCase {
         XCTAssertTrue(ActivityEntry.isOpenable("text"))
         XCTAssertTrue(ActivityEntry.isOpenable("bible"))
         XCTAssertTrue(ActivityEntry.isOpenable("video"))
-        for kind in ["youtube", "write", "poll", "someFutureKind"] {
+        XCTAssertTrue(ActivityEntry.isOpenable("poll"))
+        for kind in ["youtube", "write", "someFutureKind"] {
             XCTAssertFalse(ActivityEntry.isOpenable(kind), kind)
         }
     }

@@ -1485,7 +1485,7 @@ struct ActivitiesEditorContainer: View {
             screenGeneration += 1
         }
 
-        /// D27: a type picked on the grid. Text and Bible can be created today (the others are unavailable tiles);
+        /// D27: a type picked on the grid. Text, Poll, Bible and Video can be created today (the others are unavailable tiles);
         /// the new activity then opens in place through `selectSlide`. A Bible passage is placed by its own
         /// ordered save (`BibleSave`), so it skips `placeAfterInsertPoint`.
         func pickType(_ rawType: String, app: AppState? = nil) async {
@@ -1500,12 +1500,17 @@ struct ActivitiesEditorContainer: View {
                 return
             }
             guard canvasContent == .typeGrid, pendingType.isEmpty,
-                  rawType == ActivityTypeGrid.ActivityType.text.rawValue else { return }
+                  rawType == ActivityTypeGrid.ActivityType.text.rawValue
+                    || rawType == ActivityTypeGrid.ActivityType.poll.rawValue else { return }
             let grid = ActivityNewContainer.Model(lessonId: lessonId, actions: newActivityActions)
             var created: String?
             grid.onCreated = { created = $0 }
             pendingType = rawType
-            await grid.selectText()
+            if rawType == ActivityTypeGrid.ActivityType.poll.rawValue {
+                await grid.selectPoll()
+            } else {
+                await grid.selectText()
+            }
             pendingType = ""
             guard let created else { return }
             await placeAfterInsertPoint(created, app: app ?? .shared)
