@@ -1718,6 +1718,10 @@ struct CaptureComponent: Codable {
     let titlePlaceholder: String?
     // ── preview props ── (C-161 AnswerRow reuses `text`, `placeholder` and `mode` above)
     let deletable: Bool?                       // C-161 AnswerRow — required
+    // ── preview props ── (C-163 PollActivityView reuses `description` above)
+    let question: String?                      // C-163 PollActivityView — required
+    let choice: String?                        // C-163 — "one" | "several", required
+    let answers: [String]?                     // C-163 — required
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.

@@ -23,6 +23,14 @@ import SwiftUI
 /// (§3c, recorded in `shared-edit-field` §3).
 struct RadioOptionRow: View {
 
+    /// §4 `size` (R-06 enum, R-36 nested): the title's size. `default` — Regular 14/20
+    /// (`type-page-title`); `large` — Regular 16/20 (D77, owner 2026-12-02). Changes the
+    /// title only — never the description, the glyph or the row height.
+    enum Size: String {
+        case `default`
+        case large
+    }
+
     /// §4: `title: String` — the option's name. Single line, ellipsised (§2).
     let title: String
     /// §4: `description: String?` — optional explanatory copy under the title; `nil`
@@ -38,6 +46,9 @@ struct RadioOptionRow: View {
     /// §4: `disabled: Bool` (default `false`) — the whole row at 0.4 opacity and `onSelect`
     /// not fired (OQ-C-047-2, owner 2026-09-16). No Figma symbol.
     var disabled: Bool = false
+    /// §4: `size: Size` (default `default`) — the title's size (§2 Title, D77). No Figma
+    /// axis — owner-ruled from poll-activity `4832:11834`.
+    var size: Size = .default
     /// §4: `onSelect: () -> Void` — fired when the row is tapped; the consumer updates its
     /// selection and re-renders the stack. Not fired while `disabled`. Interaction-bearing,
     /// so it has no render effect; emitted as a defaulted no-op so the promoted view keeps
@@ -125,7 +136,8 @@ struct RadioOptionRow: View {
                 // §2 Title: "SF Pro Regular 14/20 (`type-page-title` face), `color-text-primary`,
                 // single line, height 20, nowrap, overflow hidden, ellipsis". `type-page-title`
                 // is the program's one Regular 14/20 row (§2's own D7 note).
-                .designTextStyle(Token.TypeStyle.pageTitle)
+                // `size=large` (D77): SF Pro Regular 16/20 — the flagged literal below.
+                .designTextStyle(titleStyle)
                 .foregroundStyle(Token.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -134,12 +146,20 @@ struct RadioOptionRow: View {
                 recommendedMark.ui2Element("Recommended mark")
             }
         }
-        // A FIXED box: §2 states the title line's height as 20, and a single line never
-        // needs to grow past its designed line box.
-        .frame(height: Self.lineBox(Token.TypeStyle.pageTitle))
+        // A FIXED box: §2 states the title line's height as 20 at BOTH sizes (the large title
+        // keeps the 20pt line box), and a single line never needs to grow past it.
+        .frame(height: Self.lineBox(titleStyle))
         .frame(maxWidth: .infinity, alignment: .leading)
         // OQ-C-047-001 (ruled 2026-10-24): VoiceOver reads the row as "<title>, recommended".
         .accessibilityElement(children: .combine)
+    }
+
+    /// §2 Title: `type-page-title` at `size=default`, the flagged 16/20 literal at `large`.
+    private var titleStyle: DesignTextStyle {
+        switch size {
+        case .default: Token.TypeStyle.pageTitle
+        case .large: Self.largeTitleStyle
+        }
     }
 
     // §2 Recommended mark: "glyph `star-filled-carbon`, 18×18, `shrink 0`, tinted
@@ -195,6 +215,11 @@ struct RadioOptionRow: View {
     // the 18pt mark is shape geometry, not a token candidate.
     private static let markGap: CGFloat = 10
     private static let markSize: CGFloat = 18
+
+    // FLAGGED LITERAL — C-047 §2 (D7, D77): the large title, SF Pro Regular 16/20 — the type
+    // scale holds no Regular 16/20 row (`type-callout-bold` is Semibold 16/21, `type-body-lg`
+    // Regular 17/22). Mint a type token if a second Regular 16/20 site appears.
+    private static let largeTitleStyle = DesignTextStyle(weight: .regular, size: 16, lineHeight: 20, tracking: 0)
 
     // C-047 §2 Description (OQ-C-047-3): "wraps to at most three lines".
     private static let descriptionLineCap = 3

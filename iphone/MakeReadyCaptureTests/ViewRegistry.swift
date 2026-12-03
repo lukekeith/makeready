@@ -1076,6 +1076,15 @@ private func buildCaptureViewPart6(_ fixture: CaptureFixture, authManager: AuthM
         guard let ui2C047Selected = c.selected?.boolValue else {
             throw ViewRegistryError.unknownView("component.ui2.C-047: props.selected is required")
         }
+        // C-047 §4 `size` (D77) defaults to `.default`. It reuses the existing `size` field
+        // (Double-or-String, as C-048 does) — no new field; an unknown value throws.
+        var ui2C047Size = MakeReadyUI.RadioOptionRow.Size.default
+        if let raw = c.size?.stringValue {
+            guard let parsed = MakeReadyUI.RadioOptionRow.Size(rawValue: raw) else {
+                throw ViewRegistryError.unknownView("component.ui2.C-047: props.size must be default|large")
+            }
+            ui2C047Size = parsed
+        }
         return declareCase(
             MakeReadyUI.RadioOptionRow(
                 title: ui2C047Title,
@@ -1083,7 +1092,8 @@ private func buildCaptureViewPart6(_ fixture: CaptureFixture, authManager: AuthM
                 selected: ui2C047Selected,
                 // §4 gives both a default of `false`, so a missing key is that default.
                 recommended: c.recommended ?? false,
-                disabled: c.disabled ?? false
+                disabled: c.disabled ?? false,
+                size: ui2C047Size
             ),
             // OQ-PB-1: C-047 §1 deviation 2 — "The symbols are 408 wide; the row is
             // width-driven by its consumer." 408 is the sampled width the frozen snapshot
@@ -4641,6 +4651,25 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
         // C-162 §4: no look props — `onEdit` keeps its no-op default. §2: width-driven; 408 is
         // the designed width (440 − 2 × space-page-margin), so the call site fixes it.
         return declareCase(MakeReadyUI.PollZeroState(), PreviewFrame(width: 408))
+    case "component.ui2.C-163":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-163: missing state.component")
+        }
+        // C-163 §4 (R-07): `question`, `choice` and `answers` are required (no default), so a
+        // nil is a fixture bug. `description` is a required-but-nullable parameter, so a
+        // missing key is nil. `onEdit` keeps its no-op default.
+        guard let question = c.question, let answers = c.answers else {
+            throw ViewRegistryError.unknownView("component.ui2.C-163: missing props.question or props.answers")
+        }
+        guard let choiceRaw = c.choice, let choice = MakeReadyUI.PollActivityView.Choice(rawValue: choiceRaw) else {
+            throw ViewRegistryError.unknownView("component.ui2.C-163: props.choice must be one|several")
+        }
+        // §2: width-driven; "Designed width is 408" (440 − 2 × space-page-margin).
+        return declareCase(
+            MakeReadyUI.PollActivityView(
+                question: question, description: c.description, choice: choice, answers: answers),
+            PreviewFrame(width: 408)
+        )
     case "screen.2.0.video-editor":
         // Out of line for the same stack-frame reason as C-083.
         return try buildScreenVideoEditor(fixture)
@@ -7578,6 +7607,7 @@ enum ViewRegistry {
         "screen.2.0.video-detail",
         "component.ui2.C-161",
         "component.ui2.C-162",
+        "component.ui2.C-163",
     ]
 }
 
