@@ -48,7 +48,9 @@ describe('leader note contextLabel', () => {
     createdGroupIds.push(other.id)
     const n = await postWithLinks(w.leader, [{ refType: 'GROUP', refId: other.id }])
     expect(n.contextLabel).toBeNull()
-    const role = await prisma.role.findFirstOrThrow()
+    // Roles are seeded by migration on a lease; a `prisma db push` database (CI) starts without one.
+    const role = await prisma.role.findFirst({ where: { isSystem: true, organizationId: null } })
+      ?? await prisma.role.create({ data: { name: 'Leader', isSystem: true } })
     const ur = await prisma.userRole.create({ data: { userId: w.leader.userId, roleId: role.id, organizationId: w.otherOrgId } })
     createdUserRoleIds.push(ur.id)
     expect((await get(w.leader, n.id)).body.data.contextLabel).toBe('Hidden')

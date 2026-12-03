@@ -180,7 +180,9 @@ export async function listLibraryVideos(userId: string, { limit, cursor, q }: Li
     ? Prisma.sql`AND (title ILIKE ${pattern} ESCAPE '\\' OR transcript ILIKE ${pattern} ESCAPE '\\')`
     : Prisma.empty
   const after = decoded
-    ? Prisma.sql`AND ("createdAt", id) < (${decoded.createdAt.toISOString()}::timestamp, ${decoded.id}::uuid)`
+    // id compares as text: videos.id is text on the Prisma-era dev/prod schema and uuid on a migrations-only
+    // database, so a ::uuid literal fails 42883 (text < uuid) on prod. ORDER BY uses the same id::text.
+    ? Prisma.sql`AND ("createdAt", id::text) < (${decoded.createdAt.toISOString()}::timestamp, ${decoded.id})`
     : Prisma.empty
 
   const rows = await prisma.$queryRaw<VideoSummary[]>`
@@ -188,7 +190,7 @@ export async function listLibraryVideos(userId: string, { limit, cursor, q }: Li
            left(transcript, ${PREVIEW_CHARS}::int) AS "transcriptPreview", "createdAt"
     FROM videos
     WHERE "userId"::text = ${userId} AND "isActive" = true AND "libraryRemovedAt" IS NULL ${search} ${after}
-    ORDER BY "createdAt" DESC, id DESC
+    ORDER BY "createdAt" DESC, id::text DESC
     LIMIT ${limit + 1}::int`
 
   const hasMore = rows.length > limit

@@ -76,7 +76,8 @@ describe('cutover drop (static)', () => {
   })
 })
 
-describe('cutover drop (live)', () => {
+// Needs a Builder verifier lease (TEST_DATABASE_URL) to make a migrated scratch database; CI has none.
+describe.skipIf(!process.env.TEST_DATABASE_URL)('cutover drop (live)', () => {
   it('the cutover applies through atlas migrate apply to a migrated and imported database', async () => {
     await withMigratedScratchDb(async (url) => {
       const stamp = randomBytes(4).toString('hex')

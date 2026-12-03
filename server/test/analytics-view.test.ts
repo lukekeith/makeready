@@ -60,7 +60,9 @@ const postClientEvent = (w: ContentWorld, event: Record<string, unknown>) =>
     events: [{ id: crypto.randomUUID(), eventType: 'LESSON_OPENED', occurredAt: new Date().toISOString(), ...event }],
   })
 
-describe('the analytics_events view on the new model', () => {
+// The view exists only on an atlas-migrated database (a verifier lease, TEST_DATABASE_URL); CI's
+// `prisma db push` database has no views, so this suite runs in the verifier gates.
+describe.skipIf(!process.env.TEST_DATABASE_URL)('the analytics_events view on the new model', () => {
   let w: ContentWorld
   let s: EnrolledProgram
   let activityKey: string
