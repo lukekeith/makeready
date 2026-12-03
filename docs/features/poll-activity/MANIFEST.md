@@ -1,12 +1,12 @@
 size: md
 state: planned
 next: /builder:resume --path docs/features/poll-activity
-head: f527a93b
+head: 89b4dfcf
 ticket: none
 branch: builder/poll-activity
 pr: none
 apps: server+iphone
-contract: open
+contract: frozen 2026-12-02
 hold: none
 go-ahead: auto (recommended) 2026-12-02
 tests: walk=risk review=slice

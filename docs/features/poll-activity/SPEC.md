@@ -134,8 +134,8 @@ activity-document.ts:310), program export counts (program-export.ts:172) and the
 | SC1 | ADD | PollResponse (id uuid, memberId → Member Cascade, scheduledLessonId → ScheduledLesson Cascade, activityKey string, optionId string, createdAt) unique (memberId, scheduledLessonId, activityKey, optionId), index (activityKey, scheduledLessonId) — serves the summary and the lock count | `poll_responses` | D3 | landed — migration 20261202225500_poll_responses (0e5bede0) |
 | SC2 | EDIT | ContentActivity.document (`poll` content schema) — adds `description`, `responseRequired`, `showResults`; option/length limits | document JSON | D13 | landed 400e9209 |
 | SC3 | ADD | serialized ContentActivity `responseCount` (poll only) | lesson-version / activity responses | D14 | landed 76fbfece |
-| SC4 | ADD | `PUT /api/polls/:activityKey/response`, `GET /api/polls/:activityKey/summary` | new route module `polls.ts` | D2, D4, D11 | planned |
-| SC5 | EDIT | publish validation `POLL_INCOMPLETE` + publish lock `POLL_LOCKED` (publishProgram and the PATCH toggle); replace guard `POLL_LOCKED`; delete cascades responses | existing routes | D1, D6, D10 | planned |
+| SC4 | ADD | `PUT /api/polls/:activityKey/response`, `GET /api/polls/:activityKey/summary` | new route module `polls.ts` | D2, D4, D11 | landed 1476a8b2 |
+| SC5 | EDIT | publish validation `POLL_INCOMPLETE` + publish lock `POLL_LOCKED` (publishProgram and the PATCH toggle); replace guard `POLL_LOCKED`; delete cascades responses | existing routes | D1, D6, D10 | landed 76fbfece + 5727018d |
 | SC6 | EDIT | `ContentErrorCode` adds `POLL_LOCKED`, `POLL_INCOMPLETE`, `FORBIDDEN`; `ContentError` gains optional `details` spread into the error body (for `lessons`) | content-errors.ts:8-40 | D6, D17 | landed 400e9209 |
 | SC7 | ADD | program-read activity summary `responseCount` (poll only) | `serializeActivitySummary` | D10, D14 | landed 76fbfece |
 
