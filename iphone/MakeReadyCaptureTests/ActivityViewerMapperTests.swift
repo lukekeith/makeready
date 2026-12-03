@@ -20,6 +20,17 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(s.pageKinds, ["poll", "end"])
     }
 
+    /// D19e: the container hosts the poll's own content on its page (index 1 here), so a viewer that still
+    /// drew the fallback has nothing to host; no other page, and no non-poll activity, is a poll.
+    func testViewerHostsThePollContentOnItsPage() {
+        let payload = LessonVersionPayload.fixture(kinds: ["text", "poll"])
+        XCTAssertEqual(ActivityViewerMapper.poll(at: 1, in: payload)?.question, "Which?")
+        XCTAssertEqual(ActivityViewerMapper.poll(at: 1, in: payload).map(PollActivityMapper.state)?.answers, ["A", "B"])
+        XCTAssertNil(ActivityViewerMapper.poll(at: 0, in: payload))
+        XCTAssertNil(ActivityViewerMapper.poll(at: 2, in: payload))
+        XCTAssertEqual(ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 3), viewport: 440, playback: .idle).pageTitles[1], "")
+    }
+
     /// §iphone "Viewer": the active page and one neighbour each side are mounted.
     func testOnlyActiveAndNeighboursMount() {
         XCTAssertEqual(ActivityViewerMapper.mountedPages(active: 3, count: 8), [2, 3, 4])

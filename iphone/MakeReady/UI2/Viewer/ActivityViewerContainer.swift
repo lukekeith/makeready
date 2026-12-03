@@ -47,7 +47,9 @@ struct ActivityViewerContainer: View {
                 onCloseSheet: { model.sheet = nil },
                 onSheetTitleChange: { model.sheet?.title = $0 },
                 onSheetBodyTextChange: { model.sheet?.body = $0 },
-                onLoadFailed: { Self.surfaceLoadFailure($0) }
+                onLoadFailed: { Self.surfaceLoadFailure($0) },
+                // D19e: C-163, read-only (no `onEdit`), below the chrome's close button.
+                pollPage: { index in model.pollPage(index, topInset: insets.top) }
             )
             // The viewer's canvases take no hits (C-091 `.viewer`), so without a shape the pan never sees a touch.
             .contentShape(Rectangle())
@@ -121,6 +123,8 @@ struct ActivityViewerContainer: View {
         static let morphDuration = 0.15
         /// C-135's control row (scrubber and play) claims its touch: `bottomInset` + 44 above the bottom.
         static let videoControlsBand: CGFloat = 44
+        /// C-134's close circle, which a hosted poll page clears below the top inset.
+        static let chromeCircle: CGFloat = 44
 
         let lessonVersionId: String
         let activityId: String
@@ -242,6 +246,13 @@ struct ActivityViewerContainer: View {
         func videoSlot(_ index: Int) -> AnyView {
             guard let player = video.player(for: index) else { return ActivitiesPlayerScreen.slotStandIn }
             return AnyView(ViewerVideoLayer(player: player))
+        }
+
+        /// poll-activity D19e: the poll on page `index`, below the chrome (C-134's close circle is 44 tall).
+        func pollPage(_ index: Int, topInset: CGFloat) -> AnyView {
+            guard let payload, let content = ActivityViewerMapper.poll(at: index, in: payload) else { return AnyView(EmptyView()) }
+            return AnyView(PollActivityScreen(state: PollActivityMapper.state(content))
+                .padding(.top, topInset + Self.chromeCircle))
         }
 
         func youtubeSlot(_ index: Int) -> AnyView {
