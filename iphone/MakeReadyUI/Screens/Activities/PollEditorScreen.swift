@@ -147,6 +147,16 @@ struct PollEditorScreen: View {
                 if locked { lockedNotice }
                 fields
                 answersGroup
+                // ToggleField "Response required" — after the answers, just above "Members can choose"
+                // (owner 2026-12-03; supersedes §1 deviation 4 / OQ-001's "first in every state").
+                ToggleField(
+                    title: Self.requiredTitle,
+                    helper: Self.requiredHelper,
+                    on: required,
+                    enabled: !locked,
+                    onChange: { required = $0 }
+                )
+                .ui2Element("C-164 ToggleField")
                 choiceGroup
                 // §2.3: ToggleField "Show results".
                 ToggleField(
@@ -218,16 +228,6 @@ struct PollEditorScreen: View {
     /// §2.3 Fields — `space-stack-gap` between items.
     private var fields: some View {
         VStack(alignment: .leading, spacing: Token.Space.stackGap) {
-            // ToggleField "Response required" — first in every state (§1 deviation 4, OQ-001).
-            ToggleField(
-                title: Self.requiredTitle,
-                helper: Self.requiredHelper,
-                on: required,
-                enabled: !locked,
-                onChange: { required = $0 }
-            )
-            .ui2Element("C-164 ToggleField")
-
             // C-046 `.text` — the question. Locked: the Default look, hit testing off (§3).
             FieldGroup(
                 label: Self.questionLabel,

@@ -35,12 +35,12 @@ again opens **Edit poll**.
 One screen, no wizard. Header style Two icons (back, title "New poll" / "Edit poll" / "Poll" when
 locked). Fields, top to bottom:
 
-1. **Response required** — toggle field. "When this is enabled, members can't move on until they've
-   answered the poll."
-2. **Question** — Field group (Text), "What would you like to ask?", required.
-3. **Description (optional)** — Field group (Multiline).
-4. **Answers** — 2 to 6, required. See *Answer rows* below. "+ Add answer" link button with the helper
+1. **Question** — Field group (Text), "What would you like to ask?", required.
+2. **Description (optional)** — Field group (Multiline).
+3. **Answers** — 2 to 6, required. See *Answer rows* below. "+ Add answer" link button with the helper
    "2 to 6 answers"; the link is hidden at 6.
+4. **Response required** — toggle field. "When this is enabled, members can't move on until they've
+   answered the poll." Sits after the answers, just above *Members can choose* (owner 2026-12-03).
 5. **Members can choose** — Radio: *One answer* ("Members pick the single answer that fits best.") /
    *Several answers* ("Members can pick every answer that applies.").
 6. **Show results** — toggle field. "After answering, members see how the whole group voted." Results
