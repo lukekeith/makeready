@@ -294,15 +294,15 @@ private func buildCaptureViewPart6(_ fixture: CaptureFixture, authManager: AuthM
             throw ViewRegistryError.unknownView("component.ui2.C-021: missing state.component")
         }
         // C-021 §4 gives no default for `glyph` — it is the whole of the component, so a
-        // nil or an unknown name is a fixture bug, not a value to guess. `action` (spelled
-        // `onTap` by R-33) is interaction-bearing and defaulted to a no-op in the view.
+        // nil or an unknown name is a fixture bug, not a value to guess. `onTap` (R-33) is
+        // interaction-bearing and defaulted to a no-op in the view.
         guard let glyphRaw = c.glyph, let glyph = MakeReadyUI.GlyphButton.Glyph(rawValue: glyphRaw) else {
             throw ViewRegistryError.unknownView(
                 "component.ui2.C-021: props.glyph must be one of C-021 §3's ten glyph names"
             )
         }
         return declareCase(
-            MakeReadyUI.GlyphButton(glyph: glyph),
+            MakeReadyUI.GlyphButton(glyph: glyph, enabled: c.enabled ?? true),   // §4 default true (D78)
             // No master width to pin: the component hugs its 24pt glyph (its 44pt tap area is
             // a content shape, OQ-C-021-001), so the call site adds only the page margin and
             // the ground the snapshot is framed on.
@@ -4717,6 +4717,26 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
                 answers: c.answers ?? []
             )
         ))
+    case "screen.2.0.poll-editor":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("screen.2.0.poll-editor: missing state.component")
+        }
+        // §3 states by State alone; a missing field takes the `empty` sample (a new poll). The
+        // canvas is the harness's (CaptureRunner's `screen.*` branch).
+        return AnyView(MakeReadyUI.PollEditorScreen(
+            state: .init(
+                question: c.question ?? "",
+                description: c.description ?? "",
+                answers: c.answers ?? ["", ""],
+                choice: c.choice ?? "one",
+                required: c.required ?? true,
+                showResults: c.showResults ?? true,
+                editingIndex: c.editingIndex ?? -1,
+                swipedIndex: c.swipedIndex ?? -1,
+                draggingIndex: c.draggingIndex ?? -1,
+                responseCount: c.responseCount ?? 0
+            )
+        ))
     default:
         return nil
     }
@@ -7653,6 +7673,7 @@ enum ViewRegistry {
         "screen.2.0.poll-activity",
         "component.ui2.C-165",
         "component.ui2.C-164",
+        "screen.2.0.poll-editor",
     ]
 }
 

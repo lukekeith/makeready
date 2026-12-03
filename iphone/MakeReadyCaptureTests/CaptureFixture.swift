@@ -1725,6 +1725,12 @@ struct CaptureComponent: Codable {
     // ── preview props ── (C-164 ToggleField reuses `title` and `enabled` above)
     let helper: String?                        // C-164 ToggleField — required
     let on: Bool?                              // C-164 — required
+    // ── screen poll-editor ── (`question`, `description`, `answers`, `choice` and `editingIndex` are reused above)
+    let required: Bool?
+    let showResults: Bool?
+    let swipedIndex: Int?
+    let draggingIndex: Int?
+    let responseCount: Int?
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.

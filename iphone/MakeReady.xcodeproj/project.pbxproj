@@ -359,6 +359,7 @@
 		41562BF83C066C60EED5E316 /* SwipeActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C94A628DDA8D3CE7C8654E78 /* SwipeActions.swift */; };
 		415E04BB32551C7D6125F059 /* MemoPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B74B6B055E09DC50911DB7FA /* MemoPlayerTests.swift */; };
 		4176294DFB6DB685ADEEFDF2 /* SegmentedProgressBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C466B5F2D6E2DF91B3C13500 /* SegmentedProgressBar.swift */; };
+		42A1CE2BA7D88E7268E3F760 /* PollEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97127DB4830E5072B540FF87 /* PollEditorScreen.swift */; };
 		42ADEDB9F25686B6A2CE860E /* ConfirmationMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E8AE89647C0C2149E14610D /* ConfirmationMark.swift */; };
 		42C1F60282BB747FFB954313 /* SparkBarChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5431693D542F6ED5C8D83920 /* SparkBarChart.swift */; };
 		42D1374E3EEC4AB1C0E7D45F /* CaptureSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7758B3AA0C7E01D6261BB8F4 /* CaptureSession.swift */; };
@@ -627,6 +628,7 @@
 		753DB3DE3A38470C4B0E4173 /* MediaBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBB160A55BF61CDE175F32BA /* MediaBrowser.swift */; };
 		756C17679C943ECF7D3768EF /* ActivityActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E3ACD1139BCF88E011DE69D /* ActivityActions.swift */; };
 		75F0B465541E3681B2BB3307 /* Inter-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0ECD579262B752661D600130 /* Inter-Medium.ttf */; };
+		76EDAC2EEE2E87A67CBF1990 /* PollEditorScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97127DB4830E5072B540FF87 /* PollEditorScreen.swift */; };
 		76F205928AE814EA3382E099 /* TextInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DDF81A3117A2576E375188C /* TextInput.swift */; };
 		76FC90E218B03CFC57221151 /* BibleCacheManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCMG0002000000000000001 /* BibleCacheManager.swift */; };
 		7722FE492AFF74D1F60F4B15 /* VideoCaptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13EACA65C35E4232877D9EAC /* VideoCaptions.swift */; };
@@ -1923,6 +1925,7 @@
 		96E945082ECEBD0500CAAE87 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		96E945092ECEBD2C00CAAE87 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		96E9450A2ED04CBB00CAAE87 /* SectionedTableView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionedTableView.swift; sourceTree = "<group>"; };
+		97127DB4830E5072B540FF87 /* PollEditorScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PollEditorScreen.swift; path = Screens/Activities/PollEditorScreen.swift; sourceTree = "<group>"; };
 		973CC89CA447FE52CDCF45E0 /* SwipeableScrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeableScrollView.swift; sourceTree = "<group>"; };
 		975627A655EA5CE4637D47EE /* TrendIndicator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrendIndicator.swift; sourceTree = "<group>"; };
 		978B0A88C084BBF431A7A18D /* TimeDialPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimeDialPicker.swift; sourceTree = "<group>"; };
@@ -3658,6 +3661,7 @@
 				CE94AF72BC2D2D83F9625BDF /* PollActivityScreen.swift */,
 				7FE06D435D02A5DE8BE69FCC /* InlineNotice.swift */,
 				A41943AAF130DCA5A2778646 /* ToggleField.swift */,
+				97127DB4830E5072B540FF87 /* PollEditorScreen.swift */,
 			);
 			path = MakeReadyUI;
 			sourceTree = "<group>";
@@ -5127,6 +5131,7 @@
 				B5B534A0364E57EE2B1EA32A /* PollActivityScreen.swift in Sources */,
 				3C941D0619156EA543C286F0 /* InlineNotice.swift in Sources */,
 				DF47B747A349BE7C2D54C658 /* ToggleField.swift in Sources */,
+				42A1CE2BA7D88E7268E3F760 /* PollEditorScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5353,6 +5358,7 @@
 				6CC04878700CAE01045270CA /* PollActivityScreen.swift in Sources */,
 				36FA97BFE45D785C35CEA78C /* InlineNotice.swift in Sources */,
 				FBE609B91571AFDB7E116810 /* ToggleField.swift in Sources */,
+				76EDAC2EEE2E87A67CBF1990 /* PollEditorScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

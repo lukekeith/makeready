@@ -70,12 +70,15 @@ struct GlyphButton: View {
 
     /// C-021 §4: `glyph` — which of the ten vectors renders.
     let glyph: Glyph
-    /// C-021 §4: `action`, spelled `onTap` by R-33 — invoked on tap; carries no render
-    /// effect. A defaulted no-op so the promoted view keeps its real signature.
+    /// C-021 §4: `enabled` (`Bool = true`, D78) — false renders the §3 `disabled` look
+    /// (`color-accent-50`) and ignores taps. The default leaves every existing consumer unchanged.
+    var enabled: Bool = true
+    /// C-021 §4: `onTap` (D14 / R-03, D46 / R-33) — invoked on tap while enabled; carries no
+    /// render effect. A defaulted no-op so the promoted view keeps its real signature.
     var onTap: () -> Void = {}
 
     var body: some View {
-        SwiftUI.Button(action: onTap) {
+        SwiftUI.Button(action: { if enabled { onTap() } }) {
             Image(glyph.rawValue, bundle: .ui2Preview)
                 // The catalog marks every glyph template-rendering, so the vector is a
                 // mask and the tint below is the whole of its colour (§2, OQ-C-064-7).
@@ -83,7 +86,9 @@ struct GlyphButton: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: Self.visualSize, height: Self.visualSize)
-                .foregroundStyle(Token.accent)          // §2: tint `color-accent`
+                // §2: tint `color-accent`; `color-accent-50` when disabled (§3 `disabled`, D78).
+                // The component draws its own dim — a host must not also dim it (§3).
+                .foregroundStyle(enabled ? Token.accent : Token.accent50)
                 .ui2Element("Glyph (\(glyph.rawValue))")
                 // OQ-C-021-001 (owner, 2026-09-16): the component owns its 44pt tap area
                 // via an expanded content shape on a 24pt layout frame — containers add
@@ -91,9 +96,20 @@ struct GlyphButton: View {
                 .contentShape(Rectangle().inset(by: -(Self.hitTarget - Self.visualSize) / 2))
         }
         // OQ-C-021-1 (owner, 2026-09-16): pressed = the system highlight, no geometry
-        // change; there is no disabled state — a consumer with no action omits the button.
+        // change. Its "no disabled state" half is reversed by D78 for the designed case:
+        // `enabled: false` never fires `onTap` and shows no pressed highlight (§3 `disabled`).
+        // Not `.disabled(_:)` on the visible button: the plain style dims a disabled label a
+        // second time, so the glyph would read at ~25% rather than the token's 50% (§3 warns
+        // against exactly that double dim). Hit testing is switched off instead.
         .buttonStyle(.plain)
+        .allowsHitTesting(enabled)
         .background(Token.transparent)                  // §2: no background
+        // §4 Accessibility: a label and `.isButton`; `enabled: false` adds not-enabled. The
+        // accessibility tree reads a real disabled button, which carries that trait.
+        .accessibilityRepresentation {
+            SwiftUI.Button(glyph.accessibilityLabel, action: onTap)
+                .disabled(!enabled)
+        }
         .accessibilityLabel(glyph.accessibilityLabel)
         .accessibilityAddTraits(.isButton)
         .ui2Element("GlyphButton")
