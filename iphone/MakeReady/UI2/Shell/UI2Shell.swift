@@ -350,7 +350,7 @@ struct UI2Shell: View {
         case let .noteEditor(noteId): NoteEditorContainer(noteId: noteId).id(noteId)
         case let .memoDetail(memoId): MemoDetailContainer(memoId: memoId).id(memoId)  // memo-screens D4
         case let .videoDetail(id): VideoDetailContainer(videoId: id).id(id)  // video-recorder D16
-        case .pollEditor: Color.clear  // poll-activity D7: PollEditorContainer replaces this in the next task
+        case let .pollEditor(activityId): PollEditorContainer(activityId: activityId).id(activityId)  // poll-activity D7
         }
     }
 
