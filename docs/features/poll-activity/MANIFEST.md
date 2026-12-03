@@ -1,9 +1,9 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/poll-activity
-head: 77cdf395
+head: e3238c6e
 ticket: none
-branch: main
+branch: builder/poll-activity
 pr: none
 apps: server+iphone
 contract: open
@@ -14,4 +14,5 @@ target: main
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-02
+agent-walk: on 2026-12-02
