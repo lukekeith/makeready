@@ -1,4 +1,5 @@
 # poll-activity — spec
+> 🤖 AGENT SIGNED OFF 2026-12-03 — ee6285ef · agent walk round 2 · not human-tested · evidence: .builder/poll-activity/agent-walk/round-2/
 > md · ticket none
 
 ## Idea
@@ -234,26 +235,8 @@ confirmation naming 14 members.
 | F13 | Out of feature, seen in passing: the client calls `/api/programs/:id/publish-updates`, which the server does not serve (leader-program.store.ts:892). | Not this feature; noted for the owner. |
 | F14 | The iPhone has no way into the activity viewer: the owner removed the editor's Play entry on 2026-11-08 (547b8752, text-activity device walk), and no member lesson player exists on iPhone, so D19e's viewer poll page cannot be reached by a leader in the app (agent walk round 1, I6). | Restoring an entry reverses an owner ruling and is out of this feature's scope. D19e stays built; it is covered by `ActivityViewerMapperTests` (a poll is its own page kind, hosted read-only), and the walk checks C-163's read-only render on the lesson editor's poll page after Save (walk I6 reworded). The viewer's own poll page is owed to a human walk once an entry to the viewer returns. |
 
-## Plan
-
-The plan, task by task: `docs/features/poll-activity/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · `PollResponse` table and its migration
-- Phase 1 · Task 2 · Poll document schema, `documentText` and the new error codes
-- Phase 1 · Task 3 · `responseCount`, the edit lock and the delete cascade
-- Phase 2 · Task 4 · Publish refuses unfinished polls and changed answered polls
-- Phase 2 · Task 5 · Submit and summary endpoints
-- Phase 2 · Task 6 · Poll fixtures, and the contract freeze
-- Phase 3 · Task 7 · Ask d2m for the editor's poll page slot
-- Phase 3 · Task 8 · Poll content, `responseCount` and `POLL_LOCKED` in the app model
-- Phase 3 · Task 9 · Both pickers create a poll
-- Phase 4 · Task 10 · The poll page in the lesson editor and the viewer
-- Phase 4 · Task 11 · `PollEditorContainer` — load, save and the locked state
-- Phase 4 · Task 12 · Answered-poll delete confirm and the empty-poll rail chip
-
 ## Fixes
 
 - [x] iphone: poll editor text entry (walk I2/E1) — expected the question, description and answer fields to accept typing and Save to return to C-163; saw no keyboard or text field on tap and Save disabled. `PollEditorScreen.swift:191,205` FieldGroups and `AnswerRow.swift:76` `.editing` TextInput pass no `editing:`, so C-045 renders its static branch (`TextInput.swift:80`) (agent walk round 1)
 - [x] iphone: poll editor header (walk I2/I4) — expected the title and Back below the status bar, Back responding to a tap; saw them at y≈-10 overlapping the clock, Back responding only to an edge swipe (same on the locked editor, whose notice also scrolls under the status bar); after a drag then a swipe-delete one row stayed in the lifted/drop-slot look (agent walk round 1)
 - [x] iphone: lesson viewer preview (walk I6) — expected a leader to open the lesson in the activity viewer and see the filled poll as read-only C-163 clear of the top chrome; saw no path to `.activityViewer` (its entry was removed in 547b8752, before this branch). Ruling for the fix lane: if restoring an entry is out of this feature's scope, walk the viewer's poll page another way (e.g. the member lesson player) and reword walk.md I6 to that path (agent walk round 1)
-
