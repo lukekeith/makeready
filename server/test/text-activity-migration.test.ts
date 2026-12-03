@@ -46,7 +46,7 @@ describe('SC1 text-activity tables (static)', () => {
 // The index lives only in the atlas-migrated lease (CI's `prisma db push` lacks it — F13), so these
 // run through a dedicated client. FK triggers are switched off for the seed rows: the unique indexes
 // under test are not triggers, and a real enrollment would drag in orgs, groups and programs.
-describe('SC13 one-draft index (live)', () => {
+describe.skipIf(!process.env.TEST_DATABASE_URL)('SC13 one-draft index (live)', () => {
   type Pg = import('pg').Client
   let client: Pg
   const lessonIds: string[] = []

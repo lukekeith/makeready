@@ -40,7 +40,8 @@ async function exportFrom(dump: { url: string }) {
 const importedKeys = (programId: string) =>
   prisma.contentActivity.count({ where: { lessonVersion: { lesson: { programId } } } })
 
-describe('content export and import', () => {
+// Runs on a migrated scratch database cut from a Builder verifier lease (TEST_DATABASE_URL); CI has none.
+describe.skipIf(!process.env.TEST_DATABASE_URL)('content export and import', () => {
   beforeAll(async () => {
     await new Promise<void>((ready, fail) => {
       held = withMigratedScratchDb(async (scratch) => {
