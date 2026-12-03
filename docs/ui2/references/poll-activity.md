@@ -22,10 +22,11 @@ again opens **Edit poll**.
 - **Zero state** (`4853:12224`): question-mark icon, "New Poll", "Tap to edit →". The same view is the
   poll's **thumbnail** in the lesson's activity rail, including when the leader leaves before adding
   anything.
-- **Filled** (`4832:11834`): a `POLL` eyebrow, the question (large), the optional description
-  (text/secondary, omitted when empty), a "Choose one answer" / "Choose all that apply" hint, then one
-  Radio row per answer. **Nothing is selected** in the leader's view.
-- "Tap the poll to edit it" hint under the poll.
+- **Filled** (`4832:11834`): the question (Bold 26/32), the optional description (Regular 16/22,
+  text/secondary, omitted when empty), a "Choose one answer" / "Choose all that apply" hint, then one
+  Radio row per answer (16pt title). **Nothing is selected** in the leader's view. No eyebrow and no
+  edit hint (removed by the owner).
+- A poll taller than the page scrolls; the header and activity rail stay pinned.
 - **Results are not shown inside the activity.** They appear on the lesson home or the enrollment home
   (designed separately, later).
 
@@ -56,9 +57,15 @@ locked). Fields, top to bottom:
   (`4829:11348`); tapping one opens it for typing.
 - **Drag the handle to reorder** (`4852:42111`): the lifted row gets a drop shadow and floats over a
   dashed slot (layout/border) where it will land.
-- **Swipe a row left to delete** (`4829:11761`, last answer): the row slides left to reveal a red
-  Delete action (Color/Error/error-600, trash icon + "Delete"). There is no × button. Swipe is off
-  when only two answers remain.
+- **Swipe a row left to delete**: the row is wrapped in **C-142 SwipeActions** with a trailing
+  Delete, so it looks and behaves like every other swipe in the app (circle action, rests open on a
+  half swipe, full swipe deletes on release). Tapping Delete removes the answer at once — answers are
+  draft content until Save. There is no × button. Swipe is off when only two answers remain. (Owner
+  ruling 2026-12-02; the red block once drawn in `4829:11761` is superseded.)
+- **Editing ends** on focus loss or Return; an emptied answer shows its placeholder again. Resting
+  rows have no pressed look.
+- **Reorder ownership**: the row reports drags that start on its handle; the poll-editor list moves
+  rows, draws the lifted row and the drop slot, and commits the order.
 
 ### Locked (`4829:11947`)
 
@@ -82,7 +89,7 @@ swipe; no Save and no "+ Add answer".
 
 - Poll zero state (also the rail thumbnail).
 - Answer row (plain / editing / dragging / swiped).
-- Poll activity view (eyebrow + question + description + Radio rows).
+- Poll activity view (question + description + choose hint + Radio rows).
 
 Everything else reuses built components: Header, Toggle field, Field group (Text, Multiline), Text
 input, Link button, Radio, Page button.
