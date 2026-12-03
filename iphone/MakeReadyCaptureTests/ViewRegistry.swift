@@ -4675,6 +4675,20 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
         return try buildScreenVideoEditor(fixture)
     case "screen.2.0.video-naming":
         return try buildScreenVideoNaming(fixture)
+    case "screen.2.0.poll-activity":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("screen.2.0.poll-activity: missing state.component")
+        }
+        // §3 states by State alone: empty question + no answers = `zero`. A missing field takes
+        // the `zero` sample. The canvas is the harness's (CaptureRunner's `screen.*` branch).
+        return AnyView(MakeReadyUI.PollActivityScreen(
+            state: .init(
+                question: c.question ?? "",
+                description: c.description ?? "",
+                choice: c.choice ?? "one",
+                answers: c.answers ?? []
+            )
+        ))
     default:
         return nil
     }
@@ -7608,6 +7622,7 @@ enum ViewRegistry {
         "component.ui2.C-161",
         "component.ui2.C-162",
         "component.ui2.C-163",
+        "screen.2.0.poll-activity",
     ]
 }
 
