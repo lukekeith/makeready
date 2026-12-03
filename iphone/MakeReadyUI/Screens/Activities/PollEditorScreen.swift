@@ -449,8 +449,8 @@ struct PollEditorScreen: View {
     // §5: "`answers` (2–6 ordered strings)".
     private static let minAnswers = 2
     private static let maxAnswers = 6
-    // FLAGGED LITERAL — C-161 §2: row height 44 (the drag pitch is a row plus its gap).
-    private static let rowHeight: CGFloat = 44
+    // FLAGGED LITERAL — C-161 §2: row height 48 (the drag pitch is a row plus its gap).
+    private static let rowHeight: CGFloat = 48
 }
 
 // MARK: - Sample data (the previews' props, single-sourced for the #Preview blocks)

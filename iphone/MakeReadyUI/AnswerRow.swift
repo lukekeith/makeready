@@ -14,7 +14,8 @@ import SwiftUI
 /// Controlled (R-01): the caller owns `text` and `mode`; every §3 state is reachable through the
 /// props alone. The handle drag reports its vertical translation and the poll-editor container
 /// moves the rows and places the drop slot (OQ-C-161-002). Chrome-free and width-driven (R-16):
-/// fills the width it is given, 44 tall, no outer padding, no background outside the row.
+/// fills the width it is given, 48 tall in every state, no outer padding, no background outside
+/// the row.
 struct AnswerRow: View {
 
     /// C-161 §4 `mode` — the Figma `state` axis minus Placeholder (`resting` + empty text)
@@ -57,7 +58,8 @@ struct AnswerRow: View {
 
     var body: some View {
         content
-            // FLAGGED LITERAL — C-161 §2: intrinsic height 44, the row height (= C-045 single).
+            // FLAGGED LITERAL — C-161 §2: intrinsic height 48 in every state (owner 2026-12-03:
+            // = C-142's 48 pt action circle, shown whole). Editing centres C-045's 44 inside it.
             .frame(maxWidth: .infinity, minHeight: Self.rowHeight, maxHeight: Self.rowHeight)
             .ui2Element("AnswerRow")
     }
@@ -67,8 +69,9 @@ struct AnswerRow: View {
         case .resting:
             swipeable(open: false)
         case .editing:
-            // §2 Editing: the row is replaced by C-045 TextInput single, focused, full width,
-            // 44 tall, no handle, no row fill (C-045 draws its own border and caret). §5:
+            // §2 Editing: outer height stays 48; inside it C-045 TextInput single, focused, full
+            // width, its own 44 tall, centred vertically (2 above / 2 below) by the row frame, no
+            // handle, no row fill (C-045 draws its own border and caret). §5:
             // onFocusChange(false) → onEditingEnd (OQ-C-161-004).
             TextInput(
                 text: text,
@@ -165,7 +168,7 @@ struct AnswerRow: View {
             .ui2Element(text.isEmpty ? "Placeholder" : "Answer text")
     }
 
-    /// §2 Drop slot: 44 tall, no fill, 1px dashed `color-layout-border`, `radius-card`.
+    /// §2 Drop slot: 48 tall, no fill, 1px dashed `color-layout-border`, `radius-card`.
     private var dropSlot: some View {
         RoundedRectangle(cornerRadius: Token.Radius.card)
             // FLAGGED LITERAL — C-161 §2: Figma default dash, 4 on / 4 off.
@@ -205,6 +208,6 @@ struct AnswerRow: View {
 
     // MARK: - Geometry
 
-    // FLAGGED LITERAL — C-161 §2: row height 44.
-    private static let rowHeight: CGFloat = 44
+    // FLAGGED LITERAL — C-161 §2: row height 48 in every state (owner ruling 2026-12-03).
+    private static let rowHeight: CGFloat = 48
 }
