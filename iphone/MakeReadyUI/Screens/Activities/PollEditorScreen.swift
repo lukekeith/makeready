@@ -168,7 +168,7 @@ struct PollEditorScreen: View {
     /// §2.3 Locked notice (locked only): C-165 InlineNotice, warning tone.
     private var lockedNotice: some View {
         InlineNotice(
-            title: "\(state.responseCount) members have answered",
+            title: state.responseCount == 1 ? "1 member has answered" : "\(state.responseCount) members have answered",
             message: Self.lockedMessage
         )
         .ui2Element("C-165 InlineNotice")
