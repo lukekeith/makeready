@@ -57,7 +57,7 @@ struct ActivitiesPlayerScreen: View {
 
         /// Each given page's lesson index. Only the anchor and its neighbours are drawn (01 §2).
         var pageIndexes: [Int]
-        /// `canvas` · `video` · `youtube` · `write` · `end` · `fallback` (§2 Page types).
+        /// `canvas` · `video` · `youtube` · `write` · `poll` · `end` · `fallback` (§2 Page types).
         var pageKinds: [String]
         /// Each page's own scroll, wu: C-091 `scrollOffset` (D69). 0 on a page that does not scroll.
         var inner: [Double]
@@ -185,6 +185,8 @@ struct ActivitiesPlayerScreen: View {
     let videoSlot: (Int) -> AnyView
     /// §2 `youtube`: the host's YouTube player in the page's slot, per lesson index.
     let youtubeSlot: (Int) -> AnyView
+    /// §2 Poll page (SPEC D19e): the container-supplied view on a `poll` page, per lesson index.
+    let pollPage: (Int) -> AnyView
     /// §3 Taps (R-03): C-134 or C-136 Close.
     let onClose: () -> Void
     /// OQ-004: shown per the document, inert in this build.
@@ -211,7 +213,7 @@ struct ActivitiesPlayerScreen: View {
     // `contentExtent`, measured per object index. Ephemeral layout feedback (R-31).
     @SwiftUI.State private var measuredHeights: [Int: CGFloat] = [:]
 
-    init(
+    init<PollPage: View>(
         state: State,
         videoSlot: @escaping (Int) -> AnyView = { _ in Self.slotStandIn },
         youtubeSlot: @escaping (Int) -> AnyView = { _ in Self.slotStandIn },
@@ -227,7 +229,8 @@ struct ActivitiesPlayerScreen: View {
         onCloseSheet: @escaping () -> Void = {},
         onSheetTitleChange: @escaping (String) -> Void = { _ in },
         onSheetBodyTextChange: @escaping (String) -> Void = { _ in },
-        onLoadFailed: @escaping (String) -> Void = { _ in }
+        onLoadFailed: @escaping (String) -> Void = { _ in },
+        @ViewBuilder pollPage: @escaping (Int) -> PollPage = { _ in EmptyView() }
     ) {
         self.state = state
         self.videoSlot = videoSlot
@@ -245,6 +248,7 @@ struct ActivitiesPlayerScreen: View {
         self.onSheetTitleChange = onSheetTitleChange
         self.onSheetBodyTextChange = onSheetBodyTextChange
         self.onLoadFailed = onLoadFailed
+        self.pollPage = { AnyView(pollPage($0)) }
     }
 
     /// The host's player is not this screen's (§2): until the host supplies one, the slot shows
@@ -389,6 +393,14 @@ struct ActivitiesPlayerScreen: View {
             ZStack {
                 Token.black100
                 youtubeSlot(page.index)
+            }
+        case .poll:
+            // §2 Poll page (SPEC D19e): the page's background colour as its ground, as `fallback`
+            // has, and the container's view filling the page. No C-091; the screen draws nothing
+            // of the poll and adds no scroll — any scrolling is the hosted view's own.
+            ZStack(alignment: .top) {
+                page.background.color
+                pollPage(page.index)
             }
         case .end:
             ViewerEndPage(title: page.title, bottomInset: state.bottomInset, onClose: onClose)
@@ -677,7 +689,7 @@ struct ActivitiesPlayerScreen: View {
 
 extension ActivitiesPlayerScreen {
     fileprivate enum Kind: String {
-        case canvas, video, youtube, write, end, fallback, bible
+        case canvas, video, youtube, write, poll, end, fallback, bible
 
         var drawsCanvas: Bool { self == .canvas || self == .write || self == .fallback || self == .bible }
     }
@@ -752,7 +764,7 @@ extension ActivitiesPlayerScreen {
         array.indices.contains(index) ? array[index] : fallback
     }
 
-    /// 02 §9: an unknown kind is a `fallback` page, and a `poll` is one too (deviation 14).
+    /// 02 §9: an unknown kind is a `fallback` page; a `poll` is a `poll` page (deviation 14).
     private var pages: [Page] {
         state.pageIndexes.enumerated().map { position, index in
             let v = { (array: [String]) in Self.value(array, position, "") }
@@ -1278,10 +1290,19 @@ extension ActivitiesPlayerScreen.State {
         return s
     }()
 
+    /// `poll`: a `poll` page with a stand-in for the container's view (§2 Poll page), over its
+    /// page colour; chrome and rail as on every page.
+    static let poll: Self = {
+        var s = base
+        s.addPage(index: 4, kind: "poll", color: "#0E4A4D")
+        s.rest(on: 4)
+        return s
+    }()
+
     /// `fallback`: an unknown kind — 02 §2's fallback copy over its page colour (02 §5).
     static let fallback: Self = {
         var s = base
-        s.addPage(index: 4, kind: "poll", color: "#0E4A4D")
+        s.addPage(index: 4, kind: "unknown", color: "#0E4A4D")
         s.pageTitles = ["A new activity"]
         s.pageBodies = ["Update the app to see this."]
         s.rest(on: 4)
@@ -1294,6 +1315,19 @@ extension ActivitiesPlayerScreen.State {
         s.loadFailed = true
         return s
     }()
+}
+
+extension ActivitiesPlayerScreen {
+    /// The `poll` preview's stand-in for the container-supplied `pollPage` view: C-163, read-only
+    /// (no `onEdit`), as the container passes it — C-163's own `filled-one` sample.
+    static var pollStandIn: some View {
+        PollActivityScreen(state: .init(
+            question: "Which passage spoke to you most this week?",
+            description: "Think back over this week’s readings. Pick the one you keep coming back to.",
+            choice: "one",
+            answers: ["Genesis 1 — creation", "Psalm 23 — the shepherd", "John 1 — the Word", "Romans 8 — no condemnation"]
+        ))
+    }
 }
 
 // MARK: - Previews (one per §3 state, in §3's order; the device canvas is the 440 × 956 recording)
@@ -1340,6 +1374,11 @@ extension ActivitiesPlayerScreen.State {
 
 #Preview("write") {
     ActivitiesPlayerScreen(state: .write)
+        .frame(width: 440, height: 956)
+}
+
+#Preview("poll") {
+    ActivitiesPlayerScreen(state: .poll, pollPage: { _ in ActivitiesPlayerScreen.pollStandIn })
         .frame(width: 440, height: 956)
 }
 
