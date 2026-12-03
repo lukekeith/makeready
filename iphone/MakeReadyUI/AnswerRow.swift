@@ -42,8 +42,7 @@ struct AnswerRow: View {
     var onChange: (String) -> Void = { _ in }
     /// §4 #7: the input lost focus or Return was pressed; the caller sets `mode = .resting`.
     var onEditingEnd: () -> Void = {}
-    /// §4 #8: swipe rested open (true) or closed (false). No render effect while the C-142
-    /// slot is a stub (see `swipeStub`).
+    /// §4 #8: swipe rested open (true) or closed (false), from C-142's `onOpenSideChange`.
     var onSwipeChange: (Bool) -> Void = { _ in }
     /// §4 #9: Delete action tapped (or the accessibility action); the caller removes the answer.
     var onDelete: () -> Void = {}
@@ -66,7 +65,7 @@ struct AnswerRow: View {
     @ViewBuilder private var content: some View {
         switch mode {
         case .resting:
-            restingRow
+            swipeable(open: false)
         case .editing:
             // §2 Editing: the row is replaced by C-045 TextInput single, focused, full width,
             // 44 tall, no handle, no row fill (C-045 draws its own border and caret). §5:
@@ -88,7 +87,7 @@ struct AnswerRow: View {
         case .dropSlot:
             dropSlot
         case .swiped:
-            swiped
+            swipeable(open: true)
         case .locked:
             row(handle: false)
                 // R-17: Locked is static text.
@@ -98,14 +97,13 @@ struct AnswerRow: View {
 
     // MARK: - Rows
 
-    /// Resting: tappable (no pressed look — OQ-C-161-004), Delete as a row accessibility action
-    /// when `deletable` (R-17).
+    /// Resting: tappable (no pressed look — OQ-C-161-004). Delete's row accessibility action is
+    /// C-142's when `deletable` (R-17, §2 Accessibility).
     private var restingRow: some View {
         row(handle: true)
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
             .accessibilityElement(children: .contain)
-            .accessibilityAction(named: "Delete") { if deletable { onDelete() } }
     }
 
     /// §2 Row (resting · dragging · locked): `color-card-background`, `radius-card`; HStack
@@ -179,43 +177,34 @@ struct AnswerRow: View {
 
     // MARK: - Swiped
 
-    /// OQ-C-161-001 (owner 2026-12-02): the row is wrapped in C-142 SwipeActions with a trailing
-    /// [Delete] and takes C-142's circle look — overriding §2's inline 96 × 44 Delete block.
-    /// C-142 is not a linked §5 part of this row, so its slot is a stub: the row rests open by
-    /// C-142's one-action full reveal and the revealed slot is drawn unfinished.
-    private var swiped: some View {
-        ZStack(alignment: .trailing) {
-            swipeStub
-            row(handle: true)
-                .offset(x: -Self.oneActionReveal)
+    /// §2 Swiped (OQ-C-161-001, owner 2026-12-02): the resting row wrapped in C-142 SwipeActions
+    /// with one trailing Delete. The swipe, the circle look, arm/full-swipe and haptics are
+    /// C-142's; `mode == .swiped` is C-142's `openSide: .trailing`. Off — C-142 not applied —
+    /// when `deletable` is false. Tap or an armed release calls `onDelete` at once, no
+    /// confirmation (OQ-C-161-003).
+    @ViewBuilder private func swipeable(open: Bool) -> some View {
+        if deletable {
+            SwipeActions(
+                trailing: [
+                    SwipeActionsAction(
+                        label: "Delete",
+                        glyph: .trash2,
+                        tint: Token.error,
+                        fullSwipe: true,
+                        onAction: onDelete
+                    ),
+                ],
+                openSide: open ? .trailing : nil,
+                onOpenSideChange: { onSwipeChange($0 != nil) },
+                content: { restingRow }
+            )
+        } else {
+            restingRow
         }
-        .clipped()
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(named: "Delete") { if deletable { onDelete() } }
-    }
-
-    // STUB — C-142 SwipeActions, not a linked component (OQ-C-161-001 wraps the row in it).
-    private var swipeStub: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: Token.Radius.card)
-                .strokeBorder(Token.textSecondary, style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-            Text("STUB")
-                .designTextStyle(Token.TypeStyle.caption)
-                .foregroundColor(Token.textSecondary)
-        }
-        // STUB — C-142 §2: the 48 pt action circle, inset by space-element-gap.
-        .frame(width: Self.stubCircle, height: Self.rowHeight)
-        .padding(.horizontal, Token.Space.elementGap)
-        .accessibilityHidden(true)
-        .ui2Element("Delete action (C-142 stub)")
     }
 
     // MARK: - Geometry
 
     // FLAGGED LITERAL — C-161 §2: row height 44.
     private static let rowHeight: CGFloat = 44
-    // STUB — C-142 §2: FLAGGED LITERAL 48 pt action circle.
-    private static let stubCircle: CGFloat = 48
-    /// C-142 §2 "Full reveal = n × 48 + (n + 1) × space-element-gap", n = 1 → 64.
-    private static var oneActionReveal: CGFloat { stubCircle + 2 * Token.Space.elementGap }
 }
