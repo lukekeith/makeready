@@ -19,7 +19,7 @@ again opens **Edit poll**.
 
 ## `poll-activity` — the poll on the lesson canvas
 
-- **Zero state** (`4853:12224`): question-mark icon, "New Poll", "Tap to edit →". The same view is the
+- **Zero state** (`4853:12224`): question-mark icon in white 20%, "New Poll", then "Tap to edit" centred with the arrow centred below it (owner 2026-12-03). The same view is the
   poll's **thumbnail** in the lesson's activity rail, including when the leader leaves before adding
   anything.
 - **Filled** (`4832:11834`): the question (Bold 26/32), the optional description (Regular 16/22,

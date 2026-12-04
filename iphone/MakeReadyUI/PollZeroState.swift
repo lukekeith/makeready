@@ -8,12 +8,12 @@
 
 import SwiftUI
 
-/// C-162 PollZeroState — the poll before any content: a 64pt help-circle in amber-500,
-/// "New Poll", and "Tap to edit →". The same render is the poll's rail thumbnail.
+/// C-162 PollZeroState — the poll before any content: a 64pt help-circle in white-20,
+/// "New Poll", and "Tap to edit" with its arrow centred below. The same render is the poll's rail thumbnail.
 ///
 /// §2: "A vertical stack, centred horizontally, with gap `space-row-gap` (24) between its two
 /// blocks. Width-driven (R-16): it fills the width it is given and states its intrinsic height,
-/// 152 (104 + 24 + 24). It paints no background." It owns no state (R-01/R-02) and performs no
+/// 184 (104 + 24 + 24 + 8 + 24; owner 2026-12-03). It paints no background." It owns no state (R-01/R-02) and performs no
 /// side effects (R-04).
 struct PollZeroState: View {
 
@@ -47,14 +47,14 @@ struct PollZeroState: View {
     private var questionBlock: some View {
         VStack(spacing: Token.Space.elementGap) {
             // §2 Glyph: "library glyph `help-circle`, 64×64 …, template-tinted
-            // `color-amber-500`". `Glyph` offers only 16 / 24 / 32, so the imageset is sized here
+            // `color-white-20`" (owner 2026-12-03; was amber-500). `Glyph` offers only 16 / 24 / 32, so the imageset is sized here
             // directly (the C-132 / C-123 construction).
             Image(GlyphName.helpCircle.rawValue, bundle: .ui2Preview)
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
                 .frame(width: Self.glyphSize, height: Self.glyphSize)
-                .foregroundStyle(Token.amber500)
+                .foregroundStyle(Token.white20)
                 .accessibilityHidden(true)
                 .ui2Element("Glyph")
             // §2 Title: "New Poll", SF Pro Bold 26/32, `color-text-primary`, centred, one line.
@@ -73,16 +73,17 @@ struct PollZeroState: View {
         .ui2Element("Question block")
     }
 
-    // §2 Action line: "row, centred, hugging its content (117×24 at the designed copy), gap
-    // `space-element-gap` (8)".
+    // §2 Action line: a centred column, gap `space-element-gap` (8) — the label, then the arrow
+    // centred below it (owner 2026-12-03; was a row with the arrow trailing).
     private var actionLine: some View {
-        HStack(spacing: Token.Space.elementGap) {
+        VStack(spacing: Token.Space.elementGap) {
             // §2 Label: "Tap to edit", SF Pro Bold 16/24, `color-text-secondary` (deviation 1),
             // one line.
             Text(Self.actionLabel)
                 .font(Self.labelStyle.font)
                 .tracking(Self.labelStyle.tracking)
                 .foregroundColor(Token.textSecondary)
+                .multilineTextAlignment(.center)
                 .lineLimit(1)
                 .frame(height: Self.labelStyle.lineHeight ?? Self.labelStyle.size)
                 .ui2Element("Label")
