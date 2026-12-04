@@ -266,6 +266,7 @@ struct PollEditorScreen: View {
                 onChange: { question = $0 },
                 onFocusChange: { questionFocused = $0 }
             )
+            .overlay(alignment: .topTrailing) { Self.labelHint(Self.questionHint) }
             .allowsHitTesting(!locked)
             .ui2Element("C-046 FieldGroup")
 
@@ -281,9 +282,21 @@ struct PollEditorScreen: View {
                 onChange: { description = $0 },
                 onFocusChange: { descriptionFocused = $0 }
             )
+            .overlay(alignment: .topTrailing) { Self.labelHint(Self.descriptionHint) }
             .allowsHitTesting(!locked)
             .ui2Element("C-046 FieldGroup 2")
         }
+    }
+
+    /// Owner 2026-12-03: "required" / "optional" sits muted at the trailing end of the C-046 label row —
+    /// `type-body-sm` (Regular 14/20) in `color-text-secondary`, in the label's 20pt line box so it shares
+    /// its baseline.
+    private static func labelHint(_ hint: String) -> some View {
+        Text(hint)
+            .designTextStyle(Token.TypeStyle.bodySm)
+            .foregroundStyle(Token.textSecondary)
+            .frame(height: Token.TypeStyle.bodySm.lineHeight ?? Token.TypeStyle.bodySm.size)
+            .allowsHitTesting(false)
     }
 
     /// §2.3 Answers — header row, `space-field-gap`, then the rows `space-element-gap` apart.
@@ -514,9 +527,11 @@ struct PollEditorScreen: View {
     private static let lockedMessage = "A poll can’t be changed once members start answering. To ask something different, add a new poll to the lesson."
     private static let requiredTitle = "Response required"
     private static let requiredHelper = "When this is enabled, members can’t move on until they’ve answered the poll."
-    private static let questionLabel = "What would you like to ask? *"
+    private static let questionLabel = "What would you like to ask?"
+    private static let questionHint = "required"
     private static let questionPlaceholder = "Which passage spoke to you most this week?"
-    private static let descriptionLabel = "Description (optional)"
+    private static let descriptionLabel = "Description"
+    private static let descriptionHint = "optional"
     private static let descriptionPlaceholder = "Add context to help your group answer"
     private static let answersLabel = "Answers"
     private static let choiceLabel = "Members can choose"

@@ -36,8 +36,8 @@ One screen, no wizard. Header style Back and link (back, title "Edit poll", trai
 lit only when there are changes that can be saved; owner 2026-12-03). While a field has the keyboard the
 purple done check shows and pushes a dimmed Done left; the check drops the keyboard. Fields, top to bottom:
 
-1. **Question** — Field group (Text), "What would you like to ask?", required.
-2. **Description (optional)** — Field group (Multiline).
+1. **Question** — Field group (Text), "What would you like to ask?", with "required" muted at the right of the label row.
+2. **Description** — Field group (Multiline), with "optional" muted at the right of the label row.
 3. **Answers** — 2 to 6, required. See *Answer rows* below. "+ Add answer" link button with the helper
    "2 to 6 answers"; the link is hidden at 6.
 4. **Members can choose** — Radio: *One answer* ("Members pick the single answer that fits best.") /
