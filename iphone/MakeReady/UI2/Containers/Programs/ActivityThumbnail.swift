@@ -17,7 +17,8 @@ enum ActivityThumbnail {
     /// Bumped whenever the render's geometry changes, so slides cached by an earlier render draw again.
     /// 1 = the 33×44 centre crop (C-061); 2 = the whole page at C-079's size; 3 = a `bible` page laid out by D26 (top 956 of a tall one);
     /// 4 = a poll's slide is one solid ground (owner 2026-12-03).
-    static let renderVersion = 4
+    /// 5 = the new-poll zero state: white-20 icon, arrow below "Tap to edit" (owner 2026-12-03).
+    static let renderVersion = 5
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
