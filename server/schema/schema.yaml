@@ -773,6 +773,9 @@ models:
       pollResponses:
         type: one_to_many
         target: PollResponse
+      writeResponses:
+        type: one_to_many
+        target: WriteResponse
       groupMemberships:
         type: one_to_many
         target: GroupMember
@@ -2921,6 +2924,9 @@ models:
       pollResponses:
         type: one_to_many
         target: PollResponse
+      writeResponses:
+        type: one_to_many
+        target: WriteResponse
     indexes:
       - fields: [currentVersionId]
       - fields: [scheduledDate]
@@ -3038,6 +3044,45 @@ models:
       - fields: [activityKey, scheduledLessonId]
     unique:
       - fields: [memberId, scheduledLessonId, activityKey, optionId]
+
+  WriteResponse:
+    table_name: write_responses
+    fields:
+      id:
+        type: uuid
+        primary: true
+        default: uuid()
+      memberId:
+        type: string
+      scheduledLessonId:
+        type: string
+      activityKey:
+        type: string
+      body:
+        type: text
+      createdAt:
+        type: datetime
+        default: now()
+      updatedAt:
+        type: datetime
+        updatedAt: true
+    relations:
+      member:
+        type: many_to_one
+        target: Member
+        fields: [memberId]
+        references: [id]
+        onDelete: Cascade
+      scheduledLesson:
+        type: many_to_one
+        target: ScheduledLesson
+        fields: [scheduledLessonId]
+        references: [id]
+        onDelete: Cascade
+    indexes:
+      - fields: [activityKey, scheduledLessonId]
+    unique:
+      - fields: [memberId, scheduledLessonId, activityKey]
 
   # ===========================================================================
   # Event Models
