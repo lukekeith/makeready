@@ -15,9 +15,8 @@ final class ActivityNewContainerTests: XCTestCase {
 
     private struct Boom: Error {}
 
-    func testOtherTilesAreUnavailable() {
-        XCTAssertEqual(Set(ActivityNewContainer.unavailableTypes), Set(["youtube", "write"]))
-    }
+    /// write-activity D4: Write is available; only YouTube stays unavailable.
+    func testWriteIsAvailable() { XCTAssertEqual(ActivityNewContainer.unavailableTypes, ["youtube"]) }
 
     /// video-recorder D18: the Video tile draws enabled.
     func testTheVideoTileIsAvailable() {
@@ -288,6 +287,88 @@ final class ActivityNewContainerTests: XCTestCase {
         XCTAssertEqual(reported, 1)
         XCTAssertTrue(nav.replaced.isEmpty)
         XCTAssertEqual(model.pendingType, "")
+    }
+
+    /// write-activity D4, D8: the Write tile creates kind `write`, titled "Write", with the empty document, then opens `write-editor`.
+    func testSelectWriteCreatesAnEmptyWriteAndOpensTheEditor() async {
+        let nav = RecordingNavigator()
+        var created: (kind: String, title: String, document: ActivityDocument)?
+        var during: String?
+        var model: ActivityNewContainer.Model!
+        let actions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v" },
+            create: { _, kind, title, document in
+                during = model.pendingType
+                created = (kind, title, document)
+                return "w1"
+            })
+        model = ActivityNewContainer.Model(lessonId: "L", actions: actions, navigator: nav, report: { _ in XCTFail("reported") })
+        await model.selectWrite()
+        XCTAssertEqual(created?.kind, "write")
+        XCTAssertEqual(created?.title, "Write")
+        guard let document = created?.document, case .write(let w) = document.renderable else { return XCTFail("not a write") }
+        XCTAssertTrue(w.isEmpty)
+        XCTAssertTrue(w.responseRequired)
+        XCTAssertEqual(during, "write")
+        XCTAssertEqual(model.pendingType, "")
+        XCTAssertEqual(nav.replaced, [.activitiesEditor(activityId: "w1")])
+        XCTAssertEqual(nav.pushed, [.writeEditor(activityId: "w1")])
+    }
+
+    /// D4: a frozen cached draft reloads and posts once more, as the Poll tile does.
+    func testSelectWriteRetriesOnceOnNotDraft() async {
+        var versions: [String] = []
+        let actions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "stale" },
+            reloadDraftVersionId: { _ in "fresh" },
+            create: { version, _, _, _ in
+                versions.append(version)
+                if version == "stale" { throw ActivityActionsError.notDraft }
+                return "w1"
+            })
+        let model = ActivityNewContainer.Model(lessonId: "L", actions: actions, navigator: RecordingNavigator(),
+                                               report: { _ in XCTFail("reported") })
+        await model.selectWrite()
+        XCTAssertEqual(versions, ["stale", "fresh"])
+    }
+
+    /// D21: a double tap on Write, and a Text tap meanwhile, create one activity.
+    func testDoubleTapCreatesOneWrite() async {
+        var createCalls = 0
+        let actions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v" },
+            create: { _, _, _, _ in
+                createCalls += 1
+                try await Task.sleep(for: .milliseconds(50))
+                return "w1"
+            })
+        let model = ActivityNewContainer.Model(lessonId: "L", actions: actions, navigator: RecordingNavigator(),
+                                               report: { _ in XCTFail("reported") })
+        async let a: Void = model.selectWrite()
+        async let b: Void = model.selectWrite()
+        async let c: Void = model.selectText()
+        _ = await (a, b, c)
+        XCTAssertEqual(createCalls, 1)
+    }
+
+    /// D21: a Write create in flight blocks the Poll, Bible and Video tiles too.
+    func testAWriteInFlightBlocksTheOtherTiles() async {
+        var createCalls = 0
+        let actions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v" },
+            create: { _, _, _, _ in
+                createCalls += 1
+                try await Task.sleep(for: .milliseconds(50))
+                return "w1"
+            })
+        let nav = RecordingNavigator()
+        let model = ActivityNewContainer.Model(lessonId: "L", actions: actions, navigator: nav, report: { _ in XCTFail("reported") })
+        async let a: Void = model.selectWrite()
+        async let b: Void = model.selectPoll()
+        async let c: Void = model.selectVideo()
+        _ = await (a, b, c)
+        XCTAssertEqual(createCalls, 1)
+        XCTAssertFalse(nav.replaced.contains { if case .lessonVideo = $0 { return true } else { return false } })
     }
 
     /// D19f: Poll is available and its kind opens the editor.

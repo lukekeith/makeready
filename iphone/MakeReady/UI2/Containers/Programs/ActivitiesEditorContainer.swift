@@ -1132,6 +1132,12 @@ struct ActivitiesEditorContainer: View {
             navigator?.push(.pollEditor(activityId: activityId))
         }
 
+        /// write-activity D4: a new write opens `write-editor` over this page — pushed, never an overlay.
+        func openWriteEditor() {
+            guard phase == .ready, !isDeleting, !activityId.isEmpty else { return }
+            navigator?.push(.writeEditor(activityId: activityId))
+        }
+
         /// D27: ＋ shows the type grid in place of the canvas, once the current activity has saved.
         func addActivity() async {
             guard canvasContent != .typeGrid, !isDeleting else { return }
@@ -1518,7 +1524,7 @@ struct ActivitiesEditorContainer: View {
             screenGeneration += 1
         }
 
-        /// D27: a type picked on the grid. Text, Poll, Bible and Video can be created today (the others are unavailable tiles);
+        /// D27: a type picked on the grid. Text, Poll, Write, Bible and Video can be created today (the others are unavailable tiles);
         /// the new activity then opens in place through `selectSlide`. A Bible passage is placed by its own
         /// ordered save (`BibleSave`), so it skips `placeAfterInsertPoint`.
         func pickType(_ rawType: String, app: AppState? = nil) async {
@@ -1534,13 +1540,16 @@ struct ActivitiesEditorContainer: View {
             }
             guard canvasContent == .typeGrid, pendingType.isEmpty,
                   rawType == ActivityTypeGrid.ActivityType.text.rawValue
-                    || rawType == ActivityTypeGrid.ActivityType.poll.rawValue else { return }
+                    || rawType == ActivityTypeGrid.ActivityType.poll.rawValue
+                    || rawType == ActivityTypeGrid.ActivityType.write.rawValue else { return }
             let grid = ActivityNewContainer.Model(lessonId: lessonId, actions: newActivityActions)
             var created: String?
             grid.onCreated = { created = $0 }
             pendingType = rawType
             if rawType == ActivityTypeGrid.ActivityType.poll.rawValue {
                 await grid.selectPoll()
+            } else if rawType == ActivityTypeGrid.ActivityType.write.rawValue {
+                await grid.selectWrite()
             } else {
                 await grid.selectText()
             }
@@ -1550,6 +1559,8 @@ struct ActivitiesEditorContainer: View {
             await selectSlide(created, app: app)
             // Owner 2026-12-03: a new poll has nothing to show yet, so it opens straight in `poll-editor`.
             if rawType == ActivityTypeGrid.ActivityType.poll.rawValue { openPollEditor() }
+            // write-activity D4: a new write opens straight in `write-editor` too.
+            if rawType == ActivityTypeGrid.ActivityType.write.rawValue { openWriteEditor() }
         }
 
         /// D37: the server appends a created activity; move it to the placeholder's slot (right after the activity the
