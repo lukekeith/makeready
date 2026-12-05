@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: aligned
 next: /builder:resume --path docs/features/write-activity
-head: dfc2adc8
+head: 95b5a37d
 ticket: none
-branch: main
+branch: builder/write-activity
 pr: none
 apps: server+iphone
 contract: open
