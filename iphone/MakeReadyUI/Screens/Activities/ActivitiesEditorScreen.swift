@@ -145,6 +145,8 @@ struct ActivitiesEditorScreen: View {
         /// §35.1 (video-recorder D18): `videoRecorder` (the container's inline recorder in the
         /// `videoRecorder` slot) · `videoPending` (the local poster frame, "Uploading…").
         /// §37.1 (poll-activity D18): `poll` (the container's poll page in the `pollPage` slot).
+        /// §38.1 (write-activity D15): `write` (the container's write page in the `writePage` slot) —
+        /// never routed through `poll`.
         var canvasContent: String = "activity"
         /// §14.3 `typeGrid`: C-086 `unavailableTypes` as raw case names — the dimmed, inert tiles.
         var unavailableTypes: [String] = []
@@ -455,6 +457,9 @@ struct ActivitiesEditorScreen: View {
     /// §37.2 `poll`: the poll page the container supplies (the `poll-activity` screen, with its own
     /// `onEdit`) — this screen never draws it and reads nothing from it.
     private let pollPage: AnyView
+    /// §38.2 `write`: the write page the container supplies (the `write-activity` screen) — this
+    /// screen never draws it and reads nothing from it.
+    private let writePage: AnyView
 
     // §36.4 / §36.5: the attached video's menu or confirm, seeded from `State`.
     @SwiftUI.State private var videoOverlay: State.VideoOverlaySeed
@@ -567,7 +572,7 @@ struct ActivitiesEditorScreen: View {
     @SwiftUI.State private var sizeBeforeDrag: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init<Recorder: View, PollPage: View>(
+    init<Recorder: View, PollPage: View, WritePage: View>(
         state: State,
         onBack: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
@@ -607,7 +612,8 @@ struct ActivitiesEditorScreen: View {
         onReviewSave: @escaping () -> Void = {},
         videoLayer: CALayer? = nil,
         @ViewBuilder videoRecorder: () -> Recorder = { EmptyView() },
-        @ViewBuilder pollPage: () -> PollPage = { EmptyView() }
+        @ViewBuilder pollPage: () -> PollPage = { EmptyView() },
+        @ViewBuilder writePage: () -> WritePage = { EmptyView() }
     ) {
         self.state = state
         self.onBack = onBack
@@ -649,6 +655,7 @@ struct ActivitiesEditorScreen: View {
         self.videoLayer = videoLayer
         self.videoRecorder = AnyView(videoRecorder())
         self.pollPage = AnyView(pollPage())
+        self.writePage = AnyView(writePage())
         _videoOverlay = SwiftUI.State(initialValue: state.replaceVideoMenuOpen ? .menu : state.videoOverlaySeed)
         _bibleStyle = SwiftUI.State(initialValue: BibleStyle(state))
         _shownObjects = SwiftUI.State(initialValue: Self.committedObjects(state))
@@ -661,9 +668,10 @@ struct ActivitiesEditorScreen: View {
     }
 
     /// §14.1: the editable canvas shows — `typeGrid` and `readOnly` have no edit mode and no
-    /// tool stack; nor have §35.1's `videoRecorder` and `videoPending`, nor §37's `poll` (§37.3).
+    /// tool stack; nor have §35.1's `videoRecorder` and `videoPending`, nor §37's `poll` (§37.3),
+    /// nor §38's `write` (§38.2).
     private var showsActivity: Bool {
-        !["typeGrid", "readOnly", "videoRecorder", "videoPending", "poll"].contains(state.canvasContent)
+        !["typeGrid", "readOnly", "videoRecorder", "videoPending", "poll", "write"].contains(state.canvasContent)
     }
 
     /// §35.1 (P3): the inline recorder is recording.
@@ -870,6 +878,12 @@ struct ActivitiesEditorScreen: View {
                 pollPage
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ui2Element("Poll page")
+            } else if state.canvasContent == "write" {
+                // §38.2: the container's write page fills the page area between the header and the
+                // chips rail, which both stay; its taps and scrolling are its own (§38.3).
+                writePage
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ui2Element("Write page")
             } else {
                 Spacer(minLength: 0)
             }
