@@ -17,9 +17,15 @@ final class ActivityEntryTests: XCTestCase {
     func testTextOpensTheEditorAndEveryOtherKindCannotEdit() {
         XCTAssertEqual(ActivityEntry.canvasKinds, ["text", "bible"])
         XCTAssertEqual(ActivityEntry.destination(for: "text", activityId: "t"), .open(.activitiesEditor(activityId: "t")))
-        for kind in ["youtube", "write", "someFutureKind"] {
+        for kind in ["youtube", "someFutureKind"] {
             XCTAssertEqual(ActivityEntry.destination(for: kind, activityId: "a"), .cannotEdit(message: ActivityEntry.cannotEditMessage), kind)
         }
+    }
+
+    /// write-activity D3: a write opens the editor on its write page.
+    func testWriteIsOpenable() {
+        XCTAssertTrue(ActivityEntry.isOpenable("write"))
+        XCTAssertEqual(ActivityEntry.destination(for: "write", activityId: "w"), .open(.activitiesEditor(activityId: "w")))
     }
 
     func testViewerIsFullScreen() {
@@ -52,7 +58,8 @@ final class ActivityEntryTests: XCTestCase {
         XCTAssertTrue(ActivityEntry.isOpenable("bible"))
         XCTAssertTrue(ActivityEntry.isOpenable("video"))
         XCTAssertTrue(ActivityEntry.isOpenable("poll"))
-        for kind in ["youtube", "write", "someFutureKind"] {
+        XCTAssertTrue(ActivityEntry.isOpenable("write"))
+        for kind in ["youtube", "someFutureKind"] {
             XCTAssertFalse(ActivityEntry.isOpenable(kind), kind)
         }
     }

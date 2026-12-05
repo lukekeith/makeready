@@ -23,6 +23,16 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertFalse(ActivitiesEditorMapper.isPoll(.fixtureTwoObjects))
     }
 
+    /// write-activity D3, D15: a write slide hosts the container's write page — its own canvas kind, never `readOnly`, never `poll`.
+    func testWriteSlideMapsToWriteCanvas() {
+        let doc = ActivityDocument.write(WriteContent(title: "T"), background: "#FFFFFF")
+        let state = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "write")
+        XCTAssertEqual(state.canvasContent, "write")
+        XCTAssertTrue(ActivitiesEditorMapper.isWrite(doc))
+        XCTAssertFalse(ActivitiesEditorMapper.isPoll(doc))
+        XCTAssertFalse(ActivitiesEditorMapper.isWrite(.fixtureTwoObjects))
+    }
+
     /// D18: an unknown font key renders as `sans`.
     func testAnUnknownFontKeyRendersAsSans() {
         let s = ActivitiesEditorMapper.state(document: .fixtureUnknownFont, media: [:], slides: [], activeID: "a")
