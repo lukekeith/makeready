@@ -259,9 +259,37 @@ struct PollContent: Decodable, Hashable {
     }
 }
 
-struct WriteContent: Codable, Hashable {
-    var prompt: TextObject
+/// write-activity D8-D10: a write page — the title, an optional description and whether an answer is required.
+/// The prompt is read leniently as any object with a `text`, so a legacy canvas `textObject` prompt reads its text as the title.
+struct WriteContent: Decodable, Hashable {
+    var title: String
+    var description: String
+    var responseRequired: Bool
     var placeholder: String?
+
+    init(title: String, description: String = "", responseRequired: Bool = true, placeholder: String? = nil) {
+        self.title = title
+        self.description = description
+        self.responseRequired = responseRequired
+        self.placeholder = placeholder
+    }
+
+    /// D8: a new write — no title, no description, an answer required.
+    static let empty = WriteContent(title: "")
+
+    /// Nothing written yet: the zero state rather than the filled page.
+    var isEmpty: Bool { title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private struct Text: Decodable { var text: String }
+    private enum CodingKeys: String, CodingKey { case prompt, description, responseRequired, placeholder }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        title = try c.decode(Text.self, forKey: .prompt).text
+        description = (try? c.decode(Text.self, forKey: .description))?.text ?? ""
+        responseRequired = try c.decodeIfPresent(Bool.self, forKey: .responseRequired) ?? true
+        placeholder = try c.decodeIfPresent(String.self, forKey: .placeholder)
+    }
 }
 
 /// A page background (02 §5). Missing or unreadable pieces take the defaults.
@@ -459,6 +487,24 @@ struct ActivityDocument: Codable, Hashable {
             "background": .object(["color": .string(background)]),
             "chrome": .object(["topAction": .string("none")]),
             "fallback": .object(["title": .string("Poll"), "body": .string(content.question)]),
+            "content": .object(body)
+        ]))
+    }
+
+    /// D8: the standard write envelope around `content`. `description` is omitted when empty, and `prompt` carries only its text.
+    static func write(_ content: WriteContent, background: String) -> ActivityDocument {
+        var body: [String: JSONValue] = [
+            "type": .string("write"),
+            "prompt": .object(["text": .string(content.title)]),
+            "responseRequired": .bool(content.responseRequired)
+        ]
+        if !content.description.isEmpty { body["description"] = .object(["text": .string(content.description)]) }
+        return ActivityDocument(raw: .object([
+            "schemaVersion": .number(1),
+            "kind": .string("write"),
+            "background": .object(["color": .string(background)]),
+            "chrome": .object(["topAction": .string("none")]),
+            "fallback": .object(["title": .string("Write"), "body": .string(content.title)]),
             "content": .object(body)
         ]))
     }

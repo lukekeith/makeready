@@ -44,16 +44,18 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(s.pagePresenterNames.first, "Ana Ruiz")
     }
 
-    /// D9, D25: a `write` page is the screen's preview-only write page — its prompt as the page's
-    /// object and the document's placeholder in the disabled field, which the screen labels "Preview"
-    /// itself (`ActivitiesPlayerScreen.writeField`); no sheet is open.
-    func testWriteAndActionSheetArePreviewOnly() {
-        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["write"]), engine: .fixture(pages: 2), viewport: 440, playback: .idle)
+    /// write-activity D16: a `write` page is its own hosted page — the screen draws only the ground, the
+    /// container hosts the content in the write slot; the page is the viewport tall, as a poll page is.
+    func testViewerWritePageIsHosted() {
+        let payload = LessonVersionPayload.fixture(kinds: ["write"])
+        let s = ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 2), viewport: 440, playback: .idle)
         XCTAssertEqual(s.pageKinds.first, "write")
-        XCTAssertEqual(s.pagePlaceholders.first, "Write your thoughts")
-        XCTAssertEqual(s.objectPages, [0])
-        XCTAssertEqual(s.objectTexts, ["What stood out?"])
+        XCTAssertEqual(s.objectPages, [])
+        XCTAssertEqual(s.pagePlaceholders.first, "")
         XCTAssertEqual(s.sheetKind, "")
+        XCTAssertEqual(ActivityViewerMapper.write(at: 0, in: payload)?.title, "What stood out?")
+        XCTAssertNil(ActivityViewerMapper.write(at: 1, in: payload))
+        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956)).first, 956)
     }
 
     /// Agent walk round 1 (Close under the status bar): the viewer ignores the safe area, so its proxy reads 0;
@@ -249,8 +251,7 @@ private extension LessonVersionPayload {
         case "video":
             return .object(["type": .string("video"), "videoId": .string("vid1")])
         case "write":
-            return .object(["type": .string("write"), "prompt": textObject("What stood out?"),
-                            "placeholder": .string("Write your thoughts")])
+            return .object(["type": .string("write"), "prompt": .object(["text": .string("What stood out?")])])
         case "poll":
             return .object(["type": .string("poll"), "prompt": .object(["text": .string("Which?")]),
                             "options": .array([.object(["id": .string("a"), "label": .string("A")]),

@@ -117,6 +117,17 @@ final class ActivityActionsTests: XCTestCase {
         }
     }
 
+    func testWriteLockedMapsToError() async {
+        api.errorFor = { _, _ in APIHTTPError(status: 409, message: "x", details: ["code": "WRITE_LOCKED"]) }
+        do {
+            try await actions.save(activityId: "w", title: nil, document: emptyText)
+            XCTFail("expected a throw")
+        } catch ActivityActionsError.writeLocked {
+        } catch {
+            XCTFail("\(error)")
+        }
+    }
+
     func testOtherConflictsAreNotNotDraft() async {
         api.errorFor = { _, _ in APIHTTPError(status: 409, message: "x", details: ["code": "CONFLICT"]) }
         do {
