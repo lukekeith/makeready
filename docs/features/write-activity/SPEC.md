@@ -304,6 +304,25 @@ server tests: no iPhone publish surface is compiled.)
 | R3 | repoint (iphone): disabled Write tile ← ActivityNewContainer.swift:27; editor grid allow-list ActivitiesEditorContainer.swift:1535-1537 | builder:plan's repoint + retire phase |
 | R4 | REUSES — no repoint (PollEditorContainer stays as is) | — |
 
+## Plan
+
+The plan, task by task: `docs/features/write-activity/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · `WriteResponse` table and its migration
+- Phase 1 · Task 2 · Write document schema, `documentText` and the new error codes
+- Phase 1 · Task 3 · `responseCount`, the edit lock and the delete cascade
+- Phase 2 · Task 4 · Publish refuses untitled writes and changed answered writes
+- Phase 2 · Task 5 · Write response submit and read endpoints
+- Phase 2 · Task 6 · Write fixtures, and the contract freeze
+- Phase 3 · Task 7 · Ask d2m to host the write page in the lesson editor and the player
+- Phase 3 · Task 8 · Write content, `WRITE_LOCKED` and the viewer mapper in the app model
+- Phase 3 · Task 9 · `WriteEditorContainer` — load, save, the locked state and its destination
+- Phase 4 · Task 10 · Both pickers create a write and open `write-editor`
+- Phase 4 · Task 11 · The write page in the lesson editor
+- Phase 5 · Task 12 · The write page in the viewer
+- Phase 5 · Task 13 · The write rail chip and the answered-write delete confirm
+- Phase 5 · Task 14 · Retire the canvas write paths and sweep
+
 ## Prototype
 
 Ref `--ui2 write-activity, write-editor` (manifest `ui2:`), settled at design. Requirements source:

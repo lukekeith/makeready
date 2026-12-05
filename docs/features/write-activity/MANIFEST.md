@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/write-activity
-head: b8e56dab
+head: 9fc25248
 ticket: none
 branch: builder/write-activity
 pr: none
@@ -15,3 +15,4 @@ walk: none
 verify: none
 ui2: write-activity, write-editor
 auto: off
+agent-walk: on 2026-12-05
