@@ -157,12 +157,12 @@ activities player. Documents are re-validated against the new schema on program 
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | WriteResponse (id uuid, memberId → Member Cascade, scheduledLessonId → ScheduledLesson Cascade, activityKey string, body text, createdAt, updatedAt) unique (memberId, scheduledLessonId, activityKey), index (activityKey, scheduledLessonId) | `write_responses` | D6 | planned |
-| SC2 | EDIT | ContentActivity.document (`write` content schema) — prompt `{text ≤500}` passthrough, adds `description`, `responseRequired` | document JSON | D8 | planned |
-| SC3 | ADD | serialized ContentActivity and program-read summary `responseCount` (write, alongside poll) | lesson-version / activity / program responses | D12 | planned |
-| SC4 | ADD | `PUT /api/writes/:activityKey/response`, `GET /api/writes/:activityKey/responses` | new route module `writes.ts` | D5, D13, D14 | planned |
-| SC5 | EDIT | publish validation `WRITE_INCOMPLETE` + publish lock `WRITE_LOCKED`; replace guard `WRITE_LOCKED`; delete cascades responses | existing routes | D2, D7, D11 | planned |
-| SC6 | EDIT | `ContentErrorCode` adds `WRITE_LOCKED`, `WRITE_INCOMPLETE` | content-errors.ts | D2, D11 | planned |
+| SC1 | ADD | WriteResponse (id uuid, memberId → Member Cascade, scheduledLessonId → ScheduledLesson Cascade, activityKey string, body text, createdAt, updatedAt) unique (memberId, scheduledLessonId, activityKey), index (activityKey, scheduledLessonId) | `write_responses` | D6 | landed — 20261205120000_write_responses (f54c8c69) |
+| SC2 | EDIT | ContentActivity.document (`write` content schema) — prompt `{text ≤500}` passthrough, adds `description`, `responseRequired` | document JSON | D8 | landed (phase 1–2, no migration) |
+| SC3 | ADD | serialized ContentActivity and program-read summary `responseCount` (write, alongside poll) | lesson-version / activity / program responses | D12 | landed (phase 1–2, no migration) |
+| SC4 | ADD | `PUT /api/writes/:activityKey/response`, `GET /api/writes/:activityKey/responses` | new route module `writes.ts` | D5, D13, D14 | landed (eea1f4cc, no migration) |
+| SC5 | EDIT | publish validation `WRITE_INCOMPLETE` + publish lock `WRITE_LOCKED`; replace guard `WRITE_LOCKED`; delete cascades responses | existing routes | D2, D7, D11 | landed (phase 1–2, no migration) |
+| SC6 | EDIT | `ContentErrorCode` adds `WRITE_LOCKED`, `WRITE_INCOMPLETE` | content-errors.ts | D2, D11 | landed (phase 1–2, no migration) |
 
 **Field trace (align 2026-12-05).** Every value the two d2m screens render or the editor sends,
 traced design → server zod/model → wire → write path → iPhone property. The app wins for names that
