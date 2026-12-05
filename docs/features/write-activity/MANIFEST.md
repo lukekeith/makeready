@@ -1,7 +1,7 @@
 size: lg
-state: planned
+state: building
 next: /builder:resume --path docs/features/write-activity
-head: bd59b010
+head: 51a6704e
 ticket: none
 branch: builder/write-activity
 pr: none
@@ -13,6 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
+ready: pending "dev env (fleet walk lane)"
 ui2: write-activity, write-editor
 auto: off
 agent-walk: on 2026-12-05
