@@ -49,7 +49,9 @@ struct ActivityViewerContainer: View {
                 onSheetBodyTextChange: { model.sheet?.body = $0 },
                 onLoadFailed: { Self.surfaceLoadFailure($0) },
                 // D19e: C-163, read-only (no `onEdit`), below the chrome's close button.
-                pollPage: { index in model.pollPage(index, topInset: insets.top) }
+                pollPage: { index in model.pollPage(index, topInset: insets.top) },
+                // write-activity D16: C-166 / C-162, read-only (no `onEdit`), below the chrome's close button.
+                writePage: { index in model.writePage(index, topInset: insets.top) }
             )
             // The viewer's canvases take no hits (C-091 `.viewer`), so without a shape the pan never sees a touch.
             .contentShape(Rectangle())
@@ -123,7 +125,7 @@ struct ActivityViewerContainer: View {
         static let morphDuration = 0.15
         /// C-135's control row (scrubber and play) claims its touch: `bottomInset` + 44 above the bottom.
         static let videoControlsBand: CGFloat = 44
-        /// C-134's close circle, which a hosted poll page clears below the top inset.
+        /// C-134's close circle, which a hosted poll or write page clears below the top inset.
         static let chromeCircle: CGFloat = 44
 
         let lessonVersionId: String
@@ -252,6 +254,19 @@ struct ActivityViewerContainer: View {
         func pollPage(_ index: Int, topInset: CGFloat) -> AnyView {
             guard let payload, let content = ActivityViewerMapper.poll(at: index, in: payload) else { return AnyView(EmptyView()) }
             return AnyView(PollActivityScreen(state: PollActivityMapper.state(content))
+                .padding(.top, topInset + Self.chromeCircle))
+        }
+
+        /// write-activity D16: whether page `index` is a write the viewer hosts (the test seam).
+        func hasWritePage(at index: Int) -> Bool {
+            guard let payload else { return false }
+            return ActivityViewerMapper.write(at: index, in: payload) != nil
+        }
+
+        /// write-activity D16: the write on page `index`, read-only, below the chrome; nothing on any other page.
+        func writePage(_ index: Int, topInset: CGFloat) -> AnyView {
+            guard let payload, let content = ActivityViewerMapper.write(at: index, in: payload) else { return AnyView(EmptyView()) }
+            return AnyView(WriteActivityScreen(state: WriteActivityMapper.state(content))
                 .padding(.top, topInset + Self.chromeCircle))
         }
 
