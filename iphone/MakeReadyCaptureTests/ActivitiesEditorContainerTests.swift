@@ -424,6 +424,24 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(nav.pushed, [.writeEditor(activityId: "w1")])
     }
 
+    /// write-activity D4: when selecting the created write bails (it never reached the store), the editor is still on the
+    /// previous activity — `write-editor` must not open on that one.
+    func testGridPickWriteDoesNotOpenTheEditorWhenSelectionBails() async {
+        let app = appWithLesson([("a1", "text")])
+        let newActions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v1" },
+            create: { _, _, _, _ in "w1" })
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
+                                                    document: app.activities["a1"]!.document,
+                                                    actions: ScriptedActivityActions(), newActivityActions: newActions)
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        await model.addActivity()
+        await model.pickType(ActivityTypeGrid.ActivityType.write.rawValue, app: app)
+        XCTAssertEqual(model.activityId, "a1")
+        XCTAssertEqual(nav.pushed, [])
+    }
+
     /// poll-activity D18/D7: a poll opens as the poll page, and a tap on it pushes `poll-editor` (never an overlay).
     func testPollPageTapPushesThePollEditor() {
         let app = appWithLesson([("a1", "text")])

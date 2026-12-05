@@ -1133,9 +1133,10 @@ struct ActivitiesEditorContainer: View {
         }
 
         /// write-activity D4: a new write opens `write-editor` over this page — pushed, never an overlay.
-        func openWriteEditor() {
-            guard phase == .ready, !isDeleting, !activityId.isEmpty else { return }
-            navigator?.push(.writeEditor(activityId: activityId))
+        /// `created` guards the push: the editor must actually be on the new write (selecting it can bail).
+        func openWriteEditor(for created: String) {
+            guard phase == .ready, !isDeleting, !created.isEmpty, activityId == created else { return }
+            navigator?.push(.writeEditor(activityId: created))
         }
 
         /// D27: ＋ shows the type grid in place of the canvas, once the current activity has saved.
@@ -1560,7 +1561,7 @@ struct ActivitiesEditorContainer: View {
             // Owner 2026-12-03: a new poll has nothing to show yet, so it opens straight in `poll-editor`.
             if rawType == ActivityTypeGrid.ActivityType.poll.rawValue { openPollEditor() }
             // write-activity D4: a new write opens straight in `write-editor` too.
-            if rawType == ActivityTypeGrid.ActivityType.write.rawValue { openWriteEditor() }
+            if rawType == ActivityTypeGrid.ActivityType.write.rawValue { openWriteEditor(for: created) }
         }
 
         /// D37: the server appends a created activity; move it to the placeholder's slot (right after the activity the
