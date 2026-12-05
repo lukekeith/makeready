@@ -4737,6 +4737,56 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
                 responseCount: c.responseCount ?? 0
             )
         ))
+    case "component.ui2.C-166":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-166: missing state.component")
+        }
+        // C-166 §4 (R-07): `title` is required (no default), so a nil is a fixture bug.
+        // `description` is a required-but-nullable parameter, so a missing key is nil.
+        // `onEdit` keeps its no-op default.
+        guard let title = c.title else {
+            throw ViewRegistryError.unknownView("component.ui2.C-166: missing props.title")
+        }
+        // §2: width-driven; "Designed width is 408" (440 − 2 × space-page-margin).
+        return declareCase(
+            MakeReadyUI.WriteActivityView(title: title, description: c.description),
+            PreviewFrame(width: 408)
+        )
+    case "screen.2.0.write-editor":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("screen.2.0.write-editor: missing state.component")
+        }
+        // §3 states by State alone; a missing field takes the `empty` sample (a new write), and a
+        // missing saved value is the form's own (no unsaved change). The canvas is the harness's
+        // (CaptureRunner's `screen.*` branch).
+        let title = c.title ?? ""
+        let description = c.description ?? ""
+        let required = c.required ?? true
+        return AnyView(MakeReadyUI.WriteEditorScreen(
+            state: .init(
+                title: title,
+                description: description,
+                required: required,
+                responseCount: c.responseCount ?? 0,
+                focused: c.focused ?? false,
+                savedTitle: c.savedTitle ?? title,
+                savedDescription: c.savedDescription ?? description,
+                savedRequired: c.savedRequired ?? required
+            )
+        ))
+    case "screen.2.0.write-activity":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("screen.2.0.write-activity: missing state.component")
+        }
+        // §3 states by State alone: an empty title = `zero`, an empty description =
+        // `filled-no-description`. A missing field takes the `zero` sample. The canvas is the
+        // harness's (CaptureRunner's `screen.*` branch).
+        return AnyView(MakeReadyUI.WriteActivityScreen(
+            state: .init(
+                title: c.title ?? "",
+                description: c.description ?? ""
+            )
+        ))
     default:
         return nil
     }
@@ -7687,6 +7737,9 @@ enum ViewRegistry {
         "component.ui2.C-165",
         "component.ui2.C-164",
         "screen.2.0.poll-editor",
+        "screen.2.0.write-editor",
+        "component.ui2.C-166",
+        "screen.2.0.write-activity",
     ]
 }
 

@@ -1731,6 +1731,10 @@ struct CaptureComponent: Codable {
     let swipedIndex: Int?
     let draggingIndex: Int?
     let responseCount: Int?
+    // ── screen write-editor ── (`title`, `description`, `required`, `responseCount` and `focused` are reused above)
+    let savedTitle: String?
+    let savedDescription: String?
+    let savedRequired: Bool?
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.
