@@ -748,3 +748,10 @@ export const requireModifyPermission = (
     }
   }
 }
+
+/** D17: a leader session or bearer reads as `requireAuth` does; otherwise a member session through `requireMemberAuth`; neither is 401. */
+export function requireLeaderOrMember(req: Request, res: Response, next: NextFunction) {
+  if ((req.user && req.apiKeyId) || (req.isAuthenticated && req.isAuthenticated())) return requireAuth(req, res, next)
+  if (req.session?.memberId) return requireMemberAuth(req, res, next)
+  return res.status(401).json({ success: false, error: 'Not authenticated' })
+}
