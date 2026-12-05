@@ -75,6 +75,16 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956)).first, 956)
     }
 
+    /// write-activity D16: a legacy `textObject` write is hosted as the write page too, its prompt text as the title.
+    func testLegacyWriteIsHostedInTheViewer() throws {
+        let legacy = try JSONDecoder().decode(ActivityDocument.self, from: Data(ActivitiesEditorMapperTests.legacyWriteJSON.utf8))
+        let activity = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "write",
+                                       title: "Write", document: legacy, estimatedSeconds: nil)
+        let payload = LessonVersionPayload.payload([activity], media: [:])
+        XCTAssertEqual(ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 2), viewport: 440, playback: .idle).pageKinds, ["write", "end"])
+        XCTAssertEqual(ActivityViewerMapper.write(at: 0, in: payload)?.title, "Title\nHelp")
+    }
+
     /// Agent walk round 1 (Close under the status bar): the viewer ignores the safe area, so its proxy reads 0;
     /// the window's insets win, edge by edge, and with no window the proxy's stand.
     func testViewerInsetsTakeTheWindowsWhenTheProxyReadsZero() {
