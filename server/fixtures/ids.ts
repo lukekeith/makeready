@@ -54,6 +54,8 @@ export const FIXTURE_KIND = {
   voiceMemo: '0026',
   // poll-activity Task 6: the answered poll's responses.
   pollResponse: '0027',
+  // write-activity Task 6: the answered write's responses.
+  writeResponse: '0028',
 } as const
 
 export type FixtureKind = keyof typeof FIXTURE_KIND
@@ -142,6 +144,22 @@ export const POLL_ACTIVITY_IDS = {
 export const POLL_RESPONDER_COUNT = 14
 export const POLL_MEMBER_IDS: string[] = Array.from({ length: POLL_RESPONDER_COUNT }, (_, i) => fixtureId('member', 213_001 + i))
 
+/**
+ * write-activity Task 6 (D17): "Write Samples" (program 214, published version 1 holding the answered write, plus a draft
+ * with all four), enrolled by the Prayer Team. The 14 responders are layer-owned members (reset deletes them in
+ * wipe.ts), all in that group.
+ */
+export const WRITE_ACTIVITY_IDS = {
+  programId: fixtureId('program', 214),
+  lessonId: fixtureId('lesson', 214_001),
+  lessonVersionId: fixtureId('lessonVersion', 214_001),
+  draftVersionId: fixtureId('lessonVersion', 214_002),
+  enrollmentId: fixtureId('enrollment', 214),
+  scheduledLessonId: fixtureId('schedule', 214_001),
+}
+export const WRITE_RESPONDER_COUNT = 14
+export const WRITE_MEMBER_IDS: string[] = Array.from({ length: WRITE_RESPONDER_COUNT }, (_, i) => fixtureId('member', 214_001 + i))
+
 export const FIXTURE_IDS = {
   user: FIXTURE_USER_ID,
   org: FIXTURE_ORG_ID,
@@ -157,4 +175,5 @@ export const FIXTURE_IDS = {
   activitiesPlayer: ACTIVITIES_PLAYER_IDS,
   bibleReader: BIBLE_READER_IDS,
   pollActivity: POLL_ACTIVITY_IDS,
+  writeActivity: WRITE_ACTIVITY_IDS,
 }

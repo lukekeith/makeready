@@ -104,11 +104,31 @@ export function youtubeDocument(youtubeVideoId: string, e: Envelope = {}) {
   return envelope('youtube', { type: 'youtube', youtubeVideoId, startSeconds: null, endSeconds: null }, e)
 }
 
-export function writeDocument(prompt: string, e: Envelope & { placeholder?: string } = {}) {
+/**
+ * A write page. A string is the legacy canvas shape (a `textObject` prompt with `font`, as scripts/content-convert.ts
+ * writes it); an object is the D8 shape: `prompt`/`description` are plain `{text}`, the fallback title is "Write" and
+ * its body the title. `writeDocument({ title: '' })` is D8's empty document (`responseRequired` true).
+ */
+export function writeDocument(
+  w: string | { title: string; description?: string; responseRequired?: boolean },
+  e: Envelope & { placeholder?: string } = {},
+) {
+  if (typeof w === 'string') {
+    return envelope(
+      'write',
+      { type: 'write', prompt: textObject({ id: 'p1', role: 'heading', text: w, size: 26, weight: 700, y: 300 }), placeholder: e.placeholder ?? null },
+      e,
+    )
+  }
   return envelope(
     'write',
-    { type: 'write', prompt: textObject({ id: 'p1', role: 'heading', text: prompt, size: 26, weight: 700, y: 300 }), placeholder: e.placeholder ?? null },
-    e,
+    {
+      type: 'write',
+      prompt: { text: w.title },
+      ...(w.description ? { description: { text: w.description } } : {}),
+      responseRequired: w.responseRequired ?? true,
+    },
+    { fallbackTitle: 'Write', fallbackBody: w.title, ...e },
   )
 }
 

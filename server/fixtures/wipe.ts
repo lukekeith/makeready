@@ -14,7 +14,7 @@
  * The system Owner role is never deleted. Nothing else is.
  */
 import type { PrismaClient } from '../src/generated/prisma/index.js'
-import { FIXTURE_LEADER_EMAIL, FIXTURE_MEMBER_IDS, FIXTURE_ORG2_OWNER_EMAIL, FIXTURE_ORG_ID, FIXTURE_USER_EMAIL, FIXTURE_USER_IDS, POLL_MEMBER_IDS } from './ids.js'
+import { FIXTURE_LEADER_EMAIL, FIXTURE_MEMBER_IDS, FIXTURE_ORG2_OWNER_EMAIL, FIXTURE_ORG_ID, FIXTURE_USER_EMAIL, FIXTURE_USER_IDS, POLL_MEMBER_IDS, WRITE_MEMBER_IDS } from './ids.js'
 
 export type WipeClient = Pick<PrismaClient, 'clientEvent' | 'member' | 'group' | 'studyProgram' | 'programVersionLesson' | 'lessonTemplate' | 'user'>
 
@@ -24,7 +24,7 @@ export const FIXTURE_CLIENT_EVENT_WHERE = {
 
 export async function wipeFixtures(prisma: WipeClient): Promise<void> {
   await prisma.clientEvent.deleteMany({ where: FIXTURE_CLIENT_EVENT_WHERE })
-  await prisma.member.deleteMany({ where: { id: { in: [...FIXTURE_MEMBER_IDS, ...POLL_MEMBER_IDS] } } })
+  await prisma.member.deleteMany({ where: { id: { in: [...FIXTURE_MEMBER_IDS, ...POLL_MEMBER_IDS, ...WRITE_MEMBER_IDS] } } })
   await prisma.group.deleteMany({ where: { organizationId: FIXTURE_ORG_ID } })
   // Frozen program-version rows hold their lessons and lesson versions with RESTRICT (text-activity), so they go first.
   await prisma.programVersionLesson.deleteMany({ where: { programVersion: { program: { organizationId: FIXTURE_ORG_ID } } } })
