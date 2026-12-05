@@ -1,7 +1,7 @@
 size: lg
-state: aligned
+state: audited
 next: /builder:resume --path docs/features/write-activity
-head: 95b5a37d
+head: b8e56dab
 ticket: none
 branch: builder/write-activity
 pr: none
