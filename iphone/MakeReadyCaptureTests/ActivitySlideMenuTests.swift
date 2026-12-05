@@ -70,4 +70,18 @@ final class ActivitySlideMenuTests: XCTestCase {
         XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 0)).message, ActivitySlideMenu.deleteConfirmMessage)
         XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 0)).action.label, ActivitySlideMenu.deleteConfirmAction.label)
     }
+
+    private func writeSummary(responseCount: Int) -> ActivitySummary {
+        ActivitySummary(id: "w", activityKey: "wk", position: 0, kind: "write", title: "Write",
+                        document: .write(WriteContent(title: "T"), background: "#FFFFFF"), responseCount: responseCount)
+    }
+
+    /// D7: an answered write's delete confirm names how many members wrote a response.
+    func testAnsweredWriteConfirmNamesTheCount() {
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: writeSummary(responseCount: 14)).message, "14 members wrote a response. Deleting it removes their responses.")
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: writeSummary(responseCount: 1)).message, "1 member wrote a response. Deleting it removes their responses.")
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: writeSummary(responseCount: 14)).action.label, "Delete")
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: writeSummary(responseCount: 0)).message, ActivitySlideMenu.deleteConfirmMessage)
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 2)).message, "2 members answered this poll. Deleting it removes their answers.")
+    }
 }
