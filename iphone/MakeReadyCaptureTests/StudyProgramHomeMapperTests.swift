@@ -76,13 +76,20 @@ final class StudyProgramHomeMapperTests: XCTestCase {
         XCTAssertEqual(s.lessonNumbers, [1, 2])
         XCTAssertEqual(s.lessonTitles, ["First", "Second"])
         XCTAssertEqual(s.lessonDurations, ["12 mins", "0 mins"])
-        XCTAssertEqual(s.lessonSlideImages, [["https://img.youtube.com/vi/abc/hqdefault.jpg",
+        XCTAssertEqual(s.lessonSlideImages, [[ActivityThumbnail.key(for: clip),
                                               ActivityThumbnail.key(for: withImage), ActivityThumbnail.key(for: plain)], []])
         XCTAssertTrue(s.lessonSlideImages[0][1].hasPrefix("activity-thumbnail://"))
         XCTAssertEqual(s.lessonSlideLabels, [["Clip", "Read: Romans 1", "Plain"], []])
         // activity-slide-type-icon: each slide's C-086 glyph; only a kind the editor opens is tappable.
         XCTAssertEqual(s.lessonSlideGlyphs, [["youtube", "text-content", "text-content"], []])
-        XCTAssertEqual(s.lessonSlideEnabled, [[false, true, true], []])
+        XCTAssertEqual(s.lessonSlideEnabled, [[true, true, true], []])
+    }
+
+    /// D19, F18: a youtube slide is the rendered page, so its image is the render key.
+    func testSlideImageUsesTheRenderKey() {
+        let s = summary("a1", position: 0, kind: "youtube", title: "Clip",
+            document: #"{"schemaVersion":1,"kind":"youtube","content":{"youtubeVideoId":"GQI72THyO5I"}}"#)
+        XCTAssertEqual(StudyProgramHomeMapper.slideImage(s, media: [:]), ActivityThumbnail.key(for: s))
     }
 
     /// video-polish fix (owner walk 2026-11-24): a video slide with no poster shows its video's

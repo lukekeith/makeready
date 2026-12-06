@@ -159,7 +159,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
                                    estimatedSeconds: nil)
         let images = ActivitiesEditorMapper.slideImages([text, clip], media: [:])
         XCTAssertEqual(images.count, 2)
-        XCTAssertEqual(images[0], "https://img.youtube.com/vi/abc/hqdefault.jpg")   // lesson order: position 0 first
+        XCTAssertTrue(images[0].hasPrefix("activity-thumbnail://"))   // lesson order: position 0 first; a youtube chip is its page (D19)
         XCTAssertTrue(images[1].hasPrefix("activity-thumbnail://"))
     }
 
