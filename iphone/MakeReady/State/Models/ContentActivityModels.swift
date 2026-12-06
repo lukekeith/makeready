@@ -8,6 +8,17 @@
 
 import Foundation
 
+/// A YouTube activity's cached video details (youtube-activity D12); nil until the server has an acceptable row.
+struct YouTubeSummary: Codable, Hashable {
+    let videoId: String
+    let title: String
+    let channelTitle: String
+    let durationSeconds: Int?
+    let coverUrl: String?
+    let embeddable: Bool
+    let privacyStatus: String
+}
+
 /// One activity of a lesson version. `document` is the activity's whole content (02-content-schema §2).
 struct ContentActivity: Codable, Identifiable, Hashable {
     let id: String
@@ -20,6 +31,8 @@ struct ContentActivity: Codable, Identifiable, Hashable {
     let estimatedSeconds: Int?
     /// A `poll`'s answer count — the lock signal (poll-activity D14); nil for other kinds and older servers.
     var responseCount: Int? = nil
+    /// A `youtube` activity's video summary (D12); nil for other kinds, an empty video and older servers.
+    var youtube: YouTubeSummary? = nil
 }
 
 /// An activity as the program home carries it; `document` feeds the rail's thumbnail slides.
@@ -32,6 +45,8 @@ struct ActivitySummary: Codable, Identifiable, Hashable {
     let document: ActivityDocument
     /// A `poll`'s answer count, for the slide menu's delete confirm (poll-activity D14).
     var responseCount: Int? = nil
+    /// A `youtube` activity's video summary (D12).
+    var youtube: YouTubeSummary? = nil
 }
 
 /// A lesson's content at one point in time: a mutable draft or a frozen published version.
