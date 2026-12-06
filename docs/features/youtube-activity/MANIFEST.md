@@ -6,7 +6,7 @@ ticket: none
 branch: builder/youtube-activity
 pr: none
 apps: server+iphone
-contract: open
+contract: frozen 2026-12-05
 hold: none
 go-ahead: auto (recommended) 2026-12-05
 walk: none
