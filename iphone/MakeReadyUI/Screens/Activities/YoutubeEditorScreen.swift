@@ -44,6 +44,13 @@ struct YoutubeEditorScreen: View {
         /// §5 `coverImage`, by URL; "" or a URL the media cache has not resolved draws C-168's
         /// unresolved frame.
         var coverURL: String
+        /// youtube-activity D7: the preformatted start-time line ("Starts at 1:30") under the
+        /// channel line (`found` only); nil draws none.
+        var startsAt: String? = nil
+        /// youtube-activity D4: the can't-use notice's title (`unusable` only).
+        var noticeTitle: String = "We couldn’t find that video"
+        /// youtube-activity D4: the can't-use notice's message (`unusable` only).
+        var noticeMessage: String = "Check the link is complete. Private videos, and videos whose owner has turned off embedding, can’t be used in a lesson."
     }
 
     let state: State
@@ -197,7 +204,7 @@ struct YoutubeEditorScreen: View {
             }
         case .unusable:
             // §2.3 cant-use — C-165 InlineNotice; its glyph, tone, gap and opacity are its own.
-            InlineNotice(title: Self.noticeTitle, message: Self.noticeMessage)
+            InlineNotice(title: state.noticeTitle, message: state.noticeMessage)
                 .ui2Element("C-165 InlineNotice")
         case .found:
             // §2.3 ready — stack, `space-row-gap` (24) between items.
@@ -207,7 +214,8 @@ struct YoutubeEditorScreen: View {
                     cover: Self.cachedImage(state.coverURL),
                     title: state.title,
                     channel: state.channel,
-                    duration: state.duration.isEmpty ? nil : state.duration
+                    duration: state.duration.isEmpty ? nil : state.duration,
+                    startsAt: state.startsAt
                 )
                 .ui2Element("C-169 VideoPreviewCard")
                 DestructiveOutlineButton(label: Self.removeLabel, glyph: .trash2, onTap: onRemove)
@@ -258,8 +266,6 @@ struct YoutubeEditorScreen: View {
     private static let linkPlaceholder = "Paste a youtube.com or youtu.be link"
     private static let helperText = "Paste a link to a public YouTube video. We’ll check it works and show a preview here."
     private static let checkingText = "Checking the video…"
-    private static let noticeTitle = "We couldn’t find that video"
-    private static let noticeMessage = "Check the link is complete. Private videos, and videos whose owner has turned off embedding, can’t be used in a lesson."
     private static let foundText = "Video found"
     private static let removeLabel = "Remove video"
 }
