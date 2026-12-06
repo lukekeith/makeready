@@ -55,6 +55,9 @@ struct FieldGroup: View {
     let text: String
     /// C-046 §4: passed to C-045 `placeholder`.
     let placeholder: String
+    /// C-046 §4 `warning: Bool = false` (§3d, OQ-youtube-editor-001): true draws the inner
+    /// input's 1px border in `color-amber-500`, on every `field` × `style` × `layout`.
+    var warning: Bool = false
     /// ui2-members-edit T9e: passed to C-045 `editing` — nil (the default) keeps the static
     /// render every preview and capture uses. Routed to /ui2-resolve (F2).
     var editing: TextInput.Editing? = nil
@@ -77,7 +80,9 @@ struct FieldGroup: View {
                 focused: style == .focus,
                 onChange: onChange,
                 onFocusChange: onFocusChange,
-                editing: editing
+                editing: editing,
+                // §4 `warning`: C-045's border override in `color-amber-500`; nil keeps §2's.
+                borderColor: warning ? Token.amber500 : nil
             )
             // §2's anatomy name for the slot; TextInput nests inside it by rect containment.
             .ui2Element("Input")

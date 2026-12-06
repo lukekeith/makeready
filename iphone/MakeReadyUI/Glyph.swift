@@ -144,6 +144,7 @@ enum GlyphName: String, CaseIterable {
     case lock = "lock"
     case logIn = "log-in"
     case logOut = "log-out"
+    case logoYoutube = "logo-youtube"
     case mail = "mail"
     case mailOpen = "mail-open"
     case makereadyLogo = "makeready-logo"

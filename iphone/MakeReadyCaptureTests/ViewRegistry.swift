@@ -699,7 +699,8 @@ private func buildCaptureViewPart6(_ fixture: CaptureFixture, authManager: AuthM
                 style: ui2C046Style,
                 layout: ui2C046Layout,
                 text: c.text ?? "",
-                placeholder: ui2C046Placeholder
+                placeholder: ui2C046Placeholder,
+                warning: c.warning ?? false   // §4 default false
             ),
             PreviewFrame(width: 387)  // OQ-PB-1 default: C-046 §1 deviation 2 master width
         )
@@ -4787,6 +4788,168 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
                 description: c.description ?? ""
             )
         ))
+    case "screen.2.0.youtube-activity":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("screen.2.0.youtube-activity: missing state.component")
+        }
+        // §3 states by State alone: an empty title = `zero`, an empty duration =
+        // `filled-no-duration`, an empty coverURL = `filled-cover-unresolved`. A missing field
+        // takes the `zero` sample. The fixture names the cover by URL and the harness resolves the
+        // bytes into the preview module's cache (the enrollment-home seam) — the view performs no
+        // I/O. The canvas is the harness's (CaptureRunner's `screen.*` branch).
+        let ui2YoutubeCoverURL = c.coverURL ?? ""
+        if let url = URL(string: ui2YoutubeCoverURL), url.scheme != nil,
+           MakeReadyUI.Ui2ImageCache.shared.image(for: url) == nil,
+           let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
+            MakeReadyUI.Ui2ImageCache.shared.seed(image, for: url)
+        }
+        return AnyView(MakeReadyUI.YoutubeActivityScreen(
+            state: .init(
+                title: c.title ?? "",
+                channel: c.channel ?? "",
+                duration: c.duration?.stringValue ?? "",
+                coverURL: ui2YoutubeCoverURL
+            )
+        ))
+    case "screen.2.0.youtube-editor":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("screen.2.0.youtube-editor: missing state.component")
+        }
+        // §3 states by State alone: `status` is empty | checking | unusable | found; a missing
+        // field takes the `empty` sample. The fixture names the cover by URL and the harness
+        // resolves the bytes into the preview module's cache (the youtube-activity seam) — the
+        // view performs no I/O. The canvas is the harness's (CaptureRunner's `screen.*` branch).
+        let ui2YoutubeEditorCoverURL = c.coverURL ?? ""
+        if let url = URL(string: ui2YoutubeEditorCoverURL), url.scheme != nil,
+           MakeReadyUI.Ui2ImageCache.shared.image(for: url) == nil,
+           let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
+            MakeReadyUI.Ui2ImageCache.shared.seed(image, for: url)
+        }
+        guard let ui2YoutubeEditorStatus = MakeReadyUI.YoutubeEditorScreen.Status(rawValue: c.status ?? "empty") else {
+            throw ViewRegistryError.unknownView("screen.2.0.youtube-editor: props.status must be empty|checking|unusable|found")
+        }
+        return AnyView(MakeReadyUI.YoutubeEditorScreen(
+            state: .init(
+                status: ui2YoutubeEditorStatus,
+                link: c.link ?? "",
+                title: c.title ?? "",
+                channel: c.channel ?? "",
+                duration: c.duration?.stringValue ?? "",
+                coverURL: ui2YoutubeEditorCoverURL
+            )
+        ))
+    case "component.ui2.C-168":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-168: missing state.component")
+        }
+        // C-168 §4 `image: Image?` — the fixture names the cover by URL and this case resolves
+        // it, playing the caller (R-04 / R-19; the C-087 precedent). Absent is `nil`, the
+        // `unresolved` state. A URL that is present but unreadable is a fixture bug.
+        var ui2C168Image: Image?
+        if let raw = c.image {
+            guard let url = URL(string: raw), let data = try? Data(contentsOf: url),
+                  let uiImage = UIImage(data: data) else {
+                throw ViewRegistryError.unknownView("component.ui2.C-168: props.image \"\(raw)\" is not a readable image URL")
+            }
+            ui2C168Image = Image(uiImage: uiImage)
+        }
+        // §4 `duration: String? = nil` — the shared `duration` field's string branch; absent is
+        // the contract's default (no badge).
+        return declareCase(
+            MakeReadyUI.VideoCover(image: ui2C168Image, duration: c.duration?.stringValue),
+            // §2: width-driven; designed at 408 (440 − 2 × space-page-margin).
+            PreviewFrame(width: 408)
+        )
+    case "component.ui2.C-170":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-170: missing state.component")
+        }
+        // C-170 §4 (R-07): `label` and `glyph` are required, so a nil is a fixture bug; `glyph`
+        // must name a library glyph. `onTap` is the view's no-op default.
+        guard let ui2C170Label = c.label else {
+            throw ViewRegistryError.unknownView("component.ui2.C-170: props.label is required")
+        }
+        guard let ui2C170GlyphRaw = c.glyph else {
+            throw ViewRegistryError.unknownView("component.ui2.C-170: props.glyph is required")
+        }
+        guard let ui2C170Glyph = MakeReadyUI.GlyphName(rawValue: ui2C170GlyphRaw) else {
+            throw ViewRegistryError.unknownView("component.ui2.C-170: props.glyph '\(ui2C170GlyphRaw)' is not a library glyph")
+        }
+        return declareCase(
+            MakeReadyUI.DestructiveOutlineButton(label: ui2C170Label, glyph: ui2C170Glyph),
+            // §2: fills the width it is given — 408 on youtube-editor (440 − 2 × page margin).
+            PreviewFrame(width: 408)
+        )
+    case "component.ui2.C-167":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-167: missing state.component")
+        }
+        // C-167 §4 (R-07): `title` and `channel` are required, so a nil is a fixture bug.
+        // `cover` and `duration` are required-but-nullable: a missing key is nil (the
+        // `cover-unresolved` / `no-duration` states). `onEdit` keeps its no-op default.
+        guard let ui2C167Title = c.title else {
+            throw ViewRegistryError.unknownView("component.ui2.C-167: props.title is required")
+        }
+        guard let ui2C167Channel = c.channel else {
+            throw ViewRegistryError.unknownView("component.ui2.C-167: props.channel is required")
+        }
+        // §4 `cover: Image?` — the fixture names the cover by URL and this case resolves it,
+        // playing the caller (R-04 / R-19; the C-168 precedent). A URL that is present but
+        // unreadable is a fixture bug.
+        var ui2C167Cover: Image?
+        if let raw = c.cover {
+            guard let url = URL(string: raw), let data = try? Data(contentsOf: url),
+                  let uiImage = UIImage(data: data) else {
+                throw ViewRegistryError.unknownView("component.ui2.C-167: props.cover \"\(raw)\" is not a readable image URL")
+            }
+            ui2C167Cover = Image(uiImage: uiImage)
+        }
+        return declareCase(
+            MakeReadyUI.YouTubeActivityView(
+                cover: ui2C167Cover,
+                title: ui2C167Title,
+                channel: ui2C167Channel,
+                // §4 `duration: String?` — the shared `duration` field's string branch.
+                duration: c.duration?.stringValue
+            ),
+            // §2: width-driven; "Designed width is 408" (440 − 2 × space-page-margin).
+            PreviewFrame(width: 408)
+        )
+    case "component.ui2.C-169":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-169: missing state.component")
+        }
+        // C-169 §4 (R-07): `title` and `channel` are required, so a nil is a fixture bug.
+        // `cover` and `duration` are required-but-nullable: a missing key is nil (the
+        // `cover-unresolved` / `no-duration` states).
+        guard let ui2C169Title = c.title else {
+            throw ViewRegistryError.unknownView("component.ui2.C-169: props.title is required")
+        }
+        guard let ui2C169Channel = c.channel else {
+            throw ViewRegistryError.unknownView("component.ui2.C-169: props.channel is required")
+        }
+        // §4 `cover: Image?` — the fixture names the cover by URL and this case resolves it,
+        // playing the caller (R-04 / R-19; the C-167 precedent). A URL that is present but
+        // unreadable is a fixture bug.
+        var ui2C169Cover: Image?
+        if let raw = c.cover {
+            guard let url = URL(string: raw), let data = try? Data(contentsOf: url),
+                  let uiImage = UIImage(data: data) else {
+                throw ViewRegistryError.unknownView("component.ui2.C-169: props.cover \"\(raw)\" is not a readable image URL")
+            }
+            ui2C169Cover = Image(uiImage: uiImage)
+        }
+        return declareCase(
+            MakeReadyUI.VideoPreviewCard(
+                cover: ui2C169Cover,
+                title: ui2C169Title,
+                channel: ui2C169Channel,
+                // §4 `duration: String?` — the shared `duration` field's string branch.
+                duration: c.duration?.stringValue
+            ),
+            // §2: width-driven; "Designed width is 408" (440 − 2 × space-page-margin).
+            PreviewFrame(width: 408)
+        )
     default:
         return nil
     }
@@ -7753,6 +7916,12 @@ enum ViewRegistry {
         "screen.2.0.write-editor",
         "component.ui2.C-166",
         "screen.2.0.write-activity",
+        "component.ui2.C-168",
+        "component.ui2.C-170",
+        "component.ui2.C-167",
+        "component.ui2.C-169",
+        "screen.2.0.youtube-activity",
+        "screen.2.0.youtube-editor",
     ]
 }
 

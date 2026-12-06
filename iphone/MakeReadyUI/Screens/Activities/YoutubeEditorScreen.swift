@@ -1,0 +1,317 @@
+//
+//  YoutubeEditorScreen.swift
+//  MakeReadyUI — the UI 2.0 module
+//
+//  Built from screen youtube-editor in d2m (§2 layout, §3 states, §4 components).
+//  §5 endpoints, cited only — this view calls none: POST /api/youtube/metadata · the
+//  lesson-activity create / update / read routes activities-editor §5 lists (§5 API-GAPs: a
+//  YouTube Data API check that refuses unusable videos; no YouTube activity type yet).
+//  PREVIEW ONLY: referenced by no app screen, route, tab, flag or navigation case.
+//
+
+import SwiftUI
+import UIKit
+
+/// YouTube editor — the Edit YouTube form pushed from `youtube-activity` (§6). Composed only of
+/// §4's C-040, C-046, C-076, C-165, C-169 (with its C-168 cover) and C-170, plus the screen-local
+/// texts §4 names (the "required" hint, the helper, the checking label, the Video found row).
+/// Standalone: the screen is not minted from a collection (`identifiedFrom` is null), so no D7
+/// template applies. Its header, label hint and focus / done-check wiring follow write-editor (§7).
+///
+/// §3: "The screen takes the state as a value … and never derives it: the container runs the
+/// check." Every §3 state is reachable through `State` alone. Back, Done, the link edits and
+/// Remove video leave the screen through `onBack` / `onDone` / `onLinkChange` / `onRemove`.
+struct YoutubeEditorScreen: View {
+
+    /// §3 `status: .empty | .checking | .unusable | .found(VideoPreview)` — decoded from its raw
+    /// string; `.found`'s video is the `title` / `channel` / `duration` / `coverURL` fields.
+    enum Status: String {
+        case empty, checking, unusable, found
+    }
+
+    /// One §3 state's inputs. Every §3 state is reachable by these alone.
+    struct State {
+        /// §3: which of the four states the container has put the screen in.
+        var status: Status
+        /// §5 `url` — the YouTube link in the field; "" shows C-046's placeholder (§3 `empty`).
+        var link: String
+        /// §5 `title` of the found video (`found` only). Wraps with no line limit (§3 content rules).
+        var title: String
+        /// §5 the channel (`found` only).
+        var channel: String
+        /// §5 `duration`, preformatted; "" drops " · duration" and the badge (§3 content rules).
+        var duration: String
+        /// §5 `coverImage`, by URL; "" or a URL the media cache has not resolved draws C-168's
+        /// unresolved frame.
+        var coverURL: String
+    }
+
+    let state: State
+    /// §3: "Back (C-040 leading) pops to `youtube-activity` without saving."
+    var onBack: () -> Void = {}
+    /// §3: "Done fires `onDone` only in ready; it saves the activity and returns to
+    /// `youtube-activity`."
+    var onDone: () -> Void = {}
+    /// §3: "Typing or pasting in the field reports the text through `onLinkChange(String)`."
+    var onLinkChange: (String) -> Void = { _ in }
+    /// §3: "Remove video fires `onRemove`; the container clears the link and preview."
+    var onRemove: () -> Void = {}
+
+    // §3 UI-only rule: the field's local text, seeded from `State` and reported on every edit.
+    @SwiftUI.State private var link: String
+    // C-046 `Focus` look while its input is being edited; drives C-040's done check
+    // (OQ-youtube-editor-002: follow write-editor).
+    @SwiftUI.State private var linkFocused = false
+
+    init(
+        state: State,
+        onBack: @escaping () -> Void = {},
+        onDone: @escaping () -> Void = {},
+        onLinkChange: @escaping (String) -> Void = { _ in },
+        onRemove: @escaping () -> Void = {}
+    ) {
+        self.state = state
+        self.onBack = onBack
+        self.onDone = onDone
+        self.onLinkChange = onLinkChange
+        self.onRemove = onRemove
+        _link = SwiftUI.State(initialValue: state.link)
+    }
+
+    /// §3: Done is lit (`trailingEnabled: true`) only in ready.
+    private var doneEnabled: Bool { state.status == .found }
+
+    var body: some View {
+        // §2: top → bottom. The system status bar (§1 deviation 1) is the harness's, not drawn
+        // here. The content lays out at full length (D22); the scroll under the pinned header is
+        // the host's at run time.
+        VStack(spacing: 0) {
+            header
+
+            // §2.3: inset `space-page-margin` left/right, 16 below the header, 24 under the last
+            // item. The status area is `space-section-gap` (32) below the field, `space-row-gap`
+            // (24) in ready (OQ-youtube-editor-003: follow the design).
+            VStack(alignment: .leading,
+                   spacing: state.status == .found ? Token.Space.rowGap : Token.Space.sectionGap) {
+                linkField
+                statusArea
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Token.Space.pageMargin)
+            .padding(.top, Token.Space.pageMargin)
+            .padding(.bottom, Token.Space.rowGap)
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background(Token.layoutBackground)                    // §2: page ground — color-layout-background
+    }
+
+    // MARK: - Header
+
+    /// §2.2: C-040 `backAndLink`, "Edit YouTube", leading `back`, `rightButtons: []`, trailing
+    /// "Done". While the field has the keyboard the check shows and Done is not tappable
+    /// (OQ-youtube-editor-002); C-040's one `onDone` then only drops the keyboard.
+    private var header: some View {
+        PageHeader(
+            style: .backAndLink,
+            title: Self.headerTitle,
+            showTitle: true,
+            showsDone: linkFocused,
+            leadingGlyph: .back,
+            rightButtons: [],
+            trailingLabel: Self.doneLabel,
+            trailingEnabled: doneEnabled && !linkFocused,
+            onLeading: onBack,
+            onDone: {
+                if linkFocused { Self.dismissKeyboard() } else if doneEnabled { onDone() }
+            }
+        )
+        .ui2Element("C-040 PageHeader")
+    }
+
+    /// The done check's action: drops the keyboard; the input's own focus handler ends editing.
+    private static func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
+    // MARK: - Field
+
+    /// §2.3: C-046 `.text`, `layout: .default`, "YouTube link"; `warning: true` in cant-use only.
+    /// The "required" hint is screen-local text on the label row, as write-editor draws it.
+    private var linkField: some View {
+        FieldGroup(
+            label: Self.linkLabel,
+            field: .text,
+            style: linkFocused ? .focus : .default,
+            layout: .default,
+            text: link,
+            placeholder: Self.linkPlaceholder,
+            warning: state.status == .unusable,
+            editing: TextInput.Editing(
+                keyboard: .URL,
+                textContentType: .URL,
+                autocapitalization: .never,
+                autocorrect: false,
+                accessibilityName: Self.linkLabel
+            ),
+            onChange: { text in
+                link = text
+                onLinkChange(text)
+            },
+            onFocusChange: { linkFocused = $0 }
+        )
+        .overlay(alignment: .topTrailing) { labelHint }
+        .ui2Element("C-046 FieldGroup")
+    }
+
+    /// §2.3 Label hint: "required", right-aligned on the label row, `type-body-sm` in
+    /// `color-text-secondary`, in the label's line box so it shares its baseline.
+    private var labelHint: some View {
+        Text(Self.requiredHint)
+            .designTextStyle(Token.TypeStyle.bodySm)
+            .foregroundStyle(Token.textSecondary)
+            .frame(height: Token.TypeStyle.bodySm.lineHeight ?? Token.TypeStyle.bodySm.size)
+            .allowsHitTesting(false)
+    }
+
+    // MARK: - Status area (§2.3, one of four)
+
+    @ViewBuilder
+    private var statusArea: some View {
+        switch state.status {
+        case .empty:
+            // §2.3 empty — helper: `type-body-sm`, `color-text-secondary`, wraps, full width.
+            Text(Self.helperText)
+                .designTextStyle(Token.TypeStyle.bodySm)
+                .foregroundStyle(Token.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        case .checking:
+            // §2.3 checking — row: C-076 `size: 16`, `color: color-text-primary`, then the label,
+            // `space-element-gap` apart, vertically centred.
+            HStack(spacing: Token.Space.elementGap) {
+                ActivitySpinner(size: Self.spinnerSize, color: Token.textPrimary)
+                    .ui2Element("C-076 ActivitySpinner")
+                Text(Self.checkingText)
+                    .designTextStyle(Token.TypeStyle.bodySm)
+                    .foregroundStyle(Token.textSecondary)
+            }
+        case .unusable:
+            // §2.3 cant-use — C-165 InlineNotice; its glyph, tone, gap and opacity are its own.
+            InlineNotice(title: Self.noticeTitle, message: Self.noticeMessage)
+                .ui2Element("C-165 InlineNotice")
+        case .found:
+            // §2.3 ready — stack, `space-row-gap` (24) between items.
+            VStack(alignment: .leading, spacing: Token.Space.rowGap) {
+                videoFoundRow
+                VideoPreviewCard(
+                    cover: Self.cachedImage(state.coverURL),
+                    title: state.title,
+                    channel: state.channel,
+                    duration: state.duration.isEmpty ? nil : state.duration
+                )
+                .ui2Element("C-169 VideoPreviewCard")
+                DestructiveOutlineButton(label: Self.removeLabel, glyph: .trash2, onTap: onRemove)
+                    .ui2Element("C-170 DestructiveOutlineButton")
+            }
+        }
+    }
+
+    /// §2.3 ready 1: glyph `check-circle` 16 in `color-success`, `space-element-gap`, then
+    /// "Video found" `type-body-sm` in `color-success` (§1 deviation 3).
+    private var videoFoundRow: some View {
+        HStack(spacing: Token.Space.elementGap) {
+            Image(GlyphName.checkCircle.rawValue, bundle: .ui2Preview)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: Self.foundGlyphSize, height: Self.foundGlyphSize)
+                .foregroundStyle(Token.success)
+                .accessibilityHidden(true)
+            Text(Self.foundText)
+                .designTextStyle(Token.TypeStyle.bodySm)
+                .foregroundStyle(Token.success)
+        }
+    }
+
+    /// C-169 `cover: Image?` is resolved by the caller (R-19 / R-32). The screen reads it from the
+    /// preview module's image cache — which the capture case seeds — and loads nothing.
+    @MainActor
+    private static func cachedImage(_ raw: String) -> Image? {
+        guard !raw.isEmpty, let url = URL(string: raw),
+              let image = Ui2ImageCache.shared.image(for: url) else { return nil }
+        return Image(uiImage: image)
+    }
+
+    // MARK: - Sizes
+
+    // §2.3 checking: C-076 `size: 16` — a prop value the spec names, not a token.
+    private static let spinnerSize: CGFloat = 16
+    // GAP — youtube-editor §2.3 ready 1: "glyph `check-circle` 16", no icon-size token.
+    private static let foundGlyphSize: CGFloat = 16
+
+    // MARK: - Copy (§2, §3)
+
+    private static let headerTitle = "Edit YouTube"
+    private static let doneLabel = "Done"
+    private static let linkLabel = "YouTube link"
+    private static let requiredHint = "required"
+    private static let linkPlaceholder = "Paste a youtube.com or youtu.be link"
+    private static let helperText = "Paste a link to a public YouTube video. We’ll check it works and show a preview here."
+    private static let checkingText = "Checking the video…"
+    private static let noticeTitle = "We couldn’t find that video"
+    private static let noticeMessage = "Check the link is complete. Private videos, and videos whose owner has turned off embedding, can’t be used in a lesson."
+    private static let foundText = "Video found"
+    private static let removeLabel = "Remove video"
+}
+
+// MARK: - Sample data (the previews' props, single-sourced for the #Preview blocks)
+
+extension YoutubeEditorScreen.State {
+    // Sample content (§1 deviation 7): the link, title, channel and duration on the frozen frames;
+    // the cover from the project's image catalog.
+    private static let sampleLink = "https://youtu.be/GQI72THyO5I"
+    private static let sampleTitle = "Book of Genesis Summary: A Complete Animated Overview (Part 1)"
+    private static let sampleChannel = "BibleProject"
+    private static let sampleDuration = "7:43"
+    private static let sampleCoverURL = "http://localhost:5961/api/projects/makeready/images/genesis-creation-animals"
+
+    /// §3 `empty` — field empty, helper below, Done dimmed.
+    static let empty = Self(status: .empty, link: "", title: "", channel: "", duration: "", coverURL: "")
+    /// §3 `checking` — the pasted link, spinner row, Done dimmed.
+    static let checking = Self(status: .checking, link: sampleLink, title: "", channel: "", duration: "", coverURL: "")
+    /// §3 `cant-use` — the link with the warning border, C-165 notice, Done dimmed.
+    static let cantUse = Self(status: .unusable, link: sampleLink, title: "", channel: "", duration: "", coverURL: "")
+    /// §3 `ready` — Video found, the preview card and Remove video, Done lit.
+    static let ready = Self(
+        status: .found, link: sampleLink, title: sampleTitle, channel: sampleChannel,
+        duration: sampleDuration, coverURL: sampleCoverURL
+    )
+}
+
+#Preview("empty") {
+    YoutubeEditorScreen(state: .empty)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("checking") {
+    YoutubeEditorScreen(state: .checking)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("cant-use") {
+    YoutubeEditorScreen(state: .cantUse)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("ready") {
+    YoutubeEditorScreen(state: .ready)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}

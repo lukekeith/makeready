@@ -549,6 +549,7 @@ struct CaptureComponent: Codable {
     // "single"|"multi" — would rename a contract's prop into another contract's vocabulary,
     // which rule 3's second bound forbids.
     let field: String?                         // C-046 — "Text" | "Multiline Text" | "Phone"
+    let warning: Bool?                         // C-046 — §4 `warning: Bool = false` (amber border)
     // C-022 MetaPair. `value`, `label` and `align` already exist above under the contract's own
     // prop names — `align` is C-024's field, the same name and the same `String?`, so reusing it
     // satisfies rule 3's second bound exactly as C-053 reuses `state` (the value sets differ;
@@ -1735,6 +1736,10 @@ struct CaptureComponent: Codable {
     let savedTitle: String?
     let savedDescription: String?
     let savedRequired: Bool?
+    // ── preview props ── (C-167 YouTubeActivityView reuses `cover`, `title` and `duration` above)
+    let channel: String?                       // C-167 YouTubeActivityView — required
+    // ── screen youtube-editor ── (`status`, `title`, `channel`, `duration` and `coverURL` are reused above)
+    let link: String?
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.

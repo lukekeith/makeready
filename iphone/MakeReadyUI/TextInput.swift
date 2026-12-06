@@ -56,6 +56,11 @@ struct TextInput: View {
     /// member Phone page uses `field: .text`, D22). Routed to /ui2-resolve (F2).
     var editing: Editing? = nil
 
+    /// C-045 border override (chat-apply, OQ-youtube-editor-001): when set, the 1px border is
+    /// drawn in this colour in every kind and focus state — C-046 `warning` passes
+    /// `color-amber-500`. nil (the default) keeps §2's border, so every other caller is unchanged.
+    var borderColor: Color? = nil
+
     /// ui2-members-edit T9d/T9e: the live field's keyboard and focus — behaviour, not design.
     struct Editing {
         var keyboard: UIKeyboardType = .default
@@ -124,7 +129,7 @@ struct TextInput: View {
                 // "it is not built until a consumer needs it". ui2-members-edit D28: still no
                 // red border — the inline error line only.)
                 RoundedRectangle(cornerRadius: Token.Radius.cardSm)
-                    .strokeBorder(focused ? Token.textPrimary : Token.cardBorder, lineWidth: Self.borderWidth)
+                    .strokeBorder(borderColor ?? (focused ? Token.textPrimary : Token.cardBorder), lineWidth: Self.borderWidth)
             )
             .contentShape(Rectangle())
     }
