@@ -5810,25 +5810,14 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
                     .foregroundStyle(.white.opacity(0.6))
             }
         },
-        // §39.6 `youtube-page`: a stand-in in the slot carrying its own header — the real page is
-        // the container's (the `youtube-editor` screen), which keeps its own header; the editor
-        // draws none over it.
+        // §39.6 `youtube-page`: a stand-in in the slot — the real page is the container's (the
+        // `youtube-editor` screen); the editor's own header draws over it, as for poll and write.
         youtubePage: {
-            VStack(spacing: 0) {
-                MakeReadyUI.PageHeader(
-                    style: .backAndLink,
-                    title: "Edit YouTube",
-                    showTitle: true,
-                    leadingGlyph: .back,
-                    rightButtons: [],
-                    trailingLabel: "Done"
-                )
-                ZStack {
-                    MakeReadyUI.Token.backgroundAlt
-                    Text(verbatim: "YouTube page")
-                        .font(.headline)
-                        .foregroundStyle(.white.opacity(0.6))
-                }
+            ZStack {
+                MakeReadyUI.Token.backgroundAlt
+                Text(verbatim: "YouTube page")
+                    .font(.headline)
+                    .foregroundStyle(.white.opacity(0.6))
             }
         }
     )

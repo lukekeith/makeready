@@ -148,7 +148,7 @@ struct ActivitiesEditorScreen: View {
         /// §38.1 (write-activity D15): `write` (the container's write page in the `writePage` slot) —
         /// never routed through `poll`.
         /// §39.1 (youtube-activity D17): `youtube` (the container's YouTube page in the
-        /// `youtubePage` slot, with its own header and focus handling).
+        /// `youtubePage` slot, between the editor's header and chips rail, which both stay).
         var canvasContent: String = "activity"
         /// §14.3 `typeGrid`: C-086 `unavailableTypes` as raw case names — the dimmed, inert tiles.
         var unavailableTypes: [String] = []
@@ -463,8 +463,8 @@ struct ActivitiesEditorScreen: View {
     /// screen never draws it and reads nothing from it.
     private let writePage: AnyView
     /// §39.2 `youtube`: the YouTube page the container supplies (the `youtube-activity` editor
-    /// screen, with its own header, Done check and focus) — this screen never draws it, adds no
-    /// header over it and reads nothing from it.
+    /// screen's page, with its own Done check and focus) — this screen never draws it and reads
+    /// nothing from it; the editor's header and chips rail stay around it.
     private let youtubePage: AnyView
     /// §39.4: whether the caller supplied a `youtubePage`; without one, `youtube` keeps the §14
     /// read-only page.
@@ -881,10 +881,7 @@ struct ActivitiesEditorScreen: View {
     /// In Manipulating the container leaves the layout, so a pinned pill falls to the screen's foot.
     private func chrome(unit: CGFloat) -> some View {
         VStack(spacing: 0) {
-            // §39.3: no editor header over a YouTube page — the hosted screen draws its own.
-            if !showsYoutubePage {
-                header
-            }
+            header
             if state.canvasContent == "typeGrid" {
                 typeGrid
             } else if state.canvasContent == "videoRecorder" {
@@ -906,8 +903,9 @@ struct ActivitiesEditorScreen: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ui2Element("Write page")
             } else if showsYoutubePage {
-                // §39.2–3: the container's YouTube page fills the page area above the chips rail,
-                // with its own header, Done check and focus handling; this screen reports nothing.
+                // §39.2–3: the container's YouTube page fills the page area between the header and
+                // the chips rail, which both stay (as for poll §37.3 and write §38.2); its Done
+                // check and focus handling are its own; this screen reports nothing.
                 youtubePage
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ui2Element("YouTube page")
