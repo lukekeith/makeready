@@ -185,6 +185,12 @@ enum ActivitiesEditorMapper {
         return false
     }
 
+    /// youtube-activity D10: whether the editor hosts this document as the YouTube page.
+    static func isYouTube(_ document: ActivityDocument) -> Bool {
+        if case .youtube = document.renderable { return true }
+        return false
+    }
+
     // MARK: - D16: untouched
 
 
@@ -257,7 +263,8 @@ enum ActivitiesEditorMapper {
     static func slideSummaries(_ slides: [ContentActivity]) -> [ActivitySummary] {
         slides.sorted { $0.position < $1.position }.map {
             ActivitySummary(id: $0.id, activityKey: $0.activityKey, position: $0.position, kind: $0.kind,
-                            title: $0.title, document: $0.document, responseCount: $0.responseCount)
+                            title: $0.title, document: $0.document, responseCount: $0.responseCount,
+                            youtube: $0.youtube)
         }
     }
 

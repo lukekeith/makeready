@@ -15,8 +15,8 @@ final class ActivityNewContainerTests: XCTestCase {
 
     private struct Boom: Error {}
 
-    /// write-activity D4: Write is available; only YouTube stays unavailable.
-    func testWriteIsAvailable() { XCTAssertEqual(ActivityNewContainer.unavailableTypes, ["youtube"]) }
+    /// youtube-activity D9: every tile is available, YouTube included.
+    func testEveryTileIsAvailable() { XCTAssertTrue(ActivityNewContainer.unavailableTypes.isEmpty) }
 
     /// video-recorder D18: the Video tile draws enabled.
     func testTheVideoTileIsAvailable() {
@@ -313,6 +313,68 @@ final class ActivityNewContainerTests: XCTestCase {
         XCTAssertEqual(model.pendingType, "")
         XCTAssertEqual(nav.replaced, [.activitiesEditor(activityId: "w1")])
         XCTAssertEqual(nav.pushed, [.writeEditor(activityId: "w1")])
+    }
+
+    /// youtube-activity D9, D11: the YouTube tile creates kind `youtube`, titled "YouTube", with the empty document,
+    /// replaces with the editor page and pushes `youtube-editor` (Back lands on the YouTube page).
+    func testYouTubeTileCreatesAndOpensTheEditor() async {
+        let nav = RecordingNavigator()
+        var created: (kind: String, title: String, document: ActivityDocument)?
+        var during: String?
+        var model: ActivityNewContainer.Model!
+        let actions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v" },
+            create: { _, kind, title, document in
+                during = model.pendingType
+                created = (kind, title, document)
+                return "y1"
+            })
+        model = ActivityNewContainer.Model(lessonId: "L", actions: actions, navigator: nav, report: { _ in XCTFail("reported") })
+        XCTAssertTrue(ActivityNewContainer.unavailableTypes.isEmpty)
+        await model.selectYouTube()
+        XCTAssertEqual(created?.kind, "youtube")
+        XCTAssertEqual(created?.title, "YouTube")
+        guard case .youtube(let clip)? = created?.document.renderable else { return XCTFail("not a youtube") }
+        XCTAssertEqual(clip.youtubeVideoId, "")
+        XCTAssertEqual(during, "youtube")
+        XCTAssertEqual(model.pendingType, "")
+        XCTAssertEqual(nav.replaced, [.activitiesEditor(activityId: "y1")])
+        XCTAssertEqual(nav.pushed, [.youtubeEditor(activityId: "y1")])
+    }
+
+    /// D9: a frozen cached draft reloads and posts once more (the shared create path).
+    func testYouTubeTileRetriesOnceOnNotDraft() async {
+        var versions: [String] = []
+        let actions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "stale" },
+            reloadDraftVersionId: { _ in "fresh" },
+            create: { version, _, _, _ in
+                versions.append(version)
+                if version == "stale" { throw ActivityActionsError.notDraft }
+                return "y1"
+            })
+        let model = ActivityNewContainer.Model(lessonId: "L", actions: actions, navigator: RecordingNavigator(),
+                                               report: { _ in XCTFail("reported") })
+        await model.selectYouTube()
+        XCTAssertEqual(versions, ["stale", "fresh"])
+    }
+
+    /// D9: a double tap on YouTube creates one activity.
+    func testYouTubeDoubleTapCreatesOnce() async {
+        var createCalls = 0
+        let actions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v" },
+            create: { _, _, _, _ in
+                createCalls += 1
+                try await Task.sleep(for: .milliseconds(50))
+                return "y1"
+            })
+        let model = ActivityNewContainer.Model(lessonId: "L", actions: actions, navigator: RecordingNavigator(),
+                                               report: { _ in XCTFail("reported") })
+        async let a: Void = model.selectYouTube()
+        async let b: Void = model.selectYouTube()
+        _ = await (a, b)
+        XCTAssertEqual(createCalls, 1)
     }
 
     /// D4: a frozen cached draft reloads and posts once more, as the Poll tile does.

@@ -27,6 +27,9 @@ struct VideoPreviewCard: View {
     /// §4 `duration: String?` — preformatted (e.g. "7:43"). Drives the C-168 badge and
     /// " · duration"; nil or blank drops both. Required, nil allowed (R-07).
     let duration: String?
+    /// `startsAt: String?` — the preformatted start-time line (e.g. "Starts at 1:30"), drawn as
+    /// given on its own line under Meta; nil or blank draws nothing (youtube-activity D7, D17 b).
+    var startsAt: String? = nil
 
     var body: some View {
         // §2 Gap: `space-step-12` between the cover and Details.
@@ -59,6 +62,13 @@ struct VideoPreviewCard: View {
             wrapped(metaText, style: Token.TypeStyle.input)
                 .foregroundStyle(Token.textSecondary)
                 .ui2Element("Meta")
+            // Starts-at: "`type-input`, `color-text-secondary`" — Meta's own styling, on its own
+            // line under it, only when `startsAt` is non-blank.
+            if let shownStartsAt {
+                wrapped(shownStartsAt, style: Token.TypeStyle.input)
+                    .foregroundStyle(Token.textSecondary)
+                    .ui2Element("StartsAt")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .ui2Element("Details")
@@ -72,6 +82,14 @@ struct VideoPreviewCard: View {
         return duration
     }
 
+    /// `startsAt` normalization: a nil or blank `startsAt` is treated as nil.
+    private var shownStartsAt: String? {
+        guard let startsAt,
+              !startsAt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return nil }
+        return startsAt
+    }
+
     /// §2 Meta: "Its text is `channel`, then \" · \" + `duration` only when `duration` is
     /// non-nil and non-empty after trimming whitespace."
     private var metaText: String {
@@ -79,9 +97,9 @@ struct VideoPreviewCard: View {
         return channel + Self.separator + shownDuration
     }
 
-    /// §2 Accessibility label: "<title>, <channel>" plus ", <duration>" when present.
+    /// §2 Accessibility label: "<title>, <channel>" plus ", <duration>" and ", <startsAt>" when present.
     private var accessibilityLabelText: String {
-        [title, channel, shownDuration].compactMap { $0 }.joined(separator: ", ")
+        [title, channel, shownDuration, shownStartsAt].compactMap { $0 }.joined(separator: ", ")
     }
 
     /// A wrapping text run whose n lines are exactly n × the designed line height — the same

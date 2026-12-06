@@ -509,6 +509,26 @@ struct ActivityDocument: Codable, Hashable {
         ]))
     }
 
+    /// youtube-activity D11: the standard youtube envelope. `startSeconds` is omitted when nil; `endSeconds`
+    /// is kept from `previous` and never set here (D7, F17). An empty video is `videoId: ""`.
+    static func youtube(videoId: String, startSeconds: Int?, previous: ActivityDocument?,
+                        background: String, videoTitle: String) -> ActivityDocument {
+        var body: [String: JSONValue] = [
+            "type": .string("youtube"),
+            "youtubeVideoId": .string(videoId)
+        ]
+        if let startSeconds { body["startSeconds"] = .number(Double(startSeconds)) }
+        if let end = previous?.raw[path: [.key("content"), .key("endSeconds")]] { body["endSeconds"] = end }
+        return ActivityDocument(raw: .object([
+            "schemaVersion": .number(1),
+            "kind": .string("youtube"),
+            "background": .object(["color": .string(background)]),
+            "chrome": .object(["topAction": .string("none")]),
+            "fallback": .object(["title": .string("YouTube"), "body": .string(videoTitle)]),
+            "content": .object(body)
+        ]))
+    }
+
     // MARK: Bible passages
 
     /// The canvas's text objects.

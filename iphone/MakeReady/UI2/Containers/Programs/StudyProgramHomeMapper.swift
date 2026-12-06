@@ -88,6 +88,7 @@ enum StudyProgramHomeMapper {
             // for a video that is the playback stream, not an image.
             return media[video.videoId]?.posterUrl ?? ""
         case .youtube(let clip):
+            // D19: a youtube activity normally has a render key (returned above); the still is for an empty one.
             return "https://img.youtube.com/vi/\(clip.youtubeVideoId)/hqdefault.jpg"
         default:
             return ""

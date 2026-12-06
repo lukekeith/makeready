@@ -352,6 +352,7 @@ struct UI2Shell: View {
         case let .videoDetail(id): VideoDetailContainer(videoId: id).id(id)  // video-recorder D16
         case let .pollEditor(activityId): PollEditorContainer(activityId: activityId).id(activityId)  // poll-activity D7
         case let .writeEditor(activityId): WriteEditorContainer(activityId: activityId).id(activityId)  // write-activity D23
+        case let .youtubeEditor(activityId): YoutubeEditorContainer(activityId: activityId).id(activityId)  // youtube-activity D17
         }
     }
 

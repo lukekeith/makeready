@@ -169,11 +169,11 @@ final class ActivityThumbnailTests: XCTestCase {
                         document: .write(WriteContent(title: title), background: "#FFFFFF"))
     }
 
-    /// write-activity D19: a write's slide is its write page; `renderVersion` stays 5.
+    /// write-activity D19: a write's slide is its write page; `renderVersion` is 6 since the youtube page (D19).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
         XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
-        XCTAssertEqual(ActivityThumbnail.renderVersion, 5)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 6)
     }
 
     /// D3/D19: the filled page and the zero state both render.
@@ -189,5 +189,40 @@ final class ActivityThumbnailTests: XCTestCase {
                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(image, in: CGRect(x: -x, y: -(image.height - 1 - y), width: image.width, height: image.height))
         return (data[0], data[1], data[2], data[3])
+    }
+
+    // MARK: youtube (D19)
+
+    private func summary(kind: String, videoId: String, youtube: YouTubeSummary?) -> ActivitySummary {
+        let json = ##"{"id":"y1","activityKey":"k","position":0,"kind":"\##(kind)","title":"YouTube","document":{"schemaVersion":1,"kind":"\##(kind)","content":{"youtubeVideoId":"\##(videoId)"}}}"##
+        var activity = try! JSONDecoder.apiDecoder.decode(ActivitySummary.self, from: Data(json.utf8))
+        activity.youtube = youtube
+        return activity
+    }
+
+    func testYoutubeKeyChangesWithTheSummary() {
+        let bare = summary(kind: "youtube", videoId: "G-2e9mMf7E8", youtube: nil)
+        let healed = summary(kind: "youtube", videoId: "G-2e9mMf7E8", youtube: .genesis(cover: "https://cdn/c.jpg"))
+        XCTAssertEqual(ActivityThumbnail.kind(for: bare), .youtube)
+        XCTAssertFalse(ActivityThumbnail.key(for: bare).isEmpty)
+        XCTAssertNotEqual(ActivityThumbnail.key(for: bare), ActivityThumbnail.key(for: healed))
+        XCTAssertTrue(ActivityThumbnail.key(for: bare).contains("r=6"))
+    }
+
+    func testSeedFetchesTheCoverThenRenders() async {
+        var fetched: [URL] = []
+        let cache = Ui2ImageCache.shared   // its init is private (d2m-owned MakeReadyUI); keys here are unique per test
+        let s = summary(kind: "youtube", videoId: "GQI72THyO5I", youtube: .genesis(cover: "https://cdn/c.jpg"))
+        let landed = await ActivityThumbnail.seed([s], media: [:], fetch: { url, _ in fetched.append(url); return UIImage(systemName: "play")! }, cache: cache)
+        XCTAssertTrue(landed)
+        XCTAssertEqual(fetched.map(\.absoluteString), ["https://cdn/c.jpg"])
+    }
+
+    func testSeedSkipsOnAFailedCover() async {
+        let cache = Ui2ImageCache.shared   // its init is private (d2m-owned MakeReadyUI); keys here are unique per test
+        let s = summary(kind: "youtube", videoId: "G-2e9mMf7E8", youtube: nil)
+        let landed = await ActivityThumbnail.seed([s], media: [:], fetch: { _, _ in throw URLError(.badServerResponse) }, cache: cache)
+        XCTAssertFalse(landed)
+        XCTAssertNil(cache.image(for: URL(string: ActivityThumbnail.key(for: s))!))
     }
 }

@@ -389,3 +389,22 @@ export async function placeProgramCovers(ctx: FixtureContext, programIds: readon
     })
   }
 }
+
+export const YOUTUBE_COVER_ASSET = path.join(here, 'assets', 'youtube-genesis.jpg')
+
+/**
+ * youtube-activity D21: the R2 key a cached fixture video's cover lives at — `youtube-covers/<videoId>-<stamp>.jpg`, as the
+ * lookup's cover copy writes it — and the bundled JPEG uploaded there, unless the bucket has it. The upload follows the
+ * same switches as seedImages (off under vitest and FIXTURE_IMAGES=off, skipped with no R2 settings), so the key is
+ * always returned but the object exists only where images are placed. Never a real bucket: assertFixtureBucket refuses.
+ */
+export async function placeYoutubeCover(videoId: string): Promise<string> {
+  const bytes = await readFile(YOUTUBE_COVER_ASSET)
+  const key = `youtube-covers/${videoId}-${keyStamp(bytes)}.jpg`
+  const flag = process.env.FIXTURE_IMAGES
+  if (flag === 'off' || (process.env.VITEST && flag !== 'on')) return key
+  if (flag !== 'on' && r2Unconfigured()) return key
+  assertFixtureBucket()
+  if (!(await objectExists(key))) await uploadToR2(key, bytes, 'image/jpeg')
+  return key
+}

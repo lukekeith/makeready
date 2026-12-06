@@ -160,6 +160,27 @@ export const WRITE_ACTIVITY_IDS = {
 export const WRITE_RESPONDER_COUNT = 14
 export const WRITE_MEMBER_IDS: string[] = Array.from({ length: WRITE_RESPONDER_COUNT }, (_, i) => fixtureId('member', 214_001 + i))
 
+/**
+ * youtube-activity Task 8 (D21): "YouTube Samples" (program 215, an unpublished program holding one draft with four
+ * YouTube activities) and "YouTube Editor Samples" (program 216, one draft with one empty YouTube). The cached
+ * `YouTubeVideo` rows are keyed by video ID, so wipe.ts deletes them by `FIXTURE_YOUTUBE_VIDEO_IDS`.
+ * `G-2e9mMf7E8` is the legacy ID the other fixtures use; it stays uncached on purpose.
+ */
+export const YOUTUBE_ACTIVITY_IDS = {
+  programId: fixtureId('program', 215),
+  lessonId: fixtureId('lesson', 215_001),
+  draftVersionId: fixtureId('lessonVersion', 215_001),
+}
+export const YOUTUBE_EDITOR_IDS = {
+  programId: fixtureId('program', 216),
+  lessonId: fixtureId('lesson', 216_001),
+  draftVersionId: fixtureId('lessonVersion', 216_001),
+}
+export const YOUTUBE_ACCEPTED_VIDEO_ID = 'GQI72THyO5I'
+export const YOUTUBE_PRIVATE_VIDEO_ID = 'FixPrivate1'
+export const YOUTUBE_LEGACY_VIDEO_ID = 'G-2e9mMf7E8'
+export const FIXTURE_YOUTUBE_VIDEO_IDS: string[] = [YOUTUBE_ACCEPTED_VIDEO_ID, YOUTUBE_PRIVATE_VIDEO_ID]
+
 export const FIXTURE_IDS = {
   user: FIXTURE_USER_ID,
   org: FIXTURE_ORG_ID,
@@ -176,4 +197,6 @@ export const FIXTURE_IDS = {
   bibleReader: BIBLE_READER_IDS,
   pollActivity: POLL_ACTIVITY_IDS,
   writeActivity: WRITE_ACTIVITY_IDS,
+  youtubeActivity: YOUTUBE_ACTIVITY_IDS,
+  youtubeEditor: YOUTUBE_EDITOR_IDS,
 }

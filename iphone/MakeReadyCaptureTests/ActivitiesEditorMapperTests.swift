@@ -138,6 +138,16 @@ final class ActivitiesEditorMapperTests: XCTestCase {
 
     // MARK: - text-activity-v2 round 6: chip screenshots
 
+    /// youtube-activity D10: the editor hosts a youtube document as the YouTube page.
+    func testIsYouTubeRecognisesAYoutubeDocument() {
+        let clip = ActivityDocument(raw: .object([
+            "schemaVersion": .number(1), "kind": .string("youtube"),
+            "background": .object(["color": .string("#000000")]),
+            "content": .object(["type": .string("youtube"), "youtubeVideoId": .string("abc")])]))
+        XCTAssertTrue(ActivitiesEditorMapper.isYouTube(clip))
+        XCTAssertFalse(ActivitiesEditorMapper.isYouTube(ActivityNewContainer.textDocument(title: "Text")))
+    }
+
     func testChipImagesFollowTheProgramHomeRailRule() {
         let text = ContentActivity(id: "t1", lessonVersionId: "v1", activityKey: "k1", position: 1, kind: "text",
                                    title: "Text", document: ActivityNewContainer.textDocument(title: "Text"), estimatedSeconds: nil)
@@ -149,7 +159,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
                                    estimatedSeconds: nil)
         let images = ActivitiesEditorMapper.slideImages([text, clip], media: [:])
         XCTAssertEqual(images.count, 2)
-        XCTAssertEqual(images[0], "https://img.youtube.com/vi/abc/hqdefault.jpg")   // lesson order: position 0 first
+        XCTAssertTrue(images[0].hasPrefix("activity-thumbnail://"))   // lesson order: position 0 first; a youtube chip is its page (D19)
         XCTAssertTrue(images[1].hasPrefix("activity-thumbnail://"))
     }
 
@@ -324,6 +334,12 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertEqual(still(["v": stream, "p": entry("p", "image", "pp")]), "pp")
         XCTAssertEqual(still(["v": entry("s.m3u8", "video", ""), "p": image]), "p")
         XCTAssertEqual(still(["v": stream, "p": stream]), "")
+    }
+
+    func testSlideSummariesKeepYoutube() throws {
+        let json = #"{"id":"y1","lessonVersionId":"v1","activityKey":"k","position":0,"kind":"youtube","title":"YouTube","document":{"schemaVersion":1,"kind":"youtube"},"estimatedSeconds":null,"youtube":{"videoId":"a","title":"Genesis","channelTitle":"","durationSeconds":null,"coverUrl":null,"embeddable":true,"privacyStatus":"public"}}"#
+        let clip = try JSONDecoder.apiDecoder.decode(ContentActivity.self, from: Data(json.utf8))
+        XCTAssertEqual(ActivitiesEditorMapper.slideSummaries([clip]).first?.youtube?.title, "Genesis")
     }
 }
 

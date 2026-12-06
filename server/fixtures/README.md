@@ -151,6 +151,16 @@ write (D8 empty document), a legacy-shaped write (a canvas `textObject` prompt, 
 editor opens it locked. The answered write is also in published version 1, used by the Prayer Team's one-lesson enrollment 214.
 The 14 responders are layer-owned members (`member` n 214001…, in the Prayer Team only, so Prayer Team has 17 members; wipe.ts deletes them).
 
+### What `full` makes non-empty on the YouTube screens
+
+`screens/youtube-activity.ts` (youtube-activity D21; `screens/youtube-editor.ts` adds its own one-activity lesson): "YouTube Samples"
+(program 215, unpublished) has one draft lesson holding four YouTube activities — filled (BibleProject "Genesis" `GQI72THyO5I`),
+empty, legacy ID-only (`G-2e9mMf7E8`, deliberately uncached) and the Genesis video with `startSeconds: 90`. Cached `YouTubeVideo`
+rows: `GQI72THyO5I` (accepted; its cover is the bundled `assets/youtube-genesis.jpg`, uploaded to R2 under `youtube-covers/` through
+`images.ts`, so only where fixture images are placed) and `FixPrivate1` (`unavailableReason: 'private'`). "YouTube Editor Samples"
+(program 216) holds one empty YouTube for the walk's paste, which resolves keyless through the cached rows (D23). wipe.ts deletes
+the two cached rows by video ID. No network.
+
 `new-group` (staging-fixtures D2) is a separate world, not a layer: user `fixtures-new@makeready.local`
 (Owner of org **New Group Fixtures**) with one active group, **My First Group**, and no members,
 programs, enrollments, events, posts or media. `docker exec makeready-server npm run fixtures:reset -- new-group`.

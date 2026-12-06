@@ -424,6 +424,31 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(nav.pushed, [.writeEditor(activityId: "w1")])
     }
 
+    /// youtube-activity D9: the in-place grid enables YouTube, creates the empty activity and opens `youtube-editor`.
+    func testInPlaceGridCreatesAYouTube() async {
+        let app = appWithLesson([("a1", "text")])
+        var createdKinds: [String] = []
+        let newActions = ActivityNewContainer.Actions(
+            draftVersionId: { _ in "v1" },
+            create: { version, kind, title, document in
+                createdKinds.append(kind)
+                app.activities.upsert(ContentActivity(id: "y1", lessonVersionId: version, activityKey: "k-y1", position: 1,
+                                                      kind: kind, title: title, document: document, estimatedSeconds: nil))
+                return "y1"
+            })
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
+                                                    document: app.activities["a1"]!.document,
+                                                    actions: ScriptedActivityActions(), newActivityActions: newActions)
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        await model.addActivity()
+        await model.pickType(ActivityTypeGrid.ActivityType.youtube.rawValue, app: app)
+        XCTAssertEqual(createdKinds, ["youtube"])
+        XCTAssertEqual(model.activityId, "y1")
+        XCTAssertEqual(model.pendingType, "")
+        XCTAssertEqual(nav.pushed, [.youtubeEditor(activityId: "y1")])
+    }
+
     /// write-activity D4: when selecting the created write bails (it never reached the store), the editor is still on the
     /// previous activity — `write-editor` must not open on that one.
     func testGridPickWriteDoesNotOpenTheEditorWhenSelectionBails() async {
@@ -457,6 +482,25 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorContainer.screenState(model, app: app).canvasContent, "poll")
         model.openPollEditor()
         XCTAssertEqual(nav.pushed, [.pollEditor(activityId: "p1")])
+    }
+
+    /// youtube-activity D10/D17: a YouTube activity opens as the YouTube page, and its edit pushes `youtube-editor`.
+    func testTappingAYoutubeSlideOpensItsPageAndEditPushesTheEditor() {
+        let app = appWithLesson([("a1", "text")])
+        let clip = ActivityDocument(raw: .object([
+            "schemaVersion": .number(1), "kind": .string("youtube"),
+            "background": .object(["color": .string("#000000")]),
+            "content": .object(["type": .string("youtube"), "youtubeVideoId": .string("GQI72THyO5I")])]))
+        app.activities.upsert(ContentActivity(id: "y1", lessonVersionId: "v1", activityKey: "k-y1", position: 1,
+                                              kind: "youtube", title: "YouTube", document: clip, estimatedSeconds: nil))
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
+                                                    document: app.activities["a1"]!.document, actions: ScriptedActivityActions())
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        model.open(app.activities["y1"]!)
+        XCTAssertEqual(ActivitiesEditorContainer.screenState(model, app: app).canvasContent, "youtube")
+        model.editYouTube()
+        XCTAssertEqual(nav.pushed.last, .youtubeEditor(activityId: "y1"))
     }
 
     /// D37 (owner walk round 13): while the grid shows, an empty placeholder chip sits right after the selected

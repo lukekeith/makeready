@@ -66,4 +66,25 @@ final class ContentActivityDecodingTests: XCTestCase {
         XCTAssertEqual(try decodeSummary(responseCount: 14).responseCount, 14)
         XCTAssertNil(try decodeSummary(responseCount: nil).responseCount)
     }
+
+    /// youtube-activity D12: `youtube` decodes when filled; absent and null are nil.
+    func testSummaryDecodesAndNullIsNil() throws {
+        func decodeActivity(kind: String, extra: String) throws -> ContentActivity {
+            let json = #"{"id":"y1","lessonVersionId":"v1","activityKey":"k","position":0,"kind":"\#(kind)","title":"YouTube","document":{"schemaVersion":1,"kind":"youtube"},"estimatedSeconds":null\#(extra)}"#
+            return try JSONDecoder.apiDecoder.decode(ContentActivity.self, from: Data(json.utf8))
+        }
+        func decodeSummary(extra: String) throws -> ActivitySummary {
+            let json = #"{"id":"y1","activityKey":"k","position":0,"kind":"youtube","title":"YouTube","document":{"schemaVersion":1,"kind":"youtube"}\#(extra)}"#
+            return try JSONDecoder.apiDecoder.decode(ActivitySummary.self, from: Data(json.utf8))
+        }
+        let filled = try decodeActivity(kind: "youtube", extra: #","youtube":{"videoId":"GQI72THyO5I","title":"Genesis","channelTitle":"BibleProject","durationSeconds":463,"coverUrl":"https://cdn/x.jpg","embeddable":true,"privacyStatus":"public"}"#)
+        XCTAssertEqual(filled.youtube?.title, "Genesis")
+        XCTAssertEqual(filled.youtube?.durationSeconds, 463)
+        XCTAssertNil(try decodeActivity(kind: "youtube", extra: #","youtube":null"#).youtube)
+        XCTAssertNil(try decodeActivity(kind: "youtube", extra: "").youtube)
+        let noCover = try decodeActivity(kind: "youtube", extra: #","youtube":{"videoId":"a","title":"","channelTitle":"","durationSeconds":null,"coverUrl":null,"embeddable":true,"privacyStatus":"public"}"#)
+        XCTAssertNil(noCover.youtube?.coverUrl)
+        XCTAssertEqual(try decodeSummary(extra: #","youtube":{"videoId":"a","title":"Genesis","channelTitle":"","durationSeconds":null,"coverUrl":null,"embeddable":true,"privacyStatus":"public"}"#).youtube?.title, "Genesis")
+        XCTAssertNil(try decodeSummary(extra: #","youtube":null"#).youtube)
+    }
 }

@@ -100,8 +100,8 @@ export function videoDocument(videoId: string, e: Envelope & { posterMediaId?: s
   )
 }
 
-export function youtubeDocument(youtubeVideoId: string, e: Envelope = {}) {
-  return envelope('youtube', { type: 'youtube', youtubeVideoId, startSeconds: null, endSeconds: null }, e)
+export function youtubeDocument(youtubeVideoId: string, e: Envelope & { startSeconds?: number } = {}) {
+  return envelope('youtube', { type: 'youtube', youtubeVideoId, startSeconds: e.startSeconds ?? null, endSeconds: null }, e)
 }
 
 /**

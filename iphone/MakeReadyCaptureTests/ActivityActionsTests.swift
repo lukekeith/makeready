@@ -244,4 +244,29 @@ final class ActivityActionsTests: XCTestCase {
         XCTAssertEqual(snapshot.lessonVersions.map(\.id), ["v1"])
         XCTAssertNotNil(snapshot.mediaMap["m1"])
     }
+
+    // MARK: - YouTube summary survives the memberwise copies (youtube-activity F15)
+
+    private static let genesis = #","youtube":{"videoId":"GQI72THyO5I","title":"Genesis","channelTitle":"BibleProject","durationSeconds":463,"coverUrl":null,"embeddable":true,"privacyStatus":"public"}"#
+
+    private func seedYoutube(_ id: String, position: Int) throws {
+        let json = Fixture.activity(id, position: position).replacingOccurrences(of: #""estimatedSeconds":null"#, with: #""estimatedSeconds":null\#(Self.genesis)"#)
+        state.activities.upsert(try JSONDecoder.apiDecoder.decode(ContentActivity.self, from: Data(json.utf8)))
+    }
+
+    func testRefreshLessonSummaryKeepsYoutube() throws {
+        try seedLesson()
+        try seedYoutube("y", position: 0)
+        state.refreshLessonSummary(versionId: "v1")
+        XCTAssertEqual(state.lessons["l1"]?.activities.first?.youtube?.title, "Genesis")
+    }
+
+    func testDeleteRenumbersWithoutDroppingYoutube() async throws {
+        try seed("a", position: 0)
+        try seedYoutube("y", position: 1)
+        api.stub("DELETE", "/api/content-activities/a", json: #"{"success":true}"#)
+        try await actions.delete(activityId: "a")
+        XCTAssertEqual(state.activities["y"]?.position, 0)
+        XCTAssertEqual(state.activities["y"]?.youtube?.title, "Genesis")
+    }
 }

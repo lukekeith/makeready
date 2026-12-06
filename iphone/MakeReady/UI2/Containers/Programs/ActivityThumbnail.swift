@@ -18,7 +18,8 @@ enum ActivityThumbnail {
     /// 1 = the 33×44 centre crop (C-061); 2 = the whole page at C-079's size; 3 = a `bible` page laid out by D26 (top 956 of a tall one);
     /// 4 = a poll's slide is one solid ground (owner 2026-12-03).
     /// 5 = the new-poll zero state: white-20 icon, arrow below "Tap to edit" (owner 2026-12-03).
-    static let renderVersion = 5
+    /// 6 = a `youtube` activity's rail chip is its page (D19).
+    static let renderVersion = 6
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
@@ -30,6 +31,8 @@ enum ActivityThumbnail {
         case poll
         /// A write drawn as its write page: C-166 with its title and description, or C-162 when untitled (D3, D19).
         case write
+        /// A YouTube page drawn as C-170 with its cover, title and channel, or the zero state when empty (D10, D19).
+        case youtube
         /// Everything else: the poster / thumbnail / empty tile.
         case other
     }
@@ -39,6 +42,7 @@ enum ActivityThumbnail {
         case .canvas where ActivityEntry.canvasKinds.contains(activity.kind): return .canvas
         case .poll: return .poll
         case .write: return .write
+        case .youtube: return .youtube
         default: return .other
         }
     }
@@ -47,15 +51,21 @@ enum ActivityThumbnail {
     /// document, so an edited activity renders again.
     static func key(for activity: ActivitySummary) -> String {
         switch kind(for: activity) {
-        case .canvas, .poll, .write: break
+        case .canvas, .poll, .write, .youtube: break
         case .other: return ""
         }
         var components = URLComponents()
         components.scheme = scheme
         components.host = "slide"
         components.path = "/" + activity.id
-        components.queryItems = [URLQueryItem(name: "v", value: String(UInt(bitPattern: activity.document.hashValue))),
-                                 URLQueryItem(name: "r", value: String(renderVersion))]
+        var items = [URLQueryItem(name: "v", value: String(UInt(bitPattern: activity.document.hashValue))),
+                     URLQueryItem(name: "r", value: String(renderVersion))]
+        // D19: the page draws the summary, so a row healed by fill on load (a cover, a title) re-renders.
+        if case .youtube = kind(for: activity) {
+            items.append(URLQueryItem(name: "cover", value: activity.youtube?.coverUrl ?? ""))
+            items.append(URLQueryItem(name: "title", value: activity.youtube?.title ?? ""))
+        }
+        components.queryItems = items
         return components.string ?? ""
     }
 
@@ -71,6 +81,25 @@ enum ActivityThumbnail {
             guard let url = URL(string: key(for: activity)), cache.image(for: url) == nil else { continue }
             if case .poll(let content) = activity.document.renderable {
                 guard let image = renderPoll(content) else { continue }
+                cache.seed(image, for: url)
+                seeded = true
+                continue
+            }
+            if case .youtube(let content) = activity.document.renderable {
+                let cover = YoutubeActivityMapper.coverURL(videoId: content.youtubeVideoId, summary: activity.youtube)
+                if let coverURL = URL(string: cover), !cover.isEmpty {
+                    do {
+                        cache.seed(try await fetch(coverURL, 600), for: coverURL)
+                    } catch {
+                        // A page drawn without its cover must not be cached under the key: cancellation ends the
+                        // pass; a failed load skips this slide for a later seed (D19).
+                        if UI2ImageLoader.isCancellation(error) { return seeded }
+                        continue
+                    }
+                }
+                let state = YoutubeActivityMapper.state(videoId: content.youtubeVideoId, summary: activity.youtube,
+                                                        activityTitle: activity.title)
+                guard let image = renderYouTube(state) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -124,6 +153,23 @@ enum ActivityThumbnail {
     static func renderWrite(_ content: WriteContent) -> UIImage? {
         let scale = size.width / referenceWidth
         let page = WriteActivityScreen(state: WriteActivityMapper.state(content))
+            .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
+            .background(Token.backgroundAlt)
+            .clipped()
+            .scaleEffect(scale)
+            .frame(width: size.width, height: size.height)
+            .clipped()
+        let renderer = ImageRenderer(content: page)
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+
+    /// The YouTube page at the slide's size, as the lesson editor draws it (`YoutubeActivityMapper`): C-170 with the
+    /// cover, title and channel, or its zero state — on one solid ground, as `renderWrite` (D19).
+    @MainActor
+    static func renderYouTube(_ state: YoutubeActivityScreen.State) -> UIImage? {
+        let scale = size.width / referenceWidth
+        let page = YoutubeActivityScreen(state: state)
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             .background(Token.backgroundAlt)
             .clipped()

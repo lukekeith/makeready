@@ -17,6 +17,7 @@ import { activityResponseCounts } from './write-responses.js'
 import { sumEstimatedSeconds } from './lesson-estimate.service.js'
 import { canManageOrgContent } from './permission.js'
 import { PROGRAM_NAME_INCLUDE, toProgramPayload } from './study-program.service.js'
+import { summariesFor, youtubeIdOf, youtubeIdsOf, type YouTubeSummary } from './youtube-video.service.js'
 
 type Tx = Prisma.TransactionClient
 
@@ -24,14 +25,16 @@ const notFound = () => new ContentError(404, 'NOT_FOUND', 'Not found')
 
 // ---- Shapes ----
 
-/** `responseCount` rides on `poll` and `write` summaries only (D14, SC7, D12). */
+/** `responseCount` rides on `poll` and `write` summaries only (D14, SC7, D12); `youtube` on `youtube` summaries only (D12). */
 export function serializeActivitySummary(
   a: { id: string; activityKey: string; position: number; kind: string; title: string; document: unknown },
   responseCount = 0,
+  youtube?: YouTubeSummary | null,
 ) {
   return {
     id: a.id, activityKey: a.activityKey, position: a.position, kind: a.kind, title: a.title, document: a.document,
     ...(a.kind === 'poll' || a.kind === 'write' ? { responseCount } : {}),
+    ...(a.kind === 'youtube' ? { youtube: youtube ?? null } : {}),
   }
 }
 
@@ -51,9 +54,10 @@ export interface LessonPayload {
 
 /**
  * The §Contract lesson rows for `lessons` (in the order given): title, estimate and activities from the
- * draft when there is one, else from the latest published version; both version ids or null.
+ * draft when there is one, else from the latest published version; both version ids or null. `fillYouTube`
+ * lets one `summariesFor` call look up uncached videos (D13); inside a transaction it is false.
  */
-async function lessonPayloads(db: Tx, lessons: Lesson[]): Promise<{ lessons: LessonPayload[]; media: MediaMap }> {
+async function lessonPayloads(db: Tx, lessons: Lesson[], opts: { fillYouTube: boolean }): Promise<{ lessons: LessonPayload[]; media: MediaMap }> {
   if (lessons.length === 0) return { lessons: [], media: {} }
   const lessonIds = lessons.map((l) => l.id)
   const versions = await db.lessonVersion.findMany({
@@ -73,6 +77,7 @@ async function lessonPayloads(db: Tx, lessons: Lesson[]): Promise<{ lessons: Les
     orderBy: { position: 'asc' },
   })
   const counts = await activityResponseCounts(db, activityRows)
+  const summaries = await summariesFor(db, youtubeIdsOf(activityRows), { fill: opts.fillYouTube })
   const byVersion = new Map<string, typeof activityRows>()
   for (const a of activityRows) byVersion.set(a.lessonVersionId, [...(byVersion.get(a.lessonVersionId) ?? []), a])
 
@@ -87,7 +92,7 @@ async function lessonPayloads(db: Tx, lessons: Lesson[]): Promise<{ lessons: Les
       estimatedSeconds: sumEstimatedSeconds(rows),
       draftVersionId: draftOf.get(l.id)?.id ?? null,
       publishedVersionId: publishedOf.get(l.id)?.id ?? null,
-      activities: rows.map((r) => serializeActivitySummary(r, counts.get(r.activityKey))),
+      activities: rows.map((r) => serializeActivitySummary(r, counts.get(r.activityKey), summaries.get(youtubeIdOf(r)))),
       createdAt: l.createdAt,
       updatedAt: l.updatedAt,
     }
@@ -119,7 +124,7 @@ export async function loadProgramPayload(programId: string, page: { skip?: numbe
     prisma.lesson.count({ where: liveLessons(programId) }),
     prisma.lesson.findMany({ where: liveLessons(programId), orderBy: { position: 'asc' }, skip: page.skip, take: page.take }),
   ])
-  const { lessons, media } = await lessonPayloads(prisma, rows)
+  const { lessons, media } = await lessonPayloads(prisma, rows, { fillYouTube: true })
   const { tags, _count, ...rest } = program
   return {
     program: {
@@ -259,7 +264,7 @@ async function programTemplate(tx: Tx, templateId: string | null): Promise<Templ
 
 async function oneLesson(db: Tx, lessonId: string) {
   const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId } })
-  const { lessons, media } = await lessonPayloads(db, [lesson])
+  const { lessons, media } = await lessonPayloads(db, [lesson], { fillYouTube: false })
   return { lesson: lessons[0], media }
 }
 
@@ -397,6 +402,6 @@ export function loadTemplate(tx: Tx, templateId: string | null) {
 /** What the tag suggester reads: every live lesson's title and its draft's (else latest published) activities. */
 export async function programContentForAi(programId: string) {
   const rows = await prisma.lesson.findMany({ where: liveLessons(programId), orderBy: { position: 'asc' } })
-  const { lessons } = await lessonPayloads(prisma, rows)
+  const { lessons } = await lessonPayloads(prisma, rows, { fillYouTube: false })
   return lessons.map((l) => ({ position: l.position, title: l.title, activities: l.activities }))
 }

@@ -201,6 +201,27 @@ final class ActivityDocumentTests: XCTestCase {
         XCTAssertEqual(doc.raw[path: ["content", "extra"]], .number(1))
     }
 
+    /// youtube-activity D11, F17: the builder writes the envelope and keeps a stored `endSeconds`.
+    func testYoutubeDocumentKeepsEndSeconds() {
+        let previous = ActivityDocument.youtube(videoId: "GQI72THyO5I", startSeconds: nil, previous: nil, background: "#000000", videoTitle: "")
+            .updating { if case .object(var o) = $0, case .object(var c)? = o["content"] { c["endSeconds"] = .number(120); o["content"] = .object(c); $0 = .object(o) } }
+        let doc = ActivityDocument.youtube(videoId: "GQI72THyO5I", startSeconds: 90, previous: previous, background: "#000000", videoTitle: "Genesis")
+        guard case .youtube(let clip) = doc.renderable else { return XCTFail("not youtube") }
+        XCTAssertEqual(clip.startSeconds, 90)
+        XCTAssertEqual(clip.endSeconds, 120)
+        XCTAssertEqual(doc.raw[path: [.key("fallback"), .key("body")]], .string("Genesis"))
+        XCTAssertEqual(doc.raw[path: [.key("fallback"), .key("title")]], .string("YouTube"))
+        XCTAssertEqual(doc.raw[path: [.key("chrome"), .key("topAction")]], .string("none"))
+    }
+
+    func testEmptyYoutubeDocumentOmitsStartAndEnd() {
+        let doc = ActivityDocument.youtube(videoId: "", startSeconds: nil, previous: nil, background: "#000000", videoTitle: "")
+        guard case .youtube(let clip) = doc.renderable else { return XCTFail("not youtube") }
+        XCTAssertEqual(clip.youtubeVideoId, "")
+        XCTAssertNil(clip.startSeconds)
+        XCTAssertNil(clip.endSeconds)
+        XCTAssertNil(doc.raw[path: [.key("content"), .key("startSeconds")]])
+    }
 }
 
 extension TextObject {

@@ -4371,6 +4371,48 @@ models:
         type: datetime
         updatedAt: true
 
+  YouTubeVideo:
+    table_name: youtube_videos
+    fields:
+      videoId:
+        type: string
+        primary: true
+        description: "YouTube video ID (^[A-Za-z0-9_-]{11}$)"
+      title:
+        type: text
+        default: ""
+      channelTitle:
+        type: text
+        default: ""
+      durationSeconds:
+        type: int
+        nullable: true
+      embeddable:
+        type: boolean
+        default: false
+      privacyStatus:
+        type: string
+        default: ""
+      unavailableReason:
+        type: string
+        nullable: true
+        description: "not_found | private | not_embeddable | age_restricted; null = accepted (D2)"
+      coverKey:
+        type: string
+        nullable: true
+        description: "R2 key youtube-covers/<videoId>-<epoch ms>.jpg (D6)"
+      data:
+        type: json
+        description: "The Data API videos.list item verbatim; {} for not_found"
+      fetchedAt:
+        type: datetime
+      createdAt:
+        type: datetime
+        default: now()
+      updatedAt:
+        type: datetime
+        updatedAt: true
+
   # ===========================================================================
   # SMS Campaigns (A2P compliant messaging)
   # ===========================================================================

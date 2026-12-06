@@ -33,7 +33,9 @@ struct ViewerYouTubeHost: UIViewRepresentable {
         components.scheme = "https"
         components.host = "www.youtube-nocookie.com"
         components.path = embedPath + videoId
-        var query = [URLQueryItem(name: "enablejsapi", value: "1"), URLQueryItem(name: "playsinline", value: "1")]
+        var query = [URLQueryItem(name: "enablejsapi", value: "1"), URLQueryItem(name: "playsinline", value: "1"),
+                     // D14: end-of-video suggestions stay on the channel.
+                     URLQueryItem(name: "rel", value: "0")]
         if let startSeconds, startSeconds > 0 { query.append(URLQueryItem(name: "start", value: String(Int(startSeconds)))) }
         if let endSeconds, endSeconds > 0 { query.append(URLQueryItem(name: "end", value: String(Int(endSeconds)))) }
         components.queryItems = query

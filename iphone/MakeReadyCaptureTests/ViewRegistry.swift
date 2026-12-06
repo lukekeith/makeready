@@ -5809,6 +5809,16 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
                     .font(.headline)
                     .foregroundStyle(.white.opacity(0.6))
             }
+        },
+        // §39.6 `youtube-page`: a stand-in in the slot — the real page is the container's (the
+        // `youtube-editor` screen); the editor's own header draws over it, as for poll and write.
+        youtubePage: {
+            ZStack {
+                MakeReadyUI.Token.backgroundAlt
+                Text(verbatim: "YouTube page")
+                    .font(.headline)
+                    .foregroundStyle(.white.opacity(0.6))
+            }
         }
     )
     .safeAreaPadding(.top, device.safeArea.top)

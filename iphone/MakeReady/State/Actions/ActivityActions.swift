@@ -225,6 +225,6 @@ private extension ContentActivity {
     func moved(to position: Int) -> ContentActivity {
         ContentActivity(id: id, lessonVersionId: lessonVersionId, activityKey: activityKey, position: position,
                         kind: kind, title: title, document: document, estimatedSeconds: estimatedSeconds,
-                        responseCount: responseCount)
+                        responseCount: responseCount, youtube: youtube)
     }
 }

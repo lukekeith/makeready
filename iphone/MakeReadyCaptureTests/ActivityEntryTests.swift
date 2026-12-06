@@ -17,9 +17,7 @@ final class ActivityEntryTests: XCTestCase {
     func testTextOpensTheEditorAndEveryOtherKindCannotEdit() {
         XCTAssertEqual(ActivityEntry.canvasKinds, ["text", "bible"])
         XCTAssertEqual(ActivityEntry.destination(for: "text", activityId: "t"), .open(.activitiesEditor(activityId: "t")))
-        for kind in ["youtube", "someFutureKind"] {
-            XCTAssertEqual(ActivityEntry.destination(for: kind, activityId: "a"), .cannotEdit(message: ActivityEntry.cannotEditMessage), kind)
-        }
+        XCTAssertEqual(ActivityEntry.destination(for: "someFutureKind", activityId: "a"), .cannotEdit(message: ActivityEntry.cannotEditMessage))
     }
 
     /// write-activity D3: a write opens the editor on its write page.
@@ -27,6 +25,9 @@ final class ActivityEntryTests: XCTestCase {
         XCTAssertTrue(ActivityEntry.isOpenable("write"))
         XCTAssertEqual(ActivityEntry.destination(for: "write", activityId: "w"), .open(.activitiesEditor(activityId: "w")))
     }
+
+    /// youtube-activity D10, F18: a YouTube activity opens the editor on its YouTube page.
+    func testYoutubeIsOpenable() { XCTAssertTrue(ActivityEntry.isOpenable("youtube")) }
 
     func testViewerIsFullScreen() {
         XCTAssertTrue(UI2Destination.activityViewer(lessonVersionId: "v", activityId: "a").isFullScreen)
@@ -39,7 +40,7 @@ final class ActivityEntryTests: XCTestCase {
         var pushed: [UI2Destination] = []
         var reported: [String] = []
         ActivityEntry.open(kind: "text", activityId: "a", push: { pushed.append($0) }, report: { reported.append($0) })
-        ActivityEntry.open(kind: "youtube", activityId: "b", push: { pushed.append($0) }, report: { reported.append($0) })
+        ActivityEntry.open(kind: "someFutureKind", activityId: "b", push: { pushed.append($0) }, report: { reported.append($0) })
         XCTAssertEqual(pushed, [.activitiesEditor(activityId: "a")])
         XCTAssertEqual(reported, ["This activity can't be edited yet."])
     }
@@ -59,8 +60,7 @@ final class ActivityEntryTests: XCTestCase {
         XCTAssertTrue(ActivityEntry.isOpenable("video"))
         XCTAssertTrue(ActivityEntry.isOpenable("poll"))
         XCTAssertTrue(ActivityEntry.isOpenable("write"))
-        for kind in ["youtube", "someFutureKind"] {
-            XCTAssertFalse(ActivityEntry.isOpenable(kind), kind)
-        }
+        XCTAssertTrue(ActivityEntry.isOpenable("youtube"))
+        XCTAssertFalse(ActivityEntry.isOpenable("someFutureKind"))
     }
 }

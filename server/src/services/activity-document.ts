@@ -11,6 +11,8 @@ import { READING_WPM } from '../lib/reading-wpm.js'
 
 export const ACTIVITY_KINDS = ['text', 'bible', 'video', 'youtube', 'write', 'poll'] as const
 export const MAX_DOCUMENT_BYTES = 262144
+/** D22: a YouTube video ID. The youtube content schema also allows "" (no video yet). */
+export const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
 
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
 export type ParseResult =
@@ -186,7 +188,7 @@ const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
   youtube: z
     .object({
       type: z.literal('youtube'),
-      youtubeVideoId: z.string(),
+      youtubeVideoId: z.string().regex(/^([A-Za-z0-9_-]{11})?$/, 'youtubeVideoId: not a YouTube video ID'),
       startSeconds: z.number().nullish(),
       endSeconds: z.number().nullish(),
     })

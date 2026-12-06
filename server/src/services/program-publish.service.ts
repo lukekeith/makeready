@@ -49,9 +49,15 @@ function writeIsIncomplete(document: unknown): boolean {
   return typeof text !== 'string' || text.trim() === ''
 }
 
+/** youtube-activity D11, D15: a YouTube activity needs a video (`content.youtubeVideoId`, non-empty). */
+function youtubeIsIncomplete(document: unknown): boolean {
+  const id = (document as { content?: { youtubeVideoId?: unknown } } | null)?.content?.youtubeVideoId
+  return typeof id !== 'string' || id === ''
+}
+
 /**
  * poll-activity D6 and D1, write-activity D2 and D11: resolves when no draft poll or write blocks publishing the program.
- * One error per request, every 422 before any 409: POLL_INCOMPLETE → WRITE_INCOMPLETE → POLL_LOCKED → WRITE_LOCKED.
+ * One error per request, every 422 before any 409: POLL_INCOMPLETE → WRITE_INCOMPLETE → YOUTUBE_INCOMPLETE → POLL_LOCKED → WRITE_LOCKED.
  * An answered activity whose draft content differs from the lesson's latest published copy is locked. Each error names
  * the lessons, in lesson position order.
  */
@@ -65,7 +71,7 @@ export async function assertPublishable(db: Prisma.TransactionClient, programId:
   const lessonIds = lessons.map((l) => l.id)
   const drafts = await db.lessonVersion.findMany({
     where: { lessonId: { in: lessonIds }, enrollmentId: null, status: 'DRAFT' },
-    select: { lessonId: true, title: true, activities: { where: { kind: { in: ['poll', 'write'] } }, select: { kind: true, activityKey: true, document: true } } },
+    select: { lessonId: true, title: true, activities: { where: { kind: { in: ['poll', 'write', 'youtube'] } }, select: { kind: true, activityKey: true, document: true } } },
   })
   const draftOf = new Map(drafts.filter((d) => d.activities.length > 0).map((d) => [d.lessonId, d]))
   if (draftOf.size === 0) return
@@ -81,6 +87,10 @@ export async function assertPublishable(db: Prisma.TransactionClient, programId:
   const writeIncomplete = lessonsWith('write', (a) => writeIsIncomplete(a.document))
   if (writeIncomplete.length > 0) {
     throw new ContentError(422, 'WRITE_INCOMPLETE', `Add a title to the write activity in ${lessonTitles(writeIncomplete)}.`, { lessons: toDetails(writeIncomplete) })
+  }
+  const youtubeIncomplete = lessonsWith('youtube', (a) => youtubeIsIncomplete(a.document))
+  if (youtubeIncomplete.length > 0) {
+    throw new ContentError(422, 'YOUTUBE_INCOMPLETE', `Add a video to the YouTube activity in ${lessonTitles(youtubeIncomplete)}.`, { lessons: toDetails(youtubeIncomplete) })
   }
 
   const allActivities = [...draftOf.values()].flatMap((d) => d.activities)
