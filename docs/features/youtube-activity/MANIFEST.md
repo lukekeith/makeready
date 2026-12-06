@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: aligned
 next: /builder:resume --path docs/features/youtube-activity
-head: b66c4f71
+head: d556cddd
 ticket: none
-branch: main
+branch: builder/youtube-activity
 pr: none
 apps: server+iphone
 contract: open
@@ -12,6 +12,7 @@ go-ahead: none
 walk: none
 verify: none
 ui2: youtube-activity, youtube-editor
-auto: off
+auto: on 2026-12-05
 tests: walk=risk review=slice
 target: main
+agent-walk: on 2026-12-05
