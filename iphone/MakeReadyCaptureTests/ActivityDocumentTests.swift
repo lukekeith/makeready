@@ -201,15 +201,6 @@ final class ActivityDocumentTests: XCTestCase {
         XCTAssertEqual(doc.raw[path: ["content", "extra"]], .number(1))
     }
 
-}
-
-extension TextObject {
-    static func fixture(text: String) -> TextObject {
-        TextObject(id: "o1", text: text, font: "sans", weight: 400, size: 16, lineHeight: 1.2, color: "#FFFFFF",
-                   alignment: "left", transform: .init(x: 220, y: 478, width: 392, scale: 1, rotation: 0),
-                   marks: [], highlights: [])
-    }
-
     /// youtube-activity D11, F17: the builder writes the envelope and keeps a stored `endSeconds`.
     func testYoutubeDocumentKeepsEndSeconds() {
         let previous = ActivityDocument.youtube(videoId: "GQI72THyO5I", startSeconds: nil, previous: nil, background: "#000000", videoTitle: "")
@@ -230,5 +221,13 @@ extension TextObject {
         XCTAssertNil(clip.startSeconds)
         XCTAssertNil(clip.endSeconds)
         XCTAssertNil(doc.raw[path: [.key("content"), .key("startSeconds")]])
+    }
+}
+
+extension TextObject {
+    static func fixture(text: String) -> TextObject {
+        TextObject(id: "o1", text: text, font: "sans", weight: 400, size: 16, lineHeight: 1.2, color: "#FFFFFF",
+                   alignment: "left", transform: .init(x: 220, y: 478, width: 392, scale: 1, rotation: 0),
+                   marks: [], highlights: [])
     }
 }

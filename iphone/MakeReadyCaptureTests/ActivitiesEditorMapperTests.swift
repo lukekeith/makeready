@@ -325,6 +325,12 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertEqual(still(["v": entry("s.m3u8", "video", ""), "p": image]), "p")
         XCTAssertEqual(still(["v": stream, "p": stream]), "")
     }
+
+    func testSlideSummariesKeepYoutube() throws {
+        let json = #"{"id":"y1","lessonVersionId":"v1","activityKey":"k","position":0,"kind":"youtube","title":"YouTube","document":{"schemaVersion":1,"kind":"youtube"},"estimatedSeconds":null,"youtube":{"videoId":"a","title":"Genesis","channelTitle":"","durationSeconds":null,"coverUrl":null,"embeddable":true,"privacyStatus":"public"}}"#
+        let clip = try JSONDecoder.apiDecoder.decode(ContentActivity.self, from: Data(json.utf8))
+        XCTAssertEqual(ActivitiesEditorMapper.slideSummaries([clip]).first?.youtube?.title, "Genesis")
+    }
 }
 
 // MARK: - Fixtures
@@ -381,10 +387,4 @@ extension ActivityDocument {
 
 extension ActivitiesEditorScreen.ObjectEdit {
     static func fixture(index: Int, color: String) -> Self { .init(index: index, color: color) }
-
-    func testSlideSummariesKeepYoutube() throws {
-        let json = #"{"id":"y1","lessonVersionId":"v1","activityKey":"k","position":0,"kind":"youtube","title":"YouTube","document":{"schemaVersion":1,"kind":"youtube"},"estimatedSeconds":null,"youtube":{"videoId":"a","title":"Genesis","channelTitle":"","durationSeconds":null,"coverUrl":null,"embeddable":true,"privacyStatus":"public"}}"#
-        let clip = try JSONDecoder.apiDecoder.decode(ContentActivity.self, from: Data(json.utf8))
-        XCTAssertEqual(ActivitiesEditorMapper.slideSummaries([clip]).first?.youtube?.title, "Genesis")
-    }
 }
