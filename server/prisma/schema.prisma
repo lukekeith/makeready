@@ -1710,6 +1710,22 @@ model AnalyticsRefreshState {
   @@map("analytics_refresh_state")
 }
 
+model YouTubeVideo {
+  videoId              String @id // YouTube video ID (^[A-Za-z0-9_-]{11}$)
+  title                String @default("") @db.Text
+  channelTitle         String @default("") @db.Text
+  durationSeconds      Int?
+  embeddable           Boolean @default(false)
+  privacyStatus        String @default("")
+  unavailableReason    String? // not_found | private | not_embeddable | age_restricted; null = accepted (D2)
+  coverKey             String? // R2 key youtube-covers/<videoId>-<epoch ms>.jpg (D6)
+  data                 Json // The Data API videos.list item verbatim; {} for not_found
+  fetchedAt            DateTime
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  @@map("youtube_videos")
+}
+
 model SmsCampaign {
   id                   String @id @default(uuid())
   slug                 String @unique // Lookup key, e.g. group-invite, study-invite
