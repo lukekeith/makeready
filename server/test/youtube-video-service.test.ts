@@ -52,10 +52,10 @@ afterEach(async () => {
 
 describe('youtube-video service', () => {
   it('cached rows answer without a request; refused rows answer null', async () => {
-    await seed({ videoId: 'GQI72THyO5I', title: 'Genesis', channelTitle: 'BibleProject', durationSeconds: 463, embeddable: true, privacyStatus: 'public', coverKey: 'youtube-covers/GQI72THyO5I-1.jpg' })
+    await seed({ videoId: 'SvcCache001', title: 'Genesis', channelTitle: 'BibleProject', durationSeconds: 463, embeddable: true, privacyStatus: 'public', coverKey: 'youtube-covers/SvcCache001-1.jpg' })
     await seed({ videoId: 'Private0001', unavailableReason: 'private' })
-    const map = await summariesFor(prisma, ['GQI72THyO5I', 'Private0001', '', 'bad'], { fill: true })
-    expect(map.get('GQI72THyO5I')).toEqual({ videoId: 'GQI72THyO5I', title: 'Genesis', channelTitle: 'BibleProject', durationSeconds: 463, coverUrl: expect.stringContaining('youtube-covers/GQI72THyO5I-1.jpg'), embeddable: true, privacyStatus: 'public' })
+    const map = await summariesFor(prisma, ['SvcCache001', 'Private0001', '', 'bad'], { fill: true })
+    expect(map.get('SvcCache001')).toEqual({ videoId: 'SvcCache001', title: 'Genesis', channelTitle: 'BibleProject', durationSeconds: 463, coverUrl: expect.stringContaining('youtube-covers/SvcCache001-1.jpg'), embeddable: true, privacyStatus: 'public' })
     expect(map.get('Private0001')).toBeNull()
     expect(map.has('bad')).toBe(false)
     expect(lookupVideos).not.toHaveBeenCalled()
