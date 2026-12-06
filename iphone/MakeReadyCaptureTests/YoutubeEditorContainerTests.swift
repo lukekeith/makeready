@@ -27,17 +27,20 @@ final class YoutubeEditorContainerTests: XCTestCase {
                                             report: { [unowned self] in self.reported.append($0) }, debounce: .zero)
     }
 
-    /// The first lookup suspends until the second link has been typed; the second answers `second`.
-    private func slowFirstThen(_ second: YouTubeLookupOutcome, first: YouTubeLookupOutcome) -> Lookup {
+    /// The first lookup suspends on a gate that cancellation does not wake; the test opens it once the second has
+    /// applied, so the first answer arrives last and only the `Task.isCancelled` guard keeps it off the screen.
+    private func gatedFirstThen(_ second: YouTubeLookupOutcome, first: YouTubeLookupOutcome) -> (lookup: Lookup, release: () -> Void) {
+        let gate = LookupGate()
         var calls = 0
-        return { _, _ in
+        let lookup: Lookup = { _, _ in
             calls += 1
             if calls == 1 {
-                try? await Task.sleep(for: .milliseconds(50))
+                await gate.wait()
                 return first
             }
             return second
         }
+        return (lookup, { gate.open() })
     }
 
     func testEmptyThenUnparseableThenChecking() async {
@@ -67,17 +70,22 @@ final class YoutubeEditorContainerTests: XCTestCase {
     }
 
     func testSupersededLookupShowsNothing() async {
-        let m = model(saved: "", lookup: slowFirstThen(.unavailable(reason: "private"), first: .found(videoId: "GQI72THyO5I", startSeconds: nil, summary: .genesis)))
-        m.linkChanged("https://youtu.be/GQI72THyO5I"); m.linkChanged("https://youtu.be/FixPrivate1"); await m.settleAll()
-        XCTAssertEqual(m.state.status, .unusable)
+        let gated = gatedFirstThen(.unavailable(reason: "private"), first: .found(videoId: "GQI72THyO5I", startSeconds: nil, summary: .genesis))
+        let m = model(saved: "", lookup: gated.lookup)
+        m.linkChanged("https://youtu.be/GQI72THyO5I"); m.linkChanged("https://youtu.be/FixPrivate1")
+        await m.settle(); XCTAssertEqual(m.state.status, .unusable)
+        gated.release(); await m.settleAll()   // the first answer arrives after the second applied
+        XCTAssertEqual(m.state.status, .unusable); XCTAssertNotEqual(m.state.title, "Genesis")
     }
 
     func testSupersededLookupAfterTheRequestStartedShowsNothing() async {
-        let m = model(saved: "", lookup: slowFirstThen(.unavailable(reason: "private"), first: .found(videoId: "GQI72THyO5I", startSeconds: nil, summary: .genesis)))
+        let gated = gatedFirstThen(.unavailable(reason: "private"), first: .found(videoId: "GQI72THyO5I", startSeconds: nil, summary: .genesis))
+        let m = model(saved: "", lookup: gated.lookup)
         m.linkChanged("https://youtu.be/GQI72THyO5I")
         try? await Task.sleep(for: .milliseconds(10))   // the first request is now in flight
-        m.linkChanged("https://youtu.be/FixPrivate1"); await m.settleAll()
-        XCTAssertEqual(m.state.status, .unusable)
+        m.linkChanged("https://youtu.be/FixPrivate1"); await m.settle()
+        gated.release(); await m.settleAll()
+        XCTAssertEqual(m.state.status, .unusable); XCTAssertNotEqual(m.state.title, "Genesis")
     }
 
     func testSaveWritesTheDocumentAndTitleThenPops() async {
@@ -126,6 +134,23 @@ final class YoutubeEditorContainerTests: XCTestCase {
     }
 
     func testYoutubeEditorIsFullScreen() { XCTAssertTrue(UI2Destination.youtubeEditor(activityId: "a").isFullScreen) }
+}
+
+/// Holds a lookup until the test opens it. Unlike a sleep or a stream it ignores cancellation, as a request in flight does.
+private final class LookupGate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var isOpen = false
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func open() {
+        isOpen = true
+        continuation?.resume()
+        continuation = nil
+    }
 }
 
 private extension YouTubeSummary {
