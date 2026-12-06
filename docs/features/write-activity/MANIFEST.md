@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:agent-walk --path docs/features/write-activity
-head: 46051972
+next: /builder:resume --path docs/features/write-activity
+head: 997e48ff
 ticket: none
 branch: builder/write-activity
 pr: none

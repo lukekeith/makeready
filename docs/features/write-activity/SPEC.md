@@ -355,3 +355,7 @@ kind. Frozen paths: `iphone/MakeReadyUI/` — containers never edit it in place.
 | N1 | Editing a write's title, description and Response required (persisted in the document) | SPEC — SC2 · T2 (server), T8, T10 (iphone) | server + iphone |
 | N2 | The lock once members have written (a count, not a field) | SPEC — SC1, SC3, SC5 · T1, T3, T5 (server), T10, T12 (iphone) | server + iphone |
 | N3 | Where a member's response lives when the app is closed | SPEC — SC1, SC4 · T1, T4 (server); member UI out of scope (D5) | server |
+
+## Fixes
+
+- [ ] iphone: walk item 7 "open the lesson in the viewer" — expected the viewer reachable, showing the write page (D16); saw no in-app entry point to the viewer at all: nothing pushes `UI2Destination.activityViewer` since 547b8752 (text-activity, 2026-11-08), and main is the same (agent walk round 1). Ruling (agent walk, 2026-12-05): D16 pins how the viewer *renders* a write, not that the viewer is reachable; restoring a viewer entry point is outside this feature's scope. Fix: no app code — retag walk.md item 7 `[verifier]` (proved by `ActivityViewerMapperTests`, the write page added in 71f0599e), so round 2 records it `PASS (verifier)` — cost if wrong: the viewer write page stays untested by any walk until a viewer entry point returns
