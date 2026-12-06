@@ -1,5 +1,5 @@
 # youtube-activity — spec
-> 🤖 AGENT SIGNED OFF 2026-12-06 — 6e9e1ed6 · agent walk round 1 · not human-tested · evidence: .builder/youtube-activity/agent-walk/round-1/
+> ✅ SHIPPED 2026-12-06 — merged into main · no ticket · 🤖 agent signed off (walk round 1), not human-tested · not verified
 > lg · ticket none
 
 ## Idea
@@ -298,6 +298,7 @@ the lesson viewer.
 | F10 | The enrollment `lessonSchedules[]` activity summary (enrollment-lessons.ts:41) is decoded by iPhone `LessonSchedule` (LessonModels.swift:72) but never drawn as a rail slide (`slideImage` callers: StudyProgramHomeMapper, ActivitiesEditorMapper, ActivityNewContainer only). | Accepted: no `youtube` on enrollment summaries in this feature. |
 | F11 | The legacy 1.0 `EditYouTubeActivityPage` (title + URL + range slider) is still reachable from `EditDay.swift:186` and `EditEnrollmentDay.swift:503`. | Out of scope: the old step-model pages are not this feature's surface; left as they are (§Replaced surfaces). |
 | F12 | contract: the agent walk env carries no `YOUTUBE_API_KEY` (`.claude/builder.md` `agent_walk.env`) and must never read `server/.env`, so live lookups there would all 503. | Settled by D23 (keyless non-production lookup answers from the cache) + D21 (fixture rows and cover in s3mock). Real Data API lookups are owed to the human walk on the dev stack. |
+| L1 | lesson for §Standing traps: a server test that seeds a row under a fixed unique key (a videoId, a slug) must delete that key before seeding, not only in `afterEach` — the verifier's test DB is shared and survives a crashed run, so a leftover row fails the next run with a unique-constraint error (youtube-video-service.test.ts went red at the merge tier this way, 2026-12-06) | proposed |
 | F13 | Every existing limiter skips under `NODE_ENV=test` and keys per IP (analytics.ts:46-63, users.ts:31-60), so a 429 route test cannot pass against the app. | T3: export the lookup limiter and test it on a small express app with the skip off. |
 | F14 | Two lookups of one new ID race on the `YouTubeVideo` primary key. | T2/T5: upsert; on Prisma `P2002` fall back to update. |
 | F15 | Memberwise copies that would drop `youtube`: `AppState.refreshLessonSummary` (AppState.swift:747), `ActivityActions.moved(to:)` (ActivityActions.swift:226), `ActivitiesEditorMapper.slideSummaries` (:259). | T8 updates all three. |
