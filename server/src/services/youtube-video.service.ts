@@ -174,6 +174,18 @@ export async function summariesFor(
   return out
 }
 
+/** The video ID a `youtube` activity row holds; '' when it is another kind or has no video yet. */
+export function youtubeIdOf(row: { kind: string; document: unknown }): string {
+  if (row.kind !== 'youtube') return ''
+  const id = (row.document as { content?: { youtubeVideoId?: unknown } } | null)?.content?.youtubeVideoId
+  return typeof id === 'string' ? id : ''
+}
+
+/** The `content.youtubeVideoId` of each `youtube` row that has one: the IDs a payload's summaries are read for. */
+export function youtubeIdsOf(rows: { kind: string; document: unknown }[]): string[] {
+  return rows.map(youtubeIdOf).filter((id) => id !== '')
+}
+
 const lookupFailed = () => new ContentError(503, 'YOUTUBE_LOOKUP_FAILED', "Couldn't check the video")
 
 /**
