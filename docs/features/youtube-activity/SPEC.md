@@ -322,3 +322,23 @@ the lesson viewer.
 | T10 | iphone: `ActivityThumbnail` youtube slide + `renderVersion` 5 → 6 (F7); `StudyProgramHomeMapper.slideImage` uses `youtube.coverUrl`, hqdefault fallback (D19) | trailing |
 | T11 | iphone: `ViewerYouTubeHost` `rel=0` (D14) | trailing |
 | T12 | iphone: one d2m handover request — D17 (a) slot, (b) `startsAt`, (c) notice copy (F5) | blocking |
+
+## Plan
+
+The plan, task by task: `docs/features/youtube-activity/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · `YouTubeVideo` table and its migration
+- Phase 1 · Task 2 · YouTube ID pattern and the new error codes
+- Phase 1 · Task 3 · Data API lookup, acceptance and the cover copy in `services/youtube.ts`
+- Phase 2 · Task 4 · `summariesFor` with fill on load
+- Phase 2 · Task 5 · `POST /api/youtube/lookup`
+- Phase 2 · Task 6 · The `youtube` summary on every payload
+- Phase 3 · Task 7 · Publish refuses an empty YouTube activity
+- Phase 3 · Task 8 · YouTube fixtures, and the contract freeze
+- Phase 4 · Task 9 · Ask d2m for the lesson-editor slot, the start-time line and the notice copy
+- Phase 4 · Task 10 · `YouTubeSummary`, the memberwise copies, the document builder and formatting
+- Phase 4 · Task 11 · `YouTubeActions.lookup`
+- Phase 4 · Task 12 · `YoutubeEditorContainer` and its destination
+- Phase 5 · Task 13 · The YouTube page in the lesson editor
+- Phase 5 · Task 14 · Both pickers create a YouTube activity
+- Phase 5 · Task 15 · The rail chip draws the YouTube page; the embed passes `rel=0`
