@@ -31,6 +31,23 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 3), viewport: 440, playback: .idle).pageTitles[1], "")
     }
 
+    /// write-activity D16: the container hosts the write page at its own index only; an index that is
+    /// not a write page is `EmptyView`.
+    func testWritePageIsHostedAtItsIndexOnly() {
+        let payload = LessonVersionPayload.fixture(kinds: ["text", "write"])
+        let app = AppState.shared
+        app.lessonVersions.upsert(payload.version)
+        payload.activities.forEach { app.activities.upsert($0) }
+        defer {
+            payload.activities.forEach { _ = app.activities.remove($0.id) }
+            _ = app.lessonVersions.remove(payload.version.id)
+        }
+        let model = ActivityViewerContainer.Model(lessonVersionId: payload.version.id, activityId: "a0")
+        XCTAssertTrue(model.hasWritePage(at: 1))
+        XCTAssertFalse(model.hasWritePage(at: 0))
+        XCTAssertFalse(model.hasWritePage(at: 2))
+    }
+
     /// §iphone "Viewer": the active page and one neighbour each side are mounted.
     func testOnlyActiveAndNeighboursMount() {
         XCTAssertEqual(ActivityViewerMapper.mountedPages(active: 3, count: 8), [2, 3, 4])
@@ -44,16 +61,28 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(s.pagePresenterNames.first, "Ana Ruiz")
     }
 
-    /// D9, D25: a `write` page is the screen's preview-only write page — its prompt as the page's
-    /// object and the document's placeholder in the disabled field, which the screen labels "Preview"
-    /// itself (`ActivitiesPlayerScreen.writeField`); no sheet is open.
-    func testWriteAndActionSheetArePreviewOnly() {
-        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["write"]), engine: .fixture(pages: 2), viewport: 440, playback: .idle)
+    /// write-activity D16: a `write` page is its own hosted page — the screen draws only the ground, the
+    /// container hosts the content in the write slot; the page is the viewport tall, as a poll page is.
+    func testViewerWritePageIsHosted() {
+        let payload = LessonVersionPayload.fixture(kinds: ["write"])
+        let s = ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 2), viewport: 440, playback: .idle)
         XCTAssertEqual(s.pageKinds.first, "write")
-        XCTAssertEqual(s.pagePlaceholders.first, "Write your thoughts")
-        XCTAssertEqual(s.objectPages, [0])
-        XCTAssertEqual(s.objectTexts, ["What stood out?"])
+        XCTAssertEqual(s.objectPages, [])
+        XCTAssertEqual(s.pagePlaceholders.first, "")
         XCTAssertEqual(s.sheetKind, "")
+        XCTAssertEqual(ActivityViewerMapper.write(at: 0, in: payload)?.title, "What stood out?")
+        XCTAssertNil(ActivityViewerMapper.write(at: 1, in: payload))
+        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956)).first, 956)
+    }
+
+    /// write-activity D16: a legacy `textObject` write is hosted as the write page too, its prompt text as the title.
+    func testLegacyWriteIsHostedInTheViewer() throws {
+        let legacy = try JSONDecoder().decode(ActivityDocument.self, from: Data(ActivitiesEditorMapperTests.legacyWriteJSON.utf8))
+        let activity = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "write",
+                                       title: "Write", document: legacy, estimatedSeconds: nil)
+        let payload = LessonVersionPayload.payload([activity], media: [:])
+        XCTAssertEqual(ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 2), viewport: 440, playback: .idle).pageKinds, ["write", "end"])
+        XCTAssertEqual(ActivityViewerMapper.write(at: 0, in: payload)?.title, "Title\nHelp")
     }
 
     /// Agent walk round 1 (Close under the status bar): the viewer ignores the safe area, so its proxy reads 0;
@@ -249,8 +278,7 @@ private extension LessonVersionPayload {
         case "video":
             return .object(["type": .string("video"), "videoId": .string("vid1")])
         case "write":
-            return .object(["type": .string("write"), "prompt": textObject("What stood out?"),
-                            "placeholder": .string("Write your thoughts")])
+            return .object(["type": .string("write"), "prompt": .object(["text": .string("What stood out?")])])
         case "poll":
             return .object(["type": .string("poll"), "prompt": .object(["text": .string("Which?")]),
                             "options": .array([.object(["id": .string("a"), "label": .string("A")]),

@@ -182,7 +182,8 @@ struct ActivitiesEditorContainer: View {
             onReviewSave: { Task { await model.saveReview() } },
             videoLayer: model.videoLayer,
             videoRecorder: { inlineRecorder },
-            pollPage: { pollPage }
+            pollPage: { pollPage },
+            writePage: { writePage }
         )
     }
 
@@ -205,6 +206,27 @@ struct ActivitiesEditorContainer: View {
             .contentShape(Rectangle())
             .onTapGesture { model.openPollEditor() }
         }
+    }
+
+    /// write-activity D3/D15: the write page — C-162 zero or C-166 filled by the trimmed title; a tap anywhere opens
+    /// `write-editor`. It reads the stored activity, so a save from `write-editor` shows on return, and draws the
+    /// screen's own ground, never the document's stored background.
+    @ViewBuilder private var writePage: some View {
+        if model.canvasContent == .write {
+            let document = AppState.shared.activities[model.activityId]?.document ?? model.document
+            ScrollView {
+                WriteActivityScreen(state: WriteActivityMapper.state(Self.writeContent(of: document)),
+                                    onEdit: { model.openWriteEditor(for: model.activityId) })
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { model.openWriteEditor(for: model.activityId) }
+        }
+    }
+
+    /// The write a document holds; an empty one when it holds none.
+    static func writeContent(of document: ActivityDocument) -> WriteContent {
+        if case .write(let write) = document.renderable { return write }
+        return WriteContent(title: "")
     }
 
     /// The poll a document holds; an empty one when it holds none.
@@ -311,6 +333,7 @@ struct ActivitiesEditorContainer: View {
         case .videoRecorder: state.canvasContent = "videoRecorder"
         case .videoPending: state.canvasContent = "videoPending"
         case .poll: state.canvasContent = "poll"
+        case .write: state.canvasContent = "write"
         }
         let pending = pendingVideos(app, versionId: model.lessonVersionId)
         state = ActivitiesEditorMapper.withPendingVideos(state, pending)
@@ -478,6 +501,7 @@ struct ActivitiesEditorContainer: View {
         private static func openingContent(of document: ActivityDocument) -> CanvasContent? {
             if ActivitiesEditorMapper.isEditable(document) { return .activity }
             if ActivitiesEditorMapper.isPoll(document) { return .poll }
+            if ActivitiesEditorMapper.isWrite(document) { return .write }
             return ActivitiesEditorMapper.isVideo(document) ? .readOnly : nil
         }
 
@@ -1076,6 +1100,8 @@ struct ActivitiesEditorContainer: View {
             case videoPending
             /// poll-activity D18: a poll's page (C-162 / C-163); tapping it pushes `poll-editor`.
             case poll
+            /// write-activity D3: a write's page (C-162 / C-166); tapping it pushes `write-editor`.
+            case write
         }
 
         private(set) var canvasContent: CanvasContent = .activity
@@ -1119,7 +1145,13 @@ struct ActivitiesEditorContainer: View {
             presentation = nil
             endEditing()
             saveError = nil
-            canvasContent = ActivitiesEditorMapper.isPoll(target.document) ? .poll : (editable ? .activity : .readOnly)
+            if ActivitiesEditorMapper.isPoll(target.document) {
+                canvasContent = .poll
+            } else if ActivitiesEditorMapper.isWrite(target.document) {
+                canvasContent = .write
+            } else {
+                canvasContent = editable ? .activity : .readOnly
+            }
             screenGeneration += 1
         }
 
@@ -1130,6 +1162,13 @@ struct ActivitiesEditorContainer: View {
         func openPollEditor() {
             guard canvasContent == .poll, phase == .ready, !isDeleting else { return }
             navigator?.push(.pollEditor(activityId: activityId))
+        }
+
+        /// write-activity D4: a new write opens `write-editor` over this page — pushed, never an overlay.
+        /// `created` guards the push: the editor must actually be on the new write (selecting it can bail).
+        func openWriteEditor(for created: String) {
+            guard phase == .ready, !isDeleting, !created.isEmpty, activityId == created else { return }
+            navigator?.push(.writeEditor(activityId: created))
         }
 
         /// D27: ＋ shows the type grid in place of the canvas, once the current activity has saved.
@@ -1518,7 +1557,7 @@ struct ActivitiesEditorContainer: View {
             screenGeneration += 1
         }
 
-        /// D27: a type picked on the grid. Text, Poll, Bible and Video can be created today (the others are unavailable tiles);
+        /// D27: a type picked on the grid. Text, Poll, Write, Bible and Video can be created today (the others are unavailable tiles);
         /// the new activity then opens in place through `selectSlide`. A Bible passage is placed by its own
         /// ordered save (`BibleSave`), so it skips `placeAfterInsertPoint`.
         func pickType(_ rawType: String, app: AppState? = nil) async {
@@ -1534,13 +1573,16 @@ struct ActivitiesEditorContainer: View {
             }
             guard canvasContent == .typeGrid, pendingType.isEmpty,
                   rawType == ActivityTypeGrid.ActivityType.text.rawValue
-                    || rawType == ActivityTypeGrid.ActivityType.poll.rawValue else { return }
+                    || rawType == ActivityTypeGrid.ActivityType.poll.rawValue
+                    || rawType == ActivityTypeGrid.ActivityType.write.rawValue else { return }
             let grid = ActivityNewContainer.Model(lessonId: lessonId, actions: newActivityActions)
             var created: String?
             grid.onCreated = { created = $0 }
             pendingType = rawType
             if rawType == ActivityTypeGrid.ActivityType.poll.rawValue {
                 await grid.selectPoll()
+            } else if rawType == ActivityTypeGrid.ActivityType.write.rawValue {
+                await grid.selectWrite()
             } else {
                 await grid.selectText()
             }
@@ -1550,6 +1592,8 @@ struct ActivitiesEditorContainer: View {
             await selectSlide(created, app: app)
             // Owner 2026-12-03: a new poll has nothing to show yet, so it opens straight in `poll-editor`.
             if rawType == ActivityTypeGrid.ActivityType.poll.rawValue { openPollEditor() }
+            // write-activity D4: a new write opens straight in `write-editor` too.
+            if rawType == ActivityTypeGrid.ActivityType.write.rawValue { openWriteEditor(for: created) }
         }
 
         /// D37: the server appends a created activity; move it to the placeholder's slot (right after the activity the

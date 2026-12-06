@@ -403,6 +403,7 @@ model Member {
   scheduledLessonProgress LessonProgress[]
   contentActivityProgress ActivityProgress[]
   pollResponses        PollResponse[]
+  writeResponses       WriteResponse[]
   groupMemberships     GroupMember[]
   organizations        MemberOrganization[]
   invitations          Invitation[]
@@ -1181,6 +1182,7 @@ model ScheduledLesson {
   lessonProgress       LessonProgress[]
   activityProgress     ActivityProgress[]
   pollResponses        PollResponse[]
+  writeResponses       WriteResponse[]
 
   @@unique([enrollmentId, lessonId])
   @@index([currentVersionId])
@@ -1232,6 +1234,23 @@ model PollResponse {
   @@unique([memberId, scheduledLessonId, activityKey, optionId])
   @@index([activityKey, scheduledLessonId])
   @@map("poll_responses")
+}
+
+model WriteResponse {
+  id                   String @id @default(uuid())
+  memberId             String
+  scheduledLessonId    String
+  activityKey          String
+  body                 String @db.Text
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  member               Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  scheduledLesson      ScheduledLesson @relation(fields: [scheduledLessonId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, scheduledLessonId, activityKey])
+  @@index([activityKey, scheduledLessonId])
+  @@map("write_responses")
 }
 
 model Event {

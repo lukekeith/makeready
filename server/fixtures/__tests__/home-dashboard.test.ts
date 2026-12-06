@@ -134,6 +134,8 @@ describe('layer discovery (D2, D6)', () => {
       'study-program-home',
       'study-programs',
       'video-detail',
+      'write-activity',
+      'write-editor',
     ])
     expect(availableScenarios(layers.screens)).toEqual(['full', 'sparse', 'empty', 'new-group'])
   })

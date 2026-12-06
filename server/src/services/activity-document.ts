@@ -192,7 +192,17 @@ const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
     })
     .passthrough(),
   write: z
-    .object({ type: z.literal('write'), prompt: textObject, placeholder: z.string().nullish() })
+    .object({
+      type: z.literal('write'),
+      // D8: a new-shape prompt is capped; a legacy one (carries the canvas `font` key) is not.
+      prompt: z
+        .object({ text: z.string() })
+        .passthrough()
+        .refine((p) => 'font' in p || p.text.length <= 500, { message: 'prompt: at most 500 characters', path: ['text'] }),
+      description: z.object({ text: z.string().max(1000) }).passthrough().optional(),
+      responseRequired: z.boolean().optional(),
+      placeholder: z.string().nullish(),
+    })
     .passthrough(),
   poll: z
     .object({
@@ -309,7 +319,7 @@ function canvasTexts(doc: any): string[] {
     .filter((t): t is string => typeof t === 'string')
 }
 
-/** Canvas text in reading order, or the prompt of a `write`/`poll` page, joined with newlines. */
+/** Canvas text in reading order, or the prompt (and description) of a `write`/`poll` page, joined with newlines. */
 export function documentText(doc: any): string {
   const prompt = doc?.content?.prompt?.text
   const isStr = (t: unknown): t is string => typeof t === 'string'
@@ -318,7 +328,7 @@ export function documentText(doc: any): string {
     const options: any[] = Array.isArray(doc.content.options) ? doc.content.options : []
     texts = [prompt, doc.content.description?.text, ...options.map((o) => o?.label)].filter(isStr)
   } else if (doc?.content?.type === 'write') {
-    texts = isStr(prompt) ? [prompt] : []
+    texts = [prompt, doc.content.description?.text].filter(isStr)
   } else {
     texts = canvasTexts(doc)
   }

@@ -152,6 +152,14 @@ enum ActivityViewerMapper {
         return content
     }
 
+    /// write-activity D16: the write page at `index`, if it is one — what the viewer hosts in the screen's write slot.
+    static func write(at index: Int, in payload: LessonVersionPayload) -> WriteContent? {
+        let pages = pages(payload)
+        guard pages.indices.contains(index), case .activity(let activity) = pages[index],
+              case .write(let content) = activity.document.renderable else { return nil }
+        return content
+    }
+
     /// Whether the page at `index` is a video page (C-135, whose control row claims its touch).
     static func isVideoPage(_ index: Int, in payload: LessonVersionPayload) -> Bool {
         let pages = pages(payload)
@@ -169,7 +177,7 @@ enum ActivityViewerMapper {
 
     // MARK: - Page heights (02 §4, for the engine)
 
-    /// Each page's height in points on a `size` viewport: a canvas or write page by its content's
+    /// Each page's height in points on a `size` viewport: a canvas page by its content's
     /// box (`ActivityCanvas.placement`, the screen's own function), every other page the viewport.
     static func pageHeights(_ payload: LessonVersionPayload, size: CGSize) -> [Double] {
         let unit = max(size.width, 1) / referenceWidth
@@ -187,13 +195,9 @@ enum ActivityViewerMapper {
             }
             switch document.renderable {
             case .canvas(let canvas):
-                extent = contentExtent(objects: objects(canvas: canvas, raw: document.raw), write: false,
+                extent = contentExtent(objects: objects(canvas: canvas, raw: document.raw),
                                        inlineRows: inline, unit: unit)
                 anchor = canvas.verticalAnchor == "top" ? .top : .center
-            case .write(let write):
-                extent = contentExtent(objects: [(write.prompt, label(document.raw[path: ["content", "prompt"]]))],
-                                       write: true, inlineRows: inline, unit: unit)
-                anchor = .center
             default:
                 return Double(size.height)
             }
@@ -204,8 +208,8 @@ enum ActivityViewerMapper {
     }
 
     /// `ActivitiesPlayerScreen`'s §2 Canvas placement, from measured text: the objects' rotated,
-    /// scaled box, then the write group 24 wu under the prompt, then the inline rows. In wu.
-    static func contentExtent(objects: [(TextObject, Bool)], write: Bool, inlineRows: Int,
+    /// scaled box, then the inline rows. In wu.
+    static func contentExtent(objects: [(TextObject, Bool)], inlineRows: Int,
                               unit: CGFloat) -> ClosedRange<CGFloat>? {
         var top = CGFloat.infinity
         var bottom = -CGFloat.infinity
@@ -216,11 +220,6 @@ enum ActivityViewerMapper {
             let half = (abs(width * sin(radians)) + abs(height * cos(radians))) / 2
             top = min(top, object.transform.y - half)
             bottom = max(bottom, object.transform.y + half)
-        }
-        if write {
-            let fieldTop = top <= bottom ? bottom + Layout.writeFieldGap : CGFloat(referenceHeight) / 2
-            top = min(top, fieldTop)
-            bottom = fieldTop + Layout.writeFieldHeight + Layout.writeCaptionGap + Layout.captionLineHeight
         }
         guard top <= bottom else { return nil }
         var rowTop = bottom + Layout.inlineGap - Layout.inlineGlyphInset / unit
@@ -261,10 +260,6 @@ enum ActivityViewerMapper {
     /// marked (the screen keeps its own copies private).
     private enum Layout {
         static let slotWidth: Double = 392
-        static let writeFieldGap: CGFloat = 24
-        static let writeFieldHeight: CGFloat = 120
-        static let writeCaptionGap: CGFloat = 8
-        static var captionLineHeight: CGFloat { Token.TypeStyle.caption.lineHeight ?? Token.TypeStyle.caption.size }
         static let inlineGap: CGFloat = 58
         /// Points.
         static let inlineGlyphInset: CGFloat = 10
@@ -308,10 +303,10 @@ enum ActivityViewerMapper {
                 s.appendObject(object, raw: raw, page: index,
                                pageLaidOut: position == laidOut?.scriptureIndex)
             }
-        case .write(let write):
+        case .write:
+            // write-activity D16: the screen draws the page's ground; the container hosts the write itself in its write slot.
             s.pageKinds.append("write")
-            s.appendPage(background: document.background, media: media, placeholder: write.placeholder ?? "")
-            s.appendObject(write.prompt, raw: document.raw[path: ["content", "prompt"]] ?? .null, page: index)
+            s.appendPage(background: document.background, media: media)
         case .video(let video):
             s.pageKinds.append("video")
             s.appendPage(background: document.background, media: media)

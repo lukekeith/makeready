@@ -11,7 +11,7 @@ import { documentMediaRefs, estimateDocumentSeconds, parseActivityDocument } fro
 import { ContentError } from './content-errors.js'
 import { assertDocumentMediaAllowed, buildMediaMap, syncActivityMediaUsage, type MediaMap } from './content-media.service.js'
 import { canManageOrgContent, enrollmentManageFilter } from './permission.js'
-import { pollKeys, pollResponseCounts } from './poll-responses.js'
+import { activityResponseCounts } from './write-responses.js'
 
 type Tx = Prisma.TransactionClient
 
@@ -73,7 +73,7 @@ export function serializeLessonVersion(v: LessonVersion) {
   }
 }
 
-/** `responseCount` rides on `poll` activities only (D14). */
+/** `responseCount` rides on `poll` and `write` activities only (D14, D12). */
 export function serializeContentActivity(a: ContentActivity, responseCount = 0) {
   return {
     id: a.id,
@@ -84,13 +84,13 @@ export function serializeContentActivity(a: ContentActivity, responseCount = 0) 
     title: a.title,
     document: a.document,
     estimatedSeconds: a.estimatedSeconds,
-    ...(a.kind === 'poll' ? { responseCount } : {}),
+    ...(a.kind === 'poll' || a.kind === 'write' ? { responseCount } : {}),
   }
 }
 
 async function payloadFor(tx: Tx, version: LessonVersion): Promise<LessonVersionPayload> {
   const rows = await tx.contentActivity.findMany({ where: { lessonVersionId: version.id }, orderBy: { position: 'asc' } })
-  const counts = await pollResponseCounts(tx, pollKeys(rows))
+  const counts = await activityResponseCounts(tx, rows)
   return {
     version: serializeLessonVersion(version),
     activities: rows.map((r) => serializeContentActivity(r, counts.get(r.activityKey))),
@@ -203,7 +203,7 @@ async function checkedDocument(tx: Tx, userId: string, kind: string, input: unkn
 }
 
 async function activityResult(tx: Tx, row: ContentActivity) {
-  const counts = await pollResponseCounts(tx, pollKeys([row]))
+  const counts = await activityResponseCounts(tx, [row])
   return { activity: serializeContentActivity(row, counts.get(row.activityKey)), media: await buildMediaMap(tx, [row.document]) }
 }
 
@@ -260,6 +260,9 @@ export async function replaceActivity(userId: string, activityId: string, input:
     if (current.kind === 'poll' && (await tx.pollResponse.count({ where: { activityKey: current.activityKey } })) > 0) {
       throw new ContentError(409, 'POLL_LOCKED', "Members have answered this poll, so it can't be changed.")
     }
+    if (current.kind === 'write' && (await tx.writeResponse.count({ where: { activityKey: current.activityKey } })) > 0) {
+      throw new ContentError(409, 'WRITE_LOCKED', "Members have responded to this write activity, so it can't be changed.")
+    }
     const { document, estimatedSeconds } = await checkedDocument(tx, userId, current.kind, input.document)
     const row = await tx.contentActivity.update({
       where: { id: activityId },
@@ -276,6 +279,7 @@ export async function deleteActivity(userId: string, activityId: string): Promis
   await withDraftLock(versionId, userId, async (tx) => {
     const current = await lockedActivity(tx, versionId, activityId)
     if (current.kind === 'poll') await tx.pollResponse.deleteMany({ where: { activityKey: current.activityKey } })
+    if (current.kind === 'write') await tx.writeResponse.deleteMany({ where: { activityKey: current.activityKey } })
     await tx.contentActivity.delete({ where: { id: activityId } })
     await syncActivityMediaUsage(tx, current.activityKey)
     const rest = await tx.contentActivity.findMany({ where: { lessonVersionId: versionId }, orderBy: { position: 'asc' }, select: { id: true } })
@@ -292,7 +296,7 @@ export function reorderActivities(userId: string, versionId: string, activityIds
     if (!exact) throw new ContentError(400, 'VALIDATION', 'activityIds must be exactly the version\'s activities')
     await assignPositions(tx, versionId, activityIds)
     const rows = await tx.contentActivity.findMany({ where: { lessonVersionId: versionId }, orderBy: { position: 'asc' } })
-    const counts = await pollResponseCounts(tx, pollKeys(rows))
+    const counts = await activityResponseCounts(tx, rows)
     return rows.map((r) => serializeContentActivity(r, counts.get(r.activityKey)))
   })
 }

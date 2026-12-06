@@ -144,4 +144,13 @@ final class ActivitiesEditorScreenContractTests: XCTestCase {
         let view = ActivitiesEditorScreen(state: state, pollPage: { Text("poll") })
         XCTAssertNotNil(view.body)
     }
+
+    /// write-activity (D15): `canvasContent == "write"` hosts the container's write page
+    /// through its own slot, not through `pollPage`.
+    func testEditorAcceptsAWritePage() {
+        var state = ActivitiesEditorScreen.State.idleEmpty
+        state.canvasContent = "write"
+        let view = ActivitiesEditorScreen(state: state, writePage: { Text("write") })
+        XCTAssertNotNil(view.body)
+    }
 }

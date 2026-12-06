@@ -23,6 +23,32 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertFalse(ActivitiesEditorMapper.isPoll(.fixtureTwoObjects))
     }
 
+    /// write-activity D3, D15: a write slide hosts the container's write page — its own canvas kind, never `readOnly`, never `poll`.
+    func testWriteSlideMapsToWriteCanvas() {
+        let doc = ActivityDocument.write(WriteContent(title: "T"), background: "#FFFFFF")
+        let state = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "write")
+        XCTAssertEqual(state.canvasContent, "write")
+        XCTAssertTrue(ActivitiesEditorMapper.isWrite(doc))
+        XCTAssertFalse(ActivitiesEditorMapper.isPoll(doc))
+        XCTAssertFalse(ActivitiesEditorMapper.isWrite(.fixtureTwoObjects))
+    }
+
+    /// write-activity D3: an empty-title, a titled and a legacy `textObject` write all open as the write page, never `readOnly`.
+    func testNoWriteFallsToReadOnly() throws {
+        let legacy = try JSONDecoder().decode(ActivityDocument.self, from: Data(Self.legacyWriteJSON.utf8))
+        let docs: [ActivityDocument] = [
+            .write(WriteContent(title: ""), background: "#FFFFFF"),
+            .write(WriteContent(title: "T"), background: "#FFFFFF"),
+            legacy
+        ]
+        for doc in docs {
+            XCTAssertTrue(ActivitiesEditorMapper.isWrite(doc))
+            XCTAssertEqual(ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "write").canvasContent, "write")
+        }
+    }
+
+    static let legacyWriteJSON = ##"{"schemaVersion":1,"kind":"write","background":{"color":"#FFFFFF"},"chrome":{"topAction":"none"},"fallback":{"title":"Write","body":""},"content":{"type":"write","prompt":{"id":"p","text":"Title\nHelp","transform":{"x":0,"y":0,"width":300,"rotation":0},"font":{"family":"Inter","size":28,"weight":700,"color":"#000000"}},"placeholder":"Type here"}}"##
+
     /// D18: an unknown font key renders as `sans`.
     func testAnUnknownFontKeyRendersAsSans() {
         let s = ActivitiesEditorMapper.state(document: .fixtureUnknownFont, media: [:], slides: [], activeID: "a")

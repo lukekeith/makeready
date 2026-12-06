@@ -84,6 +84,8 @@ final class UI2ShellModelTests: XCTestCase {
         XCTAssertTrue(UI2Destination.editGroupCover(groupId: "g", source: .stored).isFullScreen)
         XCTAssertFalse(UI2Destination.createGroup.isFullScreen)
     }
+    /// write-activity D23: the write editor takes the whole screen, so no TabBar sits under it.
+    func testWriteEditorIsFullScreen() { XCTAssertTrue(UI2Destination.writeEditor(activityId: "w").isFullScreen) }
     /// Agent walk round 3 (X1): over a keyboard the stack insets by the keyboard's height (measured:
     /// a 344 keyboard ended the page 395 above the screen's bottom), and the bar is covered, so a page
     /// reserves nothing and ends at the keyboard. Below the bar's height the bar's top still decides.

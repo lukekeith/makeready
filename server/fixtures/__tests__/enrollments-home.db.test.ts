@@ -87,7 +87,8 @@ describe.skipIf(!TEST_DB_URL)('enrollments-home + enrollment-home full scenario 
     expect(home!.lessons).toHaveLength(HOME_LESSON_COUNT)
     expect(home!.smsTime).toBe(HOME_SMS_TIME)
     expect(home!.group.leader?.name).toBe('Nathan Hughes')
-    expect(home!.memberCount).toBe(3)
+    // Nathan's three members plus write-activity's 14 responders (write-activity D17).
+    expect(home!.memberCount).toBe(17)
     expect(home!.lessons[0].activities.map((a) => a.thumbnailUrl)).toEqual([YOUTUBE_THUMBNAIL_URL, READ_IMAGE_URL])
   })
 })

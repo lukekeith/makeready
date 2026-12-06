@@ -22,9 +22,9 @@ struct ActivityNewContainer: View {
     let programId: String
     let lessonId: String
 
-    /// D15 (Bible verse is enabled by bible-verse-picker D15; Video by video-recorder D18): YouTube and Write (Poll by poll-activity D19f) —
-    /// C-086 raw case names.
-    static let unavailableTypes = ["youtube", "write"]
+    /// D15 (Bible verse is enabled by bible-verse-picker D15; Video by video-recorder D18; Poll by poll-activity D19f;
+    /// Write by write-activity D4): YouTube alone — C-086 raw case names.
+    static let unavailableTypes = ["youtube"]
 
     @Environment(\.ui2Navigator) private var navigator
     @State private var model: Model
@@ -47,6 +47,7 @@ struct ActivityNewContainer: View {
                 switch type {
                 case .text: Task { await model.selectText() }
                 case .poll: Task { await model.selectPoll() }
+                case .write: Task { await model.selectWrite() }
                 case .bibleVerse: model.selectBible()
                 case .video: Task { await model.selectVideo() }
                 default: return
@@ -136,6 +137,14 @@ struct ActivityNewContainer: View {
         return .poll(.empty, background: gradient.base)
     }
 
+    /// write-activity D8: the new Write's document — the empty write (an answer required) on the base colour of a
+    /// generated gradient, picked as `pollDocument` picks it; the write page ignores it.
+    static func writeDocument() -> ActivityDocument {
+        var rng = SystemRandomNumberGenerator()
+        let gradient = ActivityBackgroundGenerator.make(palette: ActivityBackgroundGenerator.randomPalette(rng: &rng), rng: &rng)
+        return .write(.empty, background: gradient.base)
+    }
+
     // MARK: - Model
 
     /// The two calls the Text tile makes, as a seam: the live ones go through `ActivityActions`.
@@ -188,6 +197,7 @@ struct ActivityNewContainer: View {
     final class Model {
         static let textTitle = "Text"
         static let pollTitle = "Poll"
+        static let writeTitle = "Write"
 
         let lessonId: String
         private let actions: Actions
@@ -198,6 +208,8 @@ struct ActivityNewContainer: View {
 
         private(set) var isCreating = false
         private var isCreatingPoll = false
+        /// write-activity D21: set for the whole Write create, so a double tap makes one activity.
+        private var isCreatingWrite = false
         private var isCreatingBible = false
         private var isOpeningVideo = false
         /// The open picker's flow id, until its pick arrives (D2).
@@ -216,6 +228,7 @@ struct ActivityNewContainer: View {
             if isCreatingBible { return ActivityTypeGrid.ActivityType.bibleVerse.rawValue }
             if isOpeningVideo { return ActivityTypeGrid.ActivityType.video.rawValue }
             if isCreatingPoll { return ActivityTypeGrid.ActivityType.poll.rawValue }
+            if isCreatingWrite { return ActivityTypeGrid.ActivityType.write.rawValue }
             return isCreating ? ActivityTypeGrid.ActivityType.text.rawValue : ""
         }
 
@@ -232,7 +245,7 @@ struct ActivityNewContainer: View {
         /// D16: create the activity at once, titled "Text", then swap to its editor. A second tap while the
         /// request is in flight is ignored; a failure surfaces the banner and leaves the tile enabled.
         func selectText() async {
-            guard !isCreating, !isCreatingPoll else { return }
+            guard !isCreating, !isCreatingPoll, !isCreatingWrite else { return }
             isCreating = true
             defer { isCreating = false }
             await create(kind: "text", title: Self.textTitle, document: ActivityNewContainer.textDocument(title: Self.textTitle))
@@ -240,10 +253,19 @@ struct ActivityNewContainer: View {
 
         /// poll-activity D8: the same, for the Poll tile — kind `poll`, titled "Poll", the empty poll document.
         func selectPoll() async {
-            guard !isCreating, !isCreatingPoll else { return }
+            guard !isCreating, !isCreatingPoll, !isCreatingWrite else { return }
             isCreatingPoll = true
             defer { isCreatingPoll = false }
             await create(kind: "poll", title: Self.pollTitle, document: ActivityNewContainer.pollDocument())
+        }
+
+        /// write-activity D4, D8, D21: the same, for the Write tile — kind `write`, titled "Write", the empty write
+        /// document; the editor opens on it straight away.
+        func selectWrite() async {
+            guard !isCreating, !isCreatingPoll, !isCreatingWrite else { return }
+            isCreatingWrite = true
+            defer { isCreatingWrite = false }
+            await create(kind: "write", title: Self.writeTitle, document: ActivityNewContainer.writeDocument())
         }
 
         /// Posts the activity on the draft (reloading a frozen one once), then opens it; a failure surfaces the banner.
@@ -264,6 +286,8 @@ struct ActivityNewContainer: View {
                     navigator?.replace(with: .activitiesEditor(activityId: id))
                     // Owner 2026-12-03: a new poll opens straight in `poll-editor`; Back lands on its poll page.
                     if kind == "poll" { navigator?.push(.pollEditor(activityId: id)) }
+                    // write-activity D4: a new write opens straight in `write-editor`; Back lands on its write page.
+                    if kind == "write" { navigator?.push(.writeEditor(activityId: id)) }
                 }
             } catch {
                 if UI2ImageLoader.isCancellation(error) { return }
@@ -276,7 +300,7 @@ struct ActivityNewContainer: View {
         /// Swaps to the editor on the inline recorder, over the lesson's draft. Nothing is created here: the
         /// upload controller creates the activity once the video exists.
         func selectVideo() async {
-            guard !isOpeningVideo, !isCreating, !isCreatingBible else { return }
+            guard !isOpeningVideo, !isCreating, !isCreatingBible, !isCreatingWrite else { return }
             isOpeningVideo = true
             defer { isOpeningVideo = false }
             do {
@@ -297,7 +321,7 @@ struct ActivityNewContainer: View {
             if let id = pendingFlowId, app.biblePickFlows[id] == nil, BiblePassagePick.shared.pending[id] == nil {
                 pendingFlowId = nil
             }
-            guard let navigator, pendingFlowId == nil, !isCreatingBible else { return }
+            guard let navigator, pendingFlowId == nil, !isCreatingBible, !isCreatingWrite else { return }
             let used = app.draftVersionId(forLesson: lessonId)
                 .map { BibleScripture.used(in: app.activities(forVersion: $0)) } ?? []
             let flowId = UUID()

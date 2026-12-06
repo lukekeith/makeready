@@ -12,6 +12,7 @@ import { ContentError } from './content-errors.js'
 import { applyProgramVersion, sendSyncPushes } from './enrollment-sync.js'
 import { canManageOrgContent } from './permission.js'
 import { pollKeys, pollResponseCounts } from './poll-responses.js'
+import { writeKeys, writeResponseCounts } from './write-responses.js'
 
 export interface PublishResult {
   programVersion: ProgramVersion | null
@@ -42,10 +43,17 @@ function pollIsIncomplete(document: unknown): boolean {
 
 const lessonTitles = (lessons: { title: string | null }[]) => lessons.map((l) => l.title ?? 'Untitled lesson').join(', ')
 
+/** write-activity D11: a write needs a title (`content.prompt.text`, trimmed). */
+function writeIsIncomplete(document: unknown): boolean {
+  const text = pollContent(document)?.prompt?.text
+  return typeof text !== 'string' || text.trim() === ''
+}
+
 /**
- * poll-activity D6 and D1: resolves when no draft poll blocks publishing the program. An unfinished draft poll is 422
- * POLL_INCOMPLETE; an answered poll whose draft content differs from the lesson's latest published copy is 409 POLL_LOCKED.
- * Both name the lessons, in lesson position order.
+ * poll-activity D6 and D1, write-activity D2 and D11: resolves when no draft poll or write blocks publishing the program.
+ * One error per request, every 422 before any 409: POLL_INCOMPLETE → WRITE_INCOMPLETE → POLL_LOCKED → WRITE_LOCKED.
+ * An answered activity whose draft content differs from the lesson's latest published copy is locked. Each error names
+ * the lessons, in lesson position order.
  */
 export async function assertPublishable(db: Prisma.TransactionClient, programId: string): Promise<void> {
   const lessons = await db.lesson.findMany({
@@ -57,35 +65,50 @@ export async function assertPublishable(db: Prisma.TransactionClient, programId:
   const lessonIds = lessons.map((l) => l.id)
   const drafts = await db.lessonVersion.findMany({
     where: { lessonId: { in: lessonIds }, enrollmentId: null, status: 'DRAFT' },
-    select: { lessonId: true, title: true, activities: { where: { kind: 'poll' }, select: { kind: true, activityKey: true, document: true } } },
+    select: { lessonId: true, title: true, activities: { where: { kind: { in: ['poll', 'write'] } }, select: { kind: true, activityKey: true, document: true } } },
   })
   const draftOf = new Map(drafts.filter((d) => d.activities.length > 0).map((d) => [d.lessonId, d]))
   if (draftOf.size === 0) return
   const named = (ids: string[]) => lessons.filter((l) => ids.includes(l.id)).map((l) => ({ lessonId: l.id, title: draftOf.get(l.id)!.title }))
   const toDetails = (rows: { lessonId: string; title: string | null }[]) => rows.map((r) => ({ lessonId: r.lessonId, title: r.title ?? 'Untitled lesson' }))
+  const lessonsWith = (kind: string, test: (a: { activityKey: string; document: unknown }) => boolean) =>
+    named([...draftOf].filter(([, d]) => d.activities.some((a) => a.kind === kind && test(a))).map(([id]) => id))
 
-  const incomplete = named([...draftOf].filter(([, d]) => d.activities.some((a) => pollIsIncomplete(a.document))).map(([id]) => id))
-  if (incomplete.length > 0) {
-    throw new ContentError(422, 'POLL_INCOMPLETE', `Finish the poll in ${lessonTitles(incomplete)}: add a question and at least 2 answers.`, { lessons: toDetails(incomplete) })
+  const pollIncomplete = lessonsWith('poll', (a) => pollIsIncomplete(a.document))
+  if (pollIncomplete.length > 0) {
+    throw new ContentError(422, 'POLL_INCOMPLETE', `Finish the poll in ${lessonTitles(pollIncomplete)}: add a question and at least 2 answers.`, { lessons: toDetails(pollIncomplete) })
+  }
+  const writeIncomplete = lessonsWith('write', (a) => writeIsIncomplete(a.document))
+  if (writeIncomplete.length > 0) {
+    throw new ContentError(422, 'WRITE_INCOMPLETE', `Add a title to the write activity in ${lessonTitles(writeIncomplete)}.`, { lessons: toDetails(writeIncomplete) })
   }
 
-  const counts = await pollResponseCounts(db, pollKeys([...draftOf.values()].flatMap((d) => d.activities)))
+  const allActivities = [...draftOf.values()].flatMap((d) => d.activities)
+  const counts = new Map([
+    ...(await pollResponseCounts(db, pollKeys(allActivities))),
+    ...(await writeResponseCounts(db, writeKeys(allActivities))),
+  ])
   const answered = [...draftOf.keys()].filter((id) => draftOf.get(id)!.activities.some((a) => (counts.get(a.activityKey) ?? 0) > 0))
   if (answered.length === 0) return
   const published = await db.lessonVersion.findMany({
     where: { lessonId: { in: answered }, enrollmentId: null, status: 'PUBLISHED' },
     orderBy: { number: 'desc' },
-    select: { lessonId: true, activities: { where: { kind: 'poll' }, select: { activityKey: true, document: true } } },
+    select: { lessonId: true, activities: { where: { kind: { in: ['poll', 'write'] } }, select: { activityKey: true, document: true } } },
   })
   const latestOf = new Map<string, (typeof published)[number]>()
   for (const v of published) if (!latestOf.has(v.lessonId)) latestOf.set(v.lessonId, v)
-  const locked = named(answered.filter((id) => {
+  const lockedLessons = (kind: string) => named(answered.filter((id) => {
     const before = new Map(latestOf.get(id)?.activities.map((a) => [a.activityKey, a.document]) ?? [])
     return draftOf.get(id)!.activities.some((a) =>
-      (counts.get(a.activityKey) ?? 0) > 0 && before.has(a.activityKey) && !isDeepStrictEqual(pollContent(a.document), pollContent(before.get(a.activityKey))))
+      a.kind === kind && (counts.get(a.activityKey) ?? 0) > 0 && before.has(a.activityKey) && !isDeepStrictEqual(pollContent(a.document), pollContent(before.get(a.activityKey))))
   }))
-  if (locked.length > 0) {
-    throw new ContentError(409, 'POLL_LOCKED', `Members have answered the poll in ${lessonTitles(locked)}, so its question and answers can't change.`, { lessons: toDetails(locked) })
+  const pollLocked = lockedLessons('poll')
+  if (pollLocked.length > 0) {
+    throw new ContentError(409, 'POLL_LOCKED', `Members have answered the poll in ${lessonTitles(pollLocked)}, so its question and answers can't change.`, { lessons: toDetails(pollLocked) })
+  }
+  const writeLocked = lockedLessons('write')
+  if (writeLocked.length > 0) {
+    throw new ContentError(409, 'WRITE_LOCKED', `Members have responded to the write activity in ${lessonTitles(writeLocked)}, so it can't change.`, { lessons: toDetails(writeLocked) })
   }
 }
 

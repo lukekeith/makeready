@@ -48,7 +48,7 @@ describe.skipIf(!TEST_DB_URL)('members layers against the test database (ui2-mem
     expect(await db.prisma.group.findMany({ where: { creatorId: FIXTURE_LEADER_USER_ID }, select: { id: true } })).toEqual([
       { id: FIXTURE_LEADER_GROUP_ID },
     ])
-    expect(await db.prisma.groupMember.count({ where: { groupId: FIXTURE_LEADER_GROUP_ID, isActive: true } })).toBe(3)
+    expect(await db.prisma.groupMember.count({ where: { groupId: FIXTURE_LEADER_GROUP_ID, isActive: true } })).toBe(17) // 3 plus write-activity's 14 responders (write-activity D17)
   })
 
   it('lists 24 for the owner, newest join first, groupCount 2 for the three multi-group members', async () => {

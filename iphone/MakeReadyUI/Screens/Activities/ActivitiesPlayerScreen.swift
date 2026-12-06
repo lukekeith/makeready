@@ -24,7 +24,8 @@ import SwiftUI
 ///
 /// Composed only of §4's C-133 ActivityRail, C-134 ViewerChrome, C-135 VideoPage, C-136
 /// ViewerEndPage, C-137 ActionSheetPreview, C-138 InlineActionRow, C-139 PinnedActionPill, C-091
-/// ActivityCanvas (viewer mode), C-092 CanvasTextObject (viewer mode) and C-045 TextInput.
+/// ActivityCanvas (viewer mode) and C-092 CanvasTextObject (viewer mode). The `write` and `poll`
+/// pages host container-supplied views (§2 Write page, Poll page).
 /// Standalone: `identifiedFrom` is null, so no D7 template applies.
 struct ActivitiesPlayerScreen: View {
 
@@ -81,7 +82,8 @@ struct ActivitiesPlayerScreen: View {
         var pageTitles: [String]
         /// `fallback`: `fallback.body`.
         var pageBodies: [String]
-        /// `write`: `content.placeholder`, the disabled field's placeholder.
+        /// `write`: `content.placeholder`. Carried for the container; the screen draws no field of
+        /// its own on a `write` page (§2 Write page, write-activity D15 (b)).
         var pagePlaceholders: [String]
         /// `video` (C-135 §4): the current cue's lines, presenter, reference, remaining time,
         /// position 0–1, playing and buffering.
@@ -97,8 +99,7 @@ struct ActivitiesPlayerScreen: View {
 
         // MARK: Text objects (02 §3) — every C-092, `mode=viewer`
 
-        /// The page each object is on (a position in `pageIndexes`). A `write` page's prompt is
-        /// its one object.
+        /// The page each object is on (a position in `pageIndexes`).
         var objectPages: [Int]
         var objectTexts: [String]
         /// Font key (02 §6): `display` · `sans` · `serif` · `mono`; unknown is `sans`.
@@ -187,6 +188,9 @@ struct ActivitiesPlayerScreen: View {
     let youtubeSlot: (Int) -> AnyView
     /// §2 Poll page (SPEC D19e): the container-supplied view on a `poll` page, per lesson index.
     let pollPage: (Int) -> AnyView
+    /// §2 Write page (write-activity D15 (b)): the container-supplied view on a `write` page, per
+    /// lesson index.
+    let writePage: (Int) -> AnyView
     /// §3 Taps (R-03): C-134 or C-136 Close.
     let onClose: () -> Void
     /// OQ-004: shown per the document, inert in this build.
@@ -213,7 +217,7 @@ struct ActivitiesPlayerScreen: View {
     // `contentExtent`, measured per object index. Ephemeral layout feedback (R-31).
     @SwiftUI.State private var measuredHeights: [Int: CGFloat] = [:]
 
-    init<PollPage: View>(
+    init<PollPage: View, WritePage: View>(
         state: State,
         videoSlot: @escaping (Int) -> AnyView = { _ in Self.slotStandIn },
         youtubeSlot: @escaping (Int) -> AnyView = { _ in Self.slotStandIn },
@@ -230,7 +234,8 @@ struct ActivitiesPlayerScreen: View {
         onSheetTitleChange: @escaping (String) -> Void = { _ in },
         onSheetBodyTextChange: @escaping (String) -> Void = { _ in },
         onLoadFailed: @escaping (String) -> Void = { _ in },
-        @ViewBuilder pollPage: @escaping (Int) -> PollPage = { _ in EmptyView() }
+        @ViewBuilder pollPage: @escaping (Int) -> PollPage = { _ in EmptyView() },
+        @ViewBuilder writePage: @escaping (Int) -> WritePage = { _ in EmptyView() }
     ) {
         self.state = state
         self.videoSlot = videoSlot
@@ -249,6 +254,7 @@ struct ActivitiesPlayerScreen: View {
         self.onSheetBodyTextChange = onSheetBodyTextChange
         self.onLoadFailed = onLoadFailed
         self.pollPage = { AnyView(pollPage($0)) }
+        self.writePage = { AnyView(writePage($0)) }
     }
 
     /// The host's player is not this screen's (§2): until the host supplies one, the slot shows
@@ -367,7 +373,7 @@ struct ActivitiesPlayerScreen: View {
     @ViewBuilder
     private func pageView(_ page: Page, unit: CGFloat, width: CGFloat, height: CGFloat) -> some View {
         switch page.kind {
-        case .canvas, .write, .bible:
+        case .canvas, .bible:
             canvasPage(page, unit: unit)
         case .video:
             VideoPage(
@@ -402,6 +408,14 @@ struct ActivitiesPlayerScreen: View {
                 page.background.color
                 pollPage(page.index)
             }
+        case .write:
+            // §2 Write page (write-activity D15 (b)): the page's background colour as its ground,
+            // as `poll` has, and the container's view filling the page. No C-091, no prompt, no
+            // field and no action; any scrolling is the hosted view's own.
+            ZStack(alignment: .top) {
+                page.background.color
+                writePage(page.index)
+            }
         case .end:
             ViewerEndPage(title: page.title, bottomInset: state.bottomInset, onClose: onClose)
                 .ui2Element("C-136 ViewerEndPage")
@@ -410,7 +424,7 @@ struct ActivitiesPlayerScreen: View {
         }
     }
 
-    /// `canvas` and `write`: C-091 in viewer mode with `scrollOffset` = `inner`, the document's
+    /// `canvas` and `bible`: C-091 in viewer mode with `scrollOffset` = `inner`, the document's
     /// objects as C-092, the inline rows in the content, and the pinned pill over the window.
     private func canvasPage(_ page: Page, unit: CGFloat) -> some View {
         let layout = contentLayout(page, unit: unit)
@@ -444,7 +458,7 @@ struct ActivitiesPlayerScreen: View {
         }
     }
 
-    /// C-091's slot, in wu: the objects at their transforms, the write field, then the inline rows.
+    /// C-091's slot, in wu: the objects at their transforms, then the inline rows.
     private func canvasContent(_ page: Page, layout: ContentLayout, unit: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             ForEach(page.objects, id: \.index) { object in
@@ -456,11 +470,6 @@ struct ActivitiesPlayerScreen: View {
                     .accessibilitySortPriority(Double(-object.transform.position.y))
                     // C-092 never offsets itself: the screen places it at `transform.position`.
                     .position(object.transform.position)
-            }
-
-            if page.kind == .write, let fieldTop = layout.writeFieldTop {
-                writeField(page)
-                    .offset(x: (Self.referenceWidth - Self.writeFieldWidth) / 2, y: fieldTop)
             }
 
             ForEach(Array(layout.inlineTops.enumerated()), id: \.offset) { position, top in
@@ -504,30 +513,6 @@ struct ActivitiesPlayerScreen: View {
         )
     }
 
-    /// §2 `write` (OQ-006): C-045 `kind=multi`, disabled, 392 × 120 wu, and "Preview" in
-    /// `type-caption`, `color-text-secondary`, 8 wu under the field.
-    private func writeField(_ page: Page) -> some View {
-        VStack(alignment: .leading, spacing: Self.writeCaptionGap) {
-            TextInput(
-                text: "",
-                placeholder: page.placeholder,
-                kind: .multi,
-                focused: false,
-                editing: TextInput.Editing(isEnabled: false)
-            )
-            .ui2Element("C-045 TextInput")
-            // FLAGGED LITERAL — activities-player §2: the write field's 392 × 120 wu.
-            .frame(width: Self.writeFieldWidth, height: Self.writeFieldHeight, alignment: .topLeading)
-
-            Text("Preview")
-                .designTextStyle(Token.TypeStyle.caption)
-                .foregroundStyle(Token.textSecondary)
-                .lineLimit(1)
-                .ui2Element("Preview")
-        }
-        .frame(width: Self.writeFieldWidth, alignment: .topLeading)
-    }
-
     /// §2 `fallback`: C-091 with `background.color` only, and the title and body centred on the
     /// viewport as C-092 `font=sans`, 392 wu wide.
     private func fallbackPage(_ page: Page) -> some View {
@@ -566,14 +551,12 @@ struct ActivitiesPlayerScreen: View {
     private struct ContentLayout {
         /// C-091 `contentExtent`, wu; nil = nothing on the page.
         var extent: ClosedRange<CGFloat>?
-        /// The write group's top, wu.
-        var writeFieldTop: CGFloat?
         /// Each inline row's frame top, wu.
         var inlineTops: [CGFloat]
     }
 
-    /// The objects' rotated, scaled box, then the write group 24 wu under the prompt, then the
-    /// inline rows (deviation 12: they count in the extent).
+    /// The objects' rotated, scaled box, then the inline rows (deviation 12: they count in the
+    /// extent).
     private func contentLayout(_ page: Page, unit: CGFloat) -> ContentLayout {
         var top = CGFloat.infinity
         var bottom = -CGFloat.infinity
@@ -585,13 +568,7 @@ struct ActivitiesPlayerScreen: View {
             top = min(top, object.transform.position.y - half)
             bottom = max(bottom, object.transform.position.y + half)
         }
-        var layout = ContentLayout(extent: nil, writeFieldTop: nil, inlineTops: [])
-        if page.kind == .write {
-            let fieldTop = top <= bottom ? bottom + Self.writeFieldGap : Self.referenceHeight / 2
-            layout.writeFieldTop = fieldTop
-            top = min(top, fieldTop)
-            bottom = fieldTop + Self.writeFieldHeight + Self.writeCaptionGap + Self.captionLineHeight
-        }
+        var layout = ContentLayout(extent: nil, inlineTops: [])
         guard top <= bottom else { return layout }
         // §2 Inline: 58 wu to the glyph's top, so the frame's top is 10 pt above it (OQ-C-138-001);
         // further rows 24 wu apart, frame to frame.
@@ -667,15 +644,6 @@ struct ActivitiesPlayerScreen: View {
     private static let inlineGlyphInset: CGFloat = 10
     private static let inlineRowHeight: CGFloat = 44
     private static let inlinePitch: CGFloat = 24
-    /// FLAGGED LITERAL — activities-player §2 (OQ-006): the write field 392 × 120 wu, 24 wu under
-    /// the prompt, its caption 8 wu under it.
-    private static let writeFieldWidth: CGFloat = 392
-    private static let writeFieldHeight: CGFloat = 120
-    private static let writeFieldGap: CGFloat = 24
-    private static let writeCaptionGap: CGFloat = 8
-    private static var captionLineHeight: CGFloat {
-        Token.TypeStyle.caption.lineHeight ?? Token.TypeStyle.caption.size
-    }
     /// FLAGGED LITERAL — activities-player §2: fallback sizes 24 and 16, 16 wu apart.
     private static let fallbackTitleSize: CGFloat = 24
     private static let fallbackBodySize: CGFloat = 16
@@ -691,7 +659,7 @@ extension ActivitiesPlayerScreen {
     fileprivate enum Kind: String {
         case canvas, video, youtube, write, poll, end, fallback, bible
 
-        var drawsCanvas: Bool { self == .canvas || self == .write || self == .fallback || self == .bible }
+        var drawsCanvas: Bool { self == .canvas || self == .fallback || self == .bible }
     }
 
     fileprivate struct Video {
@@ -752,7 +720,6 @@ extension ActivitiesPlayerScreen {
         var verticalAnchor: ActivityCanvas<AnyView>.VerticalAnchor
         var title: String
         var body: String
-        var placeholder: String
         var video: Video
         var objects: [TextObject]
         var actions: [Action]
@@ -778,7 +745,6 @@ extension ActivitiesPlayerScreen {
                 verticalAnchor: v(state.pageVerticalAnchors) == "top" ? .top : .center,
                 title: v(state.pageTitles),
                 body: v(state.pageBodies),
-                placeholder: v(state.pagePlaceholders),
                 video: Video(
                     captionLines: Self.value(state.pageCaptionLines, position, []),
                     presenterName: v(state.pagePresenterNames),
@@ -1066,13 +1032,9 @@ extension ActivitiesPlayerScreen.State {
         actionValues.append("A Prayer to Focus My Mind on God")
     }
 
-    /// A write page (D25): the prompt (t17.5's copy) and 02 §7's placeholder.
+    /// A write page (§2 Write page): the page alone — its content is the container's `writePage`.
     private mutating func addWritePage(index: Int) {
-        let page = pageIndexes.count
         addPage(index: index, kind: "write")
-        pagePlaceholders = Array(repeating: "", count: page) + ["Write your thoughts"]
-        addObject(page: page, text: "So today, think about what you think about.", font: "sans", weight: "bold",
-                  size: 28, y: 380, width: 360, height: 68)
     }
 
     private mutating func rest(on index: Int, topAction: String = "share") {
@@ -1256,7 +1218,8 @@ extension ActivitiesPlayerScreen.State {
         return s
     }()
 
-    /// `write`: the prompt, the disabled field and "Preview".
+    /// `write`: a `write` page with a stand-in for the container's view (§2 Write page), over its
+    /// page colour; chrome and rail as on every page.
     static let write: Self = {
         var s = base
         s.addWritePage(index: 3)
@@ -1282,7 +1245,7 @@ extension ActivitiesPlayerScreen.State {
         return s
     }()
 
-    /// `sheet-open-write`: the write sheet over the write page, its prompt the placeholder.
+    /// `sheet-open-write`: the write sheet over the write page.
     static let sheetOpenWrite: Self = {
         var s = write
         s.sheetKind = "write"
@@ -1330,6 +1293,17 @@ extension ActivitiesPlayerScreen {
     }
 }
 
+extension ActivitiesPlayerScreen {
+    /// The `write` preview's stand-in for the container-supplied `writePage` view: the d2m-built
+    /// WriteActivityScreen, as `ActivityViewerContainer` passes it — its own `filled` sample.
+    static var writeStandIn: some View {
+        WriteActivityScreen(state: .init(
+            title: "How has God been at work in your life this week?",
+            description: "Write about one moment where you noticed Him. It doesn’t need to be long — a few honest sentences is enough."
+        ))
+    }
+}
+
 // MARK: - Previews (one per §3 state, in §3's order; the device canvas is the 440 × 956 recording)
 
 #Preview("canvas-short") {
@@ -1373,7 +1347,7 @@ extension ActivitiesPlayerScreen {
 }
 
 #Preview("write") {
-    ActivitiesPlayerScreen(state: .write)
+    ActivitiesPlayerScreen(state: .write, writePage: { _ in ActivitiesPlayerScreen.writeStandIn })
         .frame(width: 440, height: 956)
 }
 
@@ -1393,7 +1367,7 @@ extension ActivitiesPlayerScreen {
 }
 
 #Preview("sheet-open-write") {
-    ActivitiesPlayerScreen(state: .sheetOpenWrite)
+    ActivitiesPlayerScreen(state: .sheetOpenWrite, writePage: { _ in ActivitiesPlayerScreen.writeStandIn })
         .frame(width: 440, height: 956)
 }
 

@@ -125,6 +125,34 @@ final class ActivityDocumentTests: XCTestCase {
         XCTAssertEqual(doc.background.gradient, gradient)
     }
 
+    // MARK: - Write (write-activity D8, D9, D10)
+
+    func testWriteDecodesNewShapeWithDefaults() throws {
+        let json = ##"{"schemaVersion":1,"kind":"write","background":{"color":"#0E4A4D"},"chrome":{"topAction":"none"},"fallback":{"title":"Write","body":"T"},"content":{"type":"write","prompt":{"text":"T"}}}"##
+        let doc = try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
+        guard case .write(let w) = doc.renderable else { return XCTFail("not a write") }
+        XCTAssertEqual(w.title, "T"); XCTAssertEqual(w.description, ""); XCTAssertTrue(w.responseRequired)
+    }
+
+    func testLegacyWritePromptReadsItsText() throws {
+        let json = ##"{"schemaVersion":1,"kind":"write","background":{"color":"#FFFFFF"},"chrome":{"topAction":"none"},"fallback":{"title":"Write","body":""},"content":{"type":"write","prompt":{"id":"p","text":"Title\nHelp","transform":{"x":0,"y":0,"width":300,"rotation":0},"font":{"family":"Inter","size":28,"weight":700,"color":"#000000"}},"placeholder":"Type here"}}"##
+        let doc = try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
+        guard case .write(let w) = doc.renderable else { return XCTFail("not a write") }
+        XCTAssertEqual(w.title, "Title\nHelp"); XCTAssertEqual(w.placeholder, "Type here"); XCTAssertTrue(w.responseRequired)
+    }
+
+    func testWriteBuilderWritesTheD8Envelope() throws {
+        let doc = ActivityDocument.write(WriteContent(title: "T", description: "", responseRequired: false), background: "#123456")
+        let back = try JSONDecoder().decode(ActivityDocument.self, from: JSONEncoder().encode(doc))
+        guard case .write(let w) = back.renderable else { return XCTFail() }
+        XCTAssertEqual(w.title, "T"); XCTAssertFalse(w.responseRequired)
+        XCTAssertNil(doc.raw[path: ["content", "description"]])
+        XCTAssertNil(doc.raw[path: ["content", "prompt", "font"]])
+        XCTAssertEqual(doc.raw[path: ["fallback", "title"]], .string("Write"))
+        XCTAssertEqual(doc.raw[path: ["fallback", "body"]], .string("T"))
+        XCTAssertTrue(WriteContent.empty.isEmpty); XCTAssertTrue(WriteContent.empty.responseRequired)
+    }
+
     // MARK: - Poll (poll-activity D13, D19a)
 
     func testPollDecodesWithDefaults() throws {

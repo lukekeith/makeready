@@ -258,6 +258,38 @@ describe('activity document', () => {
     })
   })
 
+  describe('write documents (D8, D9)', () => {
+    const WRITE = (content: object) => ({
+      schemaVersion: 1, kind: 'write', background: { color: '#0E4A4D' }, chrome: { topAction: 'none' },
+      fallback: { title: 'Write', body: '' },
+      content: { type: 'write', prompt: { text: '' }, responseRequired: true, ...content },
+    })
+    const LEGACY_PROMPT = (text: string) => ({ ...promptObject, text })
+
+    it('empty and filled writes are valid', () => {
+      expect(parseActivityDocument(WRITE({}), 'write').ok).toBe(true)
+      expect(parseActivityDocument(WRITE({ prompt: { text: 'How has God been at work?' }, description: { text: 'Think about this week.' }, responseRequired: false }), 'write').ok).toBe(true)
+    })
+
+    it('a legacy prompt validates uncapped', () => {
+      expect(parseActivityDocument(WRITE({ prompt: LEGACY_PROMPT('Title\nHelp') }), 'write').ok).toBe(true)
+      expect(parseActivityDocument(WRITE({ prompt: LEGACY_PROMPT('x'.repeat(800)) }), 'write').ok).toBe(true)
+    })
+
+    it.each([
+      ['title', { prompt: { text: 'x'.repeat(501) } }, false],
+      ['title at cap', { prompt: { text: 'x'.repeat(500) } }, true],
+      ['description', { description: { text: 'x'.repeat(1001) } }, false],
+      ['description at cap', { description: { text: 'x'.repeat(1000) } }, true],
+    ])('%s', (_n, content, ok) => { expect(parseActivityDocument(WRITE(content), 'write').ok).toBe(ok) })
+
+    it('documentText of a write', () => {
+      expect(documentText(WRITE({ prompt: { text: 'T' }, description: { text: 'D' } }))).toBe('T\nD')
+      expect(documentText(WRITE({ prompt: { text: 'T' } }))).toBe('T')
+      expect(documentText(WRITE({ prompt: LEGACY_PROMPT('Title\nHelp') }))).toBe('Title\nHelp')
+    })
+  })
+
   it('estimates seconds for canvas and write, null for video, youtube and poll', () => {
     const words = (n: number) => Array(n).fill('w').join(' ')
     const canvas = text()

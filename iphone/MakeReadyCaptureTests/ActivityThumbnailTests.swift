@@ -164,6 +164,24 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertEqual([bottom.r, bottom.g, bottom.b], [top.r, top.g, top.b])
     }
 
+    private func writeSummary(title: String) -> ActivitySummary {
+        ActivitySummary(id: "w", activityKey: "wk", position: 0, kind: "write", title: "Write",
+                        document: .write(WriteContent(title: title), background: "#FFFFFF"))
+    }
+
+    /// write-activity D19: a write's slide is its write page; `renderVersion` stays 5.
+    func testWriteSlideKindAndKey() {
+        XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
+        XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 5)
+    }
+
+    /// D3/D19: the filled page and the zero state both render.
+    @MainActor func testWriteSlideRenders() {
+        XCTAssertNotNil(ActivityThumbnail.renderWrite(WriteContent(title: "T", description: "D", responseRequired: true)))
+        XCTAssertNotNil(ActivityThumbnail.renderWrite(.empty))
+    }
+
     private func pixel(_ image: CGImage, x: Int, y: Int) throws -> (r: UInt8, g: UInt8, b: UInt8, a: UInt8) {
         var data = [UInt8](repeating: 0, count: 4)
         let context = try XCTUnwrap(CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,

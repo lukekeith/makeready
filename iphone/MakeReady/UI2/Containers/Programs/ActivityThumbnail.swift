@@ -28,6 +28,8 @@ enum ActivityThumbnail {
         /// A poll drawn as its poll page: C-163 with its question and answers, or C-162 when empty (owner 2026-12-03:
         /// a filled poll shows the poll itself, no longer the `poll` glyph).
         case poll
+        /// A write drawn as its write page: C-166 with its title and description, or C-162 when untitled (D3, D19).
+        case write
         /// Everything else: the poster / thumbnail / empty tile.
         case other
     }
@@ -36,6 +38,7 @@ enum ActivityThumbnail {
         switch activity.document.renderable {
         case .canvas where ActivityEntry.canvasKinds.contains(activity.kind): return .canvas
         case .poll: return .poll
+        case .write: return .write
         default: return .other
         }
     }
@@ -44,7 +47,7 @@ enum ActivityThumbnail {
     /// document, so an edited activity renders again.
     static func key(for activity: ActivitySummary) -> String {
         switch kind(for: activity) {
-        case .canvas, .poll: break
+        case .canvas, .poll, .write: break
         case .other: return ""
         }
         var components = URLComponents()
@@ -68,6 +71,12 @@ enum ActivityThumbnail {
             guard let url = URL(string: key(for: activity)), cache.image(for: url) == nil else { continue }
             if case .poll(let content) = activity.document.renderable {
                 guard let image = renderPoll(content) else { continue }
+                cache.seed(image, for: url)
+                seeded = true
+                continue
+            }
+            if case .write(let content) = activity.document.renderable {
+                guard let image = renderWrite(content) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -99,6 +108,23 @@ enum ActivityThumbnail {
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             // Owner 2026-12-03: one solid ground — the poll page paints its 775pt page, so the rest of the 956pt
             // slide takes the same `color-background-alt` instead of showing the card behind it.
+            .background(Token.backgroundAlt)
+            .clipped()
+            .scaleEffect(scale)
+            .frame(width: size.width, height: size.height)
+            .clipped()
+        let renderer = ImageRenderer(content: page)
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+
+    /// The write page at the slide's size, as the editor's write page draws it (`WriteActivityMapper`): C-166 with the
+    /// write's title and description, or C-162 when untitled — on one solid ground, as `renderPoll` (D3, D19).
+    @MainActor
+    static func renderWrite(_ content: WriteContent) -> UIImage? {
+        let scale = size.width / referenceWidth
+        let page = WriteActivityScreen(state: WriteActivityMapper.state(content))
+            .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             .background(Token.backgroundAlt)
             .clipped()
             .scaleEffect(scale)

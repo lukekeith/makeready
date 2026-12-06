@@ -93,6 +93,8 @@ enum ActivitiesEditorMapper {
         if kind == "bible", let layout = placed.layout { applyBibleLayout(layout, objects: objects, to: &state) }
         // poll-activity D18: a poll is no canvas — the page area hosts the container's poll page.
         if kind == "poll" { state.canvasContent = "poll" }
+        // write-activity D3/D15: a write is its own hosted page, never "poll" and never read-only.
+        if kind == "write" { state.canvasContent = "write" }
         return state
     }
 
@@ -174,6 +176,12 @@ enum ActivitiesEditorMapper {
     /// poll-activity D18: whether the editor hosts this document as the poll page.
     static func isPoll(_ document: ActivityDocument) -> Bool {
         if case .poll = document.renderable { return true }
+        return false
+    }
+
+    /// write-activity D3: whether the editor hosts this document as the write page.
+    static func isWrite(_ document: ActivityDocument) -> Bool {
+        if case .write = document.renderable { return true }
         return false
     }
 

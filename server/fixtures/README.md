@@ -143,6 +143,14 @@ its lesson menu omits Delete lesson. Both are in the fixture org, created and le
 published version 1, used by the third base group's one-lesson enrollment 213. The 14 responders are layer-owned
 members (`member` n 213001…, in the third base group only; wipe.ts deletes them).
 
+### What `full` makes non-empty on the write screens
+
+`screens/write-activity.ts` (write-activity D17; `screens/write-editor.ts` reads the same world and adds nothing): "Write Samples"
+(program 214, published) has one lesson whose draft holds a filled write (title, description, response required), an empty
+write (D8 empty document), a legacy-shaped write (a canvas `textObject` prompt, D9) and a write answered by 14 members, so the
+editor opens it locked. The answered write is also in published version 1, used by the Prayer Team's one-lesson enrollment 214.
+The 14 responders are layer-owned members (`member` n 214001…, in the Prayer Team only, so Prayer Team has 17 members; wipe.ts deletes them).
+
 `new-group` (staging-fixtures D2) is a separate world, not a layer: user `fixtures-new@makeready.local`
 (Owner of org **New Group Fixtures**) with one active group, **My First Group**, and no members,
 programs, enrollments, events, posts or media. `docker exec makeready-server npm run fixtures:reset -- new-group`.
@@ -183,7 +191,7 @@ activity in the 07:00–21:00 Chicago band so it lands on the same calendar day 
 `0008` enrollments, `0009` schedules, `000a` lesson progress, `000b` video progress, `000c`
 membership events, `000d` client events, `000e` user roles, `000f` group members, `0010` member
 orgs, `0011` user preferences, `0015` join requests, `0016` feed activities, `0017` events, `0018`
-scheduled activities, `0019` videos, `001a` read blocks, `001b` enrollment drafts, `001c` media tags, `001e` posts, `001f` templates, `0020` program tags, `0021` recent results, `0027` poll responses. A new kind gets the next free code. Rows that hang off a fixture
+scheduled activities, `0019` videos, `001a` read blocks, `001b` enrollment drafts, `001c` media tags, `001e` posts, `001f` templates, `0020` program tags, `0021` recent results, `0027` poll responses, `0028` write responses. A new kind gets the next free code. Rows that hang off a fixture
 member, group, program or the fixture user are deleted by reset's cascade; anything else needs a
 line in `wipe.ts`. The Group-Leader user is `user` n 2 and its group `group` n 4; the Empty Group is `group` n 5; the members-home
 memberships are `groupMember` n 25–27. Reset deletes both users (`FIXTURE_USER_IDS`).

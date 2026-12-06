@@ -250,12 +250,12 @@ describe.skipIf(!TEST_DB_URL)('home-dashboard layer against the test database (D
     expect(hours.some((h) => h >= 11 && h < 14)).toBe(true)
     expect(hours.some((h) => h >= 18)).toBe(true)
 
-    // Engagement (D3, D15, D17): 38 enrolled members across 4 groups -- the three home-dashboard groups (24) plus
+    // Engagement (D3, D15, D17): 52 enrolled members across 4 groups -- the three home-dashboard groups (24) plus
     // the Prayer Team, which enrollments-home (ui2-enrollments-browse D22) gives due schedules, and poll-activity's
-    // 14 responders, who join the third group (poll-activity D16). How many are
+    // 14 responders, who join the third group (poll-activity D16), and write-activity's 14, who join the Prayer Team (write-activity D17). How many are
     // caught up depends on today's date (schedules are dated relative to it), so pin the shape, not the count.
     const engagement = await getHomeEngagement(scope, TZ, new Date())
-    expect(engagement).toMatchObject({ enrolledCount: 38, groupCount: 4 })
+    expect(engagement).toMatchObject({ enrolledCount: 52, groupCount: 4 })
     expect(engagement.currentCount).toBeGreaterThan(0)
     expect(engagement.currentCount).toBeLessThan(engagement.enrolledCount)
     expect(engagement.percent).toBe(Math.round((engagement.currentCount / engagement.enrolledCount) * 100))

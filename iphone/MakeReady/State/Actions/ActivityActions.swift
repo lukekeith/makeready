@@ -18,6 +18,8 @@ enum ActivityActionsError: Error, Equatable {
     case gone
     /// 409 `POLL_LOCKED`: the poll has answers, so its content can no longer change (poll-activity D1, D19c).
     case pollLocked
+    /// 409 `WRITE_LOCKED`: the write has responses, so its content can no longer change (write-activity D2, D22).
+    case writeLocked
 }
 
 /// What the activity editor calls (text-activity Task 25), so its save and back-out paths can be
@@ -162,7 +164,7 @@ struct ActivityActions {
         return try JSONDecoder.apiDecoder.decode(WriteResponse.self, from: data)
     }
 
-    /// The status-keeping request, with a 409 `NOT_DRAFT` turned into `ActivityActionsError.notDraft`, a 409 `POLL_LOCKED` into `.pollLocked` and a
+    /// The status-keeping request, with a 409 `NOT_DRAFT` turned into `ActivityActionsError.notDraft`, a 409 `POLL_LOCKED` into `.pollLocked`, a 409 `WRITE_LOCKED` into `.writeLocked` and a
     /// 404 on a PUT or DELETE into `.gone`. Every other failure (a 409 `CONFLICT`, a 413) is thrown as the status error.
     @MainActor
     private func send(_ endpoint: String, method: String, body: [String: Any]?) async throws -> Data {
@@ -172,6 +174,8 @@ struct ActivityActions {
             throw ActivityActionsError.notDraft
         } catch let error as APIHTTPError where error.status == 409 && error.details["code"] == "POLL_LOCKED" {
             throw ActivityActionsError.pollLocked
+        } catch let error as APIHTTPError where error.status == 409 && error.details["code"] == "WRITE_LOCKED" {
+            throw ActivityActionsError.writeLocked
         } catch let error as APIHTTPError where error.status == 404 && (method == "PUT" || method == "DELETE") {
             throw ActivityActionsError.gone
         }
