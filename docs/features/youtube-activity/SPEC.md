@@ -235,8 +235,11 @@ activity → YouTube → lands on Edit YouTube → pastes `https://youtu.be/GQI7
 at 1:30" → Done → sees the lesson page cover, title and channel and the matching rail chip → reopens
 it → Remove video → editor empty, Done off → Back → still the saved video → pastes a private or bogus
 link in a new YouTube activity → sees "We couldn't find that video" with the orange field → Back →
-zero state → opens the legacy fixture → sees its cover and title filled. (Playback is owed to the
-owner's phone: walks never play audio.)
+zero state → opens the legacy fixture (`G-2e9mMf7E8`, uncached on purpose per D21) → in the keyless
+walk env sees the thumbnail-fallback cover and the generic "YouTube video" title, with no channel or
+duration line, on the page and its rail chip — D23 makes keyless fill on load cache-only. (Its filled
+cover and title — fill on load against the real Data API — are owed to the human walk on the dev
+stack, per F12. Playback is owed to the owner's phone: walks never play audio.)
 
 **Human verification:** the same walk on the dev stack after `fixtures:` reset, plus tapping play in
 the lesson viewer.
@@ -326,4 +329,4 @@ the lesson viewer.
 
 ## Fixes
 
-- [ ] server: cross-app walk, last step (legacy fixture `G-2e9mMf7E8`) — expected its cover and title filled, saw the thumbnail-fallback cover with the generic "YouTube video" title and no channel/duration line, on the iPhone page and the program-home rail chip (agent walk round 1). Ruling (agent, round 1): the spec contradicts itself here — D21 keeps that ID uncached on purpose and D23 makes keyless fill on load cache-only, so no keyless env can fill it. The fix is to amend SPEC §Testing's cross-app walk: in the keyless walk env the legacy fixture shows the thumbnail-fallback cover and the generic title, and the filled title (fill on load against the real Data API) is owed to the human walk on the dev stack, as F12 already says. No code change and no new fixture row (a cached row would break D21's uncached-legacy case). Then re-walk only E2's last step.
+- [x] server: cross-app walk, last step (legacy fixture `G-2e9mMf7E8`) — expected its cover and title filled, saw the thumbnail-fallback cover with the generic "YouTube video" title and no channel/duration line, on the iPhone page and the program-home rail chip (agent walk round 1). Ruling (agent, round 1): the spec contradicts itself here — D21 keeps that ID uncached on purpose and D23 makes keyless fill on load cache-only, so no keyless env can fill it. The fix is to amend SPEC §Testing's cross-app walk: in the keyless walk env the legacy fixture shows the thumbnail-fallback cover and the generic title, and the filled title (fill on load against the real Data API) is owed to the human walk on the dev stack, as F12 already says. No code change and no new fixture row (a cached row would break D21's uncached-legacy case). Then re-walk only E2's last step. Done: §Testing's cross-app walk amended (no code change).
