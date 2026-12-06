@@ -13,6 +13,7 @@ struct YoutubeEditorContainer: View {
     private let route: UI2Destination
 
     @Environment(\.ui2Navigator) private var navigator
+    @Environment(\.openURL) private var openURL
     @State private var model: Model
 
     init(activityId: String) {
@@ -26,7 +27,10 @@ struct YoutubeEditorContainer: View {
             onBack: { model.pop() },
             onDone: { Task { await model.save() } },
             onLinkChange: { model.linkChanged($0) },
-            onRemove: { model.remove() }
+            onRemove: { model.remove() },
+            // Owner 2026-12-06: tapping the found video opens it in YouTube (the app when
+            // installed — iOS hands youtu.be links to it — otherwise Safari).
+            onPreviewTap: { if let url = model.watchURL { openURL(url) } }
         )
         // The screen seeds its field from `State` once, at init; Remove video re-seeds it (D24).
         .id(model.screenGeneration)
@@ -60,6 +64,12 @@ struct YoutubeEditorContainer: View {
         /// What Done saves: the last lookup's answer, or the stored video on reopen.
         private var pending: (videoId: String, startSeconds: Int?, title: String)?
         private var current: Task<Void, Never>?
+
+        /// The found video's YouTube link, at its start time — what tapping the preview opens.
+        var watchURL: URL? {
+            guard let pending else { return nil }
+            return URL(string: YouTubeFormat.link(videoId: pending.videoId, startSeconds: pending.startSeconds.map(Double.init)))
+        }
         private var all: [Task<Void, Never>] = []
 
         init(activityId: String, app: AppState? = nil, actions: ActivityActionsProtocol? = nil, lookup: Lookup? = nil,

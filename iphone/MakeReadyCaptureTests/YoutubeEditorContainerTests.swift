@@ -60,6 +60,16 @@ final class YoutubeEditorContainerTests: XCTestCase {
         XCTAssertEqual(m.state.coverURL, "https://img.youtube.com/vi/GQI72THyO5I/hqdefault.jpg")
     }
 
+    func testPreviewTapOpensTheFoundVideoAtItsStart() async {
+        let empty = model(saved: "")
+        XCTAssertNil(empty.watchURL)
+        script = .found(videoId: "GQI72THyO5I", startSeconds: 90, summary: .genesis)
+        empty.linkChanged("https://youtu.be/GQI72THyO5I?t=90"); await empty.settle()
+        XCTAssertEqual(empty.watchURL?.absoluteString, "https://youtu.be/GQI72THyO5I?t=90")
+        empty.remove()
+        XCTAssertNil(empty.watchURL)
+    }
+
     func testUnavailableAndFailureCopy() async {
         script = .unavailable(reason: "private")
         let m = model(saved: ""); m.linkChanged("https://youtu.be/FixPrivate1"); await m.settle()

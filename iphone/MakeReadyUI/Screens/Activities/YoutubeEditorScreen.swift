@@ -63,6 +63,9 @@ struct YoutubeEditorScreen: View {
     var onLinkChange: (String) -> Void = { _ in }
     /// §3: "Remove video fires `onRemove`; the container clears the link and preview."
     var onRemove: () -> Void = {}
+    /// Owner 2026-12-06: tapping the ready-state preview card fires `onPreviewTap`; the container
+    /// opens the video in YouTube (the editor itself plays nothing).
+    var onPreviewTap: () -> Void = {}
 
     // §3 UI-only rule: the field's local text, seeded from `State` and reported on every edit.
     @SwiftUI.State private var link: String
@@ -75,13 +78,15 @@ struct YoutubeEditorScreen: View {
         onBack: @escaping () -> Void = {},
         onDone: @escaping () -> Void = {},
         onLinkChange: @escaping (String) -> Void = { _ in },
-        onRemove: @escaping () -> Void = {}
+        onRemove: @escaping () -> Void = {},
+        onPreviewTap: @escaping () -> Void = {}
     ) {
         self.state = state
         self.onBack = onBack
         self.onDone = onDone
         self.onLinkChange = onLinkChange
         self.onRemove = onRemove
+        self.onPreviewTap = onPreviewTap
         _link = SwiftUI.State(initialValue: state.link)
     }
 
@@ -210,17 +215,36 @@ struct YoutubeEditorScreen: View {
             // §2.3 ready — stack, `space-row-gap` (24) between items.
             VStack(alignment: .leading, spacing: Token.Space.rowGap) {
                 videoFoundRow
-                VideoPreviewCard(
-                    cover: Self.cachedImage(state.coverURL),
-                    title: state.title,
-                    channel: state.channel,
-                    duration: state.duration.isEmpty ? nil : state.duration,
-                    startsAt: state.startsAt
-                )
+                // Owner 2026-12-06: the card is one tap target that opens the video in YouTube;
+                // it dims to 0.6 while pressed (the C-080 pressed ruling), R-02 ephemeral.
+                SwiftUI.Button(action: onPreviewTap) {
+                    VideoPreviewCard(
+                        cover: Self.cachedImage(state.coverURL),
+                        title: state.title,
+                        channel: state.channel,
+                        duration: state.duration.isEmpty ? nil : state.duration,
+                        startsAt: state.startsAt
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PreviewPressedDim())
+                .accessibilityHint(Text(Self.previewHint))
                 .ui2Element("C-169 VideoPreviewCard")
                 DestructiveOutlineButton(label: Self.removeLabel, glyph: .trash2, onTap: onRemove)
                     .ui2Element("C-170 DestructiveOutlineButton")
             }
+        }
+    }
+
+    /// Owner 2026-12-06: VoiceOver hint on the tappable preview card.
+    private static let previewHint = "Opens the video in YouTube"
+    /// The pressed dim for the preview card — a ruling value multiplying the card's paint, not a
+    /// colour token (C-080 OQ-C-080-001's 0.6).
+    private static let previewPressedOpacity: Double = 0.6
+
+    private struct PreviewPressedDim: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.opacity(configuration.isPressed ? YoutubeEditorScreen.previewPressedOpacity : 1)
         }
     }
 
