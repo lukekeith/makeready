@@ -13,3 +13,5 @@ walk: none
 verify: none
 ui2: youtube-activity, youtube-editor
 auto: off
+tests: walk=risk review=slice
+target: main
