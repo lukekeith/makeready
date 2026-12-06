@@ -111,6 +111,8 @@ describe('POST /api/youtube/lookup', () => {
 
   it('keyless outside production answers from the cache, else 503', async () => {
     delete process.env.YOUTUBE_API_KEY
+    // The shared test DB may already hold the fixtures' GQI72THyO5I row; clear before seeding.
+    await prisma.youTubeVideo.deleteMany({ where: { videoId: { in: VIDEO_IDS } } })
     await prisma.youTubeVideo.create({ data: { videoId: 'GQI72THyO5I', title: 'Genesis', channelTitle: 'BibleProject', embeddable: true, privacyStatus: 'public', data: {}, fetchedAt: new Date() } })
     await prisma.youTubeVideo.create({ data: { videoId: 'Private0001', unavailableReason: 'private', data: {}, fetchedAt: new Date() } })
     expect((await lookup(w.leader, { url: 'https://youtu.be/GQI72THyO5I', activityId })).status).toBe(200)

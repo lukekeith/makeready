@@ -73,6 +73,8 @@ describe('youtube summary on activity payloads', () => {
     await prisma.contentActivity.deleteMany({ where: { lessonVersionId: w.draftVersionId } })
     delete process.env.YOUTUBE_API_KEY
     vi.mocked(copyCover).mockResolvedValue(null)
+    // The shared test DB may already hold the fixtures' GQI72THyO5I row; clear before seeding.
+    await prisma.youTubeVideo.deleteMany({ where: { videoId: { in: VIDEO_IDS } } })
     await prisma.youTubeVideo.create({
       data: { videoId: 'GQI72THyO5I', title: 'Genesis', channelTitle: 'BibleProject', durationSeconds: 463, embeddable: true, privacyStatus: 'public', data: {}, fetchedAt: new Date() },
     })
