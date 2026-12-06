@@ -147,6 +147,8 @@ struct ActivitiesEditorScreen: View {
         /// §37.1 (poll-activity D18): `poll` (the container's poll page in the `pollPage` slot).
         /// §38.1 (write-activity D15): `write` (the container's write page in the `writePage` slot) —
         /// never routed through `poll`.
+        /// §39.1 (youtube-activity D17): `youtube` (the container's YouTube page in the
+        /// `youtubePage` slot, with its own header and focus handling).
         var canvasContent: String = "activity"
         /// §14.3 `typeGrid`: C-086 `unavailableTypes` as raw case names — the dimmed, inert tiles.
         var unavailableTypes: [String] = []
@@ -460,6 +462,13 @@ struct ActivitiesEditorScreen: View {
     /// §38.2 `write`: the write page the container supplies (the `write-activity` screen) — this
     /// screen never draws it and reads nothing from it.
     private let writePage: AnyView
+    /// §39.2 `youtube`: the YouTube page the container supplies (the `youtube-activity` editor
+    /// screen, with its own header, Done check and focus) — this screen never draws it, adds no
+    /// header over it and reads nothing from it.
+    private let youtubePage: AnyView
+    /// §39.4: whether the caller supplied a `youtubePage`; without one, `youtube` keeps the §14
+    /// read-only page.
+    private let hasYoutubePage: Bool
 
     // §36.4 / §36.5: the attached video's menu or confirm, seeded from `State`.
     @SwiftUI.State private var videoOverlay: State.VideoOverlaySeed
@@ -572,7 +581,7 @@ struct ActivitiesEditorScreen: View {
     @SwiftUI.State private var sizeBeforeDrag: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init<Recorder: View, PollPage: View, WritePage: View>(
+    init<Recorder: View, PollPage: View, WritePage: View, YoutubePage: View>(
         state: State,
         onBack: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
@@ -613,7 +622,8 @@ struct ActivitiesEditorScreen: View {
         videoLayer: CALayer? = nil,
         @ViewBuilder videoRecorder: () -> Recorder = { EmptyView() },
         @ViewBuilder pollPage: () -> PollPage = { EmptyView() },
-        @ViewBuilder writePage: () -> WritePage = { EmptyView() }
+        @ViewBuilder writePage: () -> WritePage = { EmptyView() },
+        @ViewBuilder youtubePage: () -> YoutubePage = { EmptyView() }
     ) {
         self.state = state
         self.onBack = onBack
@@ -656,6 +666,8 @@ struct ActivitiesEditorScreen: View {
         self.videoRecorder = AnyView(videoRecorder())
         self.pollPage = AnyView(pollPage())
         self.writePage = AnyView(writePage())
+        self.youtubePage = AnyView(youtubePage())
+        self.hasYoutubePage = YoutubePage.self != EmptyView.self
         _videoOverlay = SwiftUI.State(initialValue: state.replaceVideoMenuOpen ? .menu : state.videoOverlaySeed)
         _bibleStyle = SwiftUI.State(initialValue: BibleStyle(state))
         _shownObjects = SwiftUI.State(initialValue: Self.committedObjects(state))
@@ -669,10 +681,16 @@ struct ActivitiesEditorScreen: View {
 
     /// §14.1: the editable canvas shows — `typeGrid` and `readOnly` have no edit mode and no
     /// tool stack; nor have §35.1's `videoRecorder` and `videoPending`, nor §37's `poll` (§37.3),
-    /// nor §38's `write` (§38.2).
+    /// nor §38's `write` (§38.2), nor §39's `youtube` (§39.2).
     private var showsActivity: Bool {
-        !["typeGrid", "readOnly", "videoRecorder", "videoPending", "poll", "write"].contains(state.canvasContent)
+        !["typeGrid", "readOnly", "videoRecorder", "videoPending", "poll", "write", "youtube"].contains(state.canvasContent)
     }
+
+    /// §39.2–3: the container's YouTube page shows — the hosted screen keeps its own header.
+    private var showsYoutubePage: Bool { state.canvasContent == "youtube" && hasYoutubePage }
+
+    /// §39.4: `youtube` with no `youtubePage` supplied keeps the §14 read-only page.
+    private var youtubeFallsBackToReadOnly: Bool { state.canvasContent == "youtube" && !hasYoutubePage }
 
     /// §35.1 (P3): the inline recorder is recording.
     private var recorderHidesChrome: Bool {
@@ -762,7 +780,7 @@ struct ActivitiesEditorScreen: View {
                             .background(manipulationBridge(size: proxy.size, safeTop: screen.safeAreaInsets.top))
                     }
                     .ignoresSafeArea(.container)
-                } else if state.canvasContent == "readOnly" {
+                } else if state.canvasContent == "readOnly" || youtubeFallsBackToReadOnly {
                     readOnlyPage
                         .ignoresSafeArea(.container)
                 } else if state.canvasContent == "videoPending" {
@@ -863,7 +881,10 @@ struct ActivitiesEditorScreen: View {
     /// In Manipulating the container leaves the layout, so a pinned pill falls to the screen's foot.
     private func chrome(unit: CGFloat) -> some View {
         VStack(spacing: 0) {
-            header
+            // §39.3: no editor header over a YouTube page — the hosted screen draws its own.
+            if !showsYoutubePage {
+                header
+            }
             if state.canvasContent == "typeGrid" {
                 typeGrid
             } else if state.canvasContent == "videoRecorder" {
@@ -884,6 +905,12 @@ struct ActivitiesEditorScreen: View {
                 writePage
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ui2Element("Write page")
+            } else if showsYoutubePage {
+                // §39.2–3: the container's YouTube page fills the page area above the chips rail,
+                // with its own header, Done check and focus handling; this screen reports nothing.
+                youtubePage
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .ui2Element("YouTube page")
             } else {
                 Spacer(minLength: 0)
             }
@@ -971,8 +998,10 @@ struct ActivitiesEditorScreen: View {
         if let url = URL(string: state.readOnlyPosterURL), !state.readOnlyPosterURL.isEmpty {
             page.image = .init(imageURL: url, focal: CGPoint(x: 0.5, y: 0.5))
         }
+        // §39.4: `youtube` without a supplied page is drawn as the read-only YouTube page.
+        let kind = youtubeFallsBackToReadOnly ? "youtube" : state.readOnlyKind
         let title = state.readOnlyTitle.isEmpty
-            ? (ActivityTypeGrid.ActivityType(rawValue: state.readOnlyKind)?.title ?? "")
+            ? (ActivityTypeGrid.ActivityType(rawValue: kind)?.title ?? "")
             : state.readOnlyTitle
         return ActivityCanvas<AnyView>(
             background: page,
