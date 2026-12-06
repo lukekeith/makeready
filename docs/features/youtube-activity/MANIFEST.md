@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:resume --path docs/features/youtube-activity
-head: ada55ed9
+next: /builder:agent-walk --path docs/features/youtube-activity
+head: 09addab7
 ticket: none
 branch: builder/youtube-activity
 pr: none
@@ -15,5 +15,5 @@ ui2: youtube-activity, youtube-editor
 auto: on 2026-12-05
 tests: walk=risk review=slice
 target: main
-ready: yes 2026-12-06 9703d01f
+ready: pending "dev env (fleet walk lane)"
 agent-walk: on 2026-12-05
