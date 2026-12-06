@@ -1,8 +1,10 @@
 import { Prisma, type YouTubeVideo } from '../generated/prisma/index.js'
 import { prisma } from '../lib/prisma.js'
 import { YOUTUBE_VIDEO_ID } from './activity-document.js'
+import { ContentError } from './content-errors.js'
+import { resolveVersionAccess } from './lesson-version.service.js'
 import { deleteFromR2, getPublicUrl } from './storage.js'
-import { acceptance, copyCover, lookupVideos, parseDurationSeconds, type YouTubeApiItem } from './youtube.js'
+import { acceptance, copyCover, extractStartTime, extractYouTubeVideoId, lookupVideos, parseDurationSeconds, type YouTubeApiItem } from './youtube.js'
 
 /**
  * The YouTubeVideo cache: storing a Data API answer (D5), the summary payloads carry (D12) and
@@ -170,4 +172,46 @@ export async function summariesFor(
     out.set(id, row ? summaryOf(row) : null)
   }
   return out
+}
+
+const lookupFailed = () => new ContentError(503, 'YOUTUBE_LOOKUP_FAILED', "Couldn't check the video")
+
+/**
+ * `POST /api/youtube/lookup` (D16): the row for the link's video, refreshed from the Data API, or from the
+ * cache when no key is set outside production (D23). Never writes the activity.
+ */
+export async function lookupByUrl(
+  userId: string,
+  url: string,
+  activityId: string
+): Promise<{ videoId: string; startSeconds: number | null; youtube: YouTubeSummary }> {
+  const activity = await prisma.contentActivity.findUnique({ where: { id: activityId } })
+  if (!activity || activity.kind !== 'youtube' || !(await resolveVersionAccess(prisma, userId, activity.lessonVersionId))) {
+    throw new ContentError(404, 'NOT_FOUND', 'Not found')
+  }
+  const videoId = extractYouTubeVideoId(url)
+  if (!videoId) throw new ContentError(400, 'INVALID_URL', "That isn't a YouTube link")
+
+  let row: YouTubeVideo | null
+  if (process.env.YOUTUBE_API_KEY) {
+    let items: YouTubeApiItem[]
+    try {
+      items = await lookupVideos([videoId])
+    } catch (err) {
+      console.warn('youtube lookup failed:', err instanceof Error ? err.message : err)
+      throw lookupFailed()
+    }
+    row = await storeLookup(videoId, items.find((i) => i.id === videoId))
+  } else if (process.env.NODE_ENV === 'production') {
+    throw lookupFailed()
+  } else {
+    row = await prisma.youTubeVideo.findUnique({ where: { videoId } })
+    if (!row) throw lookupFailed()
+  }
+
+  const youtube = summaryOf(row)
+  if (!youtube) {
+    throw new ContentError(422, 'YOUTUBE_UNAVAILABLE', 'We couldn\'t find that video', { reason: row.unavailableReason })
+  }
+  return { videoId, startSeconds: extractStartTime(url), youtube }
 }

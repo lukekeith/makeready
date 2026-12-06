@@ -37,6 +37,7 @@ import programsRoutes from './routes/programs.js'
 import lessonsRoutes from './routes/lessons.js'
 import lessonVersionsRoutes from './routes/lesson-versions.js'
 import contentActivitiesRoutes from './routes/content-activities.js'
+import youtubeRoutes from './routes/youtube.js'
 import pollRoutes from './routes/polls.js'
 import writeRoutes from './routes/writes.js'
 import videosRoutes from './routes/videos.js'
@@ -474,6 +475,8 @@ app.use('/api', programsRoutes)
 app.use('/api/lessons', lessonsRoutes)
 app.use('/api/lesson-versions', lessonVersionsRoutes)
 app.use('/api/content-activities', contentActivitiesRoutes)
+// youtube-activity D16: lookup of a pasted link (/api/youtube/metadata stays on the programs router)
+app.use('/api/youtube', youtubeRoutes)
 // poll-activity D15/D17: a member's poll answer and the poll summary
 app.use('/api/polls', pollRoutes)
 // write-activity D13/D14: a member's write response and the leader's read
