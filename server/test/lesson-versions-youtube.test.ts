@@ -31,6 +31,16 @@ const YT = (id: string, startSeconds?: number) => ({
   fallback: { title: 'YouTube', body: '' },
 })
 
+const TEXT_DOC = {
+  schemaVersion: 1,
+  kind: 'text',
+  background: { color: '#0E4A4D' },
+  content: { type: 'canvas', verticalAnchor: 'center', objects: [] },
+  actions: [],
+  chrome: { topAction: 'none' },
+  fallback: { title: 'x', body: 'y' },
+}
+
 const apiItem = (id: string): YouTubeApiItem => ({
   id,
   snippet: { title: 'Filled', channelTitle: 'A channel', thumbnails: { high: { url: 'https://i.ytimg.com/vi/x/hq.jpg' } } },
@@ -89,10 +99,13 @@ describe('youtube summary on activity payloads', () => {
   })
 
   it('an uncached ID answers null without a key; text activities carry no youtube key', async () => {
+    await post(w, w.draftVersionId, { kind: 'text', title: 'Text', document: TEXT_DOC })
     await post(w, w.draftVersionId, { kind: 'youtube', title: 'YouTube', document: YT('G-2e9mMf7E8') })
     const draft = await request(app).get(`/api/lessons/${w.lessonId}/draft`).set('Authorization', bearer(w.leader.token))
     expect(draft.body.activities.find((a: any) => a.document.content.youtubeVideoId === 'G-2e9mMf7E8').youtube).toBeNull()
-    expect(draft.body.activities.filter((a: any) => a.kind === 'text').every((a: any) => !('youtube' in a))).toBe(true)
+    const texts = draft.body.activities.filter((a: any) => a.kind === 'text')
+    expect(texts).toHaveLength(1)
+    expect(texts.every((a: any) => !('youtube' in a))).toBe(true)
   })
 
   it('reorder and the program read carry the summary', async () => {
