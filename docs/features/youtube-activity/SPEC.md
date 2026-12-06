@@ -323,3 +323,7 @@ the lesson viewer.
 | T10 | iphone: `ActivityThumbnail` youtube slide + `renderVersion` 5 → 6 (F7); `StudyProgramHomeMapper.slideImage` uses `youtube.coverUrl`, hqdefault fallback (D19) | trailing |
 | T11 | iphone: `ViewerYouTubeHost` `rel=0` (D14) | trailing |
 | T12 | iphone: one d2m handover request — D17 (a) slot, (b) `startsAt`, (c) notice copy (F5) | blocking |
+
+## Fixes
+
+- [ ] server: cross-app walk, last step (legacy fixture `G-2e9mMf7E8`) — expected its cover and title filled, saw the thumbnail-fallback cover with the generic "YouTube video" title and no channel/duration line, on the iPhone page and the program-home rail chip (agent walk round 1). Ruling (agent, round 1): the spec contradicts itself here — D21 keeps that ID uncached on purpose and D23 makes keyless fill on load cache-only, so no keyless env can fill it. The fix is to amend SPEC §Testing's cross-app walk: in the keyless walk env the legacy fixture shows the thumbnail-fallback cover and the generic title, and the filled title (fill on load against the real Data API) is owed to the human walk on the dev stack, as F12 already says. No code change and no new fixture row (a cached row would break D21's uncached-legacy case). Then re-walk only E2's last step.

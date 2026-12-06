@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:agent-walk --path docs/features/youtube-activity
-head: 9703d01f
+next: /builder:resume --path docs/features/youtube-activity
+head: ada55ed9
 ticket: none
 branch: builder/youtube-activity
 pr: none
