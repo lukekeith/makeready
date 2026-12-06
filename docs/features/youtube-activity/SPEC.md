@@ -151,8 +151,8 @@ next-study thumbnails (next-study-thumbnail.ts:18), the viewer and the program-h
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
 | SC1 | ADD | YouTubeVideo (`videoId` string primary key — named for what it is, against the schema's usual `id`, as `AnalyticsRefreshState` precedes a string key; title, channelTitle, durationSeconds int?, embeddable bool, privacyStatus string, unavailableReason string?, coverKey string?, data Json, fetchedAt, createdAt, updatedAt) | `youtube_videos` | D5, D6, D13 · T1 | landed — migration 20261206040039_youtube_videos |
-| SC2 | ADD | serialized ContentActivity and program-read summary `youtube` (D12) | lesson-version / activity / program responses | D12 · T5 (server), T8 (iphone `YouTubeSummary`) | planned |
-| SC3 | ADD | `POST /api/youtube/lookup` | new route module `youtube.ts` mounted at `/api/youtube` | D16 · T3 | planned |
+| SC2 | ADD | serialized ContentActivity and program-read summary `youtube` (D12) | lesson-version / activity / program responses | D12 · T5 (server), T8 (iphone `YouTubeSummary`) | landed (server) — 4cb16ef4 (no migration) |
+| SC3 | ADD | `POST /api/youtube/lookup` | new route module `youtube.ts` mounted at `/api/youtube` | D16 · T3 | landed — cdce0030 (no migration) |
 | SC4 | EDIT | publish validation `YOUTUBE_INCOMPLETE` | existing routes | D15 · T6 | planned |
 | SC5 | EDIT | `ContentErrorCode` adds `YOUTUBE_INCOMPLETE`, `YOUTUBE_UNAVAILABLE`, `YOUTUBE_LOOKUP_FAILED`, `INVALID_URL` | content-errors.ts | D2, D15, D16 · T4 | landed — eb20f538 (no migration) |
 | SC6 | EDIT | `youtube` content schema `youtubeVideoId` → `^([A-Za-z0-9_-]{11})?$` | activity create/replace validation (400 VALIDATION) | D22 · T4 | landed — eb20f538 (no migration) |
