@@ -1,14 +1,14 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/youtube-activity
-head: f3ebb0bc
+head: 30a2946d
 ticket: none
 branch: builder/youtube-activity
 pr: none
 apps: server+iphone
 contract: open
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-05
 walk: none
 verify: none
 ui2: youtube-activity, youtube-editor
