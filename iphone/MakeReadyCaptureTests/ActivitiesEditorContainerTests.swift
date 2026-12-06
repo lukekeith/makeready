@@ -459,6 +459,25 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(nav.pushed, [.pollEditor(activityId: "p1")])
     }
 
+    /// youtube-activity D10/D17: a YouTube activity opens as the YouTube page, and its edit pushes `youtube-editor`.
+    func testTappingAYoutubeSlideOpensItsPageAndEditPushesTheEditor() {
+        let app = appWithLesson([("a1", "text")])
+        let clip = ActivityDocument(raw: .object([
+            "schemaVersion": .number(1), "kind": .string("youtube"),
+            "background": .object(["color": .string("#000000")]),
+            "content": .object(["type": .string("youtube"), "youtubeVideoId": .string("GQI72THyO5I")])]))
+        app.activities.upsert(ContentActivity(id: "y1", lessonVersionId: "v1", activityKey: "k-y1", position: 1,
+                                              kind: "youtube", title: "YouTube", document: clip, estimatedSeconds: nil))
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
+                                                    document: app.activities["a1"]!.document, actions: ScriptedActivityActions())
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        model.open(app.activities["y1"]!)
+        XCTAssertEqual(ActivitiesEditorContainer.screenState(model, app: app).canvasContent, "youtube")
+        model.editYouTube()
+        XCTAssertEqual(nav.pushed.last, .youtubeEditor(activityId: "y1"))
+    }
+
     /// D37 (owner walk round 13): while the grid shows, an empty placeholder chip sits right after the selected
     /// activity and is the active chip; a chip tap closes the grid and the placeholder goes.
     func testPlusAddsAPlaceholderChipAfterTheSelectedActivity() async {

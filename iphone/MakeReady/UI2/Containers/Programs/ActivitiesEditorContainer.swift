@@ -129,6 +129,11 @@ struct ActivitiesEditorContainer: View {
         .task(id: Self.pageImageURLs(of: state)) {
             if await UI2ImageLoader.seed(Self.pageImageURLs(of: state), context: "ActivitiesEditorContainer") { imagesSeeded += 1 }
         }
+        // youtube-activity D10: the YouTube page's cover, fetched when the page shows.
+        // Silent: the cover draws its unresolved frame when it will not load (the loader records it console-only).
+        .task(id: Self.youtubeCoverURLs(model: model, activityId: model.activityId)) {
+            if await UI2ImageLoader.seed(Self.youtubeCoverURLs(model: model, activityId: model.activityId), context: "ActivitiesEditorContainer.youtubeCover") { imagesSeeded += 1 }
+        }
         // D22: the Image rail's library thumbnails, keyed by the same URL the screen reads
         // (`LibraryImage.thumbnailURL`). One at a time so the rail fills as each lands.
         .task(id: Self.libraryThumbnailURLs(of: state)) {
@@ -183,7 +188,8 @@ struct ActivitiesEditorContainer: View {
             videoLayer: model.videoLayer,
             videoRecorder: { inlineRecorder },
             pollPage: { pollPage },
-            writePage: { writePage }
+            writePage: { writePage },
+            youtubePage: { youtubePage }
         )
     }
 
@@ -221,6 +227,37 @@ struct ActivitiesEditorContainer: View {
             .contentShape(Rectangle())
             .onTapGesture { model.openWriteEditor(for: model.activityId) }
         }
+    }
+
+    /// The cover the YouTube page on screen needs in the image cache; none when another page shows.
+    @MainActor
+    static func youtubeCoverURLs(model: Model, activityId: String) -> [String] {
+        guard model.canvasContent == .youtube else { return [] }
+        let cover = youtubeState(activityId: activityId, fallback: model.document, app: .shared).coverURL
+        return cover.isEmpty ? [] : [cover]
+    }
+
+    /// youtube-activity D10/D17: the YouTube page — C-162 zero or C-167 filled, from the stored activity; a tap
+    /// anywhere opens `youtube-editor`. It draws the screen's own ground, never the document's stored background.
+    @ViewBuilder private var youtubePage: some View {
+        if model.canvasContent == .youtube {
+            ScrollView {
+                YoutubeActivityScreen(state: Self.youtubeState(activityId: model.activityId, fallback: model.document, app: .shared),
+                                      onEdit: { model.editYouTube() })
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { model.editYouTube() }
+        }
+    }
+
+    /// The YouTube page's state for an activity: its stored document and summary, else the buffer.
+    @MainActor
+    static func youtubeState(activityId: String, fallback: ActivityDocument,
+                             app: AppState) -> YoutubeActivityScreen.State {
+        let activity = app.activities[activityId]
+        var videoId = ""
+        if case .youtube(let clip) = (activity?.document ?? fallback).renderable { videoId = clip.youtubeVideoId }
+        return YoutubeActivityMapper.state(videoId: videoId, summary: activity?.youtube, activityTitle: activity?.title ?? "")
     }
 
     /// The write a document holds; an empty one when it holds none.
@@ -334,6 +371,7 @@ struct ActivitiesEditorContainer: View {
         case .videoPending: state.canvasContent = "videoPending"
         case .poll: state.canvasContent = "poll"
         case .write: state.canvasContent = "write"
+        case .youtube: state.canvasContent = "youtube"
         }
         let pending = pendingVideos(app, versionId: model.lessonVersionId)
         state = ActivitiesEditorMapper.withPendingVideos(state, pending)
@@ -502,6 +540,7 @@ struct ActivitiesEditorContainer: View {
             if ActivitiesEditorMapper.isEditable(document) { return .activity }
             if ActivitiesEditorMapper.isPoll(document) { return .poll }
             if ActivitiesEditorMapper.isWrite(document) { return .write }
+            if ActivitiesEditorMapper.isYouTube(document) { return .youtube }
             return ActivitiesEditorMapper.isVideo(document) ? .readOnly : nil
         }
 
@@ -1102,6 +1141,8 @@ struct ActivitiesEditorContainer: View {
             case poll
             /// write-activity D3: a write's page (C-162 / C-166); tapping it pushes `write-editor`.
             case write
+            /// youtube-activity D10: a YouTube activity's page (C-162 / C-167); tapping it pushes `youtube-editor`.
+            case youtube
         }
 
         private(set) var canvasContent: CanvasContent = .activity
@@ -1149,6 +1190,8 @@ struct ActivitiesEditorContainer: View {
                 canvasContent = .poll
             } else if ActivitiesEditorMapper.isWrite(target.document) {
                 canvasContent = .write
+            } else if ActivitiesEditorMapper.isYouTube(target.document) {
+                canvasContent = .youtube
             } else {
                 canvasContent = editable ? .activity : .readOnly
             }
@@ -1169,6 +1212,12 @@ struct ActivitiesEditorContainer: View {
         func openWriteEditor(for created: String) {
             guard phase == .ready, !isDeleting, !created.isEmpty, activityId == created else { return }
             navigator?.push(.writeEditor(activityId: created))
+        }
+
+        /// youtube-activity D10/D17: a tap on the YouTube page opens `youtube-editor` over this page — pushed, never an overlay.
+        func editYouTube() {
+            guard canvasContent == .youtube, phase == .ready, !isDeleting else { return }
+            navigator?.push(.youtubeEditor(activityId: activityId))
         }
 
         /// D27: ＋ shows the type grid in place of the canvas, once the current activity has saved.

@@ -185,6 +185,12 @@ enum ActivitiesEditorMapper {
         return false
     }
 
+    /// youtube-activity D10: whether the editor hosts this document as the YouTube page.
+    static func isYouTube(_ document: ActivityDocument) -> Bool {
+        if case .youtube = document.renderable { return true }
+        return false
+    }
+
     // MARK: - D16: untouched
 
 

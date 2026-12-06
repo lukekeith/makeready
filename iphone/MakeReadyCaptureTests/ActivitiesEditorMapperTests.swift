@@ -138,6 +138,16 @@ final class ActivitiesEditorMapperTests: XCTestCase {
 
     // MARK: - text-activity-v2 round 6: chip screenshots
 
+    /// youtube-activity D10: the editor hosts a youtube document as the YouTube page.
+    func testIsYouTubeRecognisesAYoutubeDocument() {
+        let clip = ActivityDocument(raw: .object([
+            "schemaVersion": .number(1), "kind": .string("youtube"),
+            "background": .object(["color": .string("#000000")]),
+            "content": .object(["type": .string("youtube"), "youtubeVideoId": .string("abc")])]))
+        XCTAssertTrue(ActivitiesEditorMapper.isYouTube(clip))
+        XCTAssertFalse(ActivitiesEditorMapper.isYouTube(ActivityNewContainer.textDocument(title: "Text")))
+    }
+
     func testChipImagesFollowTheProgramHomeRailRule() {
         let text = ContentActivity(id: "t1", lessonVersionId: "v1", activityKey: "k1", position: 1, kind: "text",
                                    title: "Text", document: ActivityNewContainer.textDocument(title: "Text"), estimatedSeconds: nil)

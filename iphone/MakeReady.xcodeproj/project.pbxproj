@@ -160,6 +160,9 @@
 		1C7377E96B118A95CE1A66FA /* MakeReadyCaptureApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53227F2AF4CF2D647BF7F26D /* MakeReadyCaptureApp.swift */; };
 		1C87172CC10879214C2EC7CC /* VideoExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5398FF3A0E6F66DB02E35AE6 /* VideoExporter.swift */; };
 		1CB50EC233266C87082B7329 /* YoutubeEditorContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05BD15265CCFC498A11AB30B /* YoutubeEditorContainer.swift */; };
+		7A1C0D4E5B6F4A2D9E3C1F03 /* YoutubeActivityMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0D4E5B6F4A2D9E3C1F01 /* YoutubeActivityMapper.swift */; };
+		7A1C0D4E5B6F4A2D9E3C1F05 /* YoutubeActivityMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0D4E5B6F4A2D9E3C1F02 /* YoutubeActivityMapperTests.swift */; };
+		7A1C0D4E5B6F4A2D9E3C1F04 /* YoutubeActivityMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0D4E5B6F4A2D9E3C1F01 /* YoutubeActivityMapper.swift */; };
 		1D0AD6446DCE5ABF81485EBC /* InviteStatusRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BB3DD123A2CA9DACCA9924C /* InviteStatusRow.swift */; };
 		1D4AE84B01DC9F2443591D91 /* AIProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C77872902BAF8D61AF5350 /* AIProcessing.swift */; };
 		1D67F96D31CCFF44ABC9B710 /* EnrollmentSelectScheduleScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE2917CCA2C5196A802AAF6 /* EnrollmentSelectScheduleScreen.swift */; };
@@ -1626,6 +1629,8 @@
 		047EF509FFAB04DE154E999E /* PinnedActionPill.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PinnedActionPill.swift; sourceTree = "<group>"; };
 		04D4505C48C22176562D50FD /* ActivityEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityEntry.swift; sourceTree = "<group>"; };
 		05BD15265CCFC498A11AB30B /* YoutubeEditorContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = YoutubeEditorContainer.swift; sourceTree = "<group>"; };
+		7A1C0D4E5B6F4A2D9E3C1F01 /* YoutubeActivityMapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = YoutubeActivityMapper.swift; sourceTree = "<group>"; };
+		7A1C0D4E5B6F4A2D9E3C1F02 /* YoutubeActivityMapperTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = YoutubeActivityMapperTests.swift; sourceTree = "<group>"; };
 		064C8DCC17A0C8C7EDBD17C8 /* CoverImageRendering.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoverImageRendering.swift; path = Containers/Groups/CoverImageRendering.swift; sourceTree = "<group>"; };
 		067A81F2D190432AB322B817 /* ContactsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsManager.swift; sourceTree = "<group>"; };
 		07027FBD477ADE8CD195562E /* PullDownRefresh.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PullDownRefresh.swift; sourceTree = "<group>"; };
@@ -2700,6 +2705,7 @@
 				AC6E0B61B9B0BD29703F62D4 /* WriteEditorContainer.swift */,
 				B38F3FA9381ECBEAA042A3B9 /* YouTubeFormat.swift */,
 				05BD15265CCFC498A11AB30B /* YoutubeEditorContainer.swift */,
+				7A1C0D4E5B6F4A2D9E3C1F01 /* YoutubeActivityMapper.swift */,
 			);
 			path = Programs;
 			sourceTree = "<group>";
@@ -3290,6 +3296,7 @@
 				14A2C1F95F8A9794F4E086CC /* YouTubeFormatTests.swift */,
 				529F06E0C1182881A01F83EA /* YouTubeActionsTests.swift */,
 				4657EE0A86C56BFF3840D737 /* YoutubeEditorContainerTests.swift */,
+				7A1C0D4E5B6F4A2D9E3C1F02 /* YoutubeActivityMapperTests.swift */,
 			);
 			path = MakeReadyCaptureTests;
 			sourceTree = SOURCE_ROOT;
@@ -4748,6 +4755,7 @@
 				7D133C9569ACFB2AB5F65456 /* YouTubeFormatTests.swift in Sources */,
 				E92CC5F2D6D66F45BE1DED0D /* YouTubeActionsTests.swift in Sources */,
 				A032DF48F115B7884BEDF60F /* YoutubeEditorContainerTests.swift in Sources */,
+				7A1C0D4E5B6F4A2D9E3C1F05 /* YoutubeActivityMapperTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5260,6 +5268,7 @@
 				850F6BB7267530ECF07DA04F /* YouTubeFormat.swift in Sources */,
 				31597F747A1418368800B91C /* YouTubeActions.swift in Sources */,
 				F1C985CC73F054CDB829A93D /* YoutubeEditorContainer.swift in Sources */,
+				7A1C0D4E5B6F4A2D9E3C1F03 /* YoutubeActivityMapper.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -6005,6 +6014,7 @@
 				D4AE4270CD06BA8B0D85648A /* YouTubeFormat.swift in Sources */,
 				65F578822109EEC2588C4884 /* YouTubeActions.swift in Sources */,
 				1CB50EC233266C87082B7329 /* YoutubeEditorContainer.swift in Sources */,
+				7A1C0D4E5B6F4A2D9E3C1F04 /* YoutubeActivityMapper.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
