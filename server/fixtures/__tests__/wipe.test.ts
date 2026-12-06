@@ -10,6 +10,7 @@ import {
   FIXTURE_ORG_ID,
   FIXTURE_USER_EMAIL,
   FIXTURE_USER_ID,
+  FIXTURE_YOUTUBE_VIDEO_IDS,
 } from '../ids.js'
 import { type WipeClient, fixtureUserExists, wipeFixtures } from '../wipe.js'
 
@@ -29,6 +30,7 @@ describe('wipeFixtures (D7)', () => {
       studyProgram: model('studyProgram'),
       programVersionLesson: model('programVersionLesson'),
       lessonTemplate: model('lessonTemplate'),
+      youTubeVideo: model('youTubeVideo'),
       user: model('user'),
     } as unknown as WipeClient
 
@@ -44,6 +46,7 @@ describe('wipeFixtures (D7)', () => {
       { model: 'programVersionLesson', args: { where: { programVersion: { program: { organizationId: FIXTURE_ORG_ID } } } } },
       { model: 'studyProgram', args: { where: { organizationId: FIXTURE_ORG_ID } } },
       { model: 'lessonTemplate', args: { where: { organizationId: FIXTURE_ORG_ID } } },
+      { model: 'youTubeVideo', args: { where: { videoId: { in: FIXTURE_YOUTUBE_VIDEO_IDS } } } },
       { model: 'user', args: { where: { id: { in: [FIXTURE_USER_ID, FIXTURE_LEADER_USER_ID, FIXTURE_ORG2_OWNER_USER_ID] } } } },
     ])
   })
