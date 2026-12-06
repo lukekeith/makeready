@@ -1214,6 +1214,12 @@ struct ActivitiesEditorContainer: View {
             navigator?.push(.writeEditor(activityId: created))
         }
 
+        /// youtube-activity D9: a new YouTube opens `youtube-editor` over this page, once the editor is on it.
+        func openYouTubeEditor(for created: String) {
+            guard activityId == created, !created.isEmpty else { return }
+            editYouTube()
+        }
+
         /// youtube-activity D10/D17: a tap on the YouTube page opens `youtube-editor` over this page — pushed, never an overlay.
         func editYouTube() {
             guard canvasContent == .youtube, phase == .ready, !isDeleting else { return }
@@ -1606,7 +1612,7 @@ struct ActivitiesEditorContainer: View {
             screenGeneration += 1
         }
 
-        /// D27: a type picked on the grid. Text, Poll, Write, Bible and Video can be created today (the others are unavailable tiles);
+        /// D27: a type picked on the grid. Every type can be created;
         /// the new activity then opens in place through `selectSlide`. A Bible passage is placed by its own
         /// ordered save (`BibleSave`), so it skips `placeAfterInsertPoint`.
         func pickType(_ rawType: String, app: AppState? = nil) async {
@@ -1623,7 +1629,8 @@ struct ActivitiesEditorContainer: View {
             guard canvasContent == .typeGrid, pendingType.isEmpty,
                   rawType == ActivityTypeGrid.ActivityType.text.rawValue
                     || rawType == ActivityTypeGrid.ActivityType.poll.rawValue
-                    || rawType == ActivityTypeGrid.ActivityType.write.rawValue else { return }
+                    || rawType == ActivityTypeGrid.ActivityType.write.rawValue
+                    || rawType == ActivityTypeGrid.ActivityType.youtube.rawValue else { return }
             let grid = ActivityNewContainer.Model(lessonId: lessonId, actions: newActivityActions)
             var created: String?
             grid.onCreated = { created = $0 }
@@ -1632,6 +1639,8 @@ struct ActivitiesEditorContainer: View {
                 await grid.selectPoll()
             } else if rawType == ActivityTypeGrid.ActivityType.write.rawValue {
                 await grid.selectWrite()
+            } else if rawType == ActivityTypeGrid.ActivityType.youtube.rawValue {
+                await grid.selectYouTube()
             } else {
                 await grid.selectText()
             }
@@ -1643,6 +1652,8 @@ struct ActivitiesEditorContainer: View {
             if rawType == ActivityTypeGrid.ActivityType.poll.rawValue { openPollEditor() }
             // write-activity D4: a new write opens straight in `write-editor` too.
             if rawType == ActivityTypeGrid.ActivityType.write.rawValue { openWriteEditor(for: created) }
+            // youtube-activity D9: a new YouTube opens straight in `youtube-editor` too.
+            if rawType == ActivityTypeGrid.ActivityType.youtube.rawValue { openYouTubeEditor(for: created) }
         }
 
         /// D37: the server appends a created activity; move it to the placeholder's slot (right after the activity the
