@@ -1,5 +1,5 @@
 # write-activity — spec
-> 🤖 AGENT SIGNED OFF 2026-12-05 — 0d1e1903 · agent walk round 2 · not human-tested · evidence: .builder/write-activity/agent-walk/round-2/
+> ✅ SHIPPED 2026-12-05 — merged into main · no ticket · 🤖 agent signed off (walk round 2), not human-tested · not verified
 > lg · ticket none
 
 ## Idea
@@ -300,6 +300,7 @@ server tests: no iPhone publish surface is compiled.)
 | F5 | Legacy converted write prompts are title + "\n" + an unbounded `helpDescription` (content-convert.ts:296, prisma schema.prisma:929); local dev's longest is 28 chars, staging/prod unmeasured. D8 leaves legacy prompts uncapped, but re-saving one over 500 chars in the editor is refused (D20), and the single-line Title field flattens its line breaks. | build-time risk — the server document-schema task (T2) records `max(length(document->'content'->'prompt'->>'text'))` for `write` rows from a read-only staging query when one is reachable; otherwise it rides to the walk as a known limit. |
 | F6 | The viewer draws the zero state's "Tap to edit" even read-only (PollZeroState.swift:109), as poll's does. | Accepted — matches poll; a d2m change if the owner wants it gone. |
 | F7 | contract: pass 2 (the rows pass 1 changed — D14's 404, the 401/400 errors on both `/writes` rows, D11's order). No consumer codes against `/writes` yet (later features + server tests); the client publish toggle shows the server's `error` whatever the code (leader-program.store.ts:859-871). Parity holds. | settled at audit |
+| L1 | lesson for §Standing traps: the iPhone activity viewer (`UI2Destination.activityViewer`) has no in-app entry point since 547b8752 (text-activity) — a walk item that opens a lesson in the viewer cannot be walked; tag it `[verifier]` (ActivityViewerMapperTests) or restore an entry point first (write-activity, 2026-12-05) | proposed |
 | R1 | repoint (iphone): canvas `write` viewer page ← ActivityViewerMapper.swift:193-195 (extent), :311-314 (page); ActivitiesPlayerScreen.swift:370,461,589,694,1072,1375 (d2m-owned — D15 handover) | builder:plan's repoint + retire phase |
 | R2 | repoint (iphone): editor `readOnly` write page ← ActivitiesEditorContainer.swift:1122 (`ActivityEntry.canvasKinds` → readOnly), ActivitiesEditorMapper.swift:174-178 | builder:plan's repoint + retire phase |
 | R3 | repoint (iphone): disabled Write tile ← ActivityNewContainer.swift:27; editor grid allow-list ActivitiesEditorContainer.swift:1535-1537 | builder:plan's repoint + retire phase |
