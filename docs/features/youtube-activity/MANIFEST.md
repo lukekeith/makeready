@@ -1,7 +1,7 @@
 size: lg
 state: signed-off
 next: /builder:resume --path docs/features/youtube-activity
-head: 045ec28f
+head: a0e52edf
 ticket: none
 branch: builder/youtube-activity
 pr: none
@@ -10,7 +10,7 @@ contract: frozen 2026-12-05
 hold: none
 go-ahead: auto (recommended) 2026-12-05
 walk: agent-pass 2026-12-06 045ec28f
-verify: none
+verify: QUICK 2026-12-06 a0e52edf
 ui2: youtube-activity, youtube-editor
 auto: on 2026-12-05
 tests: walk=risk review=slice
