@@ -159,6 +159,7 @@
 		1C705406481F839B12675D1A /* ViewerYouTubeHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54A9BF295F13AFC564F9E285 /* ViewerYouTubeHost.swift */; };
 		1C7377E96B118A95CE1A66FA /* MakeReadyCaptureApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53227F2AF4CF2D647BF7F26D /* MakeReadyCaptureApp.swift */; };
 		1C87172CC10879214C2EC7CC /* VideoExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5398FF3A0E6F66DB02E35AE6 /* VideoExporter.swift */; };
+		1CB50EC233266C87082B7329 /* YoutubeEditorContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05BD15265CCFC498A11AB30B /* YoutubeEditorContainer.swift */; };
 		1D0AD6446DCE5ABF81485EBC /* InviteStatusRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BB3DD123A2CA9DACCA9924C /* InviteStatusRow.swift */; };
 		1D4AE84B01DC9F2443591D91 /* AIProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C77872902BAF8D61AF5350 /* AIProcessing.swift */; };
 		1D67F96D31CCFF44ABC9B710 /* EnrollmentSelectScheduleScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE2917CCA2C5196A802AAF6 /* EnrollmentSelectScheduleScreen.swift */; };
@@ -885,6 +886,7 @@
 		9FA5C52FE3DB19242878B40A /* MembersHomeMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47E424A2AD5810D68A013C40 /* MembersHomeMapper.swift */; };
 		9FED86B0CE854518F0B07542 /* VideoPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0907331286C16D8F62173775 /* VideoPage.swift */; };
 		A012D454E4132285E1833AB1 /* ExtractedModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE8EB0BB473021AE48F32AF7 /* ExtractedModels.swift */; };
+		A032DF48F115B7884BEDF60F /* YoutubeEditorContainerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4657EE0A86C56BFF3840D737 /* YoutubeEditorContainerTests.swift */; };
 		A035836289BA3520AA588F98 /* InvitationActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44FA4B5CB3CA5C2B4B10F897 /* InvitationActions.swift */; };
 		A09311045C4EFA32507D3DD8 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = STEC62002E39284807A347 /* APIClient.swift */; };
 		A0B05365842693962EBE8896 /* LengthSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FF73B5A935227CE80DA6B9E /* LengthSlider.swift */; };
@@ -1407,6 +1409,7 @@
 		F1A2B3C4D5E60718293A4C02 /* InviteMemberContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A4C04 /* InviteMemberContainer.swift */; };
 		F1A2B3C4D5E60718293A4C03 /* InviteMemberSendTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A2B3C4D5E60718293A4C05 /* InviteMemberSendTests.swift */; };
 		F1A6AD9F5B3C4EC8E3E5D029 /* InviteHomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CF5FCCA1E4B00460E8794A2 /* InviteHomeScreen.swift */; };
+		F1C985CC73F054CDB829A93D /* YoutubeEditorContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05BD15265CCFC498A11AB30B /* YoutubeEditorContainer.swift */; };
 		F1CF33C6F7AC75A45975F9CD /* RailCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A2B14AE206097F6F8A725C4 /* RailCard.swift */; };
 		F21164846BFCBDCB585D133C /* EnrollSelectScheduleMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DFE0E2E717A1D9A73F83DD2 /* EnrollSelectScheduleMapper.swift */; };
 		F21A1383C737C264A9E0106B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 280805AC8E1F4024BA7D665C /* Foundation.framework */; };
@@ -1622,6 +1625,7 @@
 		0466BB805D1828407F191773 /* GroupFieldEditContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GroupFieldEditContainer.swift; path = Containers/Groups/GroupFieldEditContainer.swift; sourceTree = "<group>"; };
 		047EF509FFAB04DE154E999E /* PinnedActionPill.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PinnedActionPill.swift; sourceTree = "<group>"; };
 		04D4505C48C22176562D50FD /* ActivityEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityEntry.swift; sourceTree = "<group>"; };
+		05BD15265CCFC498A11AB30B /* YoutubeEditorContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = YoutubeEditorContainer.swift; sourceTree = "<group>"; };
 		064C8DCC17A0C8C7EDBD17C8 /* CoverImageRendering.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoverImageRendering.swift; path = Containers/Groups/CoverImageRendering.swift; sourceTree = "<group>"; };
 		067A81F2D190432AB322B817 /* ContactsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsManager.swift; sourceTree = "<group>"; };
 		07027FBD477ADE8CD195562E /* PullDownRefresh.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PullDownRefresh.swift; sourceTree = "<group>"; };
@@ -1793,6 +1797,7 @@
 		44FA4B5CB3CA5C2B4B10F897 /* InvitationActions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InvitationActions.swift; sourceTree = "<group>"; };
 		46323A5C4F61C690433E30F0 /* MakeReadyUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = MakeReadyUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		464C09F1DDDAEB03E329151F /* WeekdayHeader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WeekdayHeader.swift; sourceTree = "<group>"; };
+		4657EE0A86C56BFF3840D737 /* YoutubeEditorContainerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = YoutubeEditorContainerTests.swift; sourceTree = "<group>"; };
 		475BCA96F76E3FBDDCE8A767 /* NoteModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NoteModels.swift; sourceTree = "<group>"; };
 		47E424A2AD5810D68A013C40 /* MembersHomeMapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MembersHomeMapper.swift; path = Containers/Members/MembersHomeMapper.swift; sourceTree = "<group>"; };
 		49EF62251C2C12244356B416 /* PullToRefresh.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PullToRefresh.swift; sourceTree = "<group>"; };
@@ -2694,6 +2699,7 @@
 				39FB18AF6FD64AC584625A64 /* PollEditorContainer.swift */,
 				AC6E0B61B9B0BD29703F62D4 /* WriteEditorContainer.swift */,
 				B38F3FA9381ECBEAA042A3B9 /* YouTubeFormat.swift */,
+				05BD15265CCFC498A11AB30B /* YoutubeEditorContainer.swift */,
 			);
 			path = Programs;
 			sourceTree = "<group>";
@@ -3283,6 +3289,7 @@
 				A0C84866030C54DF54C5FD5D /* WriteEditorContainerTests.swift */,
 				14A2C1F95F8A9794F4E086CC /* YouTubeFormatTests.swift */,
 				529F06E0C1182881A01F83EA /* YouTubeActionsTests.swift */,
+				4657EE0A86C56BFF3840D737 /* YoutubeEditorContainerTests.swift */,
 			);
 			path = MakeReadyCaptureTests;
 			sourceTree = SOURCE_ROOT;
@@ -4740,6 +4747,7 @@
 				61B2002627F879ECEF7FC29F /* WriteEditorContainerTests.swift in Sources */,
 				7D133C9569ACFB2AB5F65456 /* YouTubeFormatTests.swift in Sources */,
 				E92CC5F2D6D66F45BE1DED0D /* YouTubeActionsTests.swift in Sources */,
+				A032DF48F115B7884BEDF60F /* YoutubeEditorContainerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5251,6 +5259,7 @@
 				4F000E34AE6008D414C69180 /* YoutubeEditorScreen.swift in Sources */,
 				850F6BB7267530ECF07DA04F /* YouTubeFormat.swift in Sources */,
 				31597F747A1418368800B91C /* YouTubeActions.swift in Sources */,
+				F1C985CC73F054CDB829A93D /* YoutubeEditorContainer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5995,6 +6004,7 @@
 				9BDEB3BF8180ABF51738266B /* YoutubeEditorScreen.swift in Sources */,
 				D4AE4270CD06BA8B0D85648A /* YouTubeFormat.swift in Sources */,
 				65F578822109EEC2588C4884 /* YouTubeActions.swift in Sources */,
+				1CB50EC233266C87082B7329 /* YoutubeEditorContainer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
