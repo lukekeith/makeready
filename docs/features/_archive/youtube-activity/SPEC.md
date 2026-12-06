@@ -1,5 +1,5 @@
 # youtube-activity — spec
-> 🤖 AGENT SIGNED OFF 2026-12-06 — 045ec28f · agent walk round 2 · not human-tested · evidence: .builder/youtube-activity/agent-walk/round-2/
+> ✅ SHIPPED 2026-12-06 — merged into main · no ticket · 🤖 agent signed off (walk round 2), not human-tested · quick-checked
 > lg · ticket none
 
 ## Idea
@@ -326,6 +326,7 @@ the lesson viewer.
 | T10 | iphone: `ActivityThumbnail` youtube slide + `renderVersion` 5 → 6 (F7); `StudyProgramHomeMapper.slideImage` uses `youtube.coverUrl`, hqdefault fallback (D19) | trailing |
 | T11 | iphone: `ViewerYouTubeHost` `rel=0` (D14) | trailing |
 | T12 | iphone: one d2m handover request — D17 (a) slot, (b) `startsAt`, (c) notice copy (F5) | blocking |
+| L1 | lesson for §Standing traps: The fixtures seed rows (e.g. YouTube video `GQI72THyO5I`) into the shared server test database, so a server test that creates a row with a fixed unique key must use its own key or delete the fixture row first, or the merge tier goes red on a unique-constraint error (youtube-activity, 2026-12-06) | proposed |
 
 ## Fixes
 
