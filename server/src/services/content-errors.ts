@@ -5,7 +5,7 @@
 import type { Response } from 'express'
 import type { z } from 'zod'
 
-export type ContentErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'NOT_DRAFT' | 'CONFLICT' | 'TOO_LARGE' | 'IN_USE' | 'INTERNAL' | 'POLL_LOCKED' | 'POLL_INCOMPLETE' | 'WRITE_LOCKED' | 'WRITE_INCOMPLETE' | 'FORBIDDEN'
+export type ContentErrorCode = 'VALIDATION' | 'NOT_FOUND' | 'NOT_DRAFT' | 'CONFLICT' | 'TOO_LARGE' | 'IN_USE' | 'INTERNAL' | 'POLL_LOCKED' | 'POLL_INCOMPLETE' | 'WRITE_LOCKED' | 'WRITE_INCOMPLETE' | 'FORBIDDEN' | 'YOUTUBE_INCOMPLETE' | 'YOUTUBE_UNAVAILABLE' | 'YOUTUBE_LOOKUP_FAILED' | 'INVALID_URL'
 
 export class ContentError extends Error {
   constructor(

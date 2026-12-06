@@ -57,7 +57,7 @@ const EXAMPLES: Record<string, any> = {
     type: 'video', videoId: 'vid1', posterMediaId: 'poster1', captionsTrack: null,
     presenter: { name: 'Pastor Sam', avatarMediaId: 'avatar1', subtitle: 'Teaching' },
   }),
-  youtube: envelope('youtube', { type: 'youtube', youtubeVideoId: 'abc123', startSeconds: 5, endSeconds: 60 }),
+  youtube: envelope('youtube', { type: 'youtube', youtubeVideoId: 'GQI72THyO5I', startSeconds: 5, endSeconds: 60 }),
   write: envelope('write', { type: 'write', prompt: promptObject, placeholder: 'Write your thoughts' }),
   poll: envelope('poll', {
     type: 'poll', prompt: promptObject, options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], multiple: false,
@@ -403,5 +403,24 @@ describe('font keys (bible-activity-defaults)', () => {
     const r = parseActivityDocument(doc, 'text')
     expect(r.ok).toBe(false)
     expect(!r.ok && r.code).toBe('VALIDATION')
+  })
+})
+
+describe('youtube video ID (youtube-activity D22)', () => {
+  const YT = (content: object) => ({
+    schemaVersion: 1, kind: 'youtube', background: { color: '#0E4A4D' }, chrome: { topAction: 'none' },
+    fallback: { title: 'YouTube', body: '' }, content: { type: 'youtube', youtubeVideoId: '', ...content },
+  })
+
+  it('empty and 11-character IDs are valid; the fixture IDs match', () => {
+    for (const id of ['', 'GQI72THyO5I', 'G-2e9mMf7E8']) expect(parseActivityDocument(YT({ youtubeVideoId: id }), 'youtube').ok).toBe(true)
+    expect(parseActivityDocument(YT({ youtubeVideoId: 'GQI72THyO5I', startSeconds: 90 }), 'youtube').ok).toBe(true)
+  })
+
+  it('a malformed ID is refused', () => {
+    for (const id of ['short', 'GQI72THyO5I0', 'GQI72THy/5I', '../../etc/xx']) {
+      const r = parseActivityDocument(YT({ youtubeVideoId: id }), 'youtube')
+      expect(r.ok).toBe(false)
+    }
   })
 })
