@@ -71,6 +71,19 @@ describe('youtube-video service', () => {
     expect((await prisma.youTubeVideo.findUnique({ where: { videoId: 'Fill_Gone01' } }))?.unavailableReason).toBe('not_found')
   })
 
+  it('fill copies a chunk\'s covers concurrently, so slow covers do not serialize', async () => {
+    const ids = ['Slow_Cov_01', 'Slow_Cov_02', 'Slow_Cov_03', 'Slow_Cov_04']
+    vi.mocked(lookupVideos).mockResolvedValue(ids.map((id) => apiItem(id)))
+    vi.mocked(copyCover).mockImplementation(async (id) => {
+      await new Promise((r) => setTimeout(r, 300))
+      return `youtube-covers/${id}-7.jpg`
+    })
+    const started = Date.now()
+    const map = await summariesFor(prisma, ids, { fill: true })
+    expect(Date.now() - started).toBeLessThan(800) // serial would take 1200+
+    for (const id of ids) expect(map.get(id)?.coverUrl).toContain(`${id}-7.jpg`)
+  })
+
   it('a failed fill stores nothing, answers null and backs off for 10 minutes', async () => {
     vi.mocked(lookupVideos).mockRejectedValue(new Error('timeout'))
     expect((await summariesFor(prisma, ['Fill_Fail01'], { fill: true })).get('Fill_Fail01')).toBeNull()

@@ -116,11 +116,15 @@ async function fillChunk(chunk: string[]): Promise<Map<string, YouTubeVideo>> {
       if (item) itemOf.set(id, item)
       stored.set(id, await storeRow(id, item))
     }
-    for (const [id, item] of itemOf) {
-      if (acceptance(item) !== null) continue
-      const coverKey = await copyCover(id, item)
-      if (coverKey) stored.set(id, await prisma.youTubeVideo.update({ where: { videoId: id }, data: { coverKey } }))
-    }
+    // Covers copy concurrently (each bounded by copyCover's own timeout), so a slow i.ytimg.com costs
+    // one timeout for the whole chunk, not one per video (D13's bound on a read).
+    const accepted = [...itemOf].filter(([, item]) => acceptance(item) === null)
+    await Promise.all(
+      accepted.map(async ([id, item]) => {
+        const coverKey = await copyCover(id, item)
+        if (coverKey) stored.set(id, await prisma.youTubeVideo.update({ where: { videoId: id }, data: { coverKey } }))
+      })
+    )
   } catch (err) {
     console.warn('youtube fill store failed:', err instanceof Error ? err.message : err)
   }

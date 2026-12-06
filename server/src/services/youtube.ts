@@ -249,7 +249,7 @@ export async function copyCover(
     if (u.protocol !== 'https:' || u.hostname !== 'i.ytimg.com') return null
 
     const doFetch = opts.fetchImpl ?? fetch
-    const response = await doFetch(raw, { signal: AbortSignal.timeout(COVER_TIMEOUT_MS) })
+    const response = await doFetch(raw, { signal: AbortSignal.timeout(COVER_TIMEOUT_MS), redirect: 'error' })
     if (!response.ok) return null
     const contentType = response.headers.get('content-type') ?? ''
     if (!contentType.startsWith('image/')) return null
