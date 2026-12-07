@@ -102,7 +102,7 @@ describe('followed enrollments (D12)', () => {
 })
 
 describe('layer discovery (D2, D6)', () => {
-  it('finds base plus the activities-editor, activities-player, activity-new, bible-books, bible-reader, groups, groups-enroll-program, home-dashboard, invitation, invite-member, media-home, members, shared-edit-field and video-detail layers; only shared-edit-field adds a scenario (sparse)', async () => {
+  it('finds base plus the activities-editor, activities-player, activity-new, bible-books, bible-reader, calendar-home, groups, groups-enroll-program, home-dashboard, invitation, invite-member, media-home, members, shared-edit-field and video-detail layers; only shared-edit-field adds a scenario (sparse)', async () => {
     const layers = await loadLayers(FIXTURES_DIR)
     expect(layers.screens.map((s) => s.name)).toEqual([
       'activities-editor',
@@ -110,6 +110,7 @@ describe('layer discovery (D2, D6)', () => {
       'activity-new',
       'bible-books',
       'bible-reader',
+      'calendar-home',
       'create-group',
       'create-study-program',
       'enrollment-home',

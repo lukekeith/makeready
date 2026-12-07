@@ -70,15 +70,27 @@ struct UI2Shell: View {
     }
 
     /// master-search R1: the page each tab's root renders, named so a test can read it.
-    enum RootPage: Equatable { case home, empty, search, profile }
+    enum RootPage: Equatable { case home, calendar, search, profile }
 
     static func rootPage(for tab: TabBar.Tab) -> RootPage {
         switch tab {
         case .home: .home
-        case .calendar: .empty
+        case .calendar: .calendar
         case .search: .search
         case .profile: .profile
         }
+    }
+
+    /// calendar-home D18: the Calendar root draws its own 84pt TabBar over the bottom edge (D7), so its page
+    /// reserves nothing for the shell's bar.
+    static func rootFullScreen(for tab: TabBar.Tab) -> Bool { tab == .calendar }
+
+    /// C-084: tab switches are instant. A bar change that comes from a tab switch (the shell's bar or the
+    /// Calendar screen's own) applies without animation; a pushed full-screen page keeps `Motion.standard`.
+    private func selectTab(_ tab: TabBar.Tab) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { model.apply(.tab(tab)) }
     }
 
     /// The window's bottom safe area — the inset each NavigationStack applies to its pages.
@@ -101,36 +113,38 @@ struct UI2Shell: View {
                     }
                 }
             }
+            // action-menu-overlay: C-066 slides up over every piece of chrome. The host lives on the
+            // always-mounted tab layer, not the shell TabBar, so the menu keeps its host on the Calendar root
+            // where the shell's bar is gone (calendar-home D18).
+            .actionMenuPresentation(isPresented: addMenuOpen, onDismiss: { addMenuOpen = false },
+                                    onHidden: startRequestedRecorder) {
+                ActionMenuOverlay(
+                    actions: addMenuActions,
+                    onSelect: { action in
+                        addMenuOpen = false
+                        switch action.label {
+                        case InviteEntry.rowLabel: InviteEntry.open(on: model.tab, model: $model)
+                        case NoteEntry.rowLabel: NoteEntry.open(on: model.tab, model: $model)  // notes D17
+                        case MemoEntry.rowLabel:  // memo-screens D2, D14
+                            voiceMemoRequested = MemoEntry.shouldStart(recorderPresented: recorder != nil)
+                        case VideoRecorderEntry.rowLabel: videoRecorderRequested = videoRecorder == nil  // video-recorder D25
+                        default: break
+                        }
+                    },
+                    showsDone: false,
+                    hairlineAfterLast: false
+                )
+            }
             // C-084 §2 Motion: "the selection switches instantly with no animation"; a re-tap
             // with a page pushed pops it (D20, the system pop).
             // image-framing-editor (owner walk 2026-10-27): the image editors are full-screen; the
             // bar is drawn over the pages, so removing it changes no page's layout.
             if model.showsTabBar {
-                TabBar(selected: model.tab, onSelect: { model.apply(.tab($0)) }, onAdd: {
+                TabBar(selected: model.tab, onSelect: { selectTab($0) }, onAdd: {
                     addMenuActions = Self.addMenuActions
                     addMenuOpen = true
                 })
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabBarHeight = $0 }
-                    // action-menu-overlay: C-066 slides up over every piece of chrome (the host below).
-                    .actionMenuPresentation(isPresented: addMenuOpen, onDismiss: { addMenuOpen = false },
-                                            onHidden: startRequestedRecorder) {
-                        ActionMenuOverlay(
-                            actions: addMenuActions,
-                            onSelect: { action in
-                                addMenuOpen = false
-                                switch action.label {
-                                case InviteEntry.rowLabel: InviteEntry.open(on: model.tab, model: $model)
-                                case NoteEntry.rowLabel: NoteEntry.open(on: model.tab, model: $model)  // notes D17
-                                case MemoEntry.rowLabel:  // memo-screens D2, D14
-                                    voiceMemoRequested = MemoEntry.shouldStart(recorderPresented: recorder != nil)
-                                case VideoRecorderEntry.rowLabel: videoRecorderRequested = videoRecorder == nil  // video-recorder D25
-                                default: break
-                                }
-                            },
-                            showsDone: false,
-                            hairlineAfterLast: false
-                        )
-                    }
                     // C-084 §2 Placement: the 84pt bar includes the home-indicator clearance and sits flush
                     // on the screen's bottom edge. As a layer it would be placed inside the safe area,
                     // its fill running on below it (118pt) — so it ignores that edge itself.
@@ -139,7 +153,8 @@ struct UI2Shell: View {
             }
         }
         // The TabBar slides out under an editor's push and back in on its pop, on the push's timing.
-        .animation(Motion.standard, value: model.showsTabBar)
+        // calendar-home D18: not when the Calendar root enters or leaves view — it draws its own bar there.
+        .animation(model.barChangeIsInstant ? nil : Motion.standard, value: model.showsTabBar)
         // Owner 2026-11-29: the Library section's TopNav + opens the same Add menu, Library rows only.
         .onChange(of: model.libraryAddRequest) {
             addMenuActions = Self.libraryAddMenuActions
@@ -258,7 +273,7 @@ struct UI2Shell: View {
     private func stack(for tab: TabBar.Tab) -> some View {
         NavigationStack(path: pathBinding(for: tab)) {
             root(for: tab)
-                .ui2PageBottom(Self.pageBottomPadding(fullScreen: false, tabBarHeight: tabBarHeight, safeBottom: safeBottom,
+                .ui2PageBottom(Self.pageBottomPadding(fullScreen: Self.rootFullScreen(for: tab), tabBarHeight: tabBarHeight, safeBottom: safeBottom,
                                                 keyboardHeight: keyboard(onTop: model.path(for: tab).isEmpty)))
                 // Bug #5 (2026-11-29): no shell keyboard inset here — see the pushed page below.
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -297,7 +312,9 @@ struct UI2Shell: View {
     @ViewBuilder private func root(for tab: TabBar.Tab) -> some View {
         switch Self.rootPage(for: tab) {
         case .home: HomeSectionLayout(model: $model) { sectionContent }
-        case .empty: EmptyPage()
+        case .calendar:  // calendar-home D7, D8, D18
+            CalendarHomeContainer(onSelectTab: { selectTab($0) },
+                                  onAdd: { addMenuActions = Self.addMenuActions; addMenuOpen = true })
         case .search: SearchHomeContainer()  // master-search R1
         case .profile: ProfileStopgapContainer()
         }

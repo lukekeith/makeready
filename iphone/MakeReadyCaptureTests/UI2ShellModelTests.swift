@@ -4,10 +4,52 @@ import UIKit
 @testable import MakeReady
 
 final class UI2ShellModelTests: XCTestCase {
-    /// master-search R1: the Search tab renders the ranked search screen; Calendar stays empty.
-    func testSearchTabRendersSearchAndCalendarStaysEmpty() {
+    /// master-search R1: the Search tab renders the ranked search screen; calendar-home D1: Calendar the calendar.
+    func testSearchTabRendersSearchAndCalendarRendersTheCalendar() {
         XCTAssertEqual(UI2Shell.rootPage(for: .search), .search)
-        XCTAssertEqual(UI2Shell.rootPage(for: .calendar), .empty)
+        XCTAssertEqual(UI2Shell.rootPage(for: .calendar), .calendar)
+    }
+    /// calendar-home D7: the Calendar root draws its own tab bar, so the shell's is gone there only.
+    func testTheCalendarRootHidesTheShellTabBarAndEveryOtherRootShowsIt() {
+        var m = UI2ShellModel()
+        for tab in [TabBar.Tab.home, .search, .profile] {
+            m.apply(.tab(tab)); XCTAssertTrue(m.showsTabBar, "\(tab)")
+        }
+        m.apply(.tab(.calendar)); XCTAssertFalse(m.showsTabBar)
+        m.apply(.tab(.home)); XCTAssertTrue(m.showsTabBar)
+    }
+    /// calendar-home D18: the Calendar root's page padding leaves its own bar the bottom edge.
+    func testOnlyTheCalendarRootIsFullScreen() {
+        XCTAssertTrue(UI2Shell.rootFullScreen(for: .calendar))
+        for tab in [TabBar.Tab.home, .search, .profile] { XCTAssertFalse(UI2Shell.rootFullScreen(for: tab)) }
+    }
+
+    /// calendar-home D18 (final review): the shell bar changes without animation whenever the Calendar root
+    /// enters or leaves view — a push or pop on the Calendar stack, or a tab switch — so two bars never slide.
+    func testTheBarChangeIsInstantWhenTheCalendarRootEntersOrLeavesView() {
+        let invite = UI2Destination.inviteSelectGroup(returnDepth: 0)
+        // Push and pop on the Calendar stack (Invite a member from the Calendar root).
+        XCTAssertTrue(UI2ShellModel.barChangeIsInstant(tab: .calendar, from: [], to: [invite]))
+        XCTAssertTrue(UI2ShellModel.barChangeIsInstant(tab: .calendar, from: [invite], to: []))
+        // A tab switch.
+        XCTAssertTrue(UI2ShellModel.barChangeIsInstant(fromTab: .home, to: .calendar))
+        XCTAssertTrue(UI2ShellModel.barChangeIsInstant(fromTab: .calendar, to: .search))
+        // A full-screen page on Home keeps Motion.standard, in and out.
+        XCTAssertFalse(UI2ShellModel.barChangeIsInstant(tab: .home, from: [], to: [.newNote(flowId: UUID())]))
+        XCTAssertFalse(UI2ShellModel.barChangeIsInstant(tab: .home, from: [.newNote(flowId: UUID())], to: []))
+        // A push deeper on the Calendar stack does not touch the Calendar root.
+        XCTAssertFalse(UI2ShellModel.barChangeIsInstant(tab: .calendar, from: [invite], to: [invite, .mediaHome]))
+    }
+    /// The model records it on every path write, so the shell's bar animation reads it with the change.
+    func testThePathWriteRecordsWhetherTheBarChangeIsInstant() {
+        var m = UI2ShellModel()
+        m.apply(.tab(.calendar))
+        m.push(.inviteSelectGroup(returnDepth: 0), on: .calendar)
+        XCTAssertTrue(m.barChangeIsInstant); XCTAssertTrue(m.showsTabBar)
+        m.pop(on: .calendar); XCTAssertTrue(m.barChangeIsInstant); XCTAssertFalse(m.showsTabBar)
+        m.apply(.tab(.home))
+        m.push(.newNote(flowId: UUID()), on: .home)
+        XCTAssertFalse(m.barChangeIsInstant); XCTAssertFalse(m.showsTabBar)
     }
 
     func testEntryPoint() {

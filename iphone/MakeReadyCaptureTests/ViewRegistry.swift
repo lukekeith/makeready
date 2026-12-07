@@ -5139,6 +5139,30 @@ private func ui2C001ResolveSelection(_ raw: String, in text: AttributedString) t
     return NSRange(location: location, length: length)
 }
 
+/// A fixture device's screen size and safe area, read WITHOUT SnapshotTesting. ViewRegistry.swift also
+/// compiles into the MakeReadyCapture app (the agent walk's UI-test host), which doesn't link
+/// SnapshotTesting and so can't name `CaptureDevice` / `ViewImageConfig`. The values mirror
+/// CaptureDevices.swift; an unknown or missing key reads as iphone-16-pro-max, as the cases did.
+struct FixtureDeviceMetrics {
+    let size: CGSize?
+    let safeArea: UIEdgeInsets
+
+    init(_ key: String?) {
+        switch key {
+        case "iphone-se":
+            size = CGSize(width: 320, height: 568); safeArea = UIEdgeInsets(top: 20, left: 0, bottom: 0, right: 0)
+        case "iphone-se-3":
+            size = CGSize(width: 375, height: 667); safeArea = UIEdgeInsets(top: 20, left: 0, bottom: 0, right: 0)
+        case "iphone-14":
+            size = CGSize(width: 390, height: 844); safeArea = UIEdgeInsets(top: 47, left: 0, bottom: 34, right: 0)
+        case "iphone-15-pro":
+            size = CGSize(width: 393, height: 852); safeArea = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        default:
+            size = CGSize(width: 440, height: 956); safeArea = UIEdgeInsets(top: 59, left: 0, bottom: 34, right: 0)
+        }
+    }
+}
+
 /// `screen.2.0.activities-player` — the Activity viewer screen preview. See the case in
 /// `buildCaptureViewPart11`.
 @MainActor @inline(never)
@@ -5151,7 +5175,7 @@ private func buildScreenActivitiesPlayer(_ fixture: CaptureFixture) throws -> An
     // own short-array rule reads them. The insets are the fixture device's, so every device renders
     // correctly.
     let sample = MakeReadyUI.ActivitiesPlayerScreen.State.canvasShort
-    let device = (fixture.devices.first.flatMap(CaptureDevice.init(rawValue:)) ?? .iphone16ProMax).config
+    let device = FixtureDeviceMetrics(fixture.devices.first)
     let screenSize = device.size ?? CGSize(width: 440, height: 956)
     // C-135's presenter photos and C-091's page images: the harness resolves the bytes into the
     // preview module's cache, as the C-135 and C-091 cases do — the view performs no I/O.
@@ -5682,7 +5706,7 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
     // fixture device, under the runner's status bar. Its top inset is a real safe area, so the
     // screen reads it the way it does in the app, and the runner's top padding is undone.
     // One device per fixture, as d2m records this screen.
-    let device = (fixture.devices.first.flatMap(CaptureDevice.init(rawValue:)) ?? .iphone16ProMax).config
+    let device = FixtureDeviceMetrics(fixture.devices.first)
     let screenHeight = device.size?.height ?? 956
     return AnyView(MakeReadyUI.ActivitiesEditorScreen(
         state: .init(

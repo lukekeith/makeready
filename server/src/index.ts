@@ -53,6 +53,7 @@ import engagementRoutes from './routes/engagement.js'
 import analyticsRoutes from './routes/analytics.js'
 import programAnalyticsRoutes from './routes/program-analytics.js'
 import homeRoutes from './routes/home.js'
+import calendarRoutes from './routes/calendar.js'
 import notesRoutes from './routes/notes.js'
 import apiKeysRoutes from './routes/api-keys.js'
 import deviceTokensRoutes from './routes/device-tokens.js'
@@ -519,6 +520,7 @@ app.use('/api', programAnalyticsRoutes)
 
 // UI 2.0 Home dashboard (iPhone): sessions, day minutes, engagement, following
 app.use('/api/home', homeRoutes)
+app.use('/api/calendar', calendarRoutes)
 
 // API keys routes (CRUD for API key management)
 app.use('/api/api-keys', apiKeysRoutes)

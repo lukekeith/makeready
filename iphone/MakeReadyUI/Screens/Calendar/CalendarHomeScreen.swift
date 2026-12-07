@@ -305,7 +305,11 @@ struct CalendarHomeScreen: View {
                     if mode == .search && state.searchFetching && isQuerying { fetchingSpinner }
                     if mode == .search { searchChrome } else { controlRow }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                // minHeight 0: the region takes exactly what the TabBar leaves. Without it the frame
+                // never shrinks below its content, which is sized from the 813 seed — so on a phone
+                // offering less (17 Pro Max: 810) the region kept 813 and pushed C-084 3 pt off the
+                // bottom edge (agent walk round 2).
+                .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
                 .clipped()
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { regionHeight = $0 }
 
