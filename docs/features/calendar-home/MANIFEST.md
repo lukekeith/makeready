@@ -1,7 +1,7 @@
 size: lg
-state: planned
+state: building
 next: /builder:resume --path docs/features/calendar-home
-head: a5e4e9f4
+head: ed4ee116
 ticket: none
 branch: builder/calendar-home
 pr: none
@@ -13,6 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
+ready: pending "dev env (fleet walk lane)"
 ui2: none
 auto: on 2026-12-07
 agent-walk: on 2026-12-07
