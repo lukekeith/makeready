@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import MakeReady
 
@@ -61,5 +62,44 @@ final class CalendarHomeContainerTests: XCTestCase {
         let failed = await CalendarHomeContainer.visit(actions: actions, now: now, calendar: chicago)
         XCTAssertEqual(CalendarHomeMapper.state(window: state.calendarWindow, loadFailed: failed, now: now, timeZone: chicagoTZ).eventTitles, ["Huddle"])
         XCTAssertNil(state.activeSurfacedError)
+    }
+}
+
+/// calendar-home agent walk round 2: on a phone whose top inset is not the reference 59 pt (iPhone 17
+/// Pro Max: 62), the page is offered less than 897 pt. Its C-084 TabBar must still end on the page's
+/// bottom edge, flush with the shell's bar — the body region shrinks to fit (§2 "nothing floors it at
+/// the reference size"); it never keeps the 813 seed and pushes the bar off the bottom.
+@MainActor
+final class CalendarHomeScreenLayoutTests: XCTestCase {
+    private func tabBarRect(height: CGFloat) -> CGRect? {
+        let map = UI2ElementMap()
+        let view = CalendarHomeScreen(state: .monthCurrent)
+            .frame(width: 440, height: height)
+            .ui2ElementMap(map)
+        let host = UIHostingController(rootView: view)
+        host.safeAreaRegions = []
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 440, height: height))
+        window.rootViewController = host
+        window.isHidden = false
+        host.view.frame = window.bounds
+        // The region's measured height lands on a later pass (onGeometryChange) — let it settle.
+        for _ in 0..<4 {
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        window.isHidden = true
+        return map.elements.first { $0.name == "C-084 TabBar" }?.rect
+    }
+
+    func testTabBarSitsFlushOnAShorterPage() throws {
+        let bar = try XCTUnwrap(tabBarRect(height: 894))   // 956 window less a 62 pt top inset
+        XCTAssertEqual(bar.maxY, 894, accuracy: 0.5)
+        XCTAssertEqual(bar.height, 84, accuracy: 0.5)
+    }
+
+    func testTabBarSitsFlushOnTheReferencePage() throws {
+        let bar = try XCTUnwrap(tabBarRect(height: 897))
+        XCTAssertEqual(bar.maxY, 897, accuracy: 0.5)
     }
 }
