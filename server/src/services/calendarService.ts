@@ -2,6 +2,8 @@
  * Calendar home — managed-group events with their local day (calendar-home SPEC §Contract).
  * Pure helpers: range validation (D4), local day (D6), end-time fill (D16), ordering (D10).
  */
+import { prisma } from '../lib/prisma.js'
+import { groupManageFilter } from './permission.js'
 import { isValidTimezone, localDate } from '../utils/timezone.js'
 
 /** Inclusive span the endpoint accepts (D4). */
@@ -99,4 +101,43 @@ export function compareCalendarEvents(a: CalendarEvent, b: CalendarEvent): numbe
     cmp(a.title, b.title) ||
     cmp(a.id, b.id)
   )
+}
+
+const DAY_MS = 86_400_000
+
+/**
+ * The managed-group events whose local day falls in [start, end] (D11 scope, D12 range, D10 order).
+ * The query pads `Event.date` by a day before and two after in UTC; `localDate` then decides.
+ */
+export async function listEvents(userId: string, orgId: string, start: string, end: string, tz: string): Promise<CalendarEvent[]> {
+  const startUtc = Date.parse(`${start}T00:00:00Z`)
+  const endUtc = Date.parse(`${end}T00:00:00Z`)
+  const rows = await prisma.event.findMany({
+    where: {
+      isActive: true,
+      date: { gte: new Date(startUtc - DAY_MS), lt: new Date(endUtc + 2 * DAY_MS) },
+      group: { organizationId: orgId, isActive: true, ...(await groupManageFilter(userId)) },
+    },
+    select: {
+      id: true,
+      groupId: true,
+      type: true,
+      title: true,
+      date: true,
+      startTime: true,
+      endTime: true,
+      isAllDay: true,
+      timezone: true,
+      locationName: true,
+      externalUrl: true,
+      recurrenceGroupId: true,
+      enrollmentId: true,
+      group: { select: { name: true } },
+      enrollment: { select: { timezone: true } },
+    },
+  })
+  return rows
+    .map((row) => toCalendarEvent(row, tz))
+    .filter((e) => e.localDate >= start && e.localDate <= end)
+    .sort(compareCalendarEvents)
 }
