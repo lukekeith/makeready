@@ -268,3 +268,15 @@ The plan, task by task: `docs/features/calendar-home/PLAN.md` (§PLAN.md).
 - Phase 2 · Task 5 · `CalendarHomeMapper`
 - Phase 3 · Task 6 · `CalendarHomeContainer`
 - Phase 3 · Task 7 · Shell — Calendar root, one tab bar, the add menu re-hosted
+
+## Fixes
+
+Shared cause for every row below: the agent walk's iPhone UI-test host (`MakeReadyCapture`) won't build — `MakeReadyCaptureTests/ViewRegistry.swift:5154` and `:5685` use `CaptureDevice`, which lives in `CaptureDevices.swift`. That file isn't in the target, and adding it fails on `SnapshotTesting`. The break came from main (19e03e26, activities-player) through the walk-lane merge; calendar-home changes neither file. One iphone fix to the capture harness build unblocks all seven rows, then re-walk.
+
+- [ ] iphone: E1 Calendar tab → month grid with dots, one flush tab bar, no second bar while switching — expected the walk to drive it, saw UNVERIFIABLE: capture UI-test build fails (`cannot find 'CaptureDevice' in scope`) (agent walk round 1)
+- [ ] iphone: E2 Day view — events at their stored times, an all-day row, the overnight event split, the LESSON 08:00–09:00 block — expected the walk to drive it, saw UNVERIFIABLE: same build failure (agent walk round 1)
+- [ ] iphone: E3 Sydney call shows on its Sydney local day — expected the walk to drive it, saw UNVERIFIABLE: same build failure (server side passed in row 1) (agent walk round 1)
+- [ ] iphone: E4 Today → today; Back → month grid — expected the walk to drive it, saw UNVERIFIABLE: same build failure (agent walk round 1)
+- [ ] iphone: E5 + → the standard add menu; Home → Calendar is already filled — expected the walk to drive it, saw UNVERIFIABLE: same build failure (agent walk round 1)
+- [ ] iphone: E6 Calendar root + → Invite a member → one tab bar on the push; back (button and swipe) → one bar — expected the walk to drive it, saw UNVERIFIABLE: same build failure (agent walk round 1)
+- [ ] iphone: E7 walk server stopped → Calendar stays filled with no error banner (D9) — expected the walk to drive it, saw UNVERIFIABLE: same build failure (agent walk round 1)

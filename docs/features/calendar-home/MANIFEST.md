@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:agent-walk --path docs/features/calendar-home
-head: 258c1303
+next: /builder:resume --path docs/features/calendar-home
+head: 69df6e21
 ticket: none
 branch: builder/calendar-home
 pr: none
