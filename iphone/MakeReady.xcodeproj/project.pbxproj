@@ -828,6 +828,7 @@
 		9251820909BDE6B8FBD1BCC2 /* LegendItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 770F3C64332CB846630F4067 /* LegendItem.swift */; };
 		92588E0BB696D4ED57E1EFC9 /* ActivityCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC46E2108C5EB2210D78735E /* ActivityCanvas.swift */; };
 		925D6C894A25C9AF28CB036C /* ActivitiesPlayerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A77A9BA802859DDF7528A29 /* ActivitiesPlayerScreen.swift */; };
+		927DFED31B3C62498C21BA01 /* CalendarHomeContainerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E25B285A0E3D31BF526BE935 /* CalendarHomeContainerTests.swift */; };
 		92BE1928848F9D9C12EACBAC /* GroupDetailMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8A7BDCC025E5A9835D6D1F8 /* GroupDetailMapperTests.swift */; };
 		92C7319C7E2D003AABE20E82 /* GroupDetailContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3CF281ABF36D716D82FFEF9 /* GroupDetailContainer.swift */; };
 		92E2B4A7F37184DB4428BD93 /* Motion.swift in Sources */ = {isa = PBXBuildFile; fileRef = MOTN0002000000000001 /* Motion.swift */; };
@@ -921,6 +922,7 @@
 		A2C3B17E49D63E0271DC88B1 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = ST7CF2EBB5F6944CE48C55 /* AppState.swift */; };
 		A2C5CDFFDA384261CA3E7021 /* PageHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 188241DBAEB2FC57C1FC4856 /* PageHeader.swift */; };
 		A2D9269435AEA77551ADA2F0 /* RecorderExpandedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30309945A4A34FEF9D6C9CB1 /* RecorderExpandedView.swift */; };
+		A30E899CFC43D43A84AC8428 /* CalendarHomeContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC744A74C86187573D421BD /* CalendarHomeContainer.swift */; };
 		A323CD0C2A376ADD5235D0E3 /* ActivitySpinner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 072A3D7764A43A5B4953912C /* ActivitySpinner.swift */; };
 		A349F7E5EA22253A4B8E09EC /* InviteEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F2A3B4C5D60718293A4B02 /* InviteEntry.swift */; };
 		A37338EFFB96EA601085C205 /* CoverViewerOverlayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EE481F1AC2B3A858A3233D2 /* CoverViewerOverlayTests.swift */; };
@@ -997,6 +999,7 @@
 		B06C7A4B7B32F9EC7C3A36B3 /* SectionHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCFB3D644DD58EA773FF50B3 /* SectionHeader.swift */; };
 		B088883C20340A734B4EFC13 /* InvitesHomeMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E83D8919E4BDFAF429DDD2 /* InvitesHomeMapperTests.swift */; };
 		B0B9A143BDD8D01A200010CD /* AllDayEventChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCF28B58C2A0FB50DD2A838 /* AllDayEventChip.swift */; };
+		B0C658E943F5525156566D2D /* CalendarHomeContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC744A74C86187573D421BD /* CalendarHomeContainer.swift */; };
 		B10D8D23669EDC0B5D71574D /* StudyProgramHomeMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 015BF09651616215AA485422 /* StudyProgramHomeMapper.swift */; };
 		B13341003821FCBCCB087D64 /* PollActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AE41F594B14C62D1E025128 /* PollActivityView.swift */; };
 		B13830CABC8FAA4EA7AA9ADE /* VideoNamingScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54AF3E844EA707D5FF81C562 /* VideoNamingScreen.swift */; };
@@ -2257,6 +2260,7 @@
 		CCDIMG0002000000000001 /* CachedCardImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachedCardImage.swift; sourceTree = "<group>"; };
 		CCW0002000000000000001 /* CameraCaptureWrapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCaptureWrapper.swift; sourceTree = "<group>"; };
 		CD9A6E4818D0A7A69950EC83 /* MetaChip.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MetaChip.swift; sourceTree = "<group>"; };
+		CDC744A74C86187573D421BD /* CalendarHomeContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CalendarHomeContainer.swift; path = Containers/Calendar/CalendarHomeContainer.swift; sourceTree = "<group>"; };
 		CE3A9B8F83DBDCD9C61E7955 /* VideoCaptionsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VideoCaptionsTests.swift; sourceTree = "<group>"; };
 		CE7C73A4D2E31BEEA5551AD0 /* MemberFieldEditor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MemberFieldEditor.swift; path = Containers/Members/MemberFieldEditor.swift; sourceTree = "<group>"; };
 		CE85B0625A7188FE911BB568 /* ActivityThumbnail.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityThumbnail.swift; sourceTree = "<group>"; };
@@ -2330,6 +2334,7 @@
 		E1F2A3B4C5D60718293A4B02 /* InviteEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = InviteEntry.swift; path = Containers/Groups/InviteEntry.swift; sourceTree = "<group>"; };
 		E1F2A3B4C5D60718293A4B05 /* InviteEntryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InviteEntryTests.swift; sourceTree = "<group>"; };
 		E1F56E7C1A570E4971C15EB1 /* PollActivityMapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PollActivityMapper.swift; sourceTree = "<group>"; };
+		E25B285A0E3D31BF526BE935 /* CalendarHomeContainerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarHomeContainerTests.swift; sourceTree = "<group>"; };
 		E33610C52A228DFF75C6E7FA /* SearchFilterHeader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SearchFilterHeader.swift; sourceTree = "<group>"; };
 		E37AC8D6EE22F618ADC9C600 /* RecorderSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecorderSheet.swift; sourceTree = "<group>"; };
 		E3802F8C672BB9465B9F0535 /* LinkButton.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkButton.swift; sourceTree = "<group>"; };
@@ -2796,6 +2801,7 @@
 				A1C0FFEE1111222233334451 /* VideoNamingPresentation.swift */,
 				5360B971B53EB18209C07A2F /* VideoNamingModel.swift */,
 				ED0143AC9654B2122E3F37AE /* CalendarHomeMapper.swift */,
+				CDC744A74C86187573D421BD /* CalendarHomeContainer.swift */,
 			);
 			path = UI2;
 			sourceTree = "<group>";
@@ -3313,6 +3319,7 @@
 				7A1C0D4E5B6F4A2D9E3C1F02 /* YoutubeActivityMapperTests.swift */,
 				1B13FCA520DDD7F76EB97E72 /* CalendarActionsTests.swift */,
 				D79EF1C7AB86901B4C1344FC /* CalendarHomeMapperTests.swift */,
+				E25B285A0E3D31BF526BE935 /* CalendarHomeContainerTests.swift */,
 			);
 			path = MakeReadyCaptureTests;
 			sourceTree = SOURCE_ROOT;
@@ -4776,6 +4783,7 @@
 				7A1C0D4E5B6F4A2D9E3C1F05 /* YoutubeActivityMapperTests.swift in Sources */,
 				0CA6277B018FF114B97B19BC /* CalendarActionsTests.swift in Sources */,
 				FD4A9AC0DF7D617C444B8E95 /* CalendarHomeMapperTests.swift in Sources */,
+				927DFED31B3C62498C21BA01 /* CalendarHomeContainerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5292,6 +5300,7 @@
 				8A768EB86C0920DE99740D2F /* CalendarHomeModels.swift in Sources */,
 				FCC1CE3F6CF52DC71304ABAC /* CalendarActions.swift in Sources */,
 				BC4E5D8F892A90CAF21A9CCD /* CalendarHomeMapper.swift in Sources */,
+				B0C658E943F5525156566D2D /* CalendarHomeContainer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -6041,6 +6050,7 @@
 				2FDF845782BD594FDB61D4EA /* CalendarHomeModels.swift in Sources */,
 				92355F18E9C44202535475D5 /* CalendarActions.swift in Sources */,
 				4DB028D3522F6BDC7B55C060 /* CalendarHomeMapper.swift in Sources */,
+				A30E899CFC43D43A84AC8428 /* CalendarHomeContainer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
