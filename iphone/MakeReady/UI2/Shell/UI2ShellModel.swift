@@ -202,7 +202,10 @@ struct UI2ShellModel {
 
     /// image-framing-editor (owner walk 2026-10-27): the image editors are full-screen — the TabBar
     /// is gone while one is the selected tab's top page.
-    var showsTabBar: Bool { !(path(for: tab).last?.isFullScreen ?? false) }
+    /// calendar-home D7: and while the Calendar root shows — its screen draws its own bar.
+    var showsTabBar: Bool {
+        !(path(for: tab).last?.isFullScreen ?? false) && !(tab == .calendar && path(for: .calendar).isEmpty)
+    }
 
     func path(for tab: TabBar.Tab) -> [UI2Destination] { paths[tab] ?? [] }
 

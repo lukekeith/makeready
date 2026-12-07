@@ -4,10 +4,24 @@ import UIKit
 @testable import MakeReady
 
 final class UI2ShellModelTests: XCTestCase {
-    /// master-search R1: the Search tab renders the ranked search screen; Calendar stays empty.
-    func testSearchTabRendersSearchAndCalendarStaysEmpty() {
+    /// master-search R1: the Search tab renders the ranked search screen; calendar-home D1: Calendar the calendar.
+    func testSearchTabRendersSearchAndCalendarRendersTheCalendar() {
         XCTAssertEqual(UI2Shell.rootPage(for: .search), .search)
-        XCTAssertEqual(UI2Shell.rootPage(for: .calendar), .empty)
+        XCTAssertEqual(UI2Shell.rootPage(for: .calendar), .calendar)
+    }
+    /// calendar-home D7: the Calendar root draws its own tab bar, so the shell's is gone there only.
+    func testTheCalendarRootHidesTheShellTabBarAndEveryOtherRootShowsIt() {
+        var m = UI2ShellModel()
+        for tab in [TabBar.Tab.home, .search, .profile] {
+            m.apply(.tab(tab)); XCTAssertTrue(m.showsTabBar, "\(tab)")
+        }
+        m.apply(.tab(.calendar)); XCTAssertFalse(m.showsTabBar)
+        m.apply(.tab(.home)); XCTAssertTrue(m.showsTabBar)
+    }
+    /// calendar-home D18: the Calendar root's page padding leaves its own bar the bottom edge.
+    func testOnlyTheCalendarRootIsFullScreen() {
+        XCTAssertTrue(UI2Shell.rootFullScreen(for: .calendar))
+        for tab in [TabBar.Tab.home, .search, .profile] { XCTAssertFalse(UI2Shell.rootFullScreen(for: tab)) }
     }
 
     func testEntryPoint() {
