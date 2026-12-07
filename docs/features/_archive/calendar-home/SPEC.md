@@ -1,5 +1,5 @@
 # calendar-home — spec
-> 🤖 AGENT SIGNED OFF 2026-12-07 — 38d45077 · agent walk round 3 · not human-tested · evidence: .builder/calendar-home/agent-walk/round-3/
+> ✅ SHIPPED 2026-12-07 — merged into main · no ticket · 🤖 agent signed off (walk round 3), not human-tested · quick-checked
 > lg · none
 
 ## Idea
@@ -257,6 +257,7 @@ MakeReadyCaptureTests.
 | F7 | The built screen has no control that opens search (`CalendarHomeScreen.swift:347-348, 790-791`), so the old walk step 5 could not be walked. | settled by D5 / D17 — search dropped from the walk |
 | F8 | The screen re-parses every event on each access, and `monthDays` does it for each of 49 months; with ~2,000 events a scroll past a month boundary is ~100k parses (`CalendarHomeScreen.swift:252, 400-414, 436, 459-460, 857-858`). | build-time risk — the iPhone container task checks scroll on the fixture window; a jank fix is a d2m `request_project_change` to cache parsed events, never an edit here |
 | F9 | The screen parses `now` without `en_US_POSIX` and silently falls back to Nov 14 2023 on failure (`CalendarHomeScreen.swift:911-934`). | build-time risk — D13 formats with `en_US_POSIX`; the mapper test pins the formats |
+| L1 | lesson for §Standing traps: `iphone/MakeReadyCaptureTests/ViewRegistry.swift` also compiles into the MakeReadyCapture app (the agent walk's UI-test host), which doesn't link SnapshotTesting — never reference `CaptureDevice` there (use `FixtureDeviceMetrics`), or the iPhone agent walk can't build | proposed |
 
 ## Fixes
 
