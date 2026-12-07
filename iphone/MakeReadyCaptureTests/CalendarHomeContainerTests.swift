@@ -63,14 +63,13 @@ final class CalendarHomeContainerTests: XCTestCase {
         XCTAssertEqual(CalendarHomeMapper.state(window: state.calendarWindow, loadFailed: failed, now: now, timeZone: chicagoTZ).eventTitles, ["Huddle"])
         XCTAssertNil(state.activeSurfacedError)
     }
-}
 
-/// calendar-home agent walk round 2: on a phone whose top inset is not the reference 59 pt (iPhone 17
-/// Pro Max: 62), the page is offered less than 897 pt. Its C-084 TabBar must still end on the page's
-/// bottom edge, flush with the shell's bar — the body region shrinks to fit (§2 "nothing floors it at
-/// the reference size"); it never keeps the 813 seed and pushes the bar off the bottom.
-@MainActor
-final class CalendarHomeScreenLayoutTests: XCTestCase {
+    // MARK: - Layout (agent walk round 2)
+
+    /// On a phone whose top inset is not the reference 59 pt (iPhone 17 Pro Max: 62), the page is
+    /// offered less than 897 pt. Its C-084 TabBar must still end on the page's bottom edge, flush with
+    /// the shell's bar — the body region shrinks to fit (§2 "nothing floors it at the reference size");
+    /// it never keeps the 813 seed and pushes the bar off the bottom.
     private func tabBarRect(height: CGFloat) -> CGRect? {
         let map = UI2ElementMap()
         let view = CalendarHomeScreen(state: .monthCurrent)
