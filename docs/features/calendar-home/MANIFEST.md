@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/calendar-home
-head: 73ca3fa8
+head: a645d064
 ticket: none
 branch: builder/calendar-home
 pr: none

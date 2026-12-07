@@ -256,3 +256,15 @@ MakeReadyCaptureTests.
 | F7 | The built screen has no control that opens search (`CalendarHomeScreen.swift:347-348, 790-791`), so the old walk step 5 could not be walked. | settled by D5 / D17 — search dropped from the walk |
 | F8 | The screen re-parses every event on each access, and `monthDays` does it for each of 49 months; with ~2,000 events a scroll past a month boundary is ~100k parses (`CalendarHomeScreen.swift:252, 400-414, 436, 459-460, 857-858`). | build-time risk — the iPhone container task checks scroll on the fixture window; a jank fix is a d2m `request_project_change` to cache parsed events, never an edit here |
 | F9 | The screen parses `now` without `en_US_POSIX` and silently falls back to Nov 14 2023 on failure (`CalendarHomeScreen.swift:911-934`). | build-time risk — D13 formats with `en_US_POSIX`; the mapper test pins the formats |
+
+## Plan
+
+The plan, task by task: `docs/features/calendar-home/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · calendarService pure helpers — range, local day, end time
+- Phase 1 · Task 2 · `listEvents` and `GET /api/calendar/events`
+- Phase 1 · Task 3 · `calendar-home` fixture layer, response size, contract freeze
+- Phase 2 · Task 4 · Calendar models, `AppState.calendarWindow`, `CalendarActions`
+- Phase 2 · Task 5 · `CalendarHomeMapper`
+- Phase 3 · Task 6 · `CalendarHomeContainer`
+- Phase 3 · Task 7 · Shell — Calendar root, one tab bar, the add menu re-hosted
