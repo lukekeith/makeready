@@ -11,6 +11,7 @@ import { createUserWithApiKey, bearer, type TestUserWithToken } from './helpers/
 describe('GET /api/calendar/events', () => {
   let leader: TestUserWithToken
   let stranger: TestUserWithToken
+  let stranger2: TestUserWithToken
   let orgA: string, orgB: string, orgC: string
   const stamp = Date.now()
   const ids: Record<string, string> = {}
@@ -25,9 +26,11 @@ describe('GET /api/calendar/events', () => {
     leader = await createUserWithApiKey({ email: `cal-leader-${stamp}@cl.test`, name: 'Cal Leader' })
     stranger = await createUserWithApiKey({ email: `cal-stranger-${stamp}@cl.test`, name: 'Cal Stranger' })
 
+    stranger2 = await createUserWithApiKey({ email: `cal-stranger2-${stamp}@cl.test`, name: 'Cal Stranger Two' })
+
     orgA = (await prisma.organization.create({ data: { name: `Cal A ${stamp}`, ownerId: stranger.userId } })).id
     orgB = (await prisma.organization.create({ data: { name: `Cal B ${stamp}`, ownerId: leader.userId } })).id
-    orgC = (await prisma.organization.create({ data: { name: `Cal C ${stamp}`, ownerId: stranger.userId } })).id
+    orgC = (await prisma.organization.create({ data: { name: `Cal C ${stamp}`, ownerId: stranger2.userId } })).id
 
     const role = await prisma.role.create({ data: { name: `Cal Leader ${stamp}`, organizationId: orgA, isSystem: false } })
     await prisma.userRole.create({ data: { userId: leader.userId, roleId: role.id, organizationId: orgA } })
@@ -37,7 +40,7 @@ describe('GET /api/calendar/events', () => {
     const g1 = await mkGroup('g1', orgA, stranger.userId)
     const g2 = await mkGroup('g2', orgA, stranger.userId, false)
     const g3 = await mkGroup('g3', orgB, leader.userId)
-    const g4 = await mkGroup('g4', orgC, stranger.userId)
+    const g4 = await mkGroup('g4', orgC, stranger2.userId)
 
     const mk = async (key: string, groupId: string, data: Record<string, unknown>) => {
       ids[key] = (
@@ -66,7 +69,7 @@ describe('GET /api/calendar/events', () => {
     await prisma.group.deleteMany({ where: { organizationId: { in: orgs } } })
     await prisma.userRole.deleteMany({ where: { organizationId: { in: orgs } } })
     await prisma.role.deleteMany({ where: { organizationId: { in: orgs } } })
-    const userIds = [leader.userId, stranger.userId]
+    const userIds = [leader.userId, stranger.userId, stranger2.userId]
     await prisma.apiKey.deleteMany({ where: { userId: { in: userIds } } })
     await prisma.organization.deleteMany({ where: { id: { in: orgs } } })
     await prisma.user.deleteMany({ where: { id: { in: userIds } } })
