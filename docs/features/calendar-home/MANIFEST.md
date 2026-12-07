@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/calendar-home
-head: dba48c88
+head: 73ca3fa8
 ticket: none
-branch: main
+branch: builder/calendar-home
 pr: none
 apps: server+iphone
 contract: open
@@ -14,4 +14,5 @@ target: main
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-07
+agent-walk: on 2026-12-07
