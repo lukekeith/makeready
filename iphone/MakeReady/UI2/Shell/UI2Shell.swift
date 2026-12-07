@@ -153,7 +153,8 @@ struct UI2Shell: View {
             }
         }
         // The TabBar slides out under an editor's push and back in on its pop, on the push's timing.
-        .animation(Motion.standard, value: model.showsTabBar)
+        // calendar-home D18: not when the Calendar root enters or leaves view — it draws its own bar there.
+        .animation(model.barChangeIsInstant ? nil : Motion.standard, value: model.showsTabBar)
         // Owner 2026-11-29: the Library section's TopNav + opens the same Add menu, Library rows only.
         .onChange(of: model.libraryAddRequest) {
             addMenuActions = Self.libraryAddMenuActions

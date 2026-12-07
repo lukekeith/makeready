@@ -24,6 +24,34 @@ final class UI2ShellModelTests: XCTestCase {
         for tab in [TabBar.Tab.home, .search, .profile] { XCTAssertFalse(UI2Shell.rootFullScreen(for: tab)) }
     }
 
+    /// calendar-home D18 (final review): the shell bar changes without animation whenever the Calendar root
+    /// enters or leaves view — a push or pop on the Calendar stack, or a tab switch — so two bars never slide.
+    func testTheBarChangeIsInstantWhenTheCalendarRootEntersOrLeavesView() {
+        let invite = UI2Destination.inviteSelectGroup(returnDepth: 0)
+        // Push and pop on the Calendar stack (Invite a member from the Calendar root).
+        XCTAssertTrue(UI2ShellModel.barChangeIsInstant(tab: .calendar, from: [], to: [invite]))
+        XCTAssertTrue(UI2ShellModel.barChangeIsInstant(tab: .calendar, from: [invite], to: []))
+        // A tab switch.
+        XCTAssertTrue(UI2ShellModel.barChangeIsInstant(fromTab: .home, to: .calendar))
+        XCTAssertTrue(UI2ShellModel.barChangeIsInstant(fromTab: .calendar, to: .search))
+        // A full-screen page on Home keeps Motion.standard, in and out.
+        XCTAssertFalse(UI2ShellModel.barChangeIsInstant(tab: .home, from: [], to: [.newNote(flowId: UUID())]))
+        XCTAssertFalse(UI2ShellModel.barChangeIsInstant(tab: .home, from: [.newNote(flowId: UUID())], to: []))
+        // A push deeper on the Calendar stack does not touch the Calendar root.
+        XCTAssertFalse(UI2ShellModel.barChangeIsInstant(tab: .calendar, from: [invite], to: [invite, .mediaHome]))
+    }
+    /// The model records it on every path write, so the shell's bar animation reads it with the change.
+    func testThePathWriteRecordsWhetherTheBarChangeIsInstant() {
+        var m = UI2ShellModel()
+        m.apply(.tab(.calendar))
+        m.push(.inviteSelectGroup(returnDepth: 0), on: .calendar)
+        XCTAssertTrue(m.barChangeIsInstant); XCTAssertTrue(m.showsTabBar)
+        m.pop(on: .calendar); XCTAssertTrue(m.barChangeIsInstant); XCTAssertFalse(m.showsTabBar)
+        m.apply(.tab(.home))
+        m.push(.newNote(flowId: UUID()), on: .home)
+        XCTAssertFalse(m.barChangeIsInstant); XCTAssertFalse(m.showsTabBar)
+    }
+
     func testEntryPoint() {
         let m = UI2ShellModel()
         XCTAssertEqual(m.tab, .home); XCTAssertEqual(m.section, .home); XCTAssertTrue(m.showsTopNav)

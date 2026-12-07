@@ -207,6 +207,20 @@ struct UI2ShellModel {
         !(path(for: tab).last?.isFullScreen ?? false) && !(tab == .calendar && path(for: .calendar).isEmpty)
     }
 
+    /// calendar-home D18: whether the last bar change must apply without animation. Written with every path
+    /// write; the shell's `.animation` reads it in the same render as the `showsTabBar` flip it governs.
+    private(set) var barChangeIsInstant = false
+
+    /// calendar-home D18: the Calendar root draws its own bar, so while it enters or leaves view (a push or
+    /// pop on the Calendar stack) the shell's bar must not slide in beside it. Full-screen pages on the other
+    /// tabs keep `Motion.standard`.
+    static func barChangeIsInstant(tab: TabBar.Tab, from old: [UI2Destination], to new: [UI2Destination]) -> Bool {
+        tab == .calendar && old.isEmpty != new.isEmpty
+    }
+
+    /// C-084: tab switches are instant.
+    static func barChangeIsInstant(fromTab old: TabBar.Tab, to new: TabBar.Tab) -> Bool { old != new }
+
     func path(for tab: TabBar.Tab) -> [UI2Destination] { paths[tab] ?? [] }
 
     /// ui2-enrollment-create D13: the flows whose checklist is still on some stack — every other
@@ -220,6 +234,7 @@ struct UI2ShellModel {
     /// The stack's `path:` binding writes here — including the system back and edge-swipe pops.
     mutating func setPath(_ path: [UI2Destination], for tab: TabBar.Tab) {
         guard path != self.path(for: tab) else { return }
+        barChangeIsInstant = Self.barChangeIsInstant(tab: tab, from: self.path(for: tab), to: path)
         paths[tab] = path
         pathRevisions[tab] = UUID()
     }
@@ -281,6 +296,7 @@ struct UI2ShellModel {
                 return
             }
             if next == .home && tab == .home { section = .home }
+            if Self.barChangeIsInstant(fromTab: tab, to: next) { barChangeIsInstant = true }
             tab = next
         case .section(let next):
             // SPEC D14(b), revised 2026-10-25: selecting leaves `expansion` as it is.
