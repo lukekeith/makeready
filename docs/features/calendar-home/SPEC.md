@@ -126,7 +126,7 @@ Shared type **CalendarEvent**:
 
 | # | Change | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | — | `GET /api/calendar/events` | cross-group date-range read for the calendar | planned |
+| SC1 | ADD | — | `GET /api/calendar/events` | cross-group date-range read for the calendar | landed a5e4e9f4 (no migration — route only) |
 
 No schema change (established 2026-12-07). `Event` already has `@@index([groupId, date])`.
 
