@@ -174,6 +174,12 @@ final class AppState {
     /// `GET /api/home/days?memberId=` — the member page's D12 rail, by member id.
     var memberDaysById: [String: [HomeDay]] = [:]
 
+    // MARK: calendar-home — the calendar window (D9: in memory only)
+
+    /// `GET /api/calendar/events`: the last loaded window, kept while a refresh fails. nil until the
+    /// first load lands; emptied by `clearInMemory()`.
+    var calendarWindow: CalendarWindow?
+
     // MARK: master-search — the search domain (D26: in memory only)
     // `PersistedState` never encodes these and `clearInMemory()` empties them. Recents and results
     // are ordered arrays de-duplicated by `SearchItem.key`: a ranked list has no key to re-sort by.
@@ -1099,6 +1105,7 @@ final class AppState {
         memberGroupsById = [:]
         memberEngagementById = [:]
         memberDaysById = [:]
+        calendarWindow = nil
         invitations.clear()
         invitationDetails = [:]
         invitationFeedWindow = nil
