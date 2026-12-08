@@ -52,4 +52,22 @@ final class CalendarHomeMapperTests: XCTestCase {
         let failed = CalendarHomeMapper.state(window: nil, loadFailed: true, now: now, timeZone: chicagoTZ)
         XCTAssertFalse(failed.loading); XCTAssertTrue(failed.eventDates.isEmpty)
     }
+
+    // MARK: lesson card text (d2m)
+
+    func testLessonLinesUseProgramAndDay() {
+        let l = CalendarHomeScreen.lessonLines(programName: "Walking Through John", title: "Day 14: Walking Through John", dayNumber: 14, group: "Tuesday Men's Group")
+        XCTAssertEqual(l.0, "Walking Through John"); XCTAssertEqual(l.1, "Day 14 · Tuesday Men's Group")
+    }
+
+    func testLessonLinesFallBackToTitleWithoutAProgram() {
+        let bare = CalendarHomeScreen.lessonLines(programName: "", title: "Hand-made lesson", dayNumber: 0, group: "Young Adults")
+        XCTAssertEqual(bare.0, "Hand-made lesson"); XCTAssertEqual(bare.1, "Young Adults")
+        XCTAssertEqual(CalendarHomeScreen.lessonLines(programName: "", title: "T", dayNumber: 3, group: "G").1, "Day 3 · G")
+    }
+
+    func testNewStateArraysDefaultEmpty() {
+        let s = CalendarHomeMapper.state(window: nil, loadFailed: true, now: now, timeZone: chicagoTZ)
+        XCTAssertEqual(s.eventProgramNames, []); XCTAssertEqual(s.eventCoverURLs, []); XCTAssertEqual(s.eventDayNumbers, [])
+    }
 }

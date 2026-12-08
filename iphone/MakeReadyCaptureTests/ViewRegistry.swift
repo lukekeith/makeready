@@ -4950,6 +4950,32 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
             // §2: width-driven; "Designed width is 408" (440 − 2 × space-page-margin).
             PreviewFrame(width: 408)
         )
+    case "component.ui2.C-171":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-171: missing state.component")
+        }
+        // C-171 §4 (R-07): `title` and `detail` are required, so a nil is a fixture bug.
+        // `coverImageURL` is required-but-nullable: a missing key is nil (the `placeholder`
+        // and `no-program` states).
+        guard let ui2C171Title = c.title, let ui2C171Detail = c.detail else {
+            throw ViewRegistryError.unknownView("component.ui2.C-171: props.title and props.detail are required")
+        }
+        let ui2C171Cover = c.coverImageURL.flatMap(URL.init(string:))
+        // Seed the cover synchronously so the snapshot's single layout pass can render it —
+        // same mechanism and reason as the C-038 case.
+        if let coverURL = ui2C171Cover, coverURL.scheme?.hasPrefix("http") == true,
+           let data = try? Data(contentsOf: coverURL), let image = UIImage(data: data) {
+            MakeReadyUI.Ui2ImageCache.shared.seed(image, for: coverURL)
+        }
+        return declareCase(
+            MakeReadyUI.CalendarLessonCard(
+                title: ui2C171Title,
+                detail: ui2C171Detail,
+                coverImageURL: ui2C171Cover
+            ),
+            // §2: width-driven; the day page's content width, 408 (440 − 2 × space-page-margin).
+            PreviewFrame(width: 408)
+        )
     default:
         return nil
     }
@@ -5359,6 +5385,14 @@ private func buildScreenCalendarHome(_ fixture: CaptureFixture) throws -> AnyVie
     // frozen frame), single-sourced on the screen's State.
     let sample = MakeReadyUI.CalendarHomeScreen.State.monthCurrent
     // The canvas is the harness's (CaptureRunner's `screen.*` branch) — the bare screen here.
+    // Seed the lesson covers synchronously so the snapshot's single layout pass can render them —
+    // same mechanism and reason as the C-038 / C-171 cases.
+    for cover in c.eventCoverURLs ?? [] {
+        if let coverURL = URL(string: cover), coverURL.scheme?.hasPrefix("http") == true,
+           let data = try? Data(contentsOf: coverURL), let image = UIImage(data: data) {
+            MakeReadyUI.Ui2ImageCache.shared.seed(image, for: coverURL)
+        }
+    }
     return AnyView(MakeReadyUI.CalendarHomeScreen(
         state: .init(
             mode: c.mode ?? sample.mode,
@@ -5379,7 +5413,11 @@ private func buildScreenCalendarHome(_ fixture: CaptureFixture) throws -> AnyVie
             eventLocations: c.eventLocations ?? sample.eventLocations,
             eventURLs: c.eventURLs ?? sample.eventURLs,
             eventGroups: c.eventGroups ?? sample.eventGroups,
-            eventRecurring: c.eventRecurring ?? sample.eventRecurring
+            eventRecurring: c.eventRecurring ?? sample.eventRecurring,
+            eventProgramNames: c.eventProgramNames ?? sample.eventProgramNames,
+            eventCoverURLs: c.eventCoverURLs ?? sample.eventCoverURLs,
+            eventDayNumbers: c.eventDayNumbers ?? sample.eventDayNumbers,
+            lessonsExpanded: c.lessonsExpanded ?? sample.lessonsExpanded
         )
     ))
 }
@@ -7956,6 +7994,7 @@ enum ViewRegistry {
         "component.ui2.C-169",
         "screen.2.0.youtube-activity",
         "screen.2.0.youtube-editor",
+        "component.ui2.C-171",
     ]
 }
 

@@ -61,6 +61,16 @@ struct CalendarHomeScreen: View {
         var eventGroups: [String]
         /// `isRecurring`.
         var eventRecurring: [Bool]
+        // ── §5 calendar-lessons D5/D8: three additive per-event arrays, defaulting to [] so every
+        // existing preview, fixture and `CalendarHomeMapper` compiles unchanged ──
+        /// `programName`; "" = null.
+        var eventProgramNames: [String] = []
+        /// `programCoverImageUrl`; "" = null.
+        var eventCoverURLs: [String] = []
+        /// `dayNumber`; 0 = null.
+        var eventDayNumbers: [Int] = []
+        /// §3 state 13 `day-lessons-expanded`: the day page opens with "+N more" already tapped.
+        var lessonsExpanded: Bool = false
     }
 
     let state: State
@@ -92,6 +102,8 @@ struct CalendarHomeScreen: View {
     @SwiftUI.State private var query: String
     @SwiftUI.State private var focused: Bool
     @SwiftUI.State private var allDayExpanded = false
+    /// §3.2 "+N more": the day page's lesson stack shows every card. Collapses on any day change.
+    @SwiftUI.State private var lessonsExpanded = false
     @SwiftUI.State private var pageDrag: CGFloat = 0
     @SwiftUI.State private var stripDrag: CGFloat = 0
     /// A WeekStrip-driven day change in flight: the timeline keeps showing `timelineHold` (the day
@@ -152,6 +164,7 @@ struct CalendarHomeScreen: View {
         _monthTodayArrow = SwiftUI.State(initialValue: Self.restingTodayArrow(top: top, now: now))
         _query = SwiftUI.State(initialValue: state.query)
         _focused = SwiftUI.State(initialValue: state.focused)
+        _lessonsExpanded = SwiftUI.State(initialValue: state.lessonsExpanded)
     }
 
     // MARK: - Model
@@ -171,7 +184,13 @@ struct CalendarHomeScreen: View {
         let url: String?
         let group: String
         let recurring: Bool
+        /// §5 `programName` (nil = null), `programCoverImageUrl` (nil = null), `dayNumber` (0 = null).
+        let programName: String?
+        let coverURL: URL?
+        let dayNumber: Int
         var allDay: Bool { start == nil }
+        /// §2.3 item 6a: a lesson draws as a lesson card, never as a C-120 chip or block.
+        var isLesson: Bool { type == .lesson }
         /// D14: "An end earlier than its start splits at midnight."
         var overnight: Bool { if let start, let end { end < start } else { false } }
     }
@@ -264,6 +283,8 @@ struct CalendarHomeScreen: View {
         static let searchClose = Animation.easeOut(duration: 0.2)
         static let resultToDay = Animation.easeInOut(duration: 0.25)
         static let crossfade = Animation.easeInOut(duration: 0.2)
+        // FL-5: "lesson stack expand 0.25 s ease-out" (proposed default, as search open).
+        static let lessonsExpand = Animation.easeOut(duration: 0.25)
     }
 
     /// FLAGGED LITERAL — calendar-home §2.5 FL-1: large title Bold 32 / 38, no type token.
@@ -385,6 +406,9 @@ struct CalendarHomeScreen: View {
         }
         .background(Token.layoutBackground)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+        // §3.2 "Day change while expanded": the lesson stack collapses whenever the shown day
+        // changes (page, strip tap, strip swipe, Today), and stays expanded on the same day.
+        .onChange(of: selectedDate) { lessonsExpanded = false }
         .onChange(of: curtain) { old, new in
             // §3.2 curtain, phase 2: the slices are on screen (phase 1, `expand` / `collapse`), so
             // now they run as one spring — apart (expand) or back together (collapse).
@@ -723,9 +747,17 @@ struct CalendarHomeScreen: View {
     private var dayTimeline: some View {
         HStack(spacing: 0) {
             ForEach(-1...1, id: \.self) { offset in
-                let page = dayPage(timelineDay(at: offset), current: offset == 0)
-                    .frame(width: pageWidth)
-                if offset == 0 { page.ui2Element("C-120 DayTimeline") } else { page.accessibilityHidden(true) }
+                let day = timelineDay(at: offset)
+                // §2.3 item 6a / 7: each page carries its own day's lesson stack, pinned above the
+                // hours; C-120's viewport is what the stack leaves (y 219 + H to 872).
+                VStack(spacing: 0) {
+                    lessonStack(day, current: offset == 0)
+                    let page = dayPage(day, current: offset == 0)
+                        .frame(maxHeight: .infinity)
+                    if offset == 0 { page.ui2Element("C-120 DayTimeline") } else { page }
+                }
+                .frame(width: pageWidth)
+                .accessibilityHidden(offset != 0)
             }
         }
         .offset(x: pageDrag + timelineSlide - pageWidth)
@@ -789,7 +821,8 @@ struct CalendarHomeScreen: View {
         let previous = Self.addDays(-1, to: day)
         // Only this day's events and the day before's overnight ones can draw here (D14).
         return (dayEvents(day) + dayEvents(previous).filter(\.overnight)).compactMap { event -> DayTimeline.TimedEvent? in
-            guard let start = event.start, let end = event.end else { return nil }
+            // §5: lessons are excluded from C-120's timed blocks (they draw in the lesson stack).
+            guard !event.isLesson, let start = event.start, let end = event.end else { return nil }
             let (detailKind, detail) = Self.detail(of: event)
             let range = "\(Self.timeText(start)) to \(Self.timeText(end))"
             // D14: an overnight event draws on its own day to 12 AM and on the next from 12 AM.
@@ -811,8 +844,87 @@ struct CalendarHomeScreen: View {
     }
 
     private func allDayEvents(on day: Date) -> [DayTimeline.AllDayEvent] {
-        Self.sorted(dayEvents(day).filter(\.allDay))
+        // §5: lessons are excluded from C-120's all-day row (they draw in the lesson stack).
+        Self.sorted(dayEvents(day).filter { $0.allDay && !$0.isLesson })
             .map { DayTimeline.AllDayEvent(id: $0.id, title: $0.title, eventType: $0.type) }
+    }
+
+    // MARK: §2.3 item 6a Lesson stack (calendar-lessons D1–D4, D6)
+
+    /// §3.2 "Lesson order": by line 1, then group name, then input order — plain string `<`.
+    private func lessons(on day: Date) -> [Event] {
+        let indexed = Array(dayEvents(day).filter(\.isLesson).enumerated())
+        return indexed.sorted { lhs, rhs in
+            let a = Self.lessonLines(of: lhs.element).0, b = Self.lessonLines(of: rhs.element).0
+            if a != b { return a < b }
+            if lhs.element.group != rhs.element.group { return lhs.element.group < rhs.element.group }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+
+    /// §2.3 item 6a: one C-171 per lesson, stacked with no gap; collapsed (more than 2) it shows the
+    /// first 2 and "+N more". Absent when the day has no lessons. Only the current page expands.
+    @ViewBuilder
+    private func lessonStack(_ day: Date, current: Bool) -> some View {
+        let all = lessons(on: day)
+        if !all.isEmpty {
+            let expanded = current && lessonsExpanded
+            let shown = expanded ? all : Array(all.prefix(Self.collapsedLessons))
+            let hidden = all.count - shown.count
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(shown.indices, id: \.self) { index in
+                    let lines = Self.lessonLines(of: shown[index])
+                    CalendarLessonCard(title: lines.0, detail: lines.1, coverImageURL: shown[index].coverURL)
+                        // GAP — calendar-home §2.3 item 6a: the stack owns the card's frame (C-171
+                        // §2); page margins either side, `space-element-gap` above and below.
+                        .padding(.horizontal, Token.Space.pageMargin)
+                        .padding(.vertical, Token.Space.elementGap)
+                        .ui2Element(index == 0 ? "C-171 CalendarLessonCard" : "C-171 CalendarLessonCard \(index + 1)")
+                }
+                if hidden > 0 {
+                    moreLessonsAction(hidden, enabled: current)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// §2.3 item 6a "+N more": a screen-owned text action in the Today action's look
+    /// (`color-accent`, Regular 14, no underline), left-aligned at x 16. §3.4: "N more lessons".
+    private func moreLessonsAction(_ count: Int, enabled: Bool) -> some View {
+        SwiftUI.Button {
+            withAnimation(motion(Motion.lessonsExpand)) { lessonsExpanded = true }
+        } label: {
+            Text("+\(count) more")
+                .designTextStyle(Token.TypeStyle.navAction)
+                .foregroundStyle(Token.accent)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minHeight: Token.TypeStyle.navAction.lineHeight)
+                .padding(.vertical, Token.Space.elementGap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(enabled)
+        .padding(.horizontal, Token.Space.pageMargin)
+        .accessibilityLabel("\(count) more lessons")
+        .ui2Element("+N more")
+    }
+
+    /// §3.2 "+N more": collapsed, the stack shows the first 2 cards (calendar-lessons D2).
+    private static let collapsedLessons = 2
+
+    private static func lessonLines(of event: Event) -> (String, String) {
+        lessonLines(programName: event.programName, title: event.title, dayNumber: event.dayNumber, group: event.group)
+    }
+
+    /// §5 Lesson card text (calendar-lessons D3, D6): with a program name, line 1 = the program name
+    /// and line 2 = "Day <n> · <group>"; with none, line 1 = the event title and line 2 = the group
+    /// alone when the day number is 0, else "Day <n> · <group>".
+    static func lessonLines(programName: String?, title: String, dayNumber: Int, group: String) -> (String, String) {
+        let dayLine = "Day \(dayNumber) · \(group)"
+        if let programName, !programName.isEmpty { return (programName, dayLine) }
+        return (title, dayNumber == 0 ? group : dayLine)
     }
 
     // MARK: §2.4 Search mode
@@ -958,6 +1070,7 @@ struct CalendarHomeScreen: View {
         selectedDate = date
         topMinute = Self.defaultTopMinute(for: date, events: dayEvents(date), now: now)
         allDayExpanded = false
+        lessonsExpanded = false     // §3.2: curtain re-entry collapses the lesson stack
         guard let next else {
             withAnimation(motion(Motion.curtain)) { mode = .day }
             return
@@ -1151,7 +1264,8 @@ struct CalendarHomeScreen: View {
         }
         // "Any other day → anchor minute min(300, earliest timed start − 60), clamped ≥ 0 …
         // topMinute = anchor − 49" (OQ-calendar-home-001).
-        let starts = events.filter { calendar.isDate($0.day, inSameDayAs: day) }.compactMap(\.start)
+        // §3.3: "Lesson events do not count as timed events for this anchor."
+        let starts = events.filter { !$0.isLesson && calendar.isDate($0.day, inSameDayAs: day) }.compactMap(\.start)
         let anchor = max(min(300, (starts.min() ?? 360) - 60), 0)
         return max(anchor - 49, 0)
     }
@@ -1182,7 +1296,10 @@ struct CalendarHomeScreen: View {
                 location: value(state.eventLocations),
                 url: value(state.eventURLs),
                 group: value(state.eventGroups) ?? "",
-                recurring: index < state.eventRecurring.count && state.eventRecurring[index]
+                recurring: index < state.eventRecurring.count && state.eventRecurring[index],
+                programName: value(state.eventProgramNames),
+                coverURL: value(state.eventCoverURLs).flatMap(URL.init(string:)),
+                dayNumber: index < state.eventDayNumbers.count ? state.eventDayNumbers[index] : 0
             )
         }
     }
@@ -3277,6 +3394,211 @@ extension CalendarHomeScreen.State {
         ]
     )
 
+    /// §3 state "day-lesson-one" (calendar-lessons, §5 fixture set F lesson days).
+    static let dayLessonOne = Self(
+        mode: "day", origin: "day", now: "2026-10-20T22:42", topMonth: "2026-12",
+        selectedDate: "2026-12-02", query: "", focused: false,
+        loading: false, searchFetching: false, searchFailed: false,
+        eventDates: [
+            "2026-12-02"
+        ],
+        eventTitles: [
+            "Day 14: Gospel of John"
+        ],
+        eventTypes: [
+            "lesson"
+        ],
+        eventStarts: [
+            "08:00"
+        ],
+        eventEnds: [
+            ""
+        ],
+        eventLocations: [""],
+        eventURLs: [""],
+        eventGroups: [
+            "Tuesday Men's Group"
+        ],
+        eventRecurring: [false],
+        eventProgramNames: [
+            "Gospel of John"
+        ],
+        eventCoverURLs: [
+            "http://localhost:5961/api/projects/makeready/images/john-well-conversation"
+        ],
+        eventDayNumbers: [14]
+    )
+
+    /// §3 state "day-lessons-collapsed" (calendar-lessons, §5 fixture set F lesson days).
+    static let dayLessonsCollapsed = Self(
+        mode: "day", origin: "day", now: "2026-10-20T22:42", topMonth: "2026-12",
+        selectedDate: "2026-12-03", query: "", focused: false,
+        loading: false, searchFetching: false, searchFailed: false,
+        eventDates: [
+            "2026-12-03",
+            "2026-12-03",
+            "2026-12-03",
+            "2026-12-03",
+            "2026-12-03"
+        ],
+        eventTitles: [
+            "Day 3: Foundations of Faith",
+            "Day 14: Gospel of John",
+            "Day 6: Gospel of John",
+            "Day 2: Psalms of Ascent",
+            "Daily team sync"
+        ],
+        eventTypes: [
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "meeting"
+        ],
+        eventStarts: [
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "09:47"
+        ],
+        eventEnds: [
+            "",
+            "",
+            "",
+            "",
+            "10:13"
+        ],
+        eventLocations: ["", "", "", "", ""],
+        eventURLs: ["", "", "", "", ""],
+        eventGroups: [
+            "Young Adults",
+            "Tuesday Men's Group",
+            "Young Adults",
+            "Leadership Team",
+            "Leadership Team"
+        ],
+        eventRecurring: [false, false, false, false, true],
+        eventProgramNames: [
+            "Foundations of Faith",
+            "Gospel of John",
+            "Gospel of John",
+            "Psalms of Ascent",
+            ""
+        ],
+        eventCoverURLs: [
+            "http://localhost:5961/api/projects/makeready/images/genesis-creation-animals",
+            "http://localhost:5961/api/projects/makeready/images/john-vine-branches",
+            "http://localhost:5961/api/projects/makeready/images/john-lazarus-called",
+            "http://localhost:5961/api/projects/makeready/images/psalms-shepherd-valley",
+            ""
+        ],
+        eventDayNumbers: [3, 14, 6, 2, 0]
+    )
+
+    /// §3 state "day-lessons-expanded" (calendar-lessons, §5 fixture set F lesson days).
+    static let dayLessonsExpanded = Self(
+        mode: "day", origin: "day", now: "2026-10-20T22:42", topMonth: "2026-12",
+        selectedDate: "2026-12-03", query: "", focused: false,
+        loading: false, searchFetching: false, searchFailed: false,
+        eventDates: [
+            "2026-12-03",
+            "2026-12-03",
+            "2026-12-03",
+            "2026-12-03",
+            "2026-12-03"
+        ],
+        eventTitles: [
+            "Day 3: Foundations of Faith",
+            "Day 14: Gospel of John",
+            "Day 6: Gospel of John",
+            "Day 2: Psalms of Ascent",
+            "Daily team sync"
+        ],
+        eventTypes: [
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "meeting"
+        ],
+        eventStarts: [
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "09:47"
+        ],
+        eventEnds: [
+            "",
+            "",
+            "",
+            "",
+            "10:13"
+        ],
+        eventLocations: ["", "", "", "", ""],
+        eventURLs: ["", "", "", "", ""],
+        eventGroups: [
+            "Young Adults",
+            "Tuesday Men's Group",
+            "Young Adults",
+            "Leadership Team",
+            "Leadership Team"
+        ],
+        eventRecurring: [false, false, false, false, true],
+        eventProgramNames: [
+            "Foundations of Faith",
+            "Gospel of John",
+            "Gospel of John",
+            "Psalms of Ascent",
+            ""
+        ],
+        eventCoverURLs: [
+            "http://localhost:5961/api/projects/makeready/images/genesis-creation-animals",
+            "http://localhost:5961/api/projects/makeready/images/john-vine-branches",
+            "http://localhost:5961/api/projects/makeready/images/john-lazarus-called",
+            "http://localhost:5961/api/projects/makeready/images/psalms-shepherd-valley",
+            ""
+        ],
+        eventDayNumbers: [3, 14, 6, 2, 0],
+        lessonsExpanded: true
+    )
+
+    /// §3 state "day-lesson-no-cover" (calendar-lessons, §5 fixture set F lesson days).
+    static let dayLessonNoCover = Self(
+        mode: "day", origin: "day", now: "2026-10-20T22:42", topMonth: "2026-12",
+        selectedDate: "2026-12-09", query: "", focused: false,
+        loading: false, searchFetching: false, searchFailed: false,
+        eventDates: [
+            "2026-12-09"
+        ],
+        eventTitles: [
+            "Day 2: Psalms of Ascent"
+        ],
+        eventTypes: [
+            "lesson"
+        ],
+        eventStarts: [
+            "08:00"
+        ],
+        eventEnds: [
+            ""
+        ],
+        eventLocations: [""],
+        eventURLs: [""],
+        eventGroups: [
+            "Leadership Team"
+        ],
+        eventRecurring: [false],
+        eventProgramNames: [
+            "Psalms of Ascent"
+        ],
+        eventCoverURLs: [
+            ""
+        ],
+        eventDayNumbers: [2]
+    )
+
     /// §3 state "search-focused-empty".
     static let searchFocusedEmpty = Self(
         mode: "search", origin: "month", now: "2026-10-20T22:42", topMonth: "2026-10",
@@ -3856,6 +4178,34 @@ extension CalendarHomeScreen.State {
 
 #Preview("day-allday") {
     CalendarHomeScreen(state: .dayAllday)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("day-lesson-one") {
+    CalendarHomeScreen(state: .dayLessonOne)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("day-lessons-collapsed") {
+    CalendarHomeScreen(state: .dayLessonsCollapsed)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("day-lessons-expanded") {
+    CalendarHomeScreen(state: .dayLessonsExpanded)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("day-lesson-no-cover") {
+    CalendarHomeScreen(state: .dayLessonNoCover)
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)
         .frame(minHeight: 956, alignment: .top)
