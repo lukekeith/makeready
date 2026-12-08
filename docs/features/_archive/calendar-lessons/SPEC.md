@@ -1,5 +1,5 @@
 # calendar-lessons — spec
-> 🤖 AGENT SIGNED OFF 2026-12-08 — 7a3c912a · agent walk round 1 · not human-tested · evidence: .builder/calendar-lessons/agent-walk/round-1/
+> ✅ SHIPPED 2026-12-08 — merged into main · no ticket · 🤖 agent signed off (walk round 1), not human-tested · quick-checked
 > md · no ticket
 
 ## Idea
