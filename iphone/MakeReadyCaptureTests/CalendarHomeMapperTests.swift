@@ -13,6 +13,11 @@ final class CalendarHomeMapperTests: XCTestCase {
         id: "e2", groupId: "g2", groupName: "Women", type: "DEADLINE", title: "Due",
         localDate: "2026-02-20", startTime: nil, endTime: nil, isAllDay: true,
         timezone: nil, locationName: nil, externalUrl: nil, isRecurring: false, enrollmentId: nil)
+    private let e3 = CalendarEvent(
+        id: "e3", groupId: "g3", groupName: "Young Adults", type: "LESSON", title: "Day 14: Walking Through John",
+        localDate: "2026-02-22", startTime: "08:00", endTime: "08:30", isAllDay: false,
+        timezone: "America/Chicago", locationName: nil, externalUrl: nil, isRecurring: false, enrollmentId: "en3",
+        programName: "Walking Through John", programCoverImageUrl: "https://img.test/john.jpg", dayNumber: 14)
 
     /// 2026-02-15 09:05 in Chicago (15:05 UTC).
     private var now: Date {
@@ -22,17 +27,30 @@ final class CalendarHomeMapperTests: XCTestCase {
     }
 
     private var window: CalendarWindow {
-        CalendarWindow(start: "2024-02-01", end: "2028-02-29", events: [e1, e2], loadedAt: now)
+        CalendarWindow(start: "2024-02-01", end: "2028-02-29", events: [e1, e2, e3], loadedAt: now)
     }
 
     func testMapsEveryEventFieldInOrder() {
         let s = CalendarHomeMapper.state(window: window, loadFailed: false, now: now, timeZone: chicagoTZ)
-        XCTAssertEqual(s.eventDates, ["2026-02-16", "2026-02-20"])
-        XCTAssertEqual(s.eventTitles, ["Huddle", "Due"])
-        XCTAssertEqual(s.eventTypes, ["meeting", "deadline"])
-        XCTAssertEqual(s.eventStarts, ["18:30", ""]); XCTAssertEqual(s.eventEnds, ["20:00", ""])
-        XCTAssertEqual(s.eventLocations, ["Hall", ""]); XCTAssertEqual(s.eventURLs, ["", ""])
-        XCTAssertEqual(s.eventGroups, ["Tuesday Men", "Women"]); XCTAssertEqual(s.eventRecurring, [true, false])
+        XCTAssertEqual(s.eventDates, ["2026-02-16", "2026-02-20", "2026-02-22"])
+        XCTAssertEqual(s.eventTitles, ["Huddle", "Due", "Day 14: Walking Through John"])
+        XCTAssertEqual(s.eventTypes, ["meeting", "deadline", "lesson"])
+        XCTAssertEqual(s.eventStarts, ["18:30", "", "08:00"]); XCTAssertEqual(s.eventEnds, ["20:00", "", "08:30"])
+        XCTAssertEqual(s.eventLocations, ["Hall", "", ""]); XCTAssertEqual(s.eventURLs, ["", "", ""])
+        XCTAssertEqual(s.eventGroups, ["Tuesday Men", "Women", "Young Adults"]); XCTAssertEqual(s.eventRecurring, [true, false, false])
+    }
+
+    func testMapsTheLessonFieldsInEventOrder() {
+        let s = CalendarHomeMapper.state(window: window, loadFailed: false, now: now, timeZone: chicagoTZ)
+        XCTAssertEqual(s.eventProgramNames, ["", "", "Walking Through John"])
+        XCTAssertEqual(s.eventCoverURLs, ["", "", "https://img.test/john.jpg"])
+        XCTAssertEqual(s.eventDayNumbers, [0, 0, 14])
+    }
+
+    func testNullLessonFieldsMapToEmptyAndZero() {
+        let s = CalendarHomeMapper.state(window: window, loadFailed: false, now: now, timeZone: chicagoTZ)
+        XCTAssertEqual(s.eventProgramNames.count, s.eventDates.count)
+        XCTAssertEqual(s.eventProgramNames[0], ""); XCTAssertEqual(s.eventCoverURLs[1], ""); XCTAssertEqual(s.eventDayNumbers[1], 0)
     }
 
     func testFixedFieldsAndPOSIXFormats() {
