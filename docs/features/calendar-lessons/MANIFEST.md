@@ -1,12 +1,12 @@
 size: md
 state: planned
 next: /builder:resume --path docs/features/calendar-lessons
-head: 83d21b5a
+head: 696f190b
 ticket: none
 branch: builder/calendar-lessons
 pr: none
 apps: server+iphone
-contract: open
+contract: frozen 2026-12-08
 hold: none
 go-ahead: auto (recommended) 2026-12-08
 walk: none
