@@ -871,7 +871,7 @@ struct CalendarHomeScreen: View {
             let expanded = current && lessonsExpanded
             let shown = expanded ? all : Array(all.prefix(Self.collapsedLessons))
             let hidden = all.count - shown.count
-            VStack(alignment: .leading, spacing: 0) {
+            let stack = VStack(alignment: .leading, spacing: 0) {
                 ForEach(shown.indices, id: \.self) { index in
                     let lines = Self.lessonLines(of: shown[index])
                     CalendarLessonCard(title: lines.0, detail: lines.1, coverImageURL: shown[index].coverURL)
@@ -886,8 +886,28 @@ struct CalendarHomeScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if expanded {
+                // §2.3 item 6a (owner ruling, 2026-12-08): expanded, H = min(natural height, cap);
+                // past the cap the stack scrolls vertically inside it, independent of the timeline.
+                // The ScrollView hugs its content (fixedSize) up to the cap, so a stack that fits
+                // keeps its natural height and does not scroll.
+                ScrollView(.vertical) { stack }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(maxHeight: lessonStackCap)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                // §2.3 item 6a: collapsed, natural height, no scrolling.
+                stack
+            }
         }
     }
+
+    /// §2.3 item 6a: the expanded stack's cap, `0.6 × (region − 160)` (392 pt on the reference
+    /// device), so the hour grid always keeps at least 40 % of the day viewport.
+    private var lessonStackCap: CGFloat { Self.lessonStackCapShare * dayViewportHeight }
+
+    /// §2.3 item 6a (owner ruling, 2026-12-08): the expanded stack's share of the day viewport.
+    private static let lessonStackCapShare: CGFloat = 0.6
 
     /// §2.3 item 6a "+N more": a screen-owned text action in the Today action's look
     /// (`color-accent`, Regular 14, no underline), left-aligned at x 16. §3.4: "N more lessons".
@@ -3564,6 +3584,139 @@ extension CalendarHomeScreen.State {
         lessonsExpanded: true
     )
 
+    /// §3 state "day-lessons-twelve-expanded" (owner ruling 2026-12-08, §5 fixture set F Thu Dec 10
+    /// 2026): twelve lessons, so the expanded stack hits the cap and scrolls inside it.
+    static let dayLessonsTwelveExpanded = Self(
+        mode: "day", origin: "day", now: "2026-10-20T22:42", topMonth: "2026-12",
+        selectedDate: "2026-12-10", query: "", focused: false,
+        loading: false, searchFetching: false, searchFailed: false,
+        eventDates: [
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10",
+            "2026-12-10"
+        ],
+        eventTitles: [
+            "Day 1: Foundations of Faith",
+            "Day 2: Foundations of Faith",
+            "Day 3: Foundations of Faith",
+            "Day 4: Foundations of Faith",
+            "Day 5: Gospel of John",
+            "Day 6: Gospel of John",
+            "Day 7: Gospel of John",
+            "Day 8: Gospel of John",
+            "Day 9: Psalms of Ascent",
+            "Day 10: Psalms of Ascent",
+            "Day 11: Psalms of Ascent",
+            "Day 12: Psalms of Ascent",
+            "Daily team sync"
+        ],
+        eventTypes: [
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "lesson",
+            "meeting"
+        ],
+        eventStarts: [
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "08:00",
+            "09:47"
+        ],
+        eventEnds: [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "10:13"
+        ],
+        eventLocations: ["", "", "", "", "", "", "", "", "", "", "", "", ""],
+        eventURLs: ["", "", "", "", "", "", "", "", "", "", "", "", ""],
+        eventGroups: [
+            "Young Adults",
+            "Tuesday Men's Group",
+            "Leadership Team",
+            "Thursday Women's Group",
+            "Young Adults",
+            "Tuesday Men's Group",
+            "Leadership Team",
+            "Thursday Women's Group",
+            "Young Adults",
+            "Tuesday Men's Group",
+            "Leadership Team",
+            "Thursday Women's Group",
+            "Leadership Team"
+        ],
+        eventRecurring: [false, false, false, false, false, false, false, false, false, false, false, false, true],
+        eventProgramNames: [
+            "Foundations of Faith",
+            "Foundations of Faith",
+            "Foundations of Faith",
+            "Foundations of Faith",
+            "Gospel of John",
+            "Gospel of John",
+            "Gospel of John",
+            "Gospel of John",
+            "Psalms of Ascent",
+            "Psalms of Ascent",
+            "Psalms of Ascent",
+            "Psalms of Ascent",
+            ""
+        ],
+        eventCoverURLs: [
+            "http://localhost:5961/api/projects/makeready/images/genesis-noah-releases-dove",
+            "http://localhost:5961/api/projects/makeready/images/genesis-noah-cares-animals",
+            "http://localhost:5961/api/projects/makeready/images/genesis-ark-rainbow",
+            "http://localhost:5961/api/projects/makeready/images/genesis-abram-stars",
+            "http://localhost:5961/api/projects/makeready/images/john-well-conversation",
+            "http://localhost:5961/api/projects/makeready/images/john-vine-branches",
+            "http://localhost:5961/api/projects/makeready/images/john-lazarus-called",
+            "http://localhost:5961/api/projects/makeready/images/john-foot-washing",
+            "http://localhost:5961/api/projects/makeready/images/psalms-tree-water",
+            "http://localhost:5961/api/projects/makeready/images/psalms-shepherd-valley",
+            "http://localhost:5961/api/projects/makeready/images/psalms-lament-night",
+            "http://localhost:5961/api/projects/makeready/images/psalms-creation-praise",
+            ""
+        ],
+        eventDayNumbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0],
+        lessonsExpanded: true
+    )
+
     /// §3 state "day-lesson-no-cover" (calendar-lessons, §5 fixture set F lesson days).
     static let dayLessonNoCover = Self(
         mode: "day", origin: "day", now: "2026-10-20T22:42", topMonth: "2026-12",
@@ -4199,6 +4352,13 @@ extension CalendarHomeScreen.State {
 
 #Preview("day-lessons-expanded") {
     CalendarHomeScreen(state: .dayLessonsExpanded)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("day-lessons-twelve-expanded") {
+    CalendarHomeScreen(state: .dayLessonsTwelveExpanded)
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)
         .frame(minHeight: 956, alignment: .top)
