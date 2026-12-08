@@ -50,11 +50,22 @@ describe.skipIf(!TEST_DB_URL)('calendar-home fixture', () => {
     expect(sydney?.localDate).not.toBe(localDate(row.date, 'America/Chicago'))
   }, 180_000)
 
+  it('has a busy lesson day: three enrollments, a no-cover program, a hand-made lesson (D10)', async () => {
+    const { listEvents } = await import('../../src/services/calendarService.js')
+    const today = localDate(new Date(), 'America/Chicago')
+    const lessons = (await listEvents(FIXTURE_USER_ID, FIXTURE_ORG_ID, today, today, 'America/Chicago')).filter((e) => e.type === 'LESSON')
+    expect(lessons.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(lessons.map((e) => e.enrollmentId).filter(Boolean)).size).toBeGreaterThanOrEqual(3)
+    expect(lessons.find((e) => e.title === 'Day 1: Activity Player Samples')).toMatchObject({ programName: 'Activity Player Samples', programCoverImageUrl: null, dayNumber: 1 })
+    expect(lessons.find((e) => e.title === 'Hand-made lesson')).toMatchObject({ enrollmentId: null, programName: null, dayNumber: null, isAllDay: true })
+    expect(lessons.find((e) => e.title === 'Day 14: Foundations of Faith')).toMatchObject({ programName: 'Foundations of Faith', dayNumber: 14 })
+  }, 180_000)
+
   it('a second reset succeeds with the same event ids', async () => {
-    const wanted = [8001, 8002, 8003, 8004, 8005, 8006, 8011, 8012, 8013, 8014, 8021, 8022, 8023].map((n) => fixtureId('event', n))
+    const wanted = [8001, 8002, 8003, 8004, 8005, 8006, 8011, 8012, 8013, 8014, 8021, 8022, 8023, 8024, 8025, 8026, 8027].map((n) => fixtureId('event', n))
     const ids = async () => (await db.prisma.event.findMany({ where: { id: { in: wanted } }, orderBy: { id: 'asc' }, select: { id: true } })).map((r) => r.id)
     const first = await ids()
-    expect(first).toHaveLength(13)
+    expect(first).toHaveLength(17)
     await db.run('reset', 'full')
     expect(await ids()).toEqual(first)
   }, 180_000)

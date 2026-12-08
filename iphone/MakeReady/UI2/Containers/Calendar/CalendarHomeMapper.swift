@@ -42,7 +42,10 @@ enum CalendarHomeMapper {
             eventLocations: events.map { $0.locationName ?? "" },
             eventURLs: events.map { $0.externalUrl ?? "" },
             eventGroups: events.map(\.groupName),
-            eventRecurring: events.map(\.isRecurring)
+            eventRecurring: events.map(\.isRecurring),
+            eventProgramNames: events.map { $0.programName ?? "" },
+            eventCoverURLs: events.map { $0.programCoverImageUrl ?? "" },
+            eventDayNumbers: events.map { $0.dayNumber ?? 0 }
         )
     }
 }

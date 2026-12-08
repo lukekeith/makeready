@@ -1320,6 +1320,10 @@ struct CaptureComponent: Codable {
     let eventURLs: [String]?                   // CalendarEvent.externalUrl, "" = null
     let eventGroups: [String]?                 // CalendarEvent.groupName
     let eventRecurring: [Bool]?                // CalendarEvent.isRecurring
+    let eventProgramNames: [String]?           // CalendarEvent.programName ("" = null; calendar-lessons D5)
+    let eventCoverURLs: [String]?              // CalendarEvent.programCoverImageUrl ("" = null)
+    let eventDayNumbers: [Int]?                // CalendarEvent.dayNumber (0 = null)
+    let lessonsExpanded: Bool?                 // calendar-home §3 state 13: "+N more" tapped
     // ── preview props ──
     let showsClearWhenEmpty: Bool?             // C-034 SearchField — clear x with an empty query
     // C-047 RadioOptionRow update 2026-10-24 (/d2m:component:update Run 2). Additive: §4 gained
@@ -1740,6 +1744,8 @@ struct CaptureComponent: Codable {
     let channel: String?                       // C-167 YouTubeActivityView — required
     // ── screen youtube-editor ── (`status`, `title`, `channel`, `duration` and `coverURL` are reused above)
     let link: String?
+    // ── preview props ── (C-171 CalendarLessonCard reuses `title` and `detail` above)
+    let coverImageURL: String?                 // C-171 CalendarLessonCard — nil = placeholder
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.

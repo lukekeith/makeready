@@ -24,6 +24,9 @@ export interface CalendarEvent {
   externalUrl: string | null
   isRecurring: boolean
   enrollmentId: string | null
+  programName: string | null // the enrollment's program; null without an enrollment
+  programCoverImageUrl: string | null
+  dayNumber: number | null // Event.dayNumber as stored
 }
 
 /** The Prisma select shape `listEvents` reads. */
@@ -41,8 +44,9 @@ export interface CalendarEventRow {
   externalUrl: string | null
   recurrenceGroupId: string | null
   enrollmentId: string | null
+  dayNumber: number | null
   group: { name: string }
-  enrollment: { timezone: string | null } | null
+  enrollment: { timezone: string | null; studyProgram: { name: string; coverImageUrl: string | null } } | null
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -87,6 +91,9 @@ export function toCalendarEvent(row: CalendarEventRow, tz: string): CalendarEven
     externalUrl: row.externalUrl,
     isRecurring: row.recurrenceGroupId != null,
     enrollmentId: row.enrollmentId,
+    programName: row.enrollment?.studyProgram.name ?? null,
+    programCoverImageUrl: row.enrollment?.studyProgram.coverImageUrl ?? null,
+    dayNumber: row.dayNumber,
   }
 }
 
@@ -132,8 +139,9 @@ export async function listEvents(userId: string, orgId: string, start: string, e
       externalUrl: true,
       recurrenceGroupId: true,
       enrollmentId: true,
+      dayNumber: true,
       group: { select: { name: true } },
-      enrollment: { select: { timezone: true } },
+      enrollment: { select: { timezone: true, studyProgram: { select: { name: true, coverImageUrl: true } } } },
     },
   })
   return rows

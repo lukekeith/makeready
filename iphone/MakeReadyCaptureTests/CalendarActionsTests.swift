@@ -43,6 +43,19 @@ final class CalendarActionsTests: XCTestCase {
         return formatter.date(from: text)!
     }
 
+    func testDecodesTheLessonFields() throws {
+        let lesson = #"{"success":true,"events":[{"id":"l1","groupId":"g1","groupName":"Tuesday Men","type":"LESSON","title":"Day 14: John","localDate":"2026-02-16","startTime":"08:00","endTime":"09:00","isAllDay":false,"timezone":null,"locationName":null,"externalUrl":null,"isRecurring":false,"enrollmentId":"en1","programName":"Walking Through John","programCoverImageUrl":"https://img.test/john.jpg","dayNumber":14}]}"#
+        let e = try JSONDecoder().decode(CalendarEventsResponse.self, from: Data(lesson.utf8)).events[0]
+        XCTAssertEqual(e.programName, "Walking Through John")
+        XCTAssertEqual(e.programCoverImageUrl, "https://img.test/john.jpg")
+        XCTAssertEqual(e.dayNumber, 14)
+    }
+
+    func testDecodesWithoutTheLessonFields() throws {
+        let e = try JSONDecoder().decode(CalendarEventsResponse.self, from: Data(json.utf8)).events[0]
+        XCTAssertNil(e.programName); XCTAssertNil(e.programCoverImageUrl); XCTAssertNil(e.dayNumber)
+    }
+
     func testWindowRangeSpansTwentyFourMonthsEachSideAcrossALeapYear() {
         let r = CalendarActions.windowRange(now: date("2026-02-15T12:00"), calendar: chicago)
         XCTAssertEqual(r.start, "2024-02-01"); XCTAssertEqual(r.end, "2028-02-29")
