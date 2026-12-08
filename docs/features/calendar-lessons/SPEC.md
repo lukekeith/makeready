@@ -79,9 +79,9 @@ flowchart LR
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | (wire only) CalendarEvent.programName | `GET /api/calendar/events` | card line 1 (D3) | planned |
-| SC2 | ADD | (wire only) CalendarEvent.programCoverImageUrl | `GET /api/calendar/events` | card avatar (D4) | planned |
-| SC3 | ADD | (wire only) CalendarEvent.dayNumber | `GET /api/calendar/events` | card line 2 (D3) | planned |
+| SC1 | ADD | (wire only) CalendarEvent.programName | `GET /api/calendar/events` | card line 1 (D3) | landed 9026381 (wire only, no migration) |
+| SC2 | ADD | (wire only) CalendarEvent.programCoverImageUrl | `GET /api/calendar/events` | card avatar (D4) | landed 9026381 (wire only, no migration) |
+| SC3 | ADD | (wire only) CalendarEvent.dayNumber | `GET /api/calendar/events` | card line 2 (D3) | landed 9026381 (wire only, no migration) |
 
 No database schema change (established 2026-12-08): every value already exists on `Event` and `StudyProgram`.
 
