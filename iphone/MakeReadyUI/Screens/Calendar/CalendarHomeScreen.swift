@@ -76,7 +76,12 @@ struct CalendarHomeScreen: View {
     @SwiftUI.State private var topMinute: Int
     @SwiftUI.State private var anchorMonth: Date
     @SwiftUI.State private var visibleMonth: Date
-    @SwiftUI.State private var monthOffset: CGFloat = 0
+    /// The month scroll's offset, read only by taps (Today, the curtain). Kept in an untracked box:
+    /// as plain `@State` it changed every scroll frame and re-ran the whole screen — 49 month grids —
+    /// per frame.
+    @SwiftUI.State private var scrollTracker = MonthScrollTracker()
+    /// §3.2 the curtain in flight (nil at rest).
+    @SwiftUI.State private var curtain: Curtain?
     @SwiftUI.State private var monthPosition = ScrollPosition()
     @SwiftUI.State private var listPosition = ScrollPosition()
     @SwiftUI.State private var query: String
@@ -109,6 +114,17 @@ struct CalendarHomeScreen: View {
         let selected = Self.parse(state.selectedDate, Self.dayFormatter) ?? Self.calendar.startOfDay(for: now)
         let top = Self.parse(state.topMonth, Self.monthKeyFormatter) ?? Self.monthStart(of: now)
         let events = Self.events(of: state)
+        // Parsed and indexed once per `state`, never per frame: the month grids and day pages read
+        // only their own month's or day's slice.
+        self.now = now
+        self.events = events
+        self.eventsByDay = Dictionary(grouping: events) { $0.day }
+        self.daysByMonth = Dictionary(grouping: events) { Self.monthStart(of: $0.day) }.mapValues { inMonth in
+            let byDay = Dictionary(grouping: inMonth) { Self.calendar.component(.day, from: $0.day) }
+            return byDay.keys.sorted().map { day in
+                MonthGrid.DayEvents(day: day, eventTypes: Self.sorted(byDay[day] ?? []).map(\.type))
+            }
+        }
         _mode = SwiftUI.State(initialValue: Mode(rawValue: state.mode) ?? .month)
         _origin = SwiftUI.State(initialValue: Mode(rawValue: state.origin) ?? .month)
         _selectedDate = SwiftUI.State(initialValue: selected)
@@ -247,9 +263,15 @@ struct CalendarHomeScreen: View {
 
     // MARK: - Derived
 
-    private var now: Date { Self.parse(state.now, Self.nowFormatter) ?? Date(timeIntervalSince1970: 1_700_000_000) }
+    private let now: Date
     private var today: Date { Self.calendar.startOfDay(for: now) }
-    private var events: [Event] { Self.events(of: state) }
+    private let events: [Event]
+    /// Events keyed by their day (start of day).
+    private let eventsByDay: [Date: [Event]]
+    /// C-115 `days` keyed by month start.
+    private let daysByMonth: [Date: [MonthGrid.DayEvents]]
+
+    private func dayEvents(_ day: Date) -> [Event] { eventsByDay[Self.calendar.startOfDay(for: day)] ?? [] }
 
     /// §3.2: "Below 2 the body is the one it came from."
     private var isQuerying: Bool { mode == .search && query.count >= Self.minimumQueryLength }
@@ -298,7 +320,17 @@ struct CalendarHomeScreen: View {
         CalendarHomeFill {
             VStack(spacing: 0) {
                 ZStack(alignment: .top) {
-                    if bodyKind == .month { monthMode.transition(.opacity) }
+                    if bodyKind == .month {
+                        if let curtain {
+                            // §3.2 the curtain: a still copy of the month as tapped, split at the
+                            // tapped week as it leaves (above the day page so its halves cover it).
+                            curtainMonth(curtain)
+                                .transition(curtainTransition(curtain))
+                                .zIndex(1)
+                        } else {
+                            monthMode.transition(.opacity)
+                        }
+                    }
                     if bodyKind == .day { dayMode.transition(.opacity) }
                     if bodyKind == .cleared { clearedBody.transition(.opacity) }
                     if bodyKind == .results { resultsList.transition(.opacity) }
@@ -311,6 +343,8 @@ struct CalendarHomeScreen: View {
                 // bottom edge (agent walk round 2).
                 .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
                 .clipped()
+                // §7.1: "Gestures are ignored until the spring settles."
+                .allowsHitTesting(curtain == nil)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { regionHeight = $0 }
 
                 // §2.1: C-084 pinned bottom, Calendar selected; re-tapping Calendar is a no-op here.
@@ -321,6 +355,16 @@ struct CalendarHomeScreen: View {
         }
         .background(Token.layoutBackground)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+        .onChange(of: curtain) { old, new in
+            // §3.2 curtain, phase 2: the still copy is on screen (phase 1, `expand`), so leaving
+            // month now runs its split transition as one spring.
+            guard old == nil, new != nil else { return }
+            withAnimation(Motion.curtain, completionCriteria: .logicallyComplete) {
+                mode = .day
+            } completion: {
+                curtain = nil
+            }
+        }
     }
 
     // MARK: §2.2–§2.4 pinned sub-region heights, derived from the live region (#10)
@@ -433,7 +477,7 @@ struct CalendarHomeScreen: View {
         // §3.1: "Scrolled so <month>'s section top sits under the header" — layout, not an effect.
         .defaultScrollAnchor(UnitPoint(x: 0, y: range > 0 ? min(anchorOffset / range, 1) : 0), for: .initialOffset)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in
-            monthOffset = y
+            scrollTracker.offset = y
             // §3.2: "the section containing the point 1 pt below the header's bottom edge".
             let index = offsets.lastIndex { $0 <= y + 1 }.map { min($0, months.count - 1) } ?? 0
             let month = months[index]
@@ -461,11 +505,59 @@ struct CalendarHomeScreen: View {
 
     /// §5: "C-115 `days`: per day, all-day first, then `startTime`, then `title`."
     private func monthDays(_ month: Date) -> [MonthGrid.DayEvents] {
-        let inMonth = events.filter { Self.calendar.isDate($0.day, equalTo: month, toGranularity: .month) }
-        let byDay = Dictionary(grouping: inMonth) { Self.calendar.component(.day, from: $0.day) }
-        return byDay.keys.sorted().map { day in
-            MonthGrid.DayEvents(day: day, eventTypes: Self.sorted(byDay[day] ?? []).map(\.type))
+        daysByMonth[Self.monthStart(of: month)] ?? []
+    }
+
+    // MARK: §3.2 / 02-design §7.1 the curtain
+
+    /// Where the tapped week row sits at the tap, in the body region's coordinates, and the month
+    /// sections then on screen (the still copy the curtain splits).
+    private func makeCurtain(for date: Date) -> Curtain? {
+        let months = monthRange
+        let offsets = sectionOffsets(months)
+        guard let index = months.firstIndex(where: { Self.calendar.isDate($0, equalTo: date, toGranularity: .month) })
+        else { return nil }
+        let first = Self.monthStart(of: date)
+        let column = Self.calendar.component(.weekday, from: first) - 1
+        let row = (column + Self.calendar.component(.day, from: date) - 1) / 7
+        let y = scrollTracker.offset
+        let bodyTop = Geometry.controlBottom + Geometry.titleBand + Geometry.monthHeader
+        let rowTop = bodyTop + offsets[index] + Geometry.monthLabelBand + CGFloat(row) * Geometry.weekRow - y
+        let visible = months.indices.filter { offsets[$0 + 1] > y && offsets[$0] < y + monthBodyHeight }
+        guard let firstVisible = visible.first else { return nil }
+        return Curtain(rowTop: rowTop, months: visible.map { months[$0] }, stackTop: offsets[firstVisible] - y)
+    }
+
+    /// The month body as it stood at the tap — only the sections on screen, no scroll view — so the
+    /// curtain can draw it twice (above and below the tapped week) without a second live scroller.
+    private func curtainMonth(_ curtain: Curtain) -> some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: Geometry.controlBottom)
+            titleBand
+            WeekdayHeader(hairline: true)
+                .frame(height: Geometry.monthHeader, alignment: .top)
+            VStack(spacing: 0) {
+                ForEach(curtain.months, id: \.self) { month in
+                    MonthGrid(month: month, today: now, days: monthDays(month))
+                }
+            }
+            .offset(y: curtain.stackTop)
+            .frame(height: monthBodyHeight, alignment: .top)
+            .clipped()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Token.layoutBackground)
+    }
+
+    private func curtainTransition(_ curtain: Curtain) -> AnyTransition {
+        let strip = WeekStrip(week: selectedDate, selected: selectedDate, today: now)
+        let stripTop = Geometry.controlBottom + Geometry.dayStripTop
+        return .modifier(
+            active: CurtainSplit(progress: 1, rowTop: curtain.rowTop, rowHeight: Geometry.weekRow,
+                                 stripTop: stripTop, height: regionHeight, strip: strip),
+            identity: CurtainSplit(progress: 0, rowTop: curtain.rowTop, rowHeight: Geometry.weekRow,
+                                   stripTop: stripTop, height: regionHeight, strip: strip)
+        )
     }
 
     // MARK: §2.3 Day mode
@@ -486,14 +578,22 @@ struct CalendarHomeScreen: View {
                 .ui2Element("C-114 WeekdayHeader")
                 .padding(.top, Geometry.dayLettersTop)
             // §2.3: C-116 numerals centred y 154, row y 132–176; the strip tracks a drag (§3.2).
-            WeekStrip(
-                week: selectedDate, selected: selectedDate, today: now,
-                onSelectDate: { page(to: $0, keepOffset: true) },
-                onNextWeek: { pageWeek(by: 1) },
-                onPreviousWeek: { pageWeek(by: -1) }
-            )
-            .offset(x: stripDrag)
-            .ui2Element("C-116 WeekStrip")
+            // C-116 §5: "While the strip is dragged, the screen lays out previous / current / next
+            // instances side by side" — one continuous bar that tracks the finger and snaps a week.
+            HStack(spacing: 0) {
+                ForEach(-1...1, id: \.self) { offset in
+                    let strip = WeekStrip(
+                        week: Self.addDays(7 * offset, to: selectedDate), selected: selectedDate, today: now,
+                        onSelectDate: { page(to: $0, keepOffset: true) },
+                        onNextWeek: { pageWeek(by: 1) },
+                        onPreviousWeek: { pageWeek(by: -1) }
+                    )
+                    .frame(width: pageWidth)
+                    if offset == 0 { strip.ui2Element("C-116 WeekStrip") } else { strip.accessibilityHidden(true) }
+                }
+            }
+            .offset(x: stripDrag - pageWidth)
+            .frame(width: pageWidth, alignment: .leading)
             .padding(.top, Geometry.dayStripTop)
             .horizontalPan(onChanged: { stripDrag = $0.translation }, onEnded: stripEnded)
             hairline
@@ -514,29 +614,41 @@ struct CalendarHomeScreen: View {
         .clipped()
     }
 
-    /// §2.3: one C-120 page for the selected day, dragged horizontally to page (§3.2).
+    /// §2.3: "One page per day; neighbouring pages are laid out at ±width for the horizontal drag."
     private var dayTimeline: some View {
-        let dayEvents = timedEvents(on: selectedDate)
-        return DayTimeline(
-            timedEvents: dayEvents,
-            allDayEvents: allDayEvents(on: selectedDate),
-            allDayExpanded: allDayExpanded,
-            onAllDayExpandedChange: { allDayExpanded = $0 },
-            nowMinute: Self.calendar.isDate(selectedDate, inSameDayAs: now) ? Self.minute(of: now) : nil,
-            topMinute: topMinute,
-            onTopMinuteChange: { topMinute = $0 },
-            onOpenEvent: onOpenEvent,
-            onNextDay: { page(by: 1) },
-            onPreviousDay: { page(by: -1) }
-        )
-        .ui2Element("C-120 DayTimeline")
-        .offset(x: pageDrag)
+        HStack(spacing: 0) {
+            ForEach(-1...1, id: \.self) { offset in
+                let page = dayPage(Self.addDays(offset, to: selectedDate), current: offset == 0)
+                    .frame(width: pageWidth)
+                if offset == 0 { page.ui2Element("C-120 DayTimeline") } else { page.accessibilityHidden(true) }
+            }
+        }
+        .offset(x: pageDrag - pageWidth)
+        .frame(width: pageWidth, alignment: .leading)
+        .clipped()
         .horizontalPan(onChanged: { pageDrag = $0.translation }, onEnded: pageEnded)
+    }
+
+    /// One C-120 page. Only the current page writes back; its neighbours just show their day.
+    private func dayPage(_ day: Date, current: Bool) -> DayTimeline {
+        DayTimeline(
+            timedEvents: timedEvents(on: day),
+            allDayEvents: allDayEvents(on: day),
+            allDayExpanded: allDayExpanded,
+            onAllDayExpandedChange: { if current { allDayExpanded = $0 } },
+            nowMinute: Self.calendar.isDate(day, inSameDayAs: now) ? Self.minute(of: now) : nil,
+            topMinute: topMinute,
+            onTopMinuteChange: { if current { topMinute = $0 } },
+            onOpenEvent: onOpenEvent,
+            onNextDay: { if current { page(by: 1) } },
+            onPreviousDay: { if current { page(by: -1) } }
+        )
     }
 
     private func timedEvents(on day: Date) -> [DayTimeline.TimedEvent] {
         let previous = Self.addDays(-1, to: day)
-        return events.compactMap { event -> DayTimeline.TimedEvent? in
+        // Only this day's events and the day before's overnight ones can draw here (D14).
+        return (dayEvents(day) + dayEvents(previous).filter(\.overnight)).compactMap { event -> DayTimeline.TimedEvent? in
             guard let start = event.start, let end = event.end else { return nil }
             let (detailKind, detail) = Self.detail(of: event)
             let range = "\(Self.timeText(start)) to \(Self.timeText(end))"
@@ -559,7 +671,7 @@ struct CalendarHomeScreen: View {
     }
 
     private func allDayEvents(on day: Date) -> [DayTimeline.AllDayEvent] {
-        Self.sorted(events.filter { $0.allDay && Self.calendar.isDate($0.day, inSameDayAs: day) })
+        Self.sorted(dayEvents(day).filter(\.allDay))
             .map { DayTimeline.AllDayEvent(id: $0.id, title: $0.title, eventType: $0.type) }
     }
 
@@ -695,14 +807,26 @@ struct CalendarHomeScreen: View {
         reduceMotion ? Motion.crossfade : animation
     }
 
-    /// §3.2 Tap a date: the curtain expand, one spring.
+    /// §3.2 Tap a date: the curtain expand, one spring (02-design §7.1) — the tapped week rises into
+    /// the WeekStrip, the rows above lift and fade, the rows below drop away, and the day fades in
+    /// in the gap. Phase 1 (here, no animation) swaps the live month for its still copy; phase 2
+    /// (`onChange(of: curtain)`) runs the spring. Reduce Motion keeps the plain crossfade.
     private func expand(_ date: Date) {
-        withAnimation(motion(Motion.curtain)) {
-            selectedDate = date
-            topMinute = Self.defaultTopMinute(for: date, events: events, now: now)
-            allDayExpanded = false
-            mode = .day
+        selectedDate = date
+        topMinute = Self.defaultTopMinute(for: date, events: dayEvents(date), now: now)
+        allDayExpanded = false
+        guard !reduceMotion, curtain == nil, let next = makeCurtain(for: date) else {
+            withAnimation(motion(Motion.curtain)) { mode = .day }
+            return
         }
+        curtain = next
+    }
+
+    /// Ends a slide without animating the reset, so the pager re-centres on the new page seamlessly.
+    private static var instant: Transaction {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        return transaction
     }
 
     /// §3.2 C-105 back: the collapse, positioned at the selected date's month section top.
@@ -724,14 +848,34 @@ struct CalendarHomeScreen: View {
         }
     }
 
-    private func page(by days: Int) { page(to: Self.addDays(days, to: selectedDate), keepOffset: true) }
+    /// §7.2 page by one day: the neighbour page (laid out at ±width) slides in, then the pager
+    /// re-centres on it with no animation.
+    private func page(by days: Int) {
+        let date = Self.addDays(days, to: selectedDate)
+        let sameWeek = Self.calendar.isDate(date, equalTo: selectedDate, toGranularity: .weekOfYear)
+        withAnimation(motion(Motion.page)) {
+            pageDrag = -CGFloat(days) * pageWidth
+        } completion: {
+            withTransaction(Self.instant) {
+                selectedDate = date
+                pageDrag = 0
+                if !sameWeek { topMinute = Self.defaultTopMinute(for: date, events: dayEvents(date), now: now) }
+            }
+        }
+    }
 
     /// §3.2 strip drag: "the selection moves to the same weekday … opens at the default anchor".
+    /// The neighbouring week (laid out at ±width) slides in, then the bar re-centres on it.
     private func pageWeek(by weeks: Int) {
+        let date = Self.addDays(7 * weeks, to: selectedDate)
         withAnimation(motion(Motion.page)) {
-            stripDrag = 0
-            selectedDate = Self.addDays(7 * weeks, to: selectedDate)
-            topMinute = Self.defaultTopMinute(for: selectedDate, events: events, now: now)
+            stripDrag = -CGFloat(weeks) * pageWidth
+        } completion: {
+            withTransaction(Self.instant) {
+                selectedDate = date
+                stripDrag = 0
+                topMinute = Self.defaultTopMinute(for: date, events: dayEvents(date), now: now)
+            }
         }
     }
 
@@ -769,7 +913,7 @@ struct CalendarHomeScreen: View {
         case .month:
             let months = monthRange
             let target = sectionTop(of: today, months: months, offsets: sectionOffsets(months))
-            if abs(target - monthOffset) <= monthBodyHeight {
+            if abs(target - scrollTracker.offset) <= monthBodyHeight {
                 withAnimation(motion(Motion.todayScroll)) { monthPosition.scrollTo(y: target) }
             } else {
                 monthPosition.scrollTo(y: target)
@@ -959,6 +1103,63 @@ struct CalendarHomeScreen: View {
         let base = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_700_000_000))
         let date = calendar.date(byAdding: .minute, value: minute % 1440, to: base) ?? base
         return clockFormatter.string(from: date)
+    }
+}
+
+// MARK: - Month scroll offset
+
+/// Holds the month scroll's offset outside SwiftUI's dependency tracking (a plain class, not
+/// `@Observable`): writing it every scroll frame invalidates nothing.
+private final class MonthScrollTracker {
+    var offset: CGFloat = 0
+}
+
+// MARK: - The curtain (02-design §7.1)
+
+/// The tapped week row's top in the body region at the tap, and the still copy's month sections.
+private struct Curtain: Equatable {
+    let rowTop: CGFloat
+    let months: [Date]
+    /// The first section's top relative to the month body's top (≤ 0 when scrolled into).
+    let stackTop: CGFloat
+}
+
+/// The curtain as the still month copy's removal transition, animated 0 → 1 by one spring: the part
+/// above the tapped week lifts by its distance to the top and fades; the part below drops off the
+/// bottom; the tapped week rises from its row into the WeekStrip's place (numeral centres line up:
+/// C-113 and C-116 both centre at y 22, same columns).
+private struct CurtainSplit: ViewModifier, Animatable {
+    var progress: CGFloat
+    let rowTop: CGFloat
+    let rowHeight: CGFloat
+    let stripTop: CGFloat
+    let height: CGFloat
+    let strip: WeekStrip
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let rowBottom = rowTop + rowHeight
+        return ZStack(alignment: .top) {
+            content
+                .mask(alignment: .top) { Color.black.frame(height: max(rowTop, 0)) }
+                .offset(y: -progress * max(rowTop, 0))
+                .opacity(1 - progress)
+            content
+                .mask(alignment: .top) {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: max(rowBottom, 0))
+                        Color.black
+                    }
+                }
+                .offset(y: progress * max(height - rowBottom, 0))
+            strip
+                .offset(y: rowTop + progress * (stripTop - rowTop))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
