@@ -58,6 +58,19 @@ describe('GET /api/calendar/events', () => {
     await mk('g2Event', g2, {})
     await mk('g3Event', g3, {})
     await mk('g4Event', g4, {})
+    const mkProgram = async (name: string, coverImageUrl: string | null) =>
+      (await prisma.studyProgram.create({ data: { name: `${name} ${stamp}`, coverImageUrl, creatorId: stranger.userId, organizationId: orgA } })).id
+    const progCover = await mkProgram('Cal Program', 'https://img.test/cal.jpg')
+    const progBare = await mkProgram('Cal Bare', null)
+    const mkEnrollment = async (studyProgramId: string) =>
+      (await prisma.enrollment.create({
+        data: { groupId: g1, studyProgramId, startDate: at('2026-03-11'), endDate: at('2026-03-11'), enabledDays: '["Wed"]', smsTime: '08:00', timezone: 'America/Chicago' },
+      })).id
+    const enCover = await mkEnrollment(progCover)
+    const enBare = await mkEnrollment(progBare)
+    await mk('lessonCover', g1, { type: 'LESSON', title: 'Lesson cover', date: at('2026-03-11'), enrollmentId: enCover, dayNumber: 14, startTime: '08:00', endTime: null })
+    await mk('lessonBare', g1, { type: 'LESSON', title: 'Lesson bare', date: at('2026-03-11'), enrollmentId: enBare, dayNumber: 2, startTime: null, endTime: null })
+    await mk('lessonLoose', g1, { type: 'LESSON', title: 'Lesson loose', date: at('2026-03-11'), dayNumber: null, startTime: null, endTime: null })
     await mk('edgeEvent', g1, {
       title: 'Edge', date: new Date('2026-02-28T13:00:00Z'), timezone: 'Australia/Sydney', startTime: '09:00', endTime: '10:00',
     })
@@ -66,6 +79,8 @@ describe('GET /api/calendar/events', () => {
   afterAll(async () => {
     const orgs = [orgA, orgB, orgC]
     await prisma.event.deleteMany({ where: { group: { organizationId: { in: orgs } } } })
+    await prisma.enrollment.deleteMany({ where: { group: { organizationId: { in: orgs } } } })
+    await prisma.studyProgram.deleteMany({ where: { organizationId: { in: orgs } } })
     await prisma.group.deleteMany({ where: { organizationId: { in: orgs } } })
     await prisma.userRole.deleteMany({ where: { organizationId: { in: orgs } } })
     await prisma.role.deleteMany({ where: { organizationId: { in: orgs } } })
@@ -101,5 +116,23 @@ describe('GET /api/calendar/events', () => {
     expect(first).toHaveLength(1)
     expect(first[0].localDate).toBe('2026-03-01')
     expect((await get(leader, orgA, '2026-02-28', '2026-02-28')).body.events.map((e: any) => e.id)).not.toContain(ids.edgeEvent)
+  })
+  it('returns the program name, cover and day number on an enrollment lesson (D5)', async () => {
+    const ev = (await get(leader, orgA, '2026-03-11', '2026-03-11')).body.events.find((e: any) => e.id === ids.lessonCover)
+    expect(ev).toMatchObject({ type: 'LESSON', programName: `Cal Program ${stamp}`, programCoverImageUrl: 'https://img.test/cal.jpg', dayNumber: 14 })
+  })
+  it('returns a null cover for a program without one (D5)', async () => {
+    const ev = (await get(leader, orgA, '2026-03-11', '2026-03-11')).body.events.find((e: any) => e.id === ids.lessonBare)
+    expect(ev).toMatchObject({ programName: `Cal Bare ${stamp}`, programCoverImageUrl: null, dayNumber: 2 })
+  })
+  it('returns all three as null on a non-enrollment event (D5)', async () => {
+    const ev = (await get(leader, orgA, '2026-03-12', '2026-03-12')).body.events.find((e: any) => e.id === ids.g1Event)
+    expect(ev).toMatchObject({ programName: null, programCoverImageUrl: null, dayNumber: null })
+    const loose = (await get(leader, orgA, '2026-03-11', '2026-03-11')).body.events.find((e: any) => e.id === ids.lessonLoose)
+    expect(loose).toMatchObject({ programName: null, programCoverImageUrl: null, dayNumber: null })
+  })
+  it('still returns a lesson SMS time as its startTime', async () => {
+    const ev = (await get(leader, orgA, '2026-03-11', '2026-03-11')).body.events.find((e: any) => e.id === ids.lessonCover)
+    expect(ev).toMatchObject({ startTime: '08:00', endTime: '09:00', isAllDay: false })
   })
 })

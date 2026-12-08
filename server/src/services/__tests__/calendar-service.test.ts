@@ -15,6 +15,7 @@ const row = (over: Partial<CalendarEventRow>): CalendarEventRow => ({
   externalUrl: null,
   recurrenceGroupId: null,
   enrollmentId: null,
+  dayNumber: null,
   group: { name: 'G' },
   enrollment: null,
   ...over,
@@ -22,15 +23,15 @@ const row = (over: Partial<CalendarEventRow>): CalendarEventRow => ({
 
 describe('calendarService helpers', () => {
   it('places a Sydney lesson at local midnight on its own day', () => {
-    const r = row({ type: 'LESSON', date: new Date('2026-03-09T13:00:00Z'), startTime: '08:00', enrollment: { timezone: 'Australia/Sydney' }, enrollmentId: 'en1' })
+    const r = row({ type: 'LESSON', date: new Date('2026-03-09T13:00:00Z'), startTime: '08:00', enrollment: { timezone: 'Australia/Sydney', studyProgram: { name: 'P', coverImageUrl: null } }, enrollmentId: 'en1' })
     expect(toCalendarEvent(r, 'America/Chicago').localDate).toBe('2026-03-10')
   })
   it('places a Chicago lesson at local midnight on its own day', () => {
-    const r = row({ type: 'LESSON', date: new Date('2026-03-10T05:00:00Z'), startTime: '08:00', enrollment: { timezone: 'America/Chicago' } })
+    const r = row({ type: 'LESSON', date: new Date('2026-03-10T05:00:00Z'), startTime: '08:00', enrollment: { timezone: 'America/Chicago', studyProgram: { name: 'P', coverImageUrl: null } } })
     expect(toCalendarEvent(r, 'UTC').localDate).toBe('2026-03-10')
   })
   it('uses Event.timezone before the enrollment zone', () => {
-    const r = row({ date: new Date('2026-03-10T03:00:00Z'), startTime: '22:00', endTime: '23:00', timezone: 'America/Chicago', enrollment: { timezone: 'Australia/Sydney' } })
+    const r = row({ date: new Date('2026-03-10T03:00:00Z'), startTime: '22:00', endTime: '23:00', timezone: 'America/Chicago', enrollment: { timezone: 'Australia/Sydney', studyProgram: { name: 'P', coverImageUrl: null } } })
     expect(toCalendarEvent(r, 'UTC')).toMatchObject({ localDate: '2026-03-09', startTime: '22:00', endTime: '23:00', timezone: 'America/Chicago', isAllDay: false })
   })
   it('falls back to the request tz for a null-zone event', () => {
@@ -65,8 +66,16 @@ describe('calendarService helpers', () => {
   })
   it('records where a lesson one hour off local midnight across the DST fall-back lands (F5)', () => {
     // 2026-11-02 local midnight in Chicago is 06:00Z; a setDate walk from CDT leaves 05:00Z (23:00 the day before).
-    const r = row({ type: 'LESSON', date: new Date('2026-11-02T05:00:00Z'), startTime: '08:00', enrollment: { timezone: 'America/Chicago' } })
+    const r = row({ type: 'LESSON', date: new Date('2026-11-02T05:00:00Z'), startTime: '08:00', enrollment: { timezone: 'America/Chicago', studyProgram: { name: 'P', coverImageUrl: null } } })
     expect(toCalendarEvent(r, 'UTC').localDate).toBe('2026-11-01')
+  })
+  it('maps the enrollment program and the day number', () => {
+    const r = row({ type: 'LESSON', dayNumber: 14, enrollmentId: 'en1', enrollment: { timezone: 'America/Chicago', studyProgram: { name: 'Walking Through John', coverImageUrl: 'https://img.test/john.jpg' } } })
+    expect(toCalendarEvent(r, 'UTC')).toMatchObject({ programName: 'Walking Through John', programCoverImageUrl: 'https://img.test/john.jpg', dayNumber: 14 })
+  })
+  it('nulls the program fields without an enrollment but keeps dayNumber', () => {
+    expect(toCalendarEvent(row({ type: 'LESSON', dayNumber: 3 }), 'UTC')).toMatchObject({ programName: null, programCoverImageUrl: null, dayNumber: 3 })
+    expect(toCalendarEvent(row({}), 'UTC')).toMatchObject({ programName: null, programCoverImageUrl: null, dayNumber: null })
   })
   it('parseRange accepts the inclusive 1,500-day boundary and refuses each bad input', () => {
     expect(parseRange('2024-01-01', '2028-02-08')).toEqual({ start: '2024-01-01', end: '2028-02-08' }) // 1,500 days
