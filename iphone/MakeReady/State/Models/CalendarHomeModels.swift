@@ -28,6 +28,11 @@ struct CalendarEvent: Codable, Identifiable, Equatable {
     let externalUrl: String?
     let isRecurring: Bool
     let enrollmentId: String?
+    /// Lesson events only: the enrolled program's name, cover and the lesson's day. Nil for every other
+    /// event and for payloads from a server that predates them (calendar-lessons D5, additive).
+    var programName: String? = nil
+    var programCoverImageUrl: String? = nil
+    var dayNumber: Int? = nil
 }
 
 /// The last loaded span of events. `start` and `end` are the inclusive `yyyy-MM-dd` bounds requested.
