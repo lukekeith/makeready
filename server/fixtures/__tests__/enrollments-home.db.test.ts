@@ -5,12 +5,15 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { FIXTURE_TZ, localDate } from '../context.js'
-import { FIXTURE_ENROLLMENT_IDS, FIXTURE_LEADER_USER_ID, FIXTURE_ORG_ID, FIXTURE_USER_ID } from '../ids.js'
+import { FIXTURE_ENROLLMENT_IDS, FIXTURE_LEADER_USER_ID, FIXTURE_ORG_ID, FIXTURE_USER_ID, fixtureId } from '../ids.js'
 import { HOME_ENROLLMENT_ID, HOME_LESSON_COUNT, HOME_SMS_TIME } from '../screens/enrollment-home.js'
 import { DRAFT_PARTIAL_ID, DRAFT_STALE_ID, UPCOMING_ENROLLMENT_ID } from '../screens/enrollments-home.js'
 import { DRAFT_PRAYER_TEAM_ID, ENROLL_ENDED_ENROLLMENT_ID } from '../screens/groups-enroll-program.js'
 import { READ_IMAGE_URL, YOUTUBE_THUMBNAIL_URL } from '../screens/groups-detail.js'
 import { type FixturesDb, TEST_DB_URL, openFixturesDb } from './db-harness.js'
+
+// calendar-lessons D10: calendar-home's enrollment 8030 runs today (its lesson day), so it is active.
+const CALENDAR_HOME_ENROLLMENT_ID = fixtureId('enrollment', 8030)
 
 type Directory = typeof import('../../src/services/enrollment-directory.service.js')
 
@@ -60,9 +63,9 @@ describe.skipIf(!TEST_DB_URL)('enrollments-home + enrollment-home full scenario 
     expect(ids(await feedOf('upcoming'))).toEqual([UPCOMING_ENROLLMENT_ID])
   })
 
-  it('Active lists base enrollments 2–4 and the Prayer Team detail enrollment, across four groups', async () => {
+  it('Active lists base enrollments 2–4, the Prayer Team detail enrollment and calendar-home\'s no-cover enrollment, across four groups', async () => {
     const active = await feedOf('active')
-    expect(ids(active).sort()).toEqual([...FIXTURE_ENROLLMENT_IDS.slice(1), HOME_ENROLLMENT_ID].sort())
+    expect(ids(active).sort()).toEqual([...FIXTURE_ENROLLMENT_IDS.slice(1), HOME_ENROLLMENT_ID, CALENDAR_HOME_ENROLLMENT_ID].sort())
     expect(active.sections).toHaveLength(4)
   })
 
