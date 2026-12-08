@@ -59,6 +59,10 @@ struct PageHeader: View {
     /// §4 `trailingLabel` — the trailing text action of `textButtons` and `backAndLink`
     /// (OQ-C-040-4, D60): Select / Save / Enroll / Done.
     var trailingLabel: String = "Done"
+    /// §4 `trailingGlyph` (owner, 2026-12-08) — an optional C-021 glyph drawn after the
+    /// `backAndLink` trailing label, as decoration inside the same tap target. `nil` (default)
+    /// is the label alone, so every existing consumer renders unchanged.
+    var trailingGlyph: GlyphButton.Glyph?
     /// §4 `trailingEnabled` — whether the trailing text action is tappable. `false` is the
     /// undesigned dimmed look (OQ-C-040-001): `color-white-50`, not tappable, same geometry.
     var trailingEnabled: Bool = true
@@ -161,7 +165,8 @@ struct PageHeader: View {
         case .textButtons, .backAndLink:              // D60: the same text action
             // `.dark`: the `textButtons` trailing label is `color-black`; `backAndLink`'s accent
             // action is unchanged; dimmed is `color-black` at 30%.
-            label(trailingLabel, color: trailingInk, action: onDone)
+            label(trailingLabel, color: trailingInk,
+                  glyph: style == .backAndLink ? trailingGlyph : nil, action: onDone)
                 .disabled(!trailingEnabled)              // OQ-C-040-001: onDone never fires
                 .ui2Element("Trailing label")
         }
@@ -174,16 +179,29 @@ struct PageHeader: View {
 
     /// §2: a text-action label (`textButtons`, `backAndLink`) — `type-nav-action`, no underline (not C-049), with its tap
     /// target expanded to 44pt tall without changing the 24pt layout box.
-    private func label(_ text: String, color: Color, action: @escaping () -> Void) -> some View {
+    private func label(_ text: String, color: Color, glyph: GlyphButton.Glyph? = nil,
+                       action: @escaping () -> Void) -> some View {
         SwiftUI.Button(action: action) {
-            Text(text)
-                .designTextStyle(Token.TypeStyle.navAction)
-                .foregroundStyle(color)
-                .lineLimit(1)
-                .fixedSize()
-                // §2: type-nav-action is 14 / 24 — a one-line Text gets no line box from
-                // lineSpacing, so the 24 is the frame (else a glyph-less bar is 49pt, not 56).
-                .frame(minHeight: Token.TypeStyle.navAction.lineHeight)
+            HStack(spacing: 0) {
+                Text(text)
+                    .designTextStyle(Token.TypeStyle.navAction)
+                    .foregroundStyle(color)
+                    .lineLimit(1)
+                    .fixedSize()
+                    // §2: type-nav-action is 14 / 24 — a one-line Text gets no line box from
+                    // lineSpacing, so the 24 is the frame (else a glyph-less bar is 49pt, not 56).
+                    .frame(minHeight: Token.TypeStyle.navAction.lineHeight)
+                // §4 `trailingGlyph` (owner, 2026-12-08): the C-021 part at its own 24pt, right
+                // after the label (the vector's own box is the gap). Decoration only: the label's
+                // button is the one tap target, so the part takes no touches and is hidden from
+                // accessibility (the action reads as its label).
+                if let glyph {
+                    GlyphButton(glyph: glyph)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .ui2Element("Trailing glyph")
+                }
+            }
         }
         .buttonStyle(UndimmedLabelStyle())             // the tint is the whole disabled look
         .contentShape(LabelHitShape(height: Self.labelHitHeight))

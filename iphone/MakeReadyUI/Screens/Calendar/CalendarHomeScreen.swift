@@ -9,11 +9,13 @@
 //
 
 import SwiftUI
+import UIKit
 
 /// Calendar Home — the root-level Calendar tab, modelled on Apple Calendar's Month view: a
 /// continuous month grid, a tapped date opening one day under a week strip, day/week paging,
 /// Today, and event search (§1). Three modes — `month`, `day(date)`, `search` (§3) — over the
-/// app-level C-084 TabBar (§2.1). No C-040 PageHeader: a root tab page.
+/// app-level C-084 TabBar (§2.1). A root tab page: no title bar in `month`; in `day` the C-040
+/// PageHeader `backAndLink` (owner ruling, 2026-12-08).
 struct CalendarHomeScreen: View {
 
     /// One §3 state's inputs. Every §3 state is reachable by these alone. The events are the
@@ -76,19 +78,28 @@ struct CalendarHomeScreen: View {
     @SwiftUI.State private var topMinute: Int
     @SwiftUI.State private var anchorMonth: Date
     @SwiftUI.State private var visibleMonth: Date
-    /// The month scroll's offset, read only by taps (Today, the curtain). Kept in an untracked box:
-    /// as plain `@State` it changed every scroll frame and re-ran the whole screen — 49 month grids —
-    /// per frame.
-    @SwiftUI.State private var scrollTracker = MonthScrollTracker()
-    /// §3.2 the curtain in flight (nil at rest).
+    /// §2.1 Today action, `month`: the C-021 arrow toward today's month — up when it is above the
+    /// top-most visible month, down when below, nil when its section is in the month body. Seeded
+    /// from the anchor at rest; the UIKit month body reports it as the scroll moves.
+    @SwiftUI.State private var monthTodayArrow: GlyphButton.Glyph?
+    /// §2.2 item 4: the bridged UIKit month body. A plain class outside SwiftUI's dependency
+    /// tracking — its scroll offset changes every frame and re-runs nothing here.
+    @SwiftUI.State private var monthBody = MonthBodyController()
+    /// §3.2 the snapshot-slice curtain in flight (nil at rest), and its 0 (closed) → 1 (open) progress.
     @SwiftUI.State private var curtain: Curtain?
-    @SwiftUI.State private var monthPosition = ScrollPosition()
+    @SwiftUI.State private var curtainProgress: CGFloat = 0
     @SwiftUI.State private var listPosition = ScrollPosition()
     @SwiftUI.State private var query: String
     @SwiftUI.State private var focused: Bool
     @SwiftUI.State private var allDayExpanded = false
     @SwiftUI.State private var pageDrag: CGFloat = 0
     @SwiftUI.State private var stripDrag: CGFloat = 0
+    /// A WeekStrip-driven day change in flight: the timeline keeps showing `timelineHold` (the day
+    /// it left) while `timelineIncoming` slides in from side `timelineSide` (+1 right, −1 left).
+    @SwiftUI.State private var timelineHold: Date?
+    @SwiftUI.State private var timelineIncoming: Date?
+    @SwiftUI.State private var timelineSide = 0
+    @SwiftUI.State private var timelineSlide: CGFloat = 0
     @SwiftUI.State private var pageWidth: CGFloat = 0
     /// The body region's laid-out height (#10): the region fills what the app offers instead of
     /// the reference device's 813, and the pinned sub-regions below derive from it. Starts at the
@@ -125,12 +136,20 @@ struct CalendarHomeScreen: View {
                 MonthGrid.DayEvents(day: day, eventTypes: Self.sorted(byDay[day] ?? []).map(\.type))
             }
         }
+        // What the UIKit month body's cells draw from: it reconfigures its cells only when this moves.
+        var fingerprint = Hasher()
+        fingerprint.combine(state.now)
+        fingerprint.combine(state.loading)
+        fingerprint.combine(state.eventDates)
+        fingerprint.combine(state.eventTypes)
+        self.monthFingerprint = fingerprint.finalize()
         _mode = SwiftUI.State(initialValue: Mode(rawValue: state.mode) ?? .month)
         _origin = SwiftUI.State(initialValue: Mode(rawValue: state.origin) ?? .month)
         _selectedDate = SwiftUI.State(initialValue: selected)
         _topMinute = SwiftUI.State(initialValue: Self.defaultTopMinute(for: selected, events: events, now: now))
         _anchorMonth = SwiftUI.State(initialValue: top)
         _visibleMonth = SwiftUI.State(initialValue: top)
+        _monthTodayArrow = SwiftUI.State(initialValue: Self.restingTodayArrow(top: top, now: now))
         _query = SwiftUI.State(initialValue: state.query)
         _focused = SwiftUI.State(initialValue: state.focused)
     }
@@ -226,17 +245,21 @@ struct CalendarHomeScreen: View {
         // GAP — calendar-home §3.2: page commit "past 35 % of the width or at > 300 pt/s".
         static let commitFraction: CGFloat = 0.35
         static let commitVelocity: CGFloat = 300
-        // GAP — calendar-home §3.2 / §2.2: range "±24 months from today" (D8).
-        static let monthRange = 24
     }
 
-    /// FLAGGED LITERAL — calendar-home §2.5 FL-5: motion values with no token (02-design §7).
+    /// FLAGGED LITERAL — calendar-home §2.5 FL-5: motion values with no token (02-design §7, as
+    /// amended 2026-12-07).
     private enum Motion {
-        static let curtain = Animation.spring(response: 0.5, dampingFraction: 0.85)
+        // FL-5: curtain spring "0.6 s, damping 0.8, initial velocity 0.5" — UIKit's spring terms;
+        // bounce = 1 − damping, and the velocity is relative to the 0 → 1 curtain progress.
+        static let curtain = Animation.interpolatingSpring(duration: 0.6, bounce: 0.2, initialVelocity: 0.5)
         static let page = Animation.easeOut(duration: 0.3)
-        static let collapse = Animation.smooth(duration: 0.45)
+        // FL-5: "the collapse 0.5 s" — the exact reverse of the expand's spring.
+        static let collapse = Animation.interpolatingSpring(duration: 0.5, bounce: 0.2, initialVelocity: 0.5)
         static let title = Animation.easeInOut(duration: 0.15)
         static let todayScroll = Animation.easeInOut(duration: 0.35)
+        /// The same 0.35 s, for the UIKit month body's scroll (ease-in-out there too).
+        static let todayScrollDuration: TimeInterval = 0.35
         static let searchOpen = Animation.easeOut(duration: 0.25)
         static let searchClose = Animation.easeOut(duration: 0.2)
         static let resultToDay = Animation.easeInOut(duration: 0.25)
@@ -270,6 +293,8 @@ struct CalendarHomeScreen: View {
     private let eventsByDay: [Date: [Event]]
     /// C-115 `days` keyed by month start.
     private let daysByMonth: [Date: [MonthGrid.DayEvents]]
+    /// Changes when anything the month body's cells draw changes (`now`, `loading`, the events).
+    private let monthFingerprint: Int
 
     private func dayEvents(_ day: Date) -> [Event] { eventsByDay[Self.calendar.startOfDay(for: day)] ?? [] }
 
@@ -320,18 +345,23 @@ struct CalendarHomeScreen: View {
         CalendarHomeFill {
             VStack(spacing: 0) {
                 ZStack(alignment: .top) {
-                    if bodyKind == .month {
-                        if let curtain {
-                            // §3.2 the curtain: a still copy of the month as tapped, split at the
-                            // tapped week as it leaves (above the day page so its halves cover it).
-                            curtainMonth(curtain)
-                                .transition(curtainTransition(curtain))
-                                .zIndex(1)
-                        } else {
-                            monthMode.transition(.opacity)
-                        }
+                    if bodyKind == .month || bodyKind == .day {
+                        // §2.2 the month body stays alive under the day page (scroll kept, and the
+                        // collapse snapshots it there); hidden while the curtain's slices stand in.
+                        monthMode
+                            .opacity(curtain == nil ? 1 : 0)
+                            .allowsHitTesting(bodyKind == .month)
+                            .accessibilityHidden(bodyKind != .month)
+                            .transition(.opacity)
                     }
-                    if bodyKind == .day { dayMode.transition(.opacity) }
+                    if bodyKind == .day {
+                        // §3.2: the day content fades in (and out) underneath the curtain's slices.
+                        dayMode
+                            .background(Token.layoutBackground)
+                            .opacity(curtain == nil ? 1 : curtainProgress)
+                            .transition(.opacity)
+                    }
+                    if let curtain { curtainSlices(curtain) }
                     if bodyKind == .cleared { clearedBody.transition(.opacity) }
                     if bodyKind == .results { resultsList.transition(.opacity) }
                     if mode == .search && state.searchFetching && isQuerying { fetchingSpinner }
@@ -356,13 +386,22 @@ struct CalendarHomeScreen: View {
         .background(Token.layoutBackground)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
         .onChange(of: curtain) { old, new in
-            // §3.2 curtain, phase 2: the still copy is on screen (phase 1, `expand`), so leaving
-            // month now runs its split transition as one spring.
-            guard old == nil, new != nil else { return }
-            withAnimation(Motion.curtain, completionCriteria: .logicallyComplete) {
-                mode = .day
-            } completion: {
-                curtain = nil
+            // §3.2 curtain, phase 2: the slices are on screen (phase 1, `expand` / `collapse`), so
+            // now they run as one spring — apart (expand) or back together (collapse).
+            guard old == nil, let new else { return }
+            if new.expanding {
+                withAnimation(Motion.curtain, completionCriteria: .logicallyComplete) {
+                    curtainProgress = 1
+                } completion: {
+                    curtain = nil
+                }
+            } else {
+                withAnimation(Motion.collapse, completionCriteria: .logicallyComplete) {
+                    curtainProgress = 0
+                } completion: {
+                    mode = .month
+                    curtain = nil
+                }
             }
         }
     }
@@ -376,30 +415,110 @@ struct CalendarHomeScreen: View {
     /// §2.4 results list: the region less the search band (813 − 754).
     private var listHeight: CGFloat { max(regionHeight - (Geometry.region - Geometry.listHeight), 0) }
 
-    // MARK: §2.1 Control row
+    // MARK: §2.1 Control row (`month`) / C-040 day header (`day`)
 
+    /// §2.1: the month control row, or in `day` the C-040 PageHeader in its place. §3.2: the day
+    /// header fades in with the curtain, taking the month row's place, and out with the collapse.
     private var controlRow: some View {
-        HStack(spacing: Token.Space.elementGap) {
+        ZStack(alignment: .top) {
+            if mode != .day || curtain != nil {
+                monthControlRow
+                    .opacity(mode == .day ? 1 - curtainProgress : 1)
+                    .allowsHitTesting(mode != .day)
+            }
             if mode == .day {
-                // §2.1 day: C-105 back, label = the selected date's full month name.
-                Button(label: Self.monthNameFormatter.string(from: selectedDate), leadingGlyph: .chevronLeft,
-                       onTap: collapse)
-                    .ui2Element("C-105 Button")
+                dayPageHeader
+                    .opacity(curtain == nil ? 1 : curtainProgress)
                     .transition(.opacity)
-            } else if state.loading {
+            }
+        }
+    }
+
+    /// §2.1 `month`: left slot empty (or the undesigned first-load C-076), the Today action alone
+    /// in the right slot, trailing edge at the page margin. No Search control (owner ruling: not
+    /// needed for now) and no Add control (owner ruling, 2026-10-21).
+    private var monthControlRow: some View {
+        HStack(spacing: Token.Space.elementGap) {
+            if state.loading {
                 // §3 undesigned `loading`: C-076 in the left slot until the first range arrives.
                 ActivitySpinner()
                     .ui2Element("C-076 ActivitySpinner")
             }
             Spacer(minLength: 0)
-            // §2.1 right slot: C-049 "Today" alone, trailing edge at the page margin. No Search
-            // control (owner ruling: not needed for now) and no Add control (owner ruling, 2026-10-21).
-            LinkButton(label: Self.todayLabel, style: .default, onTap: goToToday)
-                .ui2Element("C-049 LinkButton")
+            todayAction(arrow: monthTodayArrow)
         }
         .padding(.horizontal, Token.Space.pageMargin)
         .frame(height: Geometry.controlHeight)
         .padding(.top, Geometry.controlTop)
+    }
+
+    /// §2.1 `day`: C-040 `backAndLink` — the C-021 back glyph, the selected date's full month name
+    /// centred, and the trailing "Today" with its arrow as `trailingGlyph`. The 56 pt bar is
+    /// centred on the control row's 44 pt band, so its centreline is the month row's (y 84).
+    private var dayPageHeader: some View {
+        PageHeader(
+            style: .backAndLink,
+            title: Self.monthNameFormatter.string(from: selectedDate),
+            showTitle: true,
+            rightButtons: [],
+            trailingLabel: Self.todayLabel,
+            trailingGlyph: dayTodayArrow,
+            onLeading: collapse,
+            onDone: goToToday
+        )
+        .ui2Element("C-040 PageHeader")
+        .frame(height: Geometry.controlHeight)
+        .padding(.top, Geometry.controlTop)
+    }
+
+    /// §2.1 Today action, `day`: up when today is before the selected date, down when after, none
+    /// when the selected date is today.
+    private var dayTodayArrow: GlyphButton.Glyph? {
+        let selected = Self.calendar.startOfDay(for: selectedDate)
+        if selected == today { return nil }
+        return today < selected ? .arrowUp : .arrowDown
+    }
+
+    /// §2.1 Today action, `month`: "Today" in `color-accent`, `type-nav-action` (Regular 14 / 24 —
+    /// C-040's trailing text-action anatomy, not C-049), no underline, then the C-021 arrow as
+    /// decoration. The whole action is the one tap target; the arrow takes no touches of its own.
+    private func todayAction(arrow: GlyphButton.Glyph?) -> some View {
+        SwiftUI.Button(action: goToToday) {
+            HStack(spacing: 0) {
+                Text(Self.todayLabel)
+                    .designTextStyle(Token.TypeStyle.navAction)
+                    .foregroundStyle(Token.accent)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(minHeight: Token.TypeStyle.navAction.lineHeight)
+                if let arrow {
+                    // C-021 at its own 24 pt, right after the label (the vector's box is the gap).
+                    GlyphButton(glyph: arrow)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)               // §3.3: the arrow is decorative
+                        .ui2Element("C-021 GlyphButton")
+                }
+            }
+            .frame(minHeight: Geometry.controlHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Self.todayLabel)                     // §3.3: labelled "Today"
+        .ui2Element("Today action")
+    }
+
+    /// The month Today arrow at rest with `top`'s section top under the header: up when today's
+    /// month is above it, none when today's month section starts inside the month body, else down.
+    private static func restingTodayArrow(top: Date, now: Date) -> GlyphButton.Glyph? {
+        let todayMonth = monthStart(of: now)
+        if todayMonth < top { return .arrowUp }
+        var y: CGFloat = 0
+        var month = top
+        while month < todayMonth {
+            y += sectionHeight(of: month)
+            month = calendar.date(byAdding: .month, value: 1, to: month) ?? todayMonth
+        }
+        return y < Geometry.monthBody ? nil : .arrowDown
     }
 
     // MARK: §2.2 Month mode
@@ -407,10 +526,10 @@ struct CalendarHomeScreen: View {
     private var monthMode: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: Geometry.controlBottom)
-            titleBand
+            titleBand(for: visibleMonth)
             // §2.2: C-114 `hairline: true`; title and header are opaque, the grid scrolls under.
             WeekdayHeader(hairline: true)
-                .ui2Element("C-114 WeekdayHeader")
+                .ui2Element("C-114 WeekdayHeader", when: bodyKind == .month)
                 .frame(height: Geometry.monthHeader, alignment: .top)
             monthScroll
                 .frame(height: monthBodyHeight)
@@ -419,15 +538,15 @@ struct CalendarHomeScreen: View {
 
     /// §2.2: the top-most month's full name, Bold 32 / 38 at x 16, baseline 8 pt below the
     /// control row; the year follows in `color-text-secondary` when not the current year (D2).
-    private var titleBand: some View {
+    private func titleBand(for month: Date) -> some View {
         ZStack(alignment: Alignment(horizontal: .leading, vertical: .lastTextBaseline)) {
             Color.clear
                 .frame(height: Geometry.titleBand)
                 .alignmentGuide(.lastTextBaseline) { $0.height - Geometry.titleBaselineInset }
-            titleText
+            titleText(for: month)
                 .designTextStyle(Self.titleStyle)
                 .lineLimit(1)
-                .id(visibleMonth)
+                .id(month)
                 .transition(.opacity)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -436,71 +555,64 @@ struct CalendarHomeScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var titleText: Text {
-        let name = Text(Self.monthNameFormatter.string(from: visibleMonth)).foregroundStyle(Token.white100)
-        guard !Self.calendar.isDate(visibleMonth, equalTo: now, toGranularity: .year) else { return name }
-        let year = Text(Self.yearFormatter.string(from: visibleMonth)).foregroundStyle(Token.textSecondary)
+    private func titleText(for month: Date) -> Text {
+        let name = Text(Self.monthNameFormatter.string(from: month)).foregroundStyle(Token.white100)
+        guard !Self.calendar.isDate(month, equalTo: now, toGranularity: .year) else { return name }
+        let year = Text(Self.yearFormatter.string(from: month)).foregroundStyle(Token.textSecondary)
         return Text("\(name) \(year)")
     }
 
-    /// §2.2 Month body: "one C-115 per month stacked with no gap … ±24 months from today".
+    /// §2.2 item 4 Month body: a UIKit `UICollectionView` bridged in — cell reuse, a diffable data
+    /// source, a custom 7-column layout, one section per month, months loaded and trimmed around the
+    /// viewport within D8's ±24-month range (extended by 12 near an end).
     private var monthScroll: some View {
-        let months = monthRange
-        let offsets = sectionOffsets(months)
-        let total = offsets.last ?? 0
-        let anchorOffset = sectionTop(of: anchorMonth, months: months, offsets: offsets)
-        let range = max(total - monthBodyHeight, 0)
-        let visible = months.indices.filter {
-            offsets[$0 + 1] > anchorOffset && offsets[$0] < anchorOffset + monthBodyHeight
-        }
-        return ScrollView(.vertical) {
+        MonthBodyView(
+            controller: monthBody,
+            anchorMonth: anchorMonth,
+            now: now,
+            fingerprint: monthFingerprint,
+            days: { state.loading ? [] : monthDays($0) },
+            onSelectDate: expand,
+            onVisibleMonth: { month in
+                // §3.2: the title crossfades (0.15 s) when the top-most month changes.
+                if month != visibleMonth { withAnimation(motion(Motion.title)) { visibleMonth = month } }
+            },
+            // §3.2: "The Today action's arrow follows the scroll (§2.1)."
+            onTodayArrow: { arrow in if arrow != monthTodayArrow { monthTodayArrow = arrow } }
+        )
+        .overlay(alignment: .top) { monthAnnotations }
+    }
+
+    /// The month sections on screen at rest, as element-map rects only (the capture's hit-test
+    /// oracle cannot see into the UIKit cells). Clear, untouchable, and absent outside month mode.
+    @ViewBuilder
+    private var monthAnnotations: some View {
+        if bodyKind == .month {
             VStack(spacing: 0) {
-                ForEach(months.indices, id: \.self) { index in
-                    let grid = MonthGrid(
-                        month: months[index],
-                        today: now,
-                        days: state.loading ? [] : monthDays(months[index]),
-                        onSelectDate: expand
-                    )
-                    // Only the sections on screen at rest are annotated: the rest are never in
-                    // a capture.
-                    if let position = visible.firstIndex(of: index) {
-                        grid.ui2Element(position == 0 ? "C-115 MonthGrid" : "C-115 MonthGrid \(position + 1)")
-                    } else {
-                        grid
-                    }
+                ForEach(Array(restingMonths.enumerated()), id: \.offset) { position, month in
+                    Color.clear
+                        .frame(height: Self.sectionHeight(of: month))
+                        .ui2Element(position == 0 ? "C-115 MonthGrid" : "C-115 MonthGrid \(position + 1)")
                 }
             }
-        }
-        .scrollIndicators(.hidden)
-        .scrollPosition($monthPosition)
-        // §3.1: "Scrolled so <month>'s section top sits under the header" — layout, not an effect.
-        .defaultScrollAnchor(UnitPoint(x: 0, y: range > 0 ? min(anchorOffset / range, 1) : 0), for: .initialOffset)
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in
-            scrollTracker.offset = y
-            // §3.2: "the section containing the point 1 pt below the header's bottom edge".
-            let index = offsets.lastIndex { $0 <= y + 1 }.map { min($0, months.count - 1) } ?? 0
-            let month = months[index]
-            if month != visibleMonth { withAnimation(motion(Motion.title)) { visibleMonth = month } }
+            .frame(height: monthBodyHeight, alignment: .top)
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 
-    private var monthRange: [Date] {
-        let base = Self.monthStart(of: now)
-        return (-Geometry.monthRange...Geometry.monthRange).compactMap {
-            Self.calendar.date(byAdding: .month, value: $0, to: base)
+    /// The anchor month and the months after it that reach into the body at rest.
+    private var restingMonths: [Date] {
+        var months: [Date] = []
+        var top: CGFloat = 0
+        var month = Self.monthStart(of: anchorMonth)
+        while top < monthBodyHeight, months.count < 4 {
+            months.append(month)
+            top += Self.sectionHeight(of: month)
+            month = Self.calendar.date(byAdding: .month, value: 1, to: month) ?? month
         }
-    }
-
-    /// Cumulative section tops; the last entry is the content height.
-    private func sectionOffsets(_ months: [Date]) -> [CGFloat] {
-        months.reduce(into: [CGFloat(0)]) { $0.append(($0.last ?? 0) + Self.sectionHeight(of: $1)) }
-    }
-
-    private func sectionTop(of month: Date, months: [Date], offsets: [CGFloat]) -> CGFloat {
-        guard let index = months.firstIndex(where: { Self.calendar.isDate($0, equalTo: month, toGranularity: .month) })
-        else { return 0 }
-        return offsets[index]
+        return months
     }
 
     /// §5: "C-115 `days`: per day, all-day first, then `startTime`, then `title`."
@@ -508,56 +620,49 @@ struct CalendarHomeScreen: View {
         daysByMonth[Self.monthStart(of: month)] ?? []
     }
 
-    // MARK: §3.2 / 02-design §7.1 the curtain
+    // MARK: §3.2 / 02-design §7.1 (as amended 2026-12-07) the snapshot-slice curtain
 
-    /// Where the tapped week row sits at the tap, in the body region's coordinates, and the month
-    /// sections then on screen (the still copy the curtain splits).
-    private func makeCurtain(for date: Date) -> Curtain? {
-        let months = monthRange
-        let offsets = sectionOffsets(months)
-        guard let index = months.firstIndex(where: { Self.calendar.isDate($0, equalTo: date, toGranularity: .month) })
-        else { return nil }
-        let first = Self.monthStart(of: date)
-        let column = Self.calendar.component(.weekday, from: first) - 1
-        let row = (column + Self.calendar.component(.day, from: date) - 1) / 7
-        let y = scrollTracker.offset
-        let bodyTop = Geometry.controlBottom + Geometry.titleBand + Geometry.monthHeader
-        let rowTop = bodyTop + offsets[index] + Geometry.monthLabelBand + CGFloat(row) * Geometry.weekRow - y
-        let visible = months.indices.filter { offsets[$0 + 1] > y && offsets[$0] < y + monthBodyHeight }
-        guard let firstVisible = visible.first else { return nil }
-        return Curtain(rowTop: rowTop, months: visible.map { months[$0] }, stackTop: offsets[firstVisible] - y)
-    }
-
-    /// The month body as it stood at the tap — only the sections on screen, no scroll view — so the
-    /// curtain can draw it twice (above and below the tapped week) without a second live scroller.
-    private func curtainMonth(_ curtain: Curtain) -> some View {
-        VStack(spacing: 0) {
-            Color.clear.frame(height: Geometry.controlBottom)
-            titleBand
+    /// Snapshots the month mode (title band, C-114 and the month body as it stands) and cuts it at
+    /// the bottom of `date`'s week row. Nil when that row is not on screen.
+    private func makeCurtain(for date: Date, expanding: Bool) -> Curtain? {
+        let header = VStack(spacing: 0) {
+            titleBand(for: Self.monthStart(of: expanding ? visibleMonth : date))
             WeekdayHeader(hairline: true)
                 .frame(height: Geometry.monthHeader, alignment: .top)
-            VStack(spacing: 0) {
-                ForEach(curtain.months, id: \.self) { month in
-                    MonthGrid(month: month, today: now, days: monthDays(month))
-                }
-            }
-            .offset(y: curtain.stackTop)
-            .frame(height: monthBodyHeight, alignment: .top)
-            .clipped()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(width: pageWidth)
         .background(Token.layoutBackground)
+        .environment(\.displayScale, displayScale)
+        let renderer = ImageRenderer(content: header)
+        renderer.scale = displayScale
+        let headerHeight = Geometry.titleBand + Geometry.monthHeader
+        guard let headerImage = renderer.uiImage,
+              let rowBottom = monthBody.rowBottom(of: date),
+              let slices = monthBody.slices(header: headerImage, headerHeight: headerHeight,
+                                           cutAt: headerHeight + rowBottom, fresh: !expanding)
+        else { return nil }
+        return Curtain(top: slices.top, bottom: slices.bottom, sliceTop: Geometry.controlBottom,
+                       split: headerHeight + rowBottom, expanding: expanding)
     }
 
-    private func curtainTransition(_ curtain: Curtain) -> AnyTransition {
-        let strip = WeekStrip(week: selectedDate, selected: selectedDate, today: now)
-        let stripTop = Geometry.controlBottom + Geometry.dayStripTop
-        return .modifier(
-            active: CurtainSplit(progress: 1, rowTop: curtain.rowTop, rowHeight: Geometry.weekRow,
-                                 stripTop: stripTop, height: regionHeight, strip: strip),
-            identity: CurtainSplit(progress: 0, rowTop: curtain.rowTop, rowHeight: Geometry.weekRow,
-                                   stripTop: stripTop, height: regionHeight, strip: strip)
-        )
+    /// §3.2: the top slice (title band, C-114, the rows down to the tapped one) slides up off screen
+    /// and the bottom slice slides down off screen, as `curtainProgress` runs 0 → 1. The pinned
+    /// control row draws above them and does not move.
+    private func curtainSlices(_ curtain: Curtain) -> some View {
+        let splitY = curtain.sliceTop + curtain.split
+        return ZStack(alignment: .top) {
+            Image(uiImage: curtain.top)
+                .resizable()
+                .frame(width: curtain.top.size.width, height: curtain.top.size.height)
+                .offset(y: curtain.sliceTop - curtainProgress * splitY)
+            Image(uiImage: curtain.bottom)
+                .resizable()
+                .frame(width: curtain.bottom.size.width, height: curtain.bottom.size.height)
+                .offset(y: splitY + curtainProgress * max(regionHeight - splitY, 0))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     // MARK: §2.3 Day mode
@@ -618,15 +723,50 @@ struct CalendarHomeScreen: View {
     private var dayTimeline: some View {
         HStack(spacing: 0) {
             ForEach(-1...1, id: \.self) { offset in
-                let page = dayPage(Self.addDays(offset, to: selectedDate), current: offset == 0)
+                let page = dayPage(timelineDay(at: offset), current: offset == 0)
                     .frame(width: pageWidth)
                 if offset == 0 { page.ui2Element("C-120 DayTimeline") } else { page.accessibilityHidden(true) }
             }
         }
-        .offset(x: pageDrag - pageWidth)
+        .offset(x: pageDrag + timelineSlide - pageWidth)
         .frame(width: pageWidth, alignment: .leading)
         .clipped()
         .horizontalPan(onChanged: { pageDrag = $0.translation }, onEnded: pageEnded)
+    }
+
+    /// The day on the pager page at `offset` (−1, 0, +1): the selected day and its neighbours, or —
+    /// while a WeekStrip change slides in — the day being left at the centre and the new day on the
+    /// side it comes from.
+    private func timelineDay(at offset: Int) -> Date {
+        let centre = timelineHold ?? selectedDate
+        if offset != 0, offset == timelineSide, let incoming = timelineIncoming { return incoming }
+        return Self.addDays(offset, to: centre)
+    }
+
+    /// A day change confirmed on the WeekStrip (a date tap or a week swipe): the timeline slides the
+    /// new day in from the matching side — a later day from the right, an earlier one from the left —
+    /// then re-centres on it. Call it in the same update that sets `selectedDate`.
+    private func slideTimeline(from old: Date, to new: Date) {
+        guard pageWidth > 0, !Self.calendar.isDate(old, inSameDayAs: new) else { return }
+        let side = new > old ? 1 : -1
+        withTransaction(Self.instant) {
+            timelineHold = old
+            timelineIncoming = new
+            timelineSide = side
+            timelineSlide = 0
+        }
+        withAnimation(motion(Motion.page)) {
+            timelineSlide = -CGFloat(side) * pageWidth
+        } completion: {
+            // A later slide may have replaced this one; only the latest re-centres.
+            guard timelineIncoming == new else { return }
+            withTransaction(Self.instant) {
+                timelineHold = nil
+                timelineIncoming = nil
+                timelineSide = 0
+                timelineSlide = 0
+            }
+        }
     }
 
     /// One C-120 page. Only the current page writes back; its neighbours just show their day.
@@ -807,19 +947,26 @@ struct CalendarHomeScreen: View {
         reduceMotion ? Motion.crossfade : animation
     }
 
-    /// §3.2 Tap a date: the curtain expand, one spring (02-design §7.1) — the tapped week rises into
-    /// the WeekStrip, the rows above lift and fade, the rows below drop away, and the day fades in
-    /// in the gap. Phase 1 (here, no animation) swaps the live month for its still copy; phase 2
-    /// (`onChange(of: curtain)`) runs the spring. Reduce Motion keeps the plain crossfade.
+    /// §3.2 Tap a date: the snapshot-slice curtain expand, one spring (02-design §7.1 as amended) —
+    /// the month is snapshotted and cut under the tapped week, the top slice slides up and the bottom
+    /// slice down off screen, and the day fades in underneath. Phase 1 (here, no animation) puts the
+    /// slices up over the day at opacity 0; phase 2 (`onChange(of: curtain)`) runs the spring.
+    /// Reduce Motion keeps the plain crossfade.
     private func expand(_ date: Date) {
+        guard curtain == nil else { return }
+        let next = reduceMotion ? nil : makeCurtain(for: date, expanding: true)
         selectedDate = date
         topMinute = Self.defaultTopMinute(for: date, events: dayEvents(date), now: now)
         allDayExpanded = false
-        guard !reduceMotion, curtain == nil, let next = makeCurtain(for: date) else {
+        guard let next else {
             withAnimation(motion(Motion.curtain)) { mode = .day }
             return
         }
-        curtain = next
+        withTransaction(Self.instant) {
+            curtainProgress = 0
+            curtain = next
+            mode = .day
+        }
     }
 
     /// Ends a slide without animating the reset, so the pager re-centres on the new page seamlessly.
@@ -829,23 +976,40 @@ struct CalendarHomeScreen: View {
         return transaction
     }
 
-    /// §3.2 C-105 back: the collapse, positioned at the selected date's month section top.
+    /// §3.2 C-040 leading back glyph (`onLeading`): the snapshot-slice collapse, the exact reverse of the expand (0.5 s). The
+    /// month body under the day page is first positioned with the selected date's month section top
+    /// under the header, then snapshotted and cut at the selected week; the slices slide back in.
     private func collapse() {
-        withAnimation(motion(Motion.collapse)) {
-            anchorMonth = Self.monthStart(of: selectedDate)
-            visibleMonth = anchorMonth
-            mode = .month
+        guard curtain == nil else { return }
+        let month = Self.monthStart(of: selectedDate)
+        monthBody.scroll(to: month, animated: false)
+        let next = reduceMotion ? nil : makeCurtain(for: selectedDate, expanding: false)
+        guard let next else {
+            withAnimation(motion(Motion.collapse)) {
+                anchorMonth = month
+                visibleMonth = month
+                mode = .month
+            }
+            return
+        }
+        withTransaction(Self.instant) {
+            anchorMonth = month
+            visibleMonth = month
+            curtainProgress = 1
+            curtain = next
         }
     }
 
     /// §3.2 day paging: content drag, strip tap. Within a week the `topMinute` is kept.
     private func page(to date: Date, keepOffset: Bool) {
-        let sameWeek = Self.calendar.isDate(date, equalTo: selectedDate, toGranularity: .weekOfYear)
+        let old = selectedDate
+        let sameWeek = Self.calendar.isDate(date, equalTo: old, toGranularity: .weekOfYear)
         withAnimation(motion(Motion.page)) {
             selectedDate = date
             pageDrag = 0
             if !(keepOffset && sameWeek) { topMinute = Self.defaultTopMinute(for: date, events: events, now: now) }
         }
+        slideTimeline(from: old, to: date)
     }
 
     /// §7.2 page by one day: the neighbour page (laid out at ±width) slides in, then the pager
@@ -867,7 +1031,8 @@ struct CalendarHomeScreen: View {
     /// §3.2 strip drag: "the selection moves to the same weekday … opens at the default anchor".
     /// The neighbouring week (laid out at ±width) slides in, then the bar re-centres on it.
     private func pageWeek(by weeks: Int) {
-        let date = Self.addDays(7 * weeks, to: selectedDate)
+        let old = selectedDate
+        let date = Self.addDays(7 * weeks, to: old)
         withAnimation(motion(Motion.page)) {
             stripDrag = -CGFloat(weeks) * pageWidth
         } completion: {
@@ -876,6 +1041,8 @@ struct CalendarHomeScreen: View {
                 stripDrag = 0
                 topMinute = Self.defaultTopMinute(for: date, events: dayEvents(date), now: now)
             }
+            // The week is confirmed; now the day's events follow it in from the same side.
+            slideTimeline(from: old, to: date)
         }
     }
 
@@ -911,13 +1078,10 @@ struct CalendarHomeScreen: View {
     private func goToToday() {
         switch mode {
         case .month:
-            let months = monthRange
-            let target = sectionTop(of: today, months: months, offsets: sectionOffsets(months))
-            if abs(target - scrollTracker.offset) <= monthBodyHeight {
-                withAnimation(motion(Motion.todayScroll)) { monthPosition.scrollTo(y: target) }
-            } else {
-                monthPosition.scrollTo(y: target)
-            }
+            // Always an eased scroll to today's month (owner, 2026-12-08); from further than two
+            // screens it starts two screens short, on the side it comes from. Reduce Motion jumps.
+            monthBody.scroll(to: Self.monthStart(of: today), animated: !reduceMotion,
+                             duration: Motion.todayScrollDuration)
         case .day:
             if Self.calendar.isDate(today, equalTo: selectedDate, toGranularity: .weekOfYear) {
                 page(to: today, keepOffset: true)
@@ -1106,60 +1270,672 @@ struct CalendarHomeScreen: View {
     }
 }
 
-// MARK: - Month scroll offset
+// MARK: - §2.2 item 4 the UIKit month body
 
-/// Holds the month scroll's offset outside SwiftUI's dependency tracking (a plain class, not
-/// `@Observable`): writing it every scroll frame invalidates nothing.
-private final class MonthScrollTracker {
-    var offset: CGFloat = 0
-}
-
-// MARK: - The curtain (02-design §7.1)
-
-/// The tapped week row's top in the body region at the tap, and the still copy's month sections.
+/// The curtain's two slices of the month-mode snapshot (§3.2 as amended 2026-12-07).
 private struct Curtain: Equatable {
-    let rowTop: CGFloat
-    let months: [Date]
-    /// The first section's top relative to the month body's top (≤ 0 when scrolled into).
-    let stackTop: CGFloat
+    let id = UUID()
+    /// The title band, C-114 and every row down to and including the tapped one.
+    let top: UIImage
+    /// Everything below the tapped row.
+    let bottom: UIImage
+    /// The snapshot's top in the body region (the control row's bottom).
+    let sliceTop: CGFloat
+    /// The cut, from the snapshot's top (= the top slice's height).
+    let split: CGFloat
+    /// true: the expand (slices part); false: the collapse (slices close).
+    let expanding: Bool
+
+    static func == (lhs: Curtain, rhs: Curtain) -> Bool { lhs.id == rhs.id }
 }
 
-/// The curtain as the still month copy's removal transition, animated 0 → 1 by one spring: the part
-/// above the tapped week lifts by its distance to the top and fades; the part below drops off the
-/// bottom; the tapped week rises from its row into the WeekStrip's place (numeral centres line up:
-/// C-113 and C-116 both centre at y 22, same columns).
-private struct CurtainSplit: ViewModifier, Animatable {
-    var progress: CGFloat
-    let rowTop: CGFloat
-    let rowHeight: CGFloat
-    let stripTop: CGFloat
-    let height: CGFloat
-    let strip: WeekStrip
+private extension View {
+    /// An element-map annotation only while `condition` holds (the month body stays alive under
+    /// the day page, where its parts are not on screen).
+    @ViewBuilder
+    func ui2Element(_ name: String, when condition: Bool) -> some View {
+        if condition { ui2Element(name) } else { self }
+    }
+}
 
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
+/// Bridges the controller's collection view into the screen.
+private struct MonthBodyView: UIViewRepresentable {
+    let controller: MonthBodyController
+    let anchorMonth: Date
+    let now: Date
+    let fingerprint: Int
+    let days: (Date) -> [MonthGrid.DayEvents]
+    let onSelectDate: (Date) -> Void
+    let onVisibleMonth: (Date) -> Void
+    let onTodayArrow: (GlyphButton.Glyph?) -> Void
+
+    func makeUIView(context: Context) -> UICollectionView {
+        controller.configure(now: now, fingerprint: fingerprint, days: days,
+                             onSelectDate: onSelectDate, onVisibleMonth: onVisibleMonth,
+                             onTodayArrow: onTodayArrow)
+        controller.start(at: anchorMonth)
+        return controller.collectionView
     }
 
-    func body(content: Content) -> some View {
-        let rowBottom = rowTop + rowHeight
-        return ZStack(alignment: .top) {
-            content
-                .mask(alignment: .top) { Color.black.frame(height: max(rowTop, 0)) }
-                .offset(y: -progress * max(rowTop, 0))
-                .opacity(1 - progress)
-            content
-                .mask(alignment: .top) {
-                    VStack(spacing: 0) {
-                        Color.clear.frame(height: max(rowBottom, 0))
-                        Color.black
-                    }
-                }
-                .offset(y: progress * max(height - rowBottom, 0))
-            strip
-                .offset(y: rowTop + progress * (stripTop - rowTop))
+    func updateUIView(_ uiView: UICollectionView, context: Context) {
+        controller.configure(now: now, fingerprint: fingerprint, days: days,
+                             onSelectDate: onSelectDate, onVisibleMonth: onVisibleMonth,
+                             onTodayArrow: onTodayArrow)
+    }
+}
+
+/// The month body: a `UICollectionView` with cell reuse, a diffable data source and a custom
+/// 7-column layout, one section per month. Only months near the viewport are loaded; more are
+/// added as the scroll nears an end and the far ones are trimmed. The cells draw the C-113 /
+/// C-115 design: each date is a C-113 MonthDayCell, each section's label band and row
+/// separators are C-115's geometry and tokens.
+private final class MonthBodyController: NSObject, UICollectionViewDelegate {
+
+    /// One loaded month's items: its label band, then its dates.
+    enum Item: Hashable {
+        case band(Date)
+        case day(Date)
+    }
+
+    private enum Loading {
+        /// Months loaded around the anchor at the start, each side.
+        static let initialSpan = 6
+        /// Months added per load at an end.
+        static let chunk = 6
+        /// Most months alive at once; the far end is trimmed past this.
+        static let maxLoaded = 24
+        /// D8: "extended by 12 when within 3 months of an end".
+        static let rangeExtension = 12
+        static let rangeMargin = 3
+    }
+
+    private static let calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.firstWeekday = 1
+        return c
+    }()
+
+    let layout = MonthBodyLayout()
+    private(set) lazy var collectionView: MonthBodyCollectionView = makeCollectionView()
+    private var dataSource: UICollectionViewDiffableDataSource<Date, Item>?
+
+    private var now = Date()
+    private var fingerprint: Int?
+    private var days: (Date) -> [MonthGrid.DayEvents] = { _ in [] }
+    private var onSelectDate: (Date) -> Void = { _ in }
+    private var onVisibleMonth: (Date) -> Void = { _ in }
+    private var onTodayArrow: (GlyphButton.Glyph?) -> Void = { _ in }
+
+    /// D8: the range, in months from today's month (±24, extended by 12 near an end).
+    private var rangeLower = -CalendarHomeMonthRange.months
+    private var rangeUpper = CalendarHomeMonthRange.months
+    /// The loaded months, ascending.
+    private var months: [Date] = []
+    private var pendingAnchor: Date?
+    private var reportedMonth: Date?
+    private var reportedArrow: GlyphButton.Glyph?
+    private var hasReportedArrow = false
+    private var adjusting = false
+
+    func configure(now: Date, fingerprint: Int, days: @escaping (Date) -> [MonthGrid.DayEvents],
+                   onSelectDate: @escaping (Date) -> Void, onVisibleMonth: @escaping (Date) -> Void,
+                   onTodayArrow: @escaping (GlyphButton.Glyph?) -> Void) {
+        self.now = now
+        self.days = days
+        self.onSelectDate = onSelectDate
+        self.onVisibleMonth = onVisibleMonth
+        self.onTodayArrow = onTodayArrow
+        guard fingerprint != self.fingerprint else { return }
+        let first = self.fingerprint == nil
+        self.fingerprint = fingerprint
+        guard !first, let dataSource else { return }
+        var snapshot = dataSource.snapshot()
+        snapshot.reconfigureItems(snapshot.itemIdentifiers)
+        dataSource.apply(snapshot, animatingDifferences: false)
+    }
+
+    /// Loads the months around `anchor` and places its section top under the header on the first
+    /// layout (§3.1: "Scrolled so <month>'s section top sits under the header").
+    func start(at anchor: Date) {
+        _ = collectionView
+        let month = monthStart(anchor)
+        load(around: month)
+        pendingAnchor = month
+    }
+
+    // MARK: Taps (Today, the curtain)
+
+    /// Scrolls `month`'s section top under the header — animated (`duration`, ease-in-out) when it
+    /// is loaded and within ±1 screen height, else an instant jump.
+    func scroll(to month: Date, animated: Bool, duration: TimeInterval = 0) {
+        stopGlide()
+        let month = monthStart(month)
+        let wasLoaded = months.contains(month)
+        let from = collectionView.contentOffset.y
+        let fromMonth = reportedMonth
+        if !wasLoaded { load(around: month) }
+        collectionView.layoutIfNeeded()
+        guard let target = sectionTop(of: month) else { return }
+        guard animated, collectionView.bounds.height > 0 else {
+            setOffset(target)
+            return
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Owner, 2026-12-08: Today always scrolls there with easing. Further than `glideReach`
+        // away, it first jumps (unseen) to `glideReach` short of the target on the side it comes
+        // from, then glides the rest — a short eased scroll in the right direction, never a jump.
+        let reach = collectionView.bounds.height * Glide.reachScreens
+        let downward: Bool
+        if wasLoaded {
+            downward = target > from
+        } else {
+            downward = (fromMonth ?? month) < month
+        }
+        var start = wasLoaded ? from : target + (downward ? -reach : reach)
+        if abs(target - start) > reach { start = target + (downward ? -reach : reach) }
+        start = min(max(start, 0), max(collectionView.contentSize.height - collectionView.bounds.height, 0))
+        setOffset(start)
+        let screens = abs(target - start) / collectionView.bounds.height
+        glide = GlideState(month: month, start: start, startTime: CACurrentMediaTime(), lastSet: start,
+                           duration: min(max(duration, Glide.minDuration) + Double(screens) * Glide.perScreen,
+                                         Glide.maxDuration))
+        let link = CADisplayLink(target: self, selector: #selector(stepGlide(_:)))
+        link.add(to: .main, forMode: .common)
+        glideLink = link
+    }
+
+    // MARK: Today glide (a display-link scroll, so real cells draw on every frame)
+
+    private enum Glide {
+        // FLAGGED LITERAL — calendar-home §2.5 FL-5 (owner, 2026-12-08): Today glide distance,
+        // duration and per-screen growth; no motion token.
+        static let reachScreens: CGFloat = 2
+        static let minDuration: TimeInterval = 0.35
+        static let perScreen: TimeInterval = 0.1
+        static let maxDuration: TimeInterval = 0.6
+    }
+
+    private struct GlideState {
+        let month: Date
+        var start: CGFloat
+        let startTime: CFTimeInterval
+        var lastSet: CGFloat
+        let duration: TimeInterval
+    }
+
+    private var glide: GlideState?
+    private var glideLink: CADisplayLink?
+
+    @objc private func stepGlide(_ link: CADisplayLink) {
+        guard var state = glide else { return stopGlide() }
+        // A touch takes over the scroll.
+        if collectionView.isTracking { return stopGlide() }
+        // Loading months at an end shifts the offset; shift the glide's start with it.
+        let shift = collectionView.contentOffset.y - state.lastSet
+        state.start += shift
+        guard let target = sectionTop(of: state.month) else { return stopGlide() }
+        let t = min((link.targetTimestamp - state.startTime) / state.duration, 1)
+        let eased = t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2       // ease-in-out (cubic)
+        let y = state.start + (target - state.start) * CGFloat(eased)
+        state.lastSet = y
+        glide = state
+        setOffset(y)
+        if t >= 1 { stopGlide() }
+    }
+
+    private func stopGlide() {
+        glideLink?.invalidate()
+        glideLink = nil
+        glide = nil
+    }
+
+    private func sectionTop(of month: Date) -> CGFloat? {
+        months.firstIndex(of: month).flatMap { layout.sectionTop($0) }
+    }
+
+    private func setOffset(_ y: CGFloat) {
+        collectionView.contentOffset = CGPoint(x: 0, y: y)
+        collectionView.layoutIfNeeded()
+    }
+
+    /// The bottom of `date`'s week row, in the body's visible coordinates (0 = the body's top).
+    func rowBottom(of date: Date) -> CGFloat? {
+        guard let section = months.firstIndex(of: monthStart(date)),
+              let frame = layout.dayFrame(section: section, day: Self.calendar.component(.day, from: date))
+        else { return nil }
+        let bottom = frame.maxY - collectionView.contentOffset.y
+        guard bottom > 0 else { return nil }
+        // A row cut off at the body's bottom cuts at the body's bottom.
+        return min(bottom, collectionView.bounds.height)
+    }
+
+    /// The month-mode snapshot — `header` (the title band and C-114, drawn by SwiftUI) over the body
+    /// as it stands — cut at `cut` points from its top. `fresh` renders pending updates first (the
+    /// collapse, after a scroll made under the day page).
+    func slices(header: UIImage, headerHeight: CGFloat, cutAt cut: CGFloat,
+                fresh: Bool) -> (top: UIImage, bottom: UIImage)? {
+        let width = collectionView.bounds.width
+        let bodySize = collectionView.bounds.size
+        guard width > 0, bodySize.height > 0 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = collectionView.traitCollection.displayScale
+        format.opaque = true
+        let size = CGSize(width: width, height: headerHeight + bodySize.height)
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(Token.layoutBackground).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            header.draw(in: CGRect(x: 0, y: 0, width: width, height: headerHeight))
+            collectionView.drawHierarchy(in: CGRect(origin: CGPoint(x: 0, y: headerHeight), size: bodySize),
+                                         afterScreenUpdates: fresh)
+        }
+        guard let cgImage = image.cgImage else { return nil }
+        let scale = image.scale
+        let cutPixels = (cut * scale).rounded()
+        let topRect = CGRect(x: 0, y: 0, width: CGFloat(cgImage.width), height: cutPixels)
+        let bottomRect = CGRect(x: 0, y: cutPixels, width: CGFloat(cgImage.width),
+                                height: CGFloat(cgImage.height) - cutPixels)
+        guard let top = cgImage.cropping(to: topRect), let bottom = cgImage.cropping(to: bottomRect) else { return nil }
+        return (UIImage(cgImage: top, scale: scale, orientation: .up),
+                UIImage(cgImage: bottom, scale: scale, orientation: .up))
+    }
+
+    // MARK: Setup
+
+    private func makeCollectionView() -> MonthBodyCollectionView {
+        let view = MonthBodyCollectionView(frame: .zero, collectionViewLayout: layout)
+        view.backgroundColor = .clear
+        view.showsVerticalScrollIndicator = false
+        view.showsHorizontalScrollIndicator = false
+        view.alwaysBounceHorizontal = false
+        view.contentInsetAdjustmentBehavior = .never
+        // Taps are C-113's own (`onTap`), not the collection view's selection.
+        view.allowsSelection = false
+        view.delegate = self
+        view.onLayout = { [weak self] in self?.placePendingAnchor() }
+        layout.months = { [weak self] in self?.months ?? [] }
+
+        let dayCell = UICollectionView.CellRegistration<UICollectionViewCell, Date> { [weak self] cell, _, date in
+            guard let self else { return }
+            let types = self.eventTypes(on: date)
+            let isToday = Self.calendar.isDate(date, inSameDayAs: self.now)
+            cell.contentConfiguration = UIHostingConfiguration {
+                MonthDayCell(date: date, today: isToday, eventTypes: types, onTap: { [weak self] in
+                    self?.onSelectDate(date)
+                })
+            }
+            .margins(.all, 0)
+        }
+        let bandCell = UICollectionView.CellRegistration<UICollectionViewCell, Date> { [weak self] cell, _, month in
+            guard let self else { return }
+            let current = Self.calendar.isDate(month, equalTo: self.now, toGranularity: .month)
+            let column = Self.calendar.component(.weekday, from: month) - 1
+            cell.contentConfiguration = UIHostingConfiguration {
+                MonthBandLabel(month: month, isCurrentMonth: current, firstColumn: column)
+            }
+            .margins(.all, 0)
+        }
+        dataSource = UICollectionViewDiffableDataSource<Date, Item>(collectionView: view) { view, indexPath, item in
+            switch item {
+            case .band(let month): view.dequeueConfiguredReusableCell(using: bandCell, for: indexPath, item: month)
+            case .day(let date): view.dequeueConfiguredReusableCell(using: dayCell, for: indexPath, item: date)
+            }
+        }
+        return view
+    }
+
+    private func eventTypes(on date: Date) -> [EventIndicator.EventType] {
+        let day = Self.calendar.component(.day, from: date)
+        return days(monthStart(date)).first { $0.day == day }?.eventTypes ?? []
+    }
+
+    private func placePendingAnchor() {
+        guard let anchor = pendingAnchor, collectionView.bounds.height > 0,
+              let section = months.firstIndex(of: anchor), let top = layout.sectionTop(section) else { return }
+        pendingAnchor = nil
+        collectionView.contentOffset = CGPoint(x: 0, y: top)
+        reportVisibleMonth()
+    }
+
+    // MARK: Loading and trimming
+
+    private func monthStart(_ date: Date) -> Date {
+        Self.calendar.date(from: Self.calendar.dateComponents([.year, .month], from: date)) ?? date
+    }
+
+    private func offset(of month: Date) -> Int {
+        Self.calendar.dateComponents([.month], from: monthStart(now), to: month).month ?? 0
+    }
+
+    private func month(at offset: Int) -> Date {
+        Self.calendar.date(byAdding: .month, value: offset, to: monthStart(now)) ?? now
+    }
+
+    /// D8: widen the range by 12 when `offset` comes within 3 months of an end.
+    private func extendRange(toward offset: Int) {
+        while offset - rangeLower < Loading.rangeMargin { rangeLower -= Loading.rangeExtension }
+        while rangeUpper - offset < Loading.rangeMargin { rangeUpper += Loading.rangeExtension }
+    }
+
+    private func load(around month: Date) {
+        let center = offset(of: month)
+        extendRange(toward: center)
+        let lower = max(center - Loading.initialSpan, rangeLower)
+        let upper = min(center + Loading.initialSpan, rangeUpper)
+        months = (lower...upper).map(month(at:))
+        apply()
+    }
+
+    private func apply() {
+        var snapshot = NSDiffableDataSourceSnapshot<Date, Item>()
+        for month in months {
+            snapshot.appendSections([month])
+            let count = Self.calendar.range(of: .day, in: .month, for: month)?.count ?? 30
+            let dates = (0..<count).compactMap { Self.calendar.date(byAdding: .day, value: $0, to: month) }
+            snapshot.appendItems([.band(month)] + dates.map(Item.day), toSection: month)
+        }
+        layout.invalidateLayout()
+        dataSource?.apply(snapshot, animatingDifferences: false)
+    }
+
+    private func stackHeight(of months: ArraySlice<Date>) -> CGFloat {
+        months.reduce(0) { $0 + MonthBodyLayout.sectionHeight(of: $1) }
+    }
+
+    /// Adds months at an end the scroll nears, and trims the far end past `maxLoaded`.
+    private func loadAndTrim() {
+        guard !adjusting, pendingAnchor == nil, let first = months.first, let last = months.last else { return }
+        let view = collectionView
+        let y = view.contentOffset.y
+        let height = view.bounds.height
+        let contentHeight = stackHeight(of: months[...])
+        adjusting = true
+        defer { adjusting = false }
+
+        if y + height * 2 > contentHeight {
+            let lastOffset = offset(of: last)
+            extendRange(toward: lastOffset)
+            let upper = min(lastOffset + Loading.chunk, rangeUpper)
+            if upper > lastOffset {
+                months.append(contentsOf: (lastOffset + 1...upper).map(month(at:)))
+                let excess = months.count - Loading.maxLoaded
+                var removed: CGFloat = 0
+                if excess > 0 {
+                    removed = stackHeight(of: months.prefix(excess))
+                    months.removeFirst(excess)
+                }
+                apply()
+                view.layoutIfNeeded()
+                if removed > 0 { view.contentOffset.y -= removed }
+            }
+        } else if y < height {
+            let firstOffset = offset(of: first)
+            extendRange(toward: firstOffset)
+            let lower = max(firstOffset - Loading.chunk, rangeLower)
+            if lower < firstOffset {
+                let added = (lower...firstOffset - 1).map(month(at:))
+                months.insert(contentsOf: added, at: 0)
+                let excess = months.count - Loading.maxLoaded
+                if excess > 0 { months.removeLast(excess) }
+                apply()
+                view.layoutIfNeeded()
+                view.contentOffset.y += stackHeight(of: added[...])
+            }
+        }
+    }
+
+    // MARK: Visible month
+
+    /// §3.2: "the section containing the point 1 pt below the header's bottom edge".
+    private func reportVisibleMonth() {
+        let y = collectionView.contentOffset.y + 1
+        var top: CGFloat = 0
+        var visible = months.first
+        for month in months {
+            if top > y { break }
+            visible = month
+            top += MonthBodyLayout.sectionHeight(of: month)
+        }
+        guard let visible else { return }
+        reportTodayArrow(top: visible)
+        guard visible != reportedMonth else { return }
+        reportedMonth = visible
+        onVisibleMonth(visible)
+    }
+
+    /// calendar-home §2.1 Today action, `month`: up when today's month is above the top-most
+    /// visible month, none when its section is in the viewport, down when below it.
+    private func reportTodayArrow(top visible: Date) {
+        let todayMonth = monthStart(now)
+        let arrow: GlyphButton.Glyph?
+        if todayMonth < visible {
+            arrow = .arrowUp
+        } else if let section = months.firstIndex(of: todayMonth), let top = layout.sectionTop(section) {
+            arrow = top < collectionView.contentOffset.y + collectionView.bounds.height ? nil : .arrowDown
+        } else {
+            arrow = .arrowDown                              // not loaded: beyond the loaded months
+        }
+        guard !hasReportedArrow || arrow != reportedArrow else { return }
+        hasReportedArrow = true
+        reportedArrow = arrow
+        onTodayArrow(arrow)
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard pendingAnchor == nil else { return }
+        loadAndTrim()
+        reportVisibleMonth()
+    }
+}
+
+/// D8's base range, months either side of today (calendar-home §2.2 item 4).
+private enum CalendarHomeMonthRange {
+    // GAP — calendar-home §3.2 / §2.2: range "±24 months from today" (D8).
+    static let months = 24
+}
+
+/// Runs a hook after each layout pass (the first one places the anchor month).
+private final class MonthBodyCollectionView: UICollectionView {
+    var onLayout: () -> Void = {}
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout()
+    }
+}
+
+/// The custom 7-column layout (C-115 §2 geometry): per month a 27 pt label band, then week rows
+/// 69 pt tall split into `width / 7` columns, Sunday first — only the month's own dates, row 1 from
+/// the 1st's column — and a 1 px separator along the top of every row spanning only its dates.
+private final class MonthBodyLayout: UICollectionViewLayout {
+
+    private enum Geometry {
+        // FLAGGED LITERAL — C-115 §2: label band "27 pt tall" (02-design §4.3), no token.
+        static let labelBand: CGFloat = 27
+        // FLAGGED LITERAL — C-115 §2: week rows "each 69 pt tall" (02-design §4.1), no token.
+        static let rowHeight: CGFloat = 69
+        /// D9: "Sunday first".
+        static let columns = 7
+    }
+
+    private static let calendar: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.firstWeekday = 1
+        return c
+    }()
+
+    /// The loaded months, ascending — the sections, in order.
+    var months: () -> [Date] = { [] }
+
+    private var itemAttributes: [IndexPath: UICollectionViewLayoutAttributes] = [:]
+    private var separatorAttributes: [IndexPath: UICollectionViewLayoutAttributes] = [:]
+    private var sectionTops: [CGFloat] = []
+    private var contentHeight: CGFloat = 0
+
+    override init() {
+        super.init()
+        register(MonthSeparatorView.self, forDecorationViewOfKind: MonthSeparatorView.kind)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        register(MonthSeparatorView.self, forDecorationViewOfKind: MonthSeparatorView.kind)
+    }
+
+    /// §2: "Height = 27 + rows × 69", rows = ceil((col of 1st + days in month) / 7).
+    static func sectionHeight(of month: Date) -> CGFloat {
+        let column = calendar.component(.weekday, from: month) - 1
+        let days = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
+        let rows = (column + days + Geometry.columns - 1) / Geometry.columns
+        return Geometry.labelBand + CGFloat(rows) * Geometry.rowHeight
+    }
+
+    func sectionTop(_ section: Int) -> CGFloat? {
+        prepareIfNeeded()
+        return section < sectionTops.count ? sectionTops[section] : nil
+    }
+
+    func dayFrame(section: Int, day: Int) -> CGRect? {
+        prepareIfNeeded()
+        return itemAttributes[IndexPath(item: day, section: section)]?.frame
+    }
+
+    private var needsPrepare = true
+
+    private func prepareIfNeeded() {
+        if needsPrepare || sectionTops.count != months().count { prepare() }
+    }
+
+    override func invalidateLayout() {
+        super.invalidateLayout()
+        needsPrepare = true
+    }
+
+    override func prepare() {
+        super.prepare()
+        needsPrepare = false
+        itemAttributes.removeAll()
+        separatorAttributes.removeAll()
+        sectionTops.removeAll()
+        let width = collectionView?.bounds.width ?? 0
+        let colW = width / CGFloat(Geometry.columns)
+        let hairline = 1 / max(collectionView?.traitCollection.displayScale ?? 1, 1)
+        var y: CGFloat = 0
+        for (section, month) in months().enumerated() {
+            sectionTops.append(y)
+            let band = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: 0, section: section))
+            band.frame = CGRect(x: 0, y: y, width: width, height: Geometry.labelBand)
+            itemAttributes[band.indexPath] = band
+            let firstColumn = Self.calendar.component(.weekday, from: month) - 1
+            let count = Self.calendar.range(of: .day, in: .month, for: month)?.count ?? 30
+            let rowsTop = y + Geometry.labelBand
+            for day in 1...count {
+                let index = firstColumn + day - 1
+                let attributes = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: day, section: section))
+                attributes.frame = CGRect(x: CGFloat(index % Geometry.columns) * colW,
+                                          y: rowsTop + CGFloat(index / Geometry.columns) * Geometry.rowHeight,
+                                          width: colW, height: Geometry.rowHeight)
+                itemAttributes[attributes.indexPath] = attributes
+            }
+            let rows = (firstColumn + count + Geometry.columns - 1) / Geometry.columns
+            for row in 0..<rows {
+                // C-115 §2 Separator: "along the top of every week row, spanning only the columns
+                // holding this month's dates in that row".
+                let start = row * Geometry.columns
+                let firstCol = max(firstColumn - start, 0)
+                let lastCol = min(firstColumn + count - 1 - start, Geometry.columns - 1)
+                let separator = UICollectionViewLayoutAttributes(
+                    forDecorationViewOfKind: MonthSeparatorView.kind, with: IndexPath(item: row, section: section))
+                separator.frame = CGRect(x: CGFloat(firstCol) * colW, y: rowsTop + CGFloat(row) * Geometry.rowHeight,
+                                         width: CGFloat(lastCol - firstCol + 1) * colW, height: hairline)
+                separator.zIndex = -1
+                separatorAttributes[separator.indexPath] = separator
+            }
+            y += Self.sectionHeight(of: month)
+        }
+        contentHeight = y
+    }
+
+    override var collectionViewContentSize: CGSize {
+        CGSize(width: collectionView?.bounds.width ?? 0, height: contentHeight)
+    }
+
+    override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
+        itemAttributes.values.filter { $0.frame.intersects(rect) }
+            + separatorAttributes.values.filter { $0.frame.intersects(rect) }
+    }
+
+    override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        itemAttributes[indexPath]
+    }
+
+    override func layoutAttributesForDecorationView(ofKind elementKind: String,
+                                                    at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        elementKind == MonthSeparatorView.kind ? separatorAttributes[indexPath] : nil
+    }
+
+    override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
+        newBounds.width != collectionView?.bounds.width
+    }
+}
+
+/// C-115 §2 Separator: "1 px `color-white-10`".
+private final class MonthSeparatorView: UICollectionReusableView {
+    static let kind = "calendar-home.month-separator"
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = UIColor(Token.white10)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        backgroundColor = UIColor(Token.white10)
+    }
+}
+
+/// C-115 §2 Label band, drawn by each section's band cell: "3-letter month (`MMM`, \"Oct\")" in
+/// `type-title-tile`, `color-negative` in `today`'s month, centred over the 1st's column, baseline
+/// 6 pt above the band bottom.
+private struct MonthBandLabel: View {
+    let month: Date
+    let isCurrentMonth: Bool
+    let firstColumn: Int
+
+    private enum Geometry {
+        // FLAGGED LITERAL — C-115 §2: label band "27 pt tall" (02-design §4.3), no token.
+        static let labelBand: CGFloat = 27
+        // FLAGGED LITERAL — C-115 §2: label "baseline 6 pt above the band bottom" (OQ-C-115-1).
+        static let labelBaselineInset: CGFloat = 6
+        static let columns: CGFloat = 7
+    }
+
+    private static let labelFormatter: DateFormatter = {
+        let f = DateFormatter()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 1
+        f.calendar = calendar
+        f.dateFormat = "MMM"
+        return f
+    }()
+
+    var body: some View {
+        GeometryReader { proxy in
+            let colW = proxy.size.width / Geometry.columns
+            ZStack(alignment: Alignment(horizontal: .leading, vertical: .lastTextBaseline)) {
+                Color.clear
+                    .frame(height: Geometry.labelBand)
+                    .alignmentGuide(.lastTextBaseline) { $0.height - Geometry.labelBaselineInset }
+                Text(verbatim: Self.labelFormatter.string(from: month))
+                    .designTextStyle(Token.TypeStyle.titleTile)
+                    .foregroundStyle(isCurrentMonth ? Token.negative : Token.white100)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(width: colW)
+                    .offset(x: CGFloat(firstColumn) * colW)
+            }
+            .frame(width: proxy.size.width, height: Geometry.labelBand, alignment: .leading)
+        }
+        .frame(height: Geometry.labelBand)
+        .accessibilityHidden(true)
     }
 }
 
