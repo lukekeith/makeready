@@ -1,7 +1,7 @@
 size: md
-state: built
-next: /builder:agent-walk --path docs/features/calendar-lessons
-head: 0c098800
+state: signed-off
+next: /builder:resume --path docs/features/calendar-lessons
+head: 7a3c912a
 ticket: none
 branch: builder/calendar-lessons
 pr: none
@@ -9,7 +9,7 @@ apps: server+iphone
 contract: frozen 2026-12-08
 hold: none
 go-ahead: auto (recommended) 2026-12-08
-walk: none
+walk: agent-pass 2026-12-08 7a3c912a
 verify: none
 ui2: none
 auto: on 2026-12-08

@@ -1,4 +1,5 @@
 # calendar-lessons — spec
+> 🤖 AGENT SIGNED OFF 2026-12-08 — 7a3c912a · agent walk round 1 · not human-tested · evidence: .builder/calendar-lessons/agent-walk/round-1/
 > md · no ticket
 
 ## Idea
@@ -146,13 +147,3 @@ No database schema change (established 2026-12-08): every value already exists o
 | F5 | contract: parity checked. `CalendarEvent` (iphone CalendarHomeModels.swift:12-31) is synthesized `Codable`; three optional `let` fields decode missing keys as nil, and `CalendarWindow` is not persisted (AppState.swift:181, not in PersistedState), so no cached copy changes shape. All three fields are additive and nullable — safe for released 2.1.0, which never calls this endpoint | No action |
 | F6 | §Apps ⬜ client re-derived: no file under `client/` calls `/api/calendar/events` | Confirmed |
 | F7 | d2m: the lesson card is a new component and the day-page slot changes a d2m-built screen (CalendarHomeScreen.swift, DayTimeline C-120) | `build-time risk` on the iphone d2m-request task: d2m's handback may ask questions; settle them from D1–D4, D9 |
-
-## Plan
-
-The plan, task by task: `docs/features/calendar-lessons/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · calendarService returns programName, programCoverImageUrl, dayNumber
-- Phase 1 · Task 2 · calendar-home fixture — a busy lesson day; freeze the contract
-- Phase 2 · Task 3 · CalendarEvent decodes the three new fields
-- Phase 2 · Task 4 · d2m builds the lesson card and the day-page lesson stack
-- Phase 2 · Task 5 · CalendarHomeMapper fills the lesson arrays
