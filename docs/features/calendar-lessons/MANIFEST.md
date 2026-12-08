@@ -1,9 +1,9 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/calendar-lessons
-head: 64e4243c
+head: 18b617a7
 ticket: none
-branch: main
+branch: builder/calendar-lessons
 pr: none
 apps: server+iphone
 contract: open
@@ -12,6 +12,7 @@ go-ahead: none
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-08
 tests: walk=risk review=slice
 target: main
+agent-walk: on 2026-12-08
