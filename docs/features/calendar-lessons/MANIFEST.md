@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/calendar-lessons
-head: 18b617a7
+head: ef0f568c
 ticket: none
 branch: builder/calendar-lessons
 pr: none
