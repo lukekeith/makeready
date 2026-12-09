@@ -253,6 +253,29 @@ export async function seedEnrolledProgram(
   }
 }
 
+/** A second group (with a member and an enrollment) on the same program version as `s`, with one schedule on lesson 0's program version. Swept by `destroyContentWorld`. */
+export async function enrollAnotherGroup(s: EnrolledProgram) {
+  const stamp = randomBytes(4).toString('hex')
+  const group = await prisma.group.create({
+    data: { name: `Other Group ${stamp}`, code: `og-${stamp}`, creatorId: s.w.leader.userId, organizationId: s.w.orgId },
+  })
+  createdGroupIds.push(group.id)
+  const member = await prisma.member.create({ data: { phoneNumber: `+1557${Math.floor(1e6 + Math.random() * 9e6)}${stamp.slice(0, 1).charCodeAt(0) % 10}` } })
+  createdMemberIds.push(member.id)
+  const day = 24 * 3600 * 1000
+  const start = new Date(Date.now() + day)
+  const enrollment = await prisma.enrollment.create({
+    data: {
+      groupId: group.id, studyProgramId: s.programId, startDate: start, endDate: new Date(start.getTime() + day),
+      enabledDays: JSON.stringify(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']), programVersionId: s.programVersionId,
+    },
+  })
+  const schedule = await prisma.scheduledLesson.create({
+    data: { enrollmentId: enrollment.id, lessonId: s.lessonIds[0], currentVersionId: s.versionIds[0], scheduledDate: start },
+  })
+  return { enrollmentId: enrollment.id, memberId: member.id, groupId: group.id, scheduledLessonId: schedule.id }
+}
+
 /**
  * The next ProgramVersion of the seeded program. `changeLesson` gives that lesson (by index) a new PUBLISHED LessonVersion;
  * `dropLessons` leaves those indexes out; every other lesson keeps the version it had. Becomes the program's current version.

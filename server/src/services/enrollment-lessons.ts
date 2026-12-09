@@ -7,6 +7,8 @@ import type { Prisma } from '../generated/prisma/index.js'
 import { prisma } from '../lib/prisma.js'
 import { hashLessonContent } from './activity-document.js'
 import { buildMediaMap, type MediaMap } from './content-media.service.js'
+import { payloadFor } from './lesson-version.service.js'
+import { enrollmentManageFilter } from './permission.js'
 
 /** `title` and `estimatedMinutes` of a lesson come from its current version: `ceil(estimatedSeconds / 60)` (§Contract). */
 export const lessonMinutes = (estimatedSeconds: number | null | undefined): number | null =>
@@ -79,6 +81,75 @@ export function serializeScheduledLesson(row: ScheduledLessonRow) {
   }
 }
 
+type Tx = Prisma.TransactionClient
+type ScheduleWithVersion = Prisma.ScheduledLessonGetPayload<{ include: { currentVersion: { include: { activities: true } } } }>
+
+/** Holds `FOR UPDATE` on the schedule's row until the transaction ends, so two writers of its version run one after the other (D19). */
+const lockScheduledLesson = (tx: Tx, scheduledLessonId: string) =>
+  tx.$queryRaw`SELECT id FROM scheduled_lessons WHERE id::text = ${scheduledLessonId} FOR UPDATE`
+
+/**
+ * The group's own PUBLISHED copy of the schedule's current version (D1, D12): same title, hash, seconds and every
+ * activity's key, position, kind, title and document, numbered after the lesson's latest. The schedule points at it.
+ * Nothing else is written.
+ */
+export async function copyToEnrollmentVersion(tx: Tx, schedule: ScheduleWithVersion) {
+  const version = schedule.currentVersion
+  const max = await tx.lessonVersion.aggregate({ where: { lessonId: version.lessonId }, _max: { number: true } })
+  const own = await tx.lessonVersion.create({
+    data: {
+      lessonId: version.lessonId,
+      enrollmentId: schedule.enrollmentId,
+      number: (max._max.number ?? 0) + 1,
+      status: 'PUBLISHED',
+      title: version.title,
+      contentHash: version.contentHash,
+      estimatedSeconds: version.estimatedSeconds,
+      basedOnVersionId: version.id,
+      publishedAt: new Date(),
+      activities: {
+        create: version.activities.map((a) => ({
+          activityKey: a.activityKey,
+          position: a.position,
+          kind: a.kind,
+          title: a.title,
+          document: a.document as Prisma.InputJsonValue,
+          estimatedSeconds: a.estimatedSeconds,
+        })),
+      },
+    },
+  })
+  await tx.scheduledLesson.update({ where: { id: schedule.id }, data: { currentVersionId: own.id } })
+  return own
+}
+
+/**
+ * The version Edit works on (calendar-lesson-edit D1, D6, D10, D12, D19): the group's own copy of the schedule's lesson,
+ * made on the first call, plus `locked` (the lesson's text went out, so nothing is copied). null for no schedule, a
+ * removed one, or a caller who may not manage its enrollment.
+ */
+export async function openScheduledLessonVersion(userId: string, scheduledLessonId: string) {
+  const include = { currentVersion: { include: { activities: true } } } as const
+  const opened = await prisma.$transaction(async (tx) => {
+    const found = await tx.scheduledLesson.findFirst({
+      where: { id: scheduledLessonId, removedAt: null, enrollment: await enrollmentManageFilter(userId) },
+      select: { id: true },
+    })
+    if (!found) return null
+    await lockScheduledLesson(tx, scheduledLessonId)
+    const schedule = await tx.scheduledLesson.findUnique({ where: { id: scheduledLessonId }, include })
+    if (!schedule || schedule.removedAt) return null
+    const locked = schedule.smsSentAt != null
+    const version =
+      locked || schedule.currentVersion.enrollmentId === schedule.enrollmentId
+        ? schedule.currentVersion
+        : await copyToEnrollmentVersion(tx, schedule)
+    return { version, locked }
+  })
+  if (!opened) return null
+  return { ...(await payloadFor(prisma, opened.version)), locked: opened.locked }
+}
+
 /**
  * A schedule's title edit. Titles live on versions, so the group gets its own PUBLISHED version of the lesson (same
  * activity keys and documents) with the new title, and the scheduled lesson points at it; sync skips such lessons (D5).
@@ -86,40 +157,16 @@ export function serializeScheduledLesson(row: ScheduledLessonRow) {
  */
 export async function setScheduledLessonTitle(scheduledLessonId: string, title: string | null): Promise<void> {
   await prisma.$transaction(async (tx) => {
+    await lockScheduledLesson(tx, scheduledLessonId)
     const schedule = await tx.scheduledLesson.findUniqueOrThrow({
       where: { id: scheduledLessonId },
       include: { currentVersion: { include: { activities: true } } },
     })
-    const version = schedule.currentVersion
-    const contentHash = hashLessonContent({ title: title ?? '', activities: version.activities })
-    if (version.enrollmentId === schedule.enrollmentId) {
-      await tx.lessonVersion.update({ where: { id: version.id }, data: { title, contentHash } })
-      return
-    }
-    const max = await tx.lessonVersion.aggregate({ where: { lessonId: version.lessonId }, _max: { number: true } })
-    const own = await tx.lessonVersion.create({
-      data: {
-        lessonId: version.lessonId,
-        enrollmentId: schedule.enrollmentId,
-        number: (max._max.number ?? 0) + 1,
-        status: 'PUBLISHED',
-        title,
-        contentHash,
-        estimatedSeconds: version.estimatedSeconds,
-        basedOnVersionId: version.id,
-        publishedAt: new Date(),
-        activities: {
-          create: version.activities.map((a) => ({
-            activityKey: a.activityKey,
-            position: a.position,
-            kind: a.kind,
-            title: a.title,
-            document: a.document as Prisma.InputJsonValue,
-            estimatedSeconds: a.estimatedSeconds,
-          })),
-        },
-      },
-    })
-    await tx.scheduledLesson.update({ where: { id: scheduledLessonId }, data: { currentVersionId: own.id } })
+    const version =
+      schedule.currentVersion.enrollmentId === schedule.enrollmentId
+        ? schedule.currentVersion
+        : await copyToEnrollmentVersion(tx, schedule)
+    const contentHash = hashLessonContent({ title: title ?? '', activities: schedule.currentVersion.activities })
+    await tx.lessonVersion.update({ where: { id: version.id }, data: { title, contentHash } })
   })
 }

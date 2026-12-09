@@ -36,6 +36,7 @@ import preferencesRoutes from './routes/preferences.js'
 import programsRoutes from './routes/programs.js'
 import lessonsRoutes from './routes/lessons.js'
 import lessonVersionsRoutes from './routes/lesson-versions.js'
+import scheduledLessonsRoutes from './routes/scheduled-lessons.js'
 import contentActivitiesRoutes from './routes/content-activities.js'
 import youtubeRoutes from './routes/youtube.js'
 import pollRoutes from './routes/polls.js'
@@ -475,6 +476,8 @@ app.use('/api', programsRoutes)
 // Lesson drafts and versions (text-activity)
 app.use('/api/lessons', lessonsRoutes)
 app.use('/api/lesson-versions', lessonVersionsRoutes)
+// calendar-lesson-edit: a group's own version of a scheduled lesson
+app.use('/api/scheduled-lessons', scheduledLessonsRoutes)
 app.use('/api/content-activities', contentActivitiesRoutes)
 // youtube-activity D16: lookup of a pasted link (/api/youtube/metadata stays on the programs router)
 app.use('/api/youtube', youtubeRoutes)

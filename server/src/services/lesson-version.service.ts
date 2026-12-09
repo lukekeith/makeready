@@ -90,7 +90,7 @@ export function serializeContentActivity(a: ContentActivity, responseCount = 0, 
   }
 }
 
-async function payloadFor(tx: Tx, version: LessonVersion): Promise<LessonVersionPayload> {
+export async function payloadFor(tx: Tx, version: LessonVersion): Promise<LessonVersionPayload> {
   const rows = await tx.contentActivity.findMany({ where: { lessonVersionId: version.id }, orderBy: { position: 'asc' } })
   const counts = await activityResponseCounts(tx, rows)
   const summaries = await summariesFor(tx, youtubeIdsOf(rows), { fill: true })
