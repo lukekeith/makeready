@@ -43,22 +43,44 @@ export async function resolveLessonAccess(tx: Tx, userId: string, lessonId: stri
   return lesson
 }
 
+const managesEnrollment = async (tx: Tx, userId: string, enrollmentId: string | null) =>
+  !!enrollmentId &&
+  !!(await tx.enrollment.findFirst({ where: { id: enrollmentId, ...(await enrollmentManageFilter(userId)) }, select: { id: true } }))
+
 /**
- * The version with its lesson and program when `userId` may manage it, otherwise null. A version owned by
- * an enrollment also passes for a leader who can manage that enrollment (D35).
+ * The version with its lesson and program when `userId` may read it, otherwise null: they manage its program, or
+ * its enrollment (D35), or it is the current version of a schedule in an enrollment they manage (D14). Read only.
  */
 export async function resolveVersionAccess(tx: Tx, userId: string, versionId: string): Promise<VersionAccess | null> {
   const version = await tx.lessonVersion.findUnique({ where: { id: versionId }, include: { lesson: { include: lessonInclude } } })
   if (!version || version.lesson.deletedAt) return null
   if (await canManageLesson(userId, version.lesson)) return version
-  if (version.enrollmentId) {
-    const manageable = await tx.enrollment.findFirst({
-      where: { id: version.enrollmentId, ...(await enrollmentManageFilter(userId)) },
-      select: { id: true },
-    })
-    if (manageable) return version
+  if (await managesEnrollment(tx, userId, version.enrollmentId)) return version
+  const scheduled = await tx.scheduledLesson.findFirst({
+    where: { currentVersionId: versionId, enrollment: await enrollmentManageFilter(userId) },
+    select: { id: true },
+  })
+  return scheduled ? version : null
+}
+
+/**
+ * The version when `userId` may write it, otherwise a `ContentError` (D13, D14): 404 for a caller who manages neither
+ * the program nor the version's enrollment; a program draft by its program manager; a group's version by its group
+ * manager unless a sent schedule points at it (409 `LOCKED`); anything else is 409 `NOT_DRAFT`.
+ */
+async function resolveWriteAccess(tx: Tx, userId: string, versionId: string): Promise<VersionAccess> {
+  const version = await tx.lessonVersion.findUnique({ where: { id: versionId }, include: { lesson: { include: lessonInclude } } })
+  if (!version || version.lesson.deletedAt) throw new ContentError(404, 'NOT_FOUND', 'Not found')
+  const programManager = await canManageLesson(userId, version.lesson)
+  const groupManager = await managesEnrollment(tx, userId, version.enrollmentId)
+  if (!programManager && !groupManager) throw new ContentError(404, 'NOT_FOUND', 'Not found')
+  if (programManager && version.status === 'DRAFT') return version
+  if (groupManager) {
+    const sent = await tx.scheduledLesson.findFirst({ where: { currentVersionId: versionId, smsSentAt: { not: null } }, select: { id: true } })
+    if (sent) throw new ContentError(409, 'LOCKED', "This lesson was already sent, so it can't be changed.")
+    return version
   }
-  return null
+  throw new ContentError(409, 'NOT_DRAFT', 'This lesson version is published')
 }
 
 export function serializeLessonVersion(v: LessonVersion) {
@@ -165,7 +187,7 @@ const POSITION_OFFSET = 10000
 
 /**
  * Runs `fn(tx, version)` in one transaction holding `FOR UPDATE` on the version row: access per D35 (404),
- * then DRAFT only (409 `NOT_DRAFT`). A P2002 inside becomes 409 `CONFLICT`, never a 500.
+ * then who may write it (`resolveWriteAccess`: 409 `NOT_DRAFT` or `LOCKED`). A P2002 inside becomes 409 `CONFLICT`, never a 500.
  */
 export async function withDraftLock<T>(
   versionId: string,
@@ -174,13 +196,11 @@ export async function withDraftLock<T>(
 ): Promise<T> {
   try {
     return await prisma.$transaction(async (tx) => {
-      if (!(await resolveVersionAccess(tx, userId, versionId))) throw new ContentError(404, 'NOT_FOUND', 'Not found')
+      await resolveWriteAccess(tx, userId, versionId)
       // `::text` keeps this valid whether ids are uuid (db push) or text (atlas) columns.
       await tx.$queryRaw`SELECT id FROM lesson_versions WHERE id::text = ${versionId} FOR UPDATE`
       // Re-read under the lock: a publish that held it first has already frozen the row.
-      const version = await resolveVersionAccess(tx, userId, versionId)
-      if (!version) throw new ContentError(404, 'NOT_FOUND', 'Not found')
-      if (version.status !== 'DRAFT') throw new ContentError(409, 'NOT_DRAFT', 'This lesson version is published')
+      const version = await resolveWriteAccess(tx, userId, versionId)
       return await fn(tx, version)
     })
   } catch (err) {

@@ -9,7 +9,17 @@ import { app } from '../src/index.js'
 import { prisma } from '../src/lib/prisma.js'
 import { setScheduledLessonTitle } from '../src/services/enrollment-lessons.js'
 import { bearer } from './helpers/api-auth.js'
-import { createContentWorld, destroyContentWorld, enrollAnotherGroup, seedEnrolledProgram, type ContentUser, type ContentWorld } from './helpers/content-world.js'
+import { createContentWorld, destroyContentWorld, enrollAnotherGroup, seedEnrolledProgram, textObject, type ContentUser, type ContentWorld, type EnrolledProgram } from './helpers/content-world.js'
+
+const TEXT_CHANGED = {
+  schemaVersion: 1,
+  kind: 'text',
+  background: { color: '#0E4A4D' },
+  content: { type: 'canvas', verticalAnchor: 'center', objects: [textObject('Changed')] },
+  actions: [],
+  chrome: { topAction: 'none' },
+  fallback: { title: 'x', body: 'y' },
+}
 
 describe('the group\'s own version', () => {
   let w: ContentWorld
@@ -69,5 +79,79 @@ describe('the group\'s own version', () => {
     await prisma.scheduledLesson.update({ where: { id: s.scheduledLessonIds[0] }, data: { removedAt: new Date() } })
     expect((await open(w.leader, s.scheduledLessonIds[0])).status).toBe(404)
     expect(await prisma.lessonVersion.count({ where: { enrollmentId: s.enrollmentId } })).toBe(0)
+  })
+})
+
+describe('writing it', () => {
+  let w: ContentWorld
+  beforeAll(async () => { w = await createContentWorld() })
+  afterAll(async () => { await destroyContentWorld(w) })
+
+  const open = (actor: ContentUser, scheduleId: string) =>
+    request(app).get(`/api/scheduled-lessons/${scheduleId}/version`).set('Authorization', bearer(actor.token))
+  const read = (actor: ContentUser, versionId: string) =>
+    request(app).get(`/api/lesson-versions/${versionId}`).set('Authorization', bearer(actor.token))
+  const putDoc = (actor: ContentUser, activityId: string, body: object) =>
+    request(app).put(`/api/content-activities/${activityId}`).set('Authorization', bearer(actor.token)).send(body)
+
+  /** POST, PATCH order, PUT, DELETE in that order; the DELETE removes the activity the POST made. */
+  async function writes(actor: ContentUser, versionId: string, activityId: string) {
+    const auth = bearer(actor.token)
+    const created = await request(app).post(`/api/lesson-versions/${versionId}/activities`).set('Authorization', auth)
+      .send({ kind: 'text', title: 'Added', document: TEXT_CHANGED })
+    const newId: string | undefined = created.body.activity?.id
+    const reordered = await request(app).patch(`/api/lesson-versions/${versionId}/activities/order`).set('Authorization', auth)
+      .send({ activityIds: [activityId, ...(newId ? [newId] : [])] })
+    const replaced = await putDoc(actor, activityId, { document: TEXT_CHANGED })
+    const removed = await request(app).delete(`/api/content-activities/${newId ?? activityId}`).set('Authorization', auth)
+    return [created, reordered, replaced, removed]
+  }
+
+  /** Makes the outsider the seeded group's leader: they manage its enrollment but not the program. */
+  const groupLeader = (s: EnrolledProgram) =>
+    prisma.group.update({ where: { id: s.groupId }, data: { creatorId: w.outsider.userId } })
+
+  it("a group leader edits the group's version and members' schedule reads it", async () => {
+    const s = await seedEnrolledProgram(w, { lessons: 1 })
+    await groupLeader(s)
+    const own = (await open(w.outsider, s.scheduledLessonIds[0])).body
+    const put = await putDoc(w.outsider, own.activities[0].id, { document: TEXT_CHANGED })
+    expect(put.status).toBe(200)
+    const schedule = await prisma.scheduledLesson.findUniqueOrThrow({ where: { id: s.scheduledLessonIds[0] }, include: { currentVersion: { include: { activities: true } } } })
+    expect(schedule.currentVersion!.activities[0].document).toEqual(TEXT_CHANGED)
+    expect((await prisma.contentActivity.findFirstOrThrow({ where: { lessonVersionId: s.versionIds[0] } })).document).not.toEqual(TEXT_CHANGED)
+    expect((await writes(w.outsider, own.version.id, own.activities[0].id)).map((r) => r.status)).toEqual([201, 200, 200, 200])
+  })
+
+  it('a sent lesson refuses every write with 409 LOCKED', async () => {
+    const s = await seedEnrolledProgram(w, { lessons: 1 })
+    const own = (await open(w.leader, s.scheduledLessonIds[0])).body
+    await prisma.scheduledLesson.update({ where: { id: s.scheduledLessonIds[0] }, data: { smsSentAt: new Date() } })
+    const res = await writes(w.leader, own.version.id, own.activities[0].id)
+    expect(res.map((r) => [r.status, r.body.code])).toEqual(Array(4).fill([409, 'LOCKED']))
+    expect((await prisma.contentActivity.findMany({ where: { lessonVersionId: own.version.id } })).map((a) => a.id)).toEqual([own.activities[0].id])
+  })
+
+  it("a leader of only the group reads the program's version but cannot write it", async () => {
+    const s = await seedEnrolledProgram(w, { lessons: 1 })
+    expect((await read(w.outsider, s.versionIds[0])).status).toBe(404)
+    await groupLeader(s)
+    const res = await read(w.outsider, s.versionIds[0])
+    expect([res.status, res.body.version.enrollmentId]).toEqual([200, null])
+    expect((await writes(w.outsider, s.versionIds[0], res.body.activities[0].id)).map((r) => [r.status, r.body.code])).toEqual(Array(4).fill([404, 'NOT_FOUND']))
+    expect((await prisma.scheduledLesson.findUniqueOrThrow({ where: { id: s.scheduledLessonIds[0] } })).currentVersionId).toBe(s.versionIds[0])
+  })
+
+  it('NOT_DRAFT still guards a published program version and a group version the caller only reads', async () => {
+    const s = await seedEnrolledProgram(w, { lessons: 1 })
+    const program = (await read(w.leader, s.versionIds[0])).body
+    expect((await writes(w.leader, s.versionIds[0], program.activities[0].id)).map((r) => r.body.code)).toEqual(Array(4).fill('NOT_DRAFT'))
+    const own = (await open(w.leader, s.scheduledLessonIds[0])).body
+    await prisma.studyProgram.update({ where: { id: w.programId }, data: { creatorId: w.outsider.userId } })
+    try {
+      expect((await writes(w.outsider, own.version.id, own.activities[0].id)).map((r) => [r.status, r.body.code])).toEqual(Array(4).fill([409, 'NOT_DRAFT']))
+    } finally {
+      await prisma.studyProgram.update({ where: { id: w.programId }, data: { creatorId: w.leader.userId } })
+    }
   })
 })
