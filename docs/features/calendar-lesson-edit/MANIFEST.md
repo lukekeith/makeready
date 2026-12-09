@@ -1,9 +1,9 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/calendar-lesson-edit
-head: 8d6b2af8
+head: 77ad9f3e
 ticket: none
-branch: main
+branch: builder/calendar-lesson-edit
 pr: none
 apps: server+iphone
 contract: open
@@ -15,4 +15,5 @@ walk: none
 verify: none
 ready: none
 ui2: none
-auto: off
+auto: on 2026-12-09
+agent-walk: on 2026-12-09

@@ -67,7 +67,7 @@ editor with no menu (owner reversed it for the menu, D2).
 (the d2m tap change can run in parallel) → the cross-app walk.
 
 **Backward compatibility:** every server change is additive. The released iPhone app ignores the two new event
-fields and never calls the new endpoint. Widening draft writes and version reads only admits callers that were
+fields and never calls the new endpoint; its draft writes only ever target program drafts, which keep today's rules. Widening draft writes and version reads only admits callers that were
 refused before; no response shape changes.
 
 **Blast radius:** the enrollment-owned version is read by member lesson playback, progress and analytics through
@@ -104,20 +104,27 @@ Program sync reads `currentVersion.enrollmentId` and skips it⁵.
 | D9 | Cancel (later) | When built, Cancel soft-removes only this schedule (`removedAt`), takes its event off the calendar and keeps member progress and responses; the program and other groups untouched; never through `DELETE /enrollments/:id/schedules/:sid`, which also deletes the program lesson. Rejected: deleting outright — irreversible and loses progress | owner 2026-12-09 |
 | D10 | Who can use it | A caller who passes `enrollmentManageFilter` for the schedule's enrollment; anyone else gets 404 from the new endpoint. The calendar only lists events in groups the caller manages, so others never see the card. Rejected: program managers only — group leaders often don't own the program | (assumed at brainstorm) 2026-12-09 |
 | D11 | Sync after an edit | No change: program sync already skips a schedule whose current version is enrollment-owned; the group's other lessons keep syncing. Rejected: a new sync rule — the existing one already does this | (assumed at brainstorm) 2026-12-09 |
-| D12 | The copy's status | The copy is created `status: PUBLISHED`, `publishedAt: now`, `number` = the lesson's max version number + 1 — the shape `setScheduledLessonTitle` already writes. A version the enrollment already owns is reused, never copied again. Rejected: a DRAFT copy — members would read a draft and program code that filters `enrollmentId: null, status: DRAFT` would need to learn a second kind | (assumed at spec) 2026-12-09 |
-| D13 | Writes to the group's version | `withDraftLock` admits a version when `status == DRAFT` (unchanged) **or** `enrollmentId` is set and the caller passes D10 for that enrollment; for the latter it throws 409 `LOCKED` when any schedule whose `currentVersionId` is this version has `smsSentAt` set. This covers every existing draft write: POST /api/lesson-versions/:id/activities, PATCH /api/lesson-versions/:id/activities/order, PUT and DELETE /api/content-activities/:id. Rejected: new parallel write endpoints — duplicates the editor's whole save path | (assumed at spec) 2026-12-09 |
+| D12 | The copy's status | The copy is created `status: PUBLISHED`, `publishedAt: now`, `number` = the lesson's max version number + 1 — the shape `setScheduledLessonTitle` already writes. When the schedule's **current** version is already owned by its enrollment it is returned as is, never copied again. Rejected: a DRAFT copy — members would read a draft and program code that filters `enrollmentId: null, status: DRAFT` would need to learn a second kind | (assumed at spec) 2026-12-09 |
+| D13 | Writes to the group's version | `withDraftLock` admits a version when `status == DRAFT` and the caller can manage the lesson's program (unchanged) **or** `enrollmentId` is set and the caller passes D10 for that enrollment; a caller who can read an enrollment-owned version but fails D10 keeps today's 409 `NOT_DRAFT`; for the latter it throws 409 `LOCKED` when any schedule whose `currentVersionId` is this version has `smsSentAt` set. This covers every existing draft write: POST /api/lesson-versions/:id/activities, PATCH /api/lesson-versions/:id/activities/order, PUT and DELETE /api/content-activities/:id. D14's wider read never widens a write: a leader admitted only by D14 gets 404 `NOT_FOUND` from every draft write, as today. Rejected: new parallel write endpoints — duplicates the editor's whole save path | (assumed at spec) 2026-12-09 |
 | D14 | Preview read access | `resolveVersionAccess` also admits a version that is the `currentVersionId` of a schedule whose enrollment the caller can manage (read only; D13 governs writes). Rejected: copying on Preview — a preview must not change data | (assumed at spec) 2026-12-09 |
 | D15 | Edit on an empty lesson | A version with no activities: Edit does nothing (no designed empty state). Rejected: opening the type picker — it is program-scoped today | (assumed at spec) 2026-12-09 |
-| D16 | Editor scope | The editor reads and reloads by version id when its activity belongs to an enrollment-owned version (`GET /api/lesson-versions/:id`), not by `GET /api/lessons/:id/draft`; the program path is unchanged. Done returns to the calendar day page | (assumed at spec) 2026-12-09 |
+| D16 | Editor scope | The calendar opens the editor **pinned to one version id** — the one the new endpoint returned. While pinned, every load, reload, remap, create, reorder and delete the editor makes targets that version (`GET /api/lesson-versions/:id`) and it never calls `GET /api/lessons/:id/draft` nor reads `AppState.draftVersionId(forLesson:)`. The pin is carried by the destination, never inferred from `enrollmentId`: a sent lesson that was never edited returns the program's published version (D6), and an inferred scope would send that edit to the program's draft. Without a pin (every program entry) behaviour is unchanged. Done and Back return to the calendar day page. Rejected: inferring the scope from the version's owner — it would write a sent lesson's edit into the program's draft | (assumed at spec) 2026-12-09 |
+| D17 | Answers when a group's lesson is edited | On an enrollment-owned version, the poll and write locks, the `responseCount` in its payload, and the responses a deleted activity removes all count **only** the responses on scheduled lessons whose `currentVersionId` is that version. Program versions keep today's every-group count. Rejected: today's count by `activityKey` alone — the copy keeps its keys, so deleting a poll for one group would delete every other group's answers, and another group's answers would lock this group's poll | auto (recommended) 2026-12-09 |
+| D18 | What a live edit keeps current | Each write to an enrollment-owned version also sets that version's `estimatedSeconds` (the sum of its activities' seconds, as publish does) and `contentHash`, in the same transaction, so the minutes members and the enrollment page show match what was saved. Rejected: leaving them at the copy's values — nothing publishes this version later to refresh them | auto (recommended) 2026-12-09 |
+| D19 | Two leaders open Edit at once | The copy runs in one transaction holding `FOR UPDATE` on the `scheduled_lessons` row, and the schedule is read again under that lock, so the second caller gets the first one's copy. `setScheduledLessonTitle` takes the same lock. Rejected: catching P2002 — its unique key includes `number`, so a second copy made just after the first succeeds and would replace the first one's edits | auto (recommended) 2026-12-09 |
+| D20 | Program screens after a group edit | `AppState.refreshLessonSummary` ignores a version that is enrollment-owned, and a published version when the lesson has a draft or names another published version, so neither Preview nor Edit from the calendar changes what the Programs tab shows for that lesson. Rejected: refreshing on any loaded version (today) — it would put the group's activities on the program's lesson row | auto (recommended) 2026-12-09 |
+| D21 | The calendar after the first Edit | `openScheduledLessonVersion` writes the returned version id onto the matching event in `AppState.calendarWindow` in the same call and drops that enrollment's cached enrollment pages, so Preview straight after Edit shows the group's version. Rejected: waiting for the next calendar load — Preview would show the program's version until it lands | auto (recommended) 2026-12-09 |
+| D22 | Menu glyphs | Preview lesson `eye` · Edit lesson `pencil` · Reschedule lesson `calendar` · Cancel lesson `x-circle`, all four `.standard` tone, C-066's own Done button kept, no title. The chosen row runs once the menu has slid away (`onHidden`), as the program page's lesson menu does. Rejected: a destructive tone on Cancel — it does nothing yet | auto (recommended) 2026-12-09 |
+| D23 | Which event was tapped | `CalendarHomeScreen` reports positional ids: `event-N` is the Nth event (from 1) of the arrays `CalendarHomeMapper` passed, which are `calendarWindow.events` in order. `CalendarHomeMapper.event(forScreenId:in:)` is the one place that turns it back into a `CalendarEvent`, nil for anything else; the container reads it at the tap and keeps the event itself, so a calendar refresh under an open menu can't switch lessons. Rejected: a d2m change to pass real ids — a round trip for no visible difference | auto (recommended) 2026-12-09 |
 
 ## Contract
 
 | Contract | Producer | Consumers | Auth | Request | Response | Errors |
 |---|---|---|---|---|---|---|
 | `GET /api/calendar/events` (EDIT, additive) | server | iphone | session; events only in groups the caller manages (unchanged) | unchanged | each event adds `scheduledLessonId: string \| null` (Event.scheduledLessonId) and `lessonVersionId: string \| null` (that schedule's `currentVersionId`; null without a schedule) | unchanged |
-| `GET /api/scheduled-lessons/:id/version` (ADD) | server | iphone | session; D10 | `:id` = ScheduledLesson id | `{ version, activities, media, locked }` — the LessonVersionPayload of the schedule's version after D1 (copied on first call unless `locked`); `locked: boolean` = `smsSentAt != null` | 404 `NOT_FOUND` (no schedule, removed schedule, or no access) |
+| `GET /api/scheduled-lessons/:id/version` (ADD) | server | iphone | session; D10 | `:id` = ScheduledLesson id | `{ version, activities, media, locked }` (no `success` key, as `GET /api/lesson-versions/:id`) — the LessonVersionPayload of the schedule's version after D1 (copied on first call unless `locked`); `locked: boolean` = `smsSentAt != null` | 404 `NOT_FOUND` (no schedule, removed schedule, or no access); error body `{ success: false, error, code }` |
 | Draft writes (EDIT) — `POST /api/lesson-versions/:id/activities`, `PATCH /api/lesson-versions/:id/activities/order`, `PUT /api/content-activities/:id`, `DELETE /api/content-activities/:id` | server | iphone | session; D13 | unchanged | unchanged | adds 409 `LOCKED` (sent lesson, D6); 409 `NOT_DRAFT` still for a published program version |
-| `GET /api/lesson-versions/:id` (EDIT) | server | iphone | session; D14 widens read access | unchanged | unchanged | unchanged |
+| `GET /api/lesson-versions/:id` (EDIT) | server | iphone | session; D14 widens read access | unchanged | same shape; on an enrollment-owned version `responseCount` is that group's count (D17) | unchanged |
 
 ## Schema & API changes
 
@@ -138,29 +145,47 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
 - `calendarService.ts`: select `scheduledLessonId` and `scheduledLesson.currentVersionId`; serialize as SC1.
 - New route file `scheduled-lessons.ts` mounted at `/api/scheduled-lessons`, with an OpenAPI block: SC2. Its
   service function lives beside `setScheduledLessonTitle` in `enrollment-lessons.ts` and shares the copy code
-  with it (extract one `copyToEnrollmentVersion(tx, schedule)` used by both); runs in one transaction; a P2002 or
-  race re-reads the schedule and returns its now-owned version.
+  with it (extract one `copyToEnrollmentVersion(tx, schedule)` used by both); runs in one transaction under D19's row lock.
 - `lesson-version.service.ts`: D13 in `withDraftLock`, D14 in `resolveVersionAccess`; `LOCKED` added to the
-  content error codes.
+  content error codes. D17 in `replaceActivity`, `deleteActivity` and `payloadFor`/`activityResult`'s counts
+  (`poll-responses.ts`, `write-responses.ts` take an optional schedule scope); D18 after each write.
+- **Fixtures** (`server/fixtures/screens/calendar-home.ts`): today's lesson events carry no schedule today, so no
+  card would open a menu. Event 8025 ("Day 14: Foundations of Faith") links enrollment 4's day-14 schedule and
+  event 8024 ("Day 30: Walking Through John") links enrollment 2's day-30 schedule, whose `smsSentAt` is set — the
+  sent lesson. Both fall today in the base plan. The fixture DB test asserts both links.
 
 ## iphone
 
-- **d2m (handover, `check_project_change` → `request_project_change`):** C-120 DayTimeline lesson blocks call
+- **d2m** (`check_project_change` on C-120 first; its lane decides — `fast`: make the edit and
+  `report_project_change`; `handover`: `request_project_change`): C-120 DayTimeline lesson blocks call
   `onOpenEvent(event.id)` on tap, with a button trait and its label, superseding calendar-lessons D7; no visual
   change. CalendarHomeScreen already forwards `onOpenEvent`.
 - **Models + mapper** (`CalendarHomeModels.swift`, `CalendarHomeMapper.swift`): decode `scheduledLessonId`,
   `lessonVersionId` (optional).
-- **Container** (`CalendarHomeContainer.swift`): `onOpenEvent(id)` finds the event; a lesson event with a
+- **Container** (`CalendarHomeContainer.swift`): `onOpenEvent(id)` finds the event (D23) and holds it
+  until the menu closes; a lesson event with a
   `scheduledLessonId` presents the ActionMenuOverlay through the shell's existing action-menu presentation (the
   pattern `EnrollDiscard` / `BiblePassageMenu` use), rows per D2; others stay no-ops.
 - **Actions** (`EnrollmentActions`): `openScheduledLessonVersion(scheduleId:)` calls SC2 and upserts the
   version and its activities into `AppState` (the stores the editor already reads); failures route through
   `recordError(surface: true, friendlyMessage: "Couldn't open the lesson")`.
-- **Preview** pushes `.activityViewer` per D3 (loading the version first when the store lacks it).
-- **Edit** calls the action, then pushes `.activitiesEditor(activityId:)` on the first activity (D15 when none).
-- **Editor** (`ActivitiesEditorContainer`): D16 — the `reloadDraft(lessonId:)` paths and the draft lookup at
-  :1475 take the activity's own version when it is enrollment-owned; 409 `LOCKED` maps to the existing save
-  alert.
+- **Preview** loads the version by id (`ActivityActions.loadVersion`, every time: another leader may have edited it),
+  then pushes `.activityViewer` per D3; a failed load shows the banner "Couldn't open the lesson".
+- **Edit** calls the action, then pushes the editor on the first activity by position, pinned to the returned
+  version id (D16, D15 when none). A second tap while the call is in flight does nothing.
+- **Destination** (`UI2ShellModel`): `.activitiesEditor(activityId:, pinnedVersionId: String? = nil)`; full-screen as
+  today. Reached only by pushing — no deep link or notification target.
+- **Editor** (`ActivitiesEditorContainer`), when pinned (D16):
+  - `resolving` opens from the store whatever the version's status; `load`, `remapToTheNewDraft`,
+    `followMissingStill` and `deleteActivity`'s retry reload the pinned version instead of the draft.
+  - The in-place type grid (＋) and its Bible save get `ActivityNewContainer.Actions` whose draft id is the pinned
+    version; `selectBible`'s used-passages read does too. Left alone they POST to the program's draft.
+  - "Delete video everywhere" stays unavailable, as for any published version.
+- **Poll and write editors**: `showLocked` reloads by version id when the activity's stored version is not a draft.
+- **Errors**: `ActivityActionsError.locked` for 409 `LOCKED`; the editor shows its existing save alert, the sub-editors
+  their existing banners, and the video upload queue treats it as a refusal no retry can make
+  (`VideoUploadController.isRefusal`).
+- **AppState**: D20 in `refreshLessonSummary`; D21 in the action.
 
 ## Testing
 
@@ -169,15 +194,24 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
   without copying, a non-manager gets 404; D13 — an activity PUT on the group's version succeeds and on a sent
   one returns 409 `LOCKED`, a PUT on a published program version still returns 409 `NOT_DRAFT`; D14 — a group
   leader without program access reads the schedule's program version; SC1 fields present.
-- **iphone:** mapper test for the two new fields; a container test that a lesson event id resolves to the menu
-  and a non-lesson id does nothing.
+  Also: two parallel first calls leave one owned version (D19); with another group's answers on the same poll, this
+  group can edit and delete it and the other group's answers survive (D17); a write updates `estimatedSeconds` (D18);
+  a D14-only reader gets 404 from every write; the released shape of a program draft write is unchanged.
+- **iphone:** mapper test for the two new fields and a payload without them; a container test that a lesson event id
+  resolves to the menu and a non-lesson id, or a lesson without a schedule, does nothing; pinned-editor tests that
+  load, save-retry, ＋ create and delete-retry never call `reloadDraft` or the draft id (D16), including a pinned
+  published version the enrollment doesn't own; `refreshLessonSummary` leaves the lesson row alone (D20); Preview
+  after Edit uses the new version id (D21).
 - **Cross-app walk (the human-verification script):**
-  1. Sign in as Fixtures, Calendar tab, open the day with lessons, tap the 8 AM lesson card → the menu shows
+  1. Sign in as Fixtures, Calendar tab, open the day with lessons, tap the "Foundations of Faith" 8 AM card → the menu shows
      Preview lesson, Edit lesson, Reschedule lesson, Cancel lesson.
   2. Preview lesson → the viewer opens on the lesson's first activity; close returns to the calendar.
   3. Edit lesson → the editor opens on the first activity; change its text, Done.
   4. Preview again → the change shows. Open the same lesson from the program (Programs tab) → unchanged.
   5. Reschedule lesson and Cancel lesson → the menu closes, nothing changes.
+  6. Edit lesson, ＋, add a Text activity, Done → it is in Preview, and the program's lesson still lacks it.
+  7. Tap today's "Walking Through John" card (already sent), Edit, change the text, Done → the "Couldn't save
+     activity" alert; Discard changes, Back. The program's lesson is unchanged.
 
 ## Out of scope
 
@@ -185,3 +219,22 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
 - An editor read-only state and a "sent" note (D5, D6).
 - The web calendar (client ⬜).
 - Editing a lesson's title or adding activities to an empty lesson from the calendar (D15).
+
+## Findings & risks
+
+| # | Finding | Resolution |
+|---|---|---|
+| F1 | contract: deleting an activity removes every group's answers by `activityKey` (`lesson-version.service.ts:293-294`), and the poll and write locks count every group's (`:273-278`). The group's copy keeps its keys, so opening these writes to it would lose other groups' answers | settled — D17 |
+| F2 | The editor's ＋ posts to the lesson's program draft (`ActivityNewContainer.swift:171,293`), so adding an activity to a group's lesson would have added it to the program | settled — D16, §iphone Editor |
+| F3 | A sent, never-edited lesson returns the program's published version (D6); the editor would have reloaded and written the program's draft for it (`ActivitiesEditorContainer.swift:528,578,890`) | settled — D16's explicit pin; walk item 7 |
+| F4 | Loading any version rewrites the program lesson's row in the app (`AppState.swift:749`) | settled — D20 |
+| F5 | After the first Edit the loaded calendar still named the old version, so Preview would show the unedited lesson | settled — D21 |
+| F6 | Concurrent first Edits could each make a copy, the second replacing the first's edits; the planned P2002 handling never fires for that | settled — D19 |
+| F7 | `estimatedSeconds` is only computed at publish, which the group's version never goes through | settled — D18 |
+| F8 | No fixture lesson dated today has a schedule (`fixtures/screens/calendar-home.ts:73-110`; enrollment 1 ended 19 days ago), so the walk had nothing to tap | settled — §server Fixtures |
+| F9 | Nothing in the server sets `ScheduledLesson.smsSentAt` today; only tests do. D6's lock is correct but won't trigger until lesson texts record it | accepted — existing behaviour, out of this feature; told to the owner in the hand-off |
+| F10 | build-time risk: whether d2m takes the C-120 tap as a fast edit or makes it itself is known only when `check_project_change` answers | the plan's d2m task (phase iphone, first) settles it |
+| F11 | Client ⬜ checked: no file under `client/` reads `/api/calendar/events` or the draft endpoints; members read the same `currentVersionId` through existing routes | confirmed |
+| F12 | Breaking for the released iPhone app: none — two added event fields, one added endpoint, one new 409 code only on writes that were refused before | confirmed |
+| F13 | Replaced surfaces: none; the lesson tap was a no-op | confirmed |
+| F14 | The screen never had real event ids (calendar-home D14), so a lookup by `CalendarEvent.id` would have matched nothing and every tap would do nothing | settled — D23 |
