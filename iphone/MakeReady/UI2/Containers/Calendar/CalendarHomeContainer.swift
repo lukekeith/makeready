@@ -47,7 +47,9 @@ struct CalendarHomeContainer: View {
             },
             onSearch: { _ in },                                 // D5: search is not reachable
             onSelectTab: onSelectTab,
-            onAdd: onAdd
+            onAdd: onAdd,
+            onModeChange: { WatchLog.note("calendar: mode \($0)") },
+            onSelectedDayChange: { WatchLog.note("calendar: day \($0.formatted(date: .complete, time: .omitted))") }
         )
         .ignoresSafeArea(.container, edges: .bottom)            // D18: the screen's own 84 pt bar sits on the edge
         .actionMenuPresentation(isPresented: lessonMenu.isOpen, onDismiss: { lessonMenu.dismiss() },

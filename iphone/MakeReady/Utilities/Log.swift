@@ -48,3 +48,23 @@ enum Log {
     /// Voice-memo recorder, transcriber, upload queue.
     static let memo = Logger(subsystem: subsystem, category: "memo")
 }
+
+/// Dev watch mode (`/phone-watch`): one line per thing the owner is looking at, written to stderr so the
+/// attached device console shows it at once. It speaks ONLY when the app was launched with
+/// `MAKEREADY_WATCH=1` (phone-watch sets it), and Release builds compile it to nothing. Every watch line
+/// in the app goes through here — never a bare `Log.*` call for watch purposes. Case names and labels
+/// only: no ids, names or message text.
+enum WatchLog {
+    #if DEBUG
+    static let isOn = ProcessInfo.processInfo.environment["MAKEREADY_WATCH"] == "1"
+    #else
+    static let isOn = false
+    #endif
+
+    static func note(_ message: @autoclosure () -> String) {
+        #if DEBUG
+        guard isOn else { return }
+        FileHandle.standardError.write(Data("👁 \(message())\n".utf8))
+        #endif
+    }
+}

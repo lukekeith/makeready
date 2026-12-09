@@ -61,20 +61,26 @@ enum CalendarLessonMenu {
         }
 
         func open(_ event: CalendarEvent?) {
-            guard !isOpen, !isBusy, let event, event.type == "LESSON", event.scheduledLessonId != nil else { return }
+            guard !isOpen, !isBusy, let event, event.type == "LESSON", event.scheduledLessonId != nil else {
+                WatchLog.note("calendar: event tap ignored (\(event == nil ? "unknown event" : "not a scheduled lesson"))")
+                return
+            }
             held = event
             isOpen = true
+            WatchLog.note("menu: lesson menu open")
         }
 
         func choose(_ label: String) {
             guard isOpen else { return }
             pending = Choice(rawValue: label)
+            WatchLog.note("menu: lesson menu → \(label)")
             close()
         }
 
         func dismiss() {
             guard isOpen else { return }
             pending = nil
+            WatchLog.note("menu: lesson menu dismissed")
             close()
         }
 

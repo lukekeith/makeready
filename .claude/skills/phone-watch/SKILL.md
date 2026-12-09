@@ -39,12 +39,13 @@ it restarts the app (it returns to its first screen); say so.
 ```bash
 L=<scratchpad>/phone-console.log; : > "$L"
 xcrun devicectl device process launch --terminate-existing --console \
-  --device 194BD8EF-9735-59B9-A133-925DC19B1BD1 -e '{"OS_ACTIVITY_DT_MODE":"1"}' \
+  --device 194BD8EF-9735-59B9-A133-925DC19B1BD1 -e '{"OS_ACTIVITY_DT_MODE":"1","MAKEREADY_WATCH":"1"}' \
   com.makeready.app >> "$L" 2>&1
 ```
 
-Run it with `run_in_background: true`. `OS_ACTIVITY_DT_MODE=1` mirrors `Log.*` (os.Logger) lines to the
-console alongside print/NSLog. Tell the owner the app restarted (it returns to its first screen). If the
+Run it with `run_in_background: true`. `MAKEREADY_WATCH=1` turns on `WatchLog` (Utilities/Log.swift) —
+the `👁` lines; without it, and in every Release build, they never print. `OS_ACTIVITY_DT_MODE=1` also
+mirrors the app's existing `Log.*` (os.Logger) lines to the console. Tell the owner the app restarted (it returns to its first screen). If the
 launch fails with no device, the phone is unplugged or locked — say so and stop. When the background task
 exits, the app was closed or crashed: say which (a crash leaves a `MakeReady-*.ips` in
 `xcrun devicectl device info files --device <id> --domain-type systemCrashLogs`; copy it with
@@ -52,11 +53,16 @@ exits, the app was closed or crashed: say which (a crash leaves a `MakeReady-*.i
 
 ## Answering
 
-- **Where am I?** — the last `nav:` lines: `nav: tab calendar`, `nav: calendar → root › activitiesEditor`,
-  `nav: section Library`, `nav: overlay video-recorder` (UI2ShellModel, case names only). Map a destination
-  to its container under `iphone/MakeReady/UI2/Containers/` and its d2m view under `iphone/MakeReadyUI/`.
-  Menus and overlays drawn inside a screen (ActionMenuOverlay, the calendar lesson menu) do not log —
-  say so rather than guess.
+- **Where am I?** — the last `👁` lines (`grep -a "👁" "$L" | tail`): `nav: tab calendar`,
+  `nav: calendar → root › activitiesEditor`, `nav: section Library`, `nav: overlay video-recorder`
+  (UI2ShellModel), `calendar: mode day`, `calendar: day Wednesday, December 9, 2026`, `menu: lesson menu
+  open` / `→ Edit lesson` / `dismissed`, `calendar: event tap ignored (…)`. Map a destination to its
+  container under `iphone/MakeReady/UI2/Containers/` and its d2m view under `iphone/MakeReadyUI/`. Other
+  screens' in-screen menus and sheets don't report yet — say so rather than guess, and offer to add a
+  `WatchLog.note` for the one the owner is testing.
+- **Adding watch lines:** only through `WatchLog.note(...)` (never a bare `Log.*`/print for watch
+  purposes), from app code under `iphone/MakeReady/` — d2m views stay side-effect free; give them a
+  report-only `on…Change` callback (fast lane, `input-added-with-default`) and log in the container.
 - **What went wrong?** — `grep -a -iE "error|fail|warn|cancel" "$L" | tail`; `[state]` lines are
   `recordError` calls (context names the screen and action).
 - **What did it load or send?** — the Actions' log lines (📚 ProgramActions, 💾 PersistedState, …), and the

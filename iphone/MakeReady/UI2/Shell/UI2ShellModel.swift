@@ -151,10 +151,10 @@ struct UI2ShellModel {
     static let tabs: [TabBar.Tab] = [.home, .calendar, .search, .profile]
 
     var tab: TabBar.Tab = .home {
-        didSet { if tab != oldValue { let name = String(describing: tab); Log.nav.debug("nav: tab \(name, privacy: .public)") } }
+        didSet { if tab != oldValue { WatchLog.note("nav: tab \(tab)") } }
     }
     var section: UI2Section = .home {
-        didSet { if section != oldValue { let name = section.rawValue; Log.nav.debug("nav: section \(name, privacy: .public)") } }
+        didSet { if section != oldValue { WatchLog.note("nav: section \(section.rawValue)") } }
     }
     /// dashboard-chart-intros D6/D15: Home is the selected tab. A push or a Home re-tap keeps it
     /// true; selecting another tab makes it false, which resets the dashboard's chart intros.
@@ -173,16 +173,14 @@ struct UI2ShellModel {
     /// D1/D2: each tab's push path; a tab missing from the map is at its root.
     var paths: [TabBar.Tab: [UI2Destination]] = [:] {
         didSet {
+            guard WatchLog.isOn else { return }
             for (tab, path) in paths where path != oldValue[tab] ?? [] {
-                Log.nav.debug("nav: \(String(describing: tab), privacy: .public) → \(Self.trail(path), privacy: .public)")
-            }
-            for tab in oldValue.keys where paths[tab] == nil {
-                Log.nav.debug("nav: \(String(describing: tab), privacy: .public) → root")
+                WatchLog.note("nav: \(tab) → \(Self.trail(path))")
             }
         }
     }
 
-    /// A path as its destinations' case names only ("root › groupDetail › editGroupField") — no ids or
+    /// Watch mode: a path as its destinations' case names only ("root › groupDetail › editGroupField") — no ids or
     /// names, so the log line carries no user data.
     private static func trail(_ path: [UI2Destination]) -> String {
         let names = path.map { String(String(describing: $0).prefix { $0 != "(" }) }
@@ -192,7 +190,7 @@ struct UI2ShellModel {
     private var pathRevisions: [TabBar.Tab: UUID] = [:]
     /// video-recorder D25: the recorder is up, over the whole shell.
     var hostedOverlay: HostedOverlay? {
-        didSet { if hostedOverlay != oldValue { let name = hostedOverlay?.rawValue ?? "none"; Log.nav.debug("nav: overlay \(name, privacy: .public)") } }
+        didSet { if hostedOverlay != oldValue { WatchLog.note("nav: overlay \(hostedOverlay?.rawValue ?? "none")") } }
     }
 
     enum HostedOverlay: String, Identifiable {

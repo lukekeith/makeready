@@ -77,6 +77,10 @@ struct CalendarHomeScreen: View {
     var onSearch: (String) -> Void = { _ in }           // §3 query typing → the search source
     var onSelectTab: (TabBar.Tab) -> Void = { _ in }    // §3 C-084 other tabs (shell-tabs)
     var onAdd: () -> Void = {}                          // §6 C-084 Add (shell-tabs)
+    /// Report-only: the mode now showing ("month", "day" or "search"). Changes nothing on screen.
+    var onModeChange: (String) -> Void = { _ in }
+    /// Report-only: the day now selected (a tap, a pager swipe, Today). Changes nothing on screen.
+    var onSelectedDayChange: (Date) -> Void = { _ in }
 
     // R-31 ephemeral UI, seeded from `State`: the mode machine (§3.2), the day shown, the
     // timeline's top minute, the month scroll and the query as typed.
@@ -122,13 +126,17 @@ struct CalendarHomeScreen: View {
         onOpenEvent: @escaping (String) -> Void = { _ in },
         onSearch: @escaping (String) -> Void = { _ in },
         onSelectTab: @escaping (TabBar.Tab) -> Void = { _ in },
-        onAdd: @escaping () -> Void = {}
+        onAdd: @escaping () -> Void = {},
+        onModeChange: @escaping (String) -> Void = { _ in },
+        onSelectedDayChange: @escaping (Date) -> Void = { _ in }
     ) {
         self.state = state
         self.onOpenEvent = onOpenEvent
         self.onSearch = onSearch
         self.onSelectTab = onSelectTab
         self.onAdd = onAdd
+        self.onModeChange = onModeChange
+        self.onSelectedDayChange = onSelectedDayChange
         let now = Self.parse(state.now, Self.nowFormatter) ?? Date(timeIntervalSince1970: 1_700_000_000)
         let selected = Self.parse(state.selectedDate, Self.dayFormatter) ?? Self.calendar.startOfDay(for: now)
         let top = Self.parse(state.topMonth, Self.monthKeyFormatter) ?? Self.monthStart(of: now)
@@ -400,6 +408,8 @@ struct CalendarHomeScreen: View {
         }
         .background(Token.layoutBackground)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+        .onChange(of: mode, initial: true) { _, new in onModeChange(new.rawValue) }
+        .onChange(of: selectedDate, initial: true) { _, new in onSelectedDayChange(new) }
         .onChange(of: curtain) { old, new in
             // §3.2 curtain, phase 2: the slices are on screen (phase 1, `expand` / `collapse`), so
             // now they run as one spring — apart (expand) or back together (collapse).
