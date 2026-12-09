@@ -1,5 +1,5 @@
 # calendar-lesson-edit — spec
-> 🤖 AGENT SIGNED OFF 2026-12-09 — f716d650 · agent walk round 1 · not human-tested · evidence: .builder/calendar-lesson-edit/agent-walk/round-1/
+> ✅ SHIPPED 2026-12-09 — merged into main · no ticket · 🤖 agent signed off (walk round 1), not human-tested · quick-checked
 > md · ticket: none
 
 ## Idea
@@ -255,3 +255,4 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
 | F15 | D22's `calendar` glyph is not in the library (`Glyph.swift:48-51` has only `calendar-carbon`, `-check`, `-days`, `-range`) | settled at plan — `calendar-days`, the glyph search already uses for events |
 | F16 | Today's "Day 14" fixture lesson already has an enrollment-owned version and opens on a YouTube activity (`fixtures/screens/groups-detail.ts:149-180`), so the walk would never have exercised the first-edit copy | settled at plan — event 8028 (§server Fixtures), walk items 3-6 |
 | F17 | Adding a Poll, Write or YouTube activity to a group's lesson saves it empty at once (D4 has no publish step to refuse it), and the editor can delete only videos. Member screens list it by title; no endpoint serves members its document today | accepted for now (auto 2026-12-09) — the member rebuild must leave unfinished activities out of a group-owned version, or the editor must remove one left empty |
+| L1 | lesson for §Standing traps: a server write opened to group leaders must be tested with a caller who has no role in the org and a body that names the org's image or video — the document save checks every media id with `canManageOrgContent`, so a text-only test passes while real saves get a 400 | proposed |
