@@ -192,7 +192,9 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
 
 ## Testing
 
-- **server:** route tests for SC2 — first call copies (new version owned by the enrollment, keys and documents
+**server**
+
+- route tests for SC2 — first call copies (new version owned by the enrollment, keys and documents
   equal, schedule repointed, program version untouched), second call reuses, sent schedule returns `locked`
   without copying, a non-manager gets 404; D13 — an activity PUT on the group's version succeeds and on a sent
   one returns 409 `LOCKED`, a PUT on a published program version still returns 409 `NOT_DRAFT`; D14 — a group
@@ -200,24 +202,29 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
   Also: two parallel first calls leave one owned version (D19); with another group's answers on the same poll, this
   group can edit and delete it and the other group's answers survive (D17); a write updates `estimatedSeconds` (D18);
   a D14-only reader gets 404 from every write; the released shape of a program draft write is unchanged.
-- **iphone:** mapper test for the two new fields and a payload without them; a container test that a lesson event id
+
+**iphone**
+
+- mapper test for the two new fields and a payload without them; a container test that a lesson event id
   resolves to the menu and a non-lesson id, or a lesson without a schedule, does nothing; pinned-editor tests that
   load, save-retry, ＋ create and delete-retry never call `reloadDraft` or the draft id (D16), including a pinned
   published version the enrollment doesn't own; `refreshLessonSummary` leaves the lesson row alone (D20); Preview
   after Edit uses the new version id (D21).
-- **Cross-app walk (the human-verification script):**
-  1. Sign in as Fixtures, Calendar tab, open the day with lessons, tap the "Foundations of Faith" 8 AM card → the menu shows
-     Preview lesson, Edit lesson, Reschedule lesson, Cancel lesson.
-  2. Preview lesson → the viewer opens on the lesson's first activity; close returns to the calendar.
-  3. On the day two days from today, tap the "Foundations of Faith" card (Day 16, not yet edited for this group), Edit
-     lesson → the editor opens on the first activity ("Read"); change its text, Done.
-  4. Preview the same card again → the change shows. Open Day 16 of the program (Programs tab, Foundations of Faith) →
-     unchanged.
-  5. Reschedule lesson and Cancel lesson → the menu closes, nothing changes.
-  6. Edit lesson on the Day 16 card, ＋, add a Text activity, Done → it is in Preview, and the program's lesson still
-     lacks it.
-  7. Tap today's "Walking Through John" card (already sent), Edit, change the text, Done → the "Couldn't save
-     activity" alert; Discard changes, Back. The program's lesson is unchanged.
+
+**Cross-app walk (the human-verification script)**
+
+1. Sign in as Fixtures, Calendar tab, open the day with lessons, tap the "Foundations of Faith" 8 AM card → the menu shows
+   Preview lesson, Edit lesson, Reschedule lesson, Cancel lesson.
+2. Preview lesson → the viewer opens on the lesson's first activity; close returns to the calendar.
+3. On the day two days from today, tap the "Foundations of Faith" card (Day 16, not yet edited for this group), Edit
+   lesson → the editor opens on the first activity ("Read"); change its text, Done.
+4. Preview the same card again → the change shows. Open Day 16 of the program (Programs tab, Foundations of Faith) →
+   unchanged.
+5. Reschedule lesson and Cancel lesson → the menu closes, nothing changes.
+6. Edit lesson on the Day 16 card, ＋, add a Text activity, Done → it is in Preview, and the program's lesson still
+   lacks it.
+7. Tap today's "Walking Through John" card (already sent), Edit, change the text, Done → the "Couldn't save
+   activity" alert; Discard changes, Back. The program's lesson is unchanged.
 
 ## Out of scope
 
