@@ -1,14 +1,14 @@
 size: md
 state: planned
 next: /builder:resume --path docs/features/calendar-lesson-edit
-head: 92c57d90
+head: 2dd23630
 ticket: none
 branch: builder/calendar-lesson-edit
 pr: none
 apps: server+iphone
 contract: open
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-09
 tests: walk=risk review=slice
 target: main
 walk: none
