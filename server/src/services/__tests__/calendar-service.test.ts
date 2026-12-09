@@ -16,12 +16,19 @@ const row = (over: Partial<CalendarEventRow>): CalendarEventRow => ({
   recurrenceGroupId: null,
   enrollmentId: null,
   dayNumber: null,
+  scheduledLessonId: null,
+  scheduledLesson: null,
   group: { name: 'G' },
   enrollment: null,
   ...over,
 })
 
 describe('calendarService helpers', () => {
+  it('maps the schedule and its current version', () => {
+    const r = row({ type: 'LESSON', scheduledLessonId: 's1', scheduledLesson: { currentVersionId: 'v1' } })
+    expect(toCalendarEvent(r, 'UTC')).toMatchObject({ scheduledLessonId: 's1', lessonVersionId: 'v1' })
+    expect(toCalendarEvent(row({}), 'UTC')).toMatchObject({ scheduledLessonId: null, lessonVersionId: null })
+  })
   it('places a Sydney lesson at local midnight on its own day', () => {
     const r = row({ type: 'LESSON', date: new Date('2026-03-09T13:00:00Z'), startTime: '08:00', enrollment: { timezone: 'Australia/Sydney', studyProgram: { name: 'P', coverImageUrl: null } }, enrollmentId: 'en1' })
     expect(toCalendarEvent(r, 'America/Chicago').localDate).toBe('2026-03-10')

@@ -15,6 +15,8 @@ describe('GET /api/calendar/events', () => {
   let orgA: string, orgB: string, orgC: string
   const stamp = Date.now()
   const ids: Record<string, string> = {}
+  let scheduleRowId = ''
+  let versionRowId = ''
   const at = (d: string) => new Date(`${d}T12:00:00Z`)
 
   const get = (user: TestUserWithToken, org: string, start: string, end: string) =>
@@ -68,7 +70,12 @@ describe('GET /api/calendar/events', () => {
       })).id
     const enCover = await mkEnrollment(progCover)
     const enBare = await mkEnrollment(progBare)
-    await mk('lessonCover', g1, { type: 'LESSON', title: 'Lesson cover', date: at('2026-03-11'), enrollmentId: enCover, dayNumber: 14, startTime: '08:00', endTime: null })
+    const lesson = await prisma.lesson.create({ data: { programId: progCover, position: 1 } })
+    versionRowId = (await prisma.lessonVersion.create({ data: { lessonId: lesson.id, number: 1, status: 'PUBLISHED' } })).id
+    scheduleRowId = (
+      await prisma.scheduledLesson.create({ data: { enrollmentId: enCover, lessonId: lesson.id, scheduledDate: at('2026-03-11'), currentVersionId: versionRowId } })
+    ).id
+    await mk('lessonCover', g1, { type: 'LESSON', title: 'Lesson cover', date: at('2026-03-11'), enrollmentId: enCover, dayNumber: 14, startTime: '08:00', endTime: null, scheduledLessonId: scheduleRowId })
     await mk('lessonBare', g1, { type: 'LESSON', title: 'Lesson bare', date: at('2026-03-11'), enrollmentId: enBare, dayNumber: 2, startTime: null, endTime: null })
     await mk('lessonLoose', g1, { type: 'LESSON', title: 'Lesson loose', date: at('2026-03-11'), dayNumber: null, startTime: null, endTime: null })
     await mk('edgeEvent', g1, {
@@ -79,6 +86,7 @@ describe('GET /api/calendar/events', () => {
   afterAll(async () => {
     const orgs = [orgA, orgB, orgC]
     await prisma.event.deleteMany({ where: { group: { organizationId: { in: orgs } } } })
+    await prisma.scheduledLesson.deleteMany({ where: { enrollment: { group: { organizationId: { in: orgs } } } } })
     await prisma.enrollment.deleteMany({ where: { group: { organizationId: { in: orgs } } } })
     await prisma.studyProgram.deleteMany({ where: { organizationId: { in: orgs } } })
     await prisma.group.deleteMany({ where: { organizationId: { in: orgs } } })
@@ -134,5 +142,10 @@ describe('GET /api/calendar/events', () => {
   it('still returns a lesson SMS time as its startTime', async () => {
     const ev = (await get(leader, orgA, '2026-03-11', '2026-03-11')).body.events.find((e: any) => e.id === ids.lessonCover)
     expect(ev).toMatchObject({ startTime: '08:00', endTime: '09:00', isAllDay: false })
+  })
+  it('returns the schedule and version of a linked lesson', async () => {
+    const events = (await get(leader, orgA, '2026-03-11', '2026-03-11')).body.events
+    expect(events.find((e: any) => e.id === ids.lessonCover)).toMatchObject({ scheduledLessonId: scheduleRowId, lessonVersionId: versionRowId })
+    expect(events.find((e: any) => e.id === ids.lessonLoose)).toMatchObject({ scheduledLessonId: null, lessonVersionId: null })
   })
 })

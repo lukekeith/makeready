@@ -27,6 +27,8 @@ export interface CalendarEvent {
   programName: string | null // the enrollment's program; null without an enrollment
   programCoverImageUrl: string | null
   dayNumber: number | null // Event.dayNumber as stored
+  scheduledLessonId: string | null // Event.scheduledLessonId
+  lessonVersionId: string | null // that schedule's currentVersionId; null without a schedule
 }
 
 /** The Prisma select shape `listEvents` reads. */
@@ -45,6 +47,8 @@ export interface CalendarEventRow {
   recurrenceGroupId: string | null
   enrollmentId: string | null
   dayNumber: number | null
+  scheduledLessonId: string | null
+  scheduledLesson: { currentVersionId: string } | null
   group: { name: string }
   enrollment: { timezone: string | null; studyProgram: { name: string; coverImageUrl: string | null } } | null
 }
@@ -94,6 +98,8 @@ export function toCalendarEvent(row: CalendarEventRow, tz: string): CalendarEven
     programName: row.enrollment?.studyProgram.name ?? null,
     programCoverImageUrl: row.enrollment?.studyProgram.coverImageUrl ?? null,
     dayNumber: row.dayNumber,
+    scheduledLessonId: row.scheduledLessonId,
+    lessonVersionId: row.scheduledLesson?.currentVersionId ?? null,
   }
 }
 
@@ -140,6 +146,8 @@ export async function listEvents(userId: string, orgId: string, start: string, e
       recurrenceGroupId: true,
       enrollmentId: true,
       dayNumber: true,
+      scheduledLessonId: true,
+      scheduledLesson: { select: { currentVersionId: true } },
       group: { select: { name: true } },
       enrollment: { select: { timezone: true, studyProgram: { select: { name: true, coverImageUrl: true } } } },
     },

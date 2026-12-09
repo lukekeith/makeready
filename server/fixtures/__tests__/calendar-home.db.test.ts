@@ -61,11 +61,29 @@ describe.skipIf(!TEST_DB_URL)('calendar-home fixture', () => {
     expect(lessons.find((e) => e.title === 'Day 14: Foundations of Faith')).toMatchObject({ programName: 'Foundations of Faith', dayNumber: 14 })
   }, 180_000)
 
+  it('links a group-owned, a sent and an unedited lesson', async () => {
+    const { listEvents } = await import('../../src/services/calendarService.js')
+    const today = localDate(new Date(), 'America/Chicago')
+    const events = await listEvents(FIXTURE_USER_ID, FIXTURE_ORG_ID, today, addDays(today, 2), 'America/Chicago')
+    const linked = async (title: string) => {
+      const event = events.find((e) => e.title === title)!
+      const schedule = await db.prisma.scheduledLesson.findUniqueOrThrow({ where: { id: event.scheduledLessonId! }, include: { currentVersion: true } })
+      expect(event.lessonVersionId).toBe(schedule.currentVersionId)
+      expect(schedule.enrollmentId).toBe(event.enrollmentId)
+      return schedule
+    }
+    expect((await linked('Day 14: Foundations of Faith')).currentVersion.enrollmentId).not.toBeNull()
+    expect((await linked('Day 30: Walking Through John')).smsSentAt).not.toBeNull()
+    const fresh = await linked('Day 16: Foundations of Faith')
+    expect([fresh.currentVersion.enrollmentId, fresh.smsSentAt]).toEqual([null, null])
+    expect(events.find((e) => e.title === 'Hand-made lesson')?.scheduledLessonId).toBeNull()
+  }, 180_000)
+
   it('a second reset succeeds with the same event ids', async () => {
-    const wanted = [8001, 8002, 8003, 8004, 8005, 8006, 8011, 8012, 8013, 8014, 8021, 8022, 8023, 8024, 8025, 8026, 8027].map((n) => fixtureId('event', n))
+    const wanted = [8001, 8002, 8003, 8004, 8005, 8006, 8011, 8012, 8013, 8014, 8021, 8022, 8023, 8024, 8025, 8026, 8027, 8028].map((n) => fixtureId('event', n))
     const ids = async () => (await db.prisma.event.findMany({ where: { id: { in: wanted } }, orderBy: { id: 'asc' }, select: { id: true } })).map((r) => r.id)
     const first = await ids()
-    expect(first).toHaveLength(17)
+    expect(first).toHaveLength(18)
     await db.run('reset', 'full')
     expect(await ids()).toEqual(first)
   }, 180_000)

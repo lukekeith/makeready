@@ -8,8 +8,12 @@
  * and a hand-made lesson with no enrollment (D6). Every non-LESSON row is in the future and on base group 2,
  * and no title uses the word "Grace", so groups-browse and search-home keep their counts. Never touches
  * ctx.rand; creates no org, user or group.
+ * calendar-lesson-edit: three of today's-week lessons link their ScheduledLesson — 8025 (enrollment 4, day 14, a group-owned
+ * version), 8024 (enrollment 2, day 30, text already sent: smsSentAt set) and 8028 (enrollment 4, day 16, two days out,
+ * still on the program's version, the first-edit lesson). 8026 and 8027 stay unlinked.
  */
 import { FIXTURE_TZ, addDays, localDate as chicagoDate, zonedTime, type FixtureContext } from '../context.js'
+import { scheduleId } from '../base.js'
 import { ACTIVITIES_PLAYER_IDS, FIXTURE_ENROLLMENT_IDS, FIXTURE_GROUP_IDS, FIXTURE_USER_ID, fixtureId } from '../ids.js'
 import { localDate, zonedMidnight } from '../../src/utils/timezone.js'
 
@@ -109,11 +113,27 @@ export async function full(ctx: FixtureContext): Promise<void> {
   const todayMidnight = zonedMidnight(day(0), FIXTURE_TZ)
   const todayLesson = { date: todayMidnight, type: 'LESSON' as const, scheduledLessonId: null, createdAt: ctx.daysAgo(2) }
   const busyDay = [
-    { id: fixtureId('event', 8024), groupId: groupOf(FIXTURE_ENROLLMENT_IDS[1]), enrollmentId: FIXTURE_ENROLLMENT_IDS[1], title: 'Day 30: Walking Through John', dayNumber: 30, startTime: '08:00' },
-    { id: fixtureId('event', 8025), groupId: groupOf(FIXTURE_ENROLLMENT_IDS[3]), enrollmentId: FIXTURE_ENROLLMENT_IDS[3], title: 'Day 14: Foundations of Faith', dayNumber: 14, startTime: '08:00' },
+    { id: fixtureId('event', 8024), groupId: groupOf(FIXTURE_ENROLLMENT_IDS[1]), enrollmentId: FIXTURE_ENROLLMENT_IDS[1], title: 'Day 30: Walking Through John', dayNumber: 30, startTime: '08:00', scheduledLessonId: scheduleId(2, 30) },
+    { id: fixtureId('event', 8025), groupId: groupOf(FIXTURE_ENROLLMENT_IDS[3]), enrollmentId: FIXTURE_ENROLLMENT_IDS[3], title: 'Day 14: Foundations of Faith', dayNumber: 14, startTime: '08:00', scheduledLessonId: scheduleId(4, 14) },
     { id: fixtureId('event', 8026), groupId: groupOf(noCoverEnrollmentId), enrollmentId: noCoverEnrollmentId, title: 'Day 1: Activity Player Samples', dayNumber: 1, startTime: '08:00' },
     { id: fixtureId('event', 8027), groupId: GROUP_ID, title: 'Hand-made lesson', dayNumber: null, startTime: null, isAllDay: true },
   ].map((row) => ({ ...todayLesson, ...row }))
 
-  await prisma.event.createMany({ data: [...oneOffs, ...series, ...lessons, ...busyDay] })
+  // The sent lesson (D6): enrollment 2's day-30 text went out today.
+  await prisma.scheduledLesson.update({ where: { id: scheduleId(2, 30) }, data: { smsSentAt: ctx.daysAgo(0) } })
+  // The first-edit lesson (F16): enrollment 4's day 16, two days out, still on the program's version.
+  const firstEdit = {
+    id: fixtureId('event', 8028),
+    groupId: groupOf(FIXTURE_ENROLLMENT_IDS[3]),
+    type: 'LESSON' as const,
+    title: 'Day 16: Foundations of Faith',
+    date: zonedMidnight(day(2), FIXTURE_TZ),
+    startTime: '08:00',
+    enrollmentId: FIXTURE_ENROLLMENT_IDS[3],
+    scheduledLessonId: scheduleId(4, 16),
+    dayNumber: 16,
+    createdAt: ctx.daysAgo(2),
+  }
+
+  await prisma.event.createMany({ data: [...oneOffs, ...series, ...lessons, ...busyDay, firstEdit] })
 }

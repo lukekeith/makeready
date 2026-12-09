@@ -32,7 +32,7 @@ const eventsQuery = z.object({
  *       - { in: query, name: end, required: true, schema: { type: string, example: "2026-03-31" } }
  *       - { in: query, name: tz, schema: { type: string, example: America/Chicago } }
  *     responses:
- *       200: { description: "{ success, events: CalendarEvent[] } ordered by day, all-day first, start, title; [] for an org the caller cannot manage" }
+ *       200: { description: "{ success, events: CalendarEvent[] } ordered by day, all-day first, start, title; each event carries scheduledLessonId and lessonVersionId (the schedule's currentVersionId), both null without a schedule; [] for an org the caller cannot manage" }
  *       400: { description: Invalid query or Invalid date range (end before start, span over 1,500 days) }
  *       401: { description: Not authenticated }
  */
