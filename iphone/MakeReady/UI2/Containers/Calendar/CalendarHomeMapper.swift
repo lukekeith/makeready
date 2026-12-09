@@ -3,13 +3,23 @@
 //  MakeReady
 //
 //  calendar-home: pure mapping from the loaded calendar window into `CalendarHomeScreen.State`.
-//  Event ids are not passed (D14); search is never active (D5); `now`, `topMonth` and `selectedDate`
+//  Event ids are not passed (D14), so a tap comes back positional: `event(forScreenId:in:)` maps it to its event (calendar-lesson-edit D23); search is never active (D5); `now`, `topMonth` and `selectedDate`
 //  are built from Gregorian components in the device zone (the `en_US_POSIX` formats, with no formatter) so the screen's own parse never falls back (D13).
 //
 
 import Foundation
 
 enum CalendarHomeMapper {
+
+    /// The event a screen id names: `event-N` is the Nth event, from 1, of the window's events (D23).
+    /// Anything else, `event-0` and a position past the end included, is nil.
+    static func event(forScreenId id: String, in window: CalendarWindow?) -> CalendarEvent? {
+        let digits = id.dropFirst("event-".count)
+        guard let window, id.hasPrefix("event-"), digits.allSatisfy(\.isASCII), digits.allSatisfy(\.isNumber),
+              let position = Int(digits),
+              window.events.indices.contains(position - 1) else { return nil }
+        return window.events[position - 1]
+    }
 
     static func state(
         window: CalendarWindow?,

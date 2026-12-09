@@ -115,6 +115,7 @@ final class PollActionsSpy: ActivityActionsProtocol {
     private(set) var savedIds: [String] = []
     private(set) var savedDocuments: [ActivityDocument] = []
     private(set) var draftReloads = 0
+    private(set) var versionReloads: [String] = []
     var popped = false
 
     init(saveError: Error? = nil, draft: [ContentActivity] = []) {
@@ -126,6 +127,11 @@ final class PollActionsSpy: ActivityActionsProtocol {
 
     func reloadDraft(lessonId: String) async throws -> [ContentActivity] {
         draftReloads += 1
+        return draft
+    }
+
+    func reloadVersion(id: String) async throws -> [ContentActivity] {
+        versionReloads.append(id)
         return draft
     }
 

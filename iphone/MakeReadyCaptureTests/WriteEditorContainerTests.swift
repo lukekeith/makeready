@@ -68,11 +68,17 @@ final class WriteActionsSpy: ActivityActionsProtocol {
     private let saveError: Error?
     private(set) var savedDocument: ActivityDocument?
     private(set) var draftReloads = 0
+    private(set) var versionReloads: [String] = []
 
     init(saveError: Error? = nil) { self.saveError = saveError }
 
     func reloadDraft(lessonId: String) async throws -> [ContentActivity] {
         draftReloads += 1
+        return []
+    }
+
+    func reloadVersion(id: String) async throws -> [ContentActivity] {
+        versionReloads.append(id)
         return []
     }
 

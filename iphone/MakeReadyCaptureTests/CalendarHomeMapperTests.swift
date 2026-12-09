@@ -30,6 +30,13 @@ final class CalendarHomeMapperTests: XCTestCase {
         CalendarWindow(start: "2024-02-01", end: "2028-02-29", events: [e1, e2, e3], loadedAt: now)
     }
 
+    func testAScreenIdNamesTheNthEvent() {
+        XCTAssertEqual(CalendarHomeMapper.event(forScreenId: "event-1", in: window)?.id, "e1")
+        XCTAssertEqual(CalendarHomeMapper.event(forScreenId: "event-3", in: window)?.id, "e3")
+        for id in ["event-0", "event-4", "event-", "event-x", "e1", ""] { XCTAssertNil(CalendarHomeMapper.event(forScreenId: id, in: window), id) }
+        XCTAssertNil(CalendarHomeMapper.event(forScreenId: "event-1", in: nil))
+    }
+
     func testMapsEveryEventFieldInOrder() {
         let s = CalendarHomeMapper.state(window: window, loadFailed: false, now: now, timeZone: chicagoTZ)
         XCTAssertEqual(s.eventDates, ["2026-02-16", "2026-02-20", "2026-02-22"])

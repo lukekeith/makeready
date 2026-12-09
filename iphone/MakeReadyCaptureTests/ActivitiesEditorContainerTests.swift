@@ -1406,7 +1406,7 @@ final class RecordingEditorNavigator: ActivitiesEditorNavigating {
 /// The editor's Actions, scripted: each `save` takes the next step; `reloadDraft` returns `draft`.
 @MainActor
 final class ScriptedActivityActions: ActivityActionsProtocol {
-    enum Failure { case notDraft, gone, other }
+    enum Failure { case notDraft, gone, locked, other }
     enum Step { case success, failure(Failure) }
 
     private struct Other: Error {}
@@ -1424,6 +1424,8 @@ final class ScriptedActivityActions: ActivityActionsProtocol {
     private(set) var savedDocuments: [ActivityDocument] = []
     private(set) var deletedIds: [String] = []
     private(set) var reloads = 0
+    /// The version ids `reloadVersion(id:)` was asked for.
+    private(set) var versionReloads: [String] = []
 
     init(save: [Step] = [], deleteSteps: [Step] = [], draft: [ContentActivity] = [], reloadFails: Bool = false,
          saveDelayNanoseconds: UInt64 = 0) {
@@ -1440,6 +1442,12 @@ final class ScriptedActivityActions: ActivityActionsProtocol {
         return draft
     }
 
+    func reloadVersion(id: String) async throws -> [ContentActivity] {
+        versionReloads.append(id)
+        if reloadFails { throw Other() }
+        return draft
+    }
+
     func save(activityId: String, title: String?, document: ActivityDocument) async throws {
         savedIds.append(activityId)
         activeSaves += 1
@@ -1451,6 +1459,7 @@ final class ScriptedActivityActions: ActivityActionsProtocol {
         case .success: savedDocuments.append(document)
         case .failure(.notDraft): throw ActivityActionsError.notDraft
         case .failure(.gone): throw ActivityActionsError.gone
+        case .failure(.locked): throw ActivityActionsError.locked
         case .failure(.other): throw Other()
         }
     }
@@ -1462,6 +1471,7 @@ final class ScriptedActivityActions: ActivityActionsProtocol {
         case .success: return
         case .failure(.notDraft): throw ActivityActionsError.notDraft
         case .failure(.gone): throw ActivityActionsError.gone
+        case .failure(.locked): throw ActivityActionsError.locked
         case .failure(.other): throw Other()
         }
     }

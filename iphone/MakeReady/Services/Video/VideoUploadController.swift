@@ -591,7 +591,7 @@ final class VideoUploadController {
             default: return false
             }
         }
-        if let activity = error as? ActivityActionsError { return activity == .notDraft || activity == .gone }
+        if let activity = error as? ActivityActionsError { return activity == .notDraft || activity == .gone || activity == .locked }
         return false
     }
 

@@ -316,6 +316,30 @@ private let api: APIClientProtocol
         state.enrollmentHomes[enrollmentId] = nil
     }
 
+    // MARK: - A group's own lesson
+
+    /// calendar-lesson-edit D1/D21: the version a scheduled lesson points at, copied for its group on the first
+    /// call (SC2). The version, its activities and media are stored as `loadVersion` stores them, the matching
+    /// calendar events move to it, and the enrollment's cached pages drop.
+    @MainActor
+    func openScheduledLessonVersion(scheduleId: String) async throws -> ScheduledLessonVersion {
+        let response: ScheduledLessonVersionResponse = try await api.get("/api/scheduled-lessons/\(scheduleId)/version",
+                                                                         responseType: ScheduledLessonVersionResponse.self)
+        let payload = response.payload
+        ActivityActions(api: api, state: state).apply(payload)
+        if let window = state.calendarWindow {
+            let events = window.events.map { event -> CalendarEvent in
+                guard event.scheduledLessonId == scheduleId else { return event }
+                var moved = event
+                moved.lessonVersionId = payload.version.id
+                return moved
+            }
+            state.calendarWindow = CalendarWindow(start: window.start, end: window.end, events: events, loadedAt: window.loadedAt)
+        }
+        if let enrollmentId = payload.version.enrollmentId { dropBrowseCaches(enrollmentId: enrollmentId) }
+        return ScheduledLessonVersion(id: payload.version.id, locked: response.locked)
+    }
+
     // MARK: - Delete Enrollment
 
     /// Delete an enrollment
@@ -705,4 +729,23 @@ struct Enrollment: Codable, Identifiable {
     /// ui2-enrollment-create T6: server raw values; absent on a response from before.
     let lessonAccess: String?
     let syncMode: String?
+}
+
+/// The version a scheduled lesson points at, and whether its text already went out (calendar-lesson-edit D6).
+struct ScheduledLessonVersion: Equatable {
+    let id: String
+    let locked: Bool
+}
+
+/// `GET /api/scheduled-lessons/:id/version`: the lesson-version payload plus `locked`.
+private struct ScheduledLessonVersionResponse: Decodable {
+    let payload: LessonVersionPayload
+    let locked: Bool
+
+    private enum CodingKeys: String, CodingKey { case locked }
+
+    init(from decoder: Decoder) throws {
+        payload = try LessonVersionPayload(from: decoder)
+        locked = try decoder.container(keyedBy: CodingKeys.self).decode(Bool.self, forKey: .locked)
+    }
 }

@@ -180,6 +180,34 @@ final class EnrollmentBrowseActionsTests: XCTestCase {
         XCTAssertNil(state.enrollmentHomes["e1"], file: file, line: line)
     }
 
+    /// Two LESSON events on schedules `s1` and `s2`, both on version `v1`.
+    private func seedCalendar() {
+        func lesson(_ id: String, schedule: String) -> CalendarEvent {
+            CalendarEvent(id: id, groupId: "g1", groupName: "Tuesday Men", type: "LESSON", title: "Day 1", localDate: "2026-02-16",
+                          startTime: "08:00", endTime: "09:00", isAllDay: false, timezone: nil, locationName: nil, externalUrl: nil,
+                          isRecurring: false, enrollmentId: "e1", scheduledLessonId: schedule, lessonVersionId: "v1")
+        }
+        state.calendarWindow = CalendarWindow(start: "2024-02-01", end: "2028-02-29",
+                                              events: [lesson("c1", schedule: "s1"), lesson("c2", schedule: "s2")],
+                                              loadedAt: Date(timeIntervalSince1970: 100))
+    }
+
+    /// The contract's body: version `own` (PUBLISHED, enrollment `e1`), one text activity `a9`, not locked.
+    private var ownVersionJSON: String {
+        let document = ##"{"schemaVersion":1,"kind":"text","background":{"color":"#000000"},"content":{"type":"canvas","objects":[]},"actions":[]}"##
+        return #"{"version":{"id":"own","lessonId":"l1","enrollmentId":"e1","number":1,"status":"PUBLISHED","title":"Day one","estimatedSeconds":null,"publishedAt":null},"activities":[{"id":"a9","lessonVersionId":"own","activityKey":"k-a9","position":0,"kind":"text","title":"Text","document":\#(document),"estimatedSeconds":null}],"media":{},"locked":false}"#
+    }
+
+    func testOpeningAGroupsLessonStoresItAndMovesItsCalendarEvent() async throws {
+        try await seedBrowseCaches(); seedCalendar()
+        api.stub("GET", "/api/scheduled-lessons/s1/version", json: ownVersionJSON)
+        let opened = try await EnrollmentActions(api: api, state: state).openScheduledLessonVersion(scheduleId: "s1")
+        XCTAssertEqual(opened.id, "own"); XCTAssertFalse(opened.locked)
+        XCTAssertEqual(state.activities(forVersion: "own").map(\.id), ["a9"])
+        XCTAssertEqual(state.calendarWindow?.events.map(\.lessonVersionId), ["own", "v1"])
+        assertBrowseCachesDropped()
+    }
+
     func testDeleteByIdDropsTheFeedAndThatHome() async throws {
         try await seedBrowseCaches()
         api.stub("DELETE", "/api/enrollments/e1", json: #"{"success":true}"#)
