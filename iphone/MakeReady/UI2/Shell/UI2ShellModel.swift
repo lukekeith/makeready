@@ -150,8 +150,12 @@ struct UI2ShellModel {
     /// The four root tabs in TabBar order — one NavigationStack each (ui2-members-browse D1).
     static let tabs: [TabBar.Tab] = [.home, .calendar, .search, .profile]
 
-    var tab: TabBar.Tab = .home
-    var section: UI2Section = .home
+    var tab: TabBar.Tab = .home {
+        didSet { if tab != oldValue { let name = String(describing: tab); Log.nav.debug("nav: tab \(name, privacy: .public)") } }
+    }
+    var section: UI2Section = .home {
+        didSet { if section != oldValue { let name = section.rawValue; Log.nav.debug("nav: section \(name, privacy: .public)") } }
+    }
     /// dashboard-chart-intros D6/D15: Home is the selected tab. A push or a Home re-tap keeps it
     /// true; selecting another tab makes it false, which resets the dashboard's chart intros.
     var homeActive: Bool { tab == .home }
@@ -167,11 +171,29 @@ struct UI2ShellModel {
     /// that make Library items (owner 2026-11-29).
     var libraryAddRequest = 0
     /// D1/D2: each tab's push path; a tab missing from the map is at its root.
-    var paths: [TabBar.Tab: [UI2Destination]] = [:]
+    var paths: [TabBar.Tab: [UI2Destination]] = [:] {
+        didSet {
+            for (tab, path) in paths where path != oldValue[tab] ?? [] {
+                Log.nav.debug("nav: \(String(describing: tab), privacy: .public) → \(Self.trail(path), privacy: .public)")
+            }
+            for tab in oldValue.keys where paths[tab] == nil {
+                Log.nav.debug("nav: \(String(describing: tab), privacy: .public) → root")
+            }
+        }
+    }
+
+    /// A path as its destinations' case names only ("root › groupDetail › editGroupField") — no ids or
+    /// names, so the log line carries no user data.
+    private static func trail(_ path: [UI2Destination]) -> String {
+        let names = path.map { String(String(describing: $0).prefix { $0 != "(" }) }
+        return (["root"] + names).joined(separator: " › ")
+    }
     /// Changes synchronously with each path mutation, even coalesced pop/push of equal routes.
     private var pathRevisions: [TabBar.Tab: UUID] = [:]
     /// video-recorder D25: the recorder is up, over the whole shell.
-    var hostedOverlay: HostedOverlay?
+    var hostedOverlay: HostedOverlay? {
+        didSet { if hostedOverlay != oldValue { let name = hostedOverlay?.rawValue ?? "none"; Log.nav.debug("nav: overlay \(name, privacy: .public)") } }
+    }
 
     enum HostedOverlay: String, Identifiable {
         case videoRecorder = "video-recorder"
