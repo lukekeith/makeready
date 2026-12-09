@@ -1,12 +1,11 @@
 /**
  * The sample lesson both activities screens write (SPEC §iphone "Fixtures"): one activity of each kind —
- * text, bible, video, youtube, write — plus an unknown kind (`quiz`, D11's fallback), a text page long enough to
- * scroll on a 956 pt viewport, a background image, an inline action and a pinned action.
+ * text, bible, video, youtube, write — a text page long enough to scroll on a 956 pt viewport and a background
+ * image. Samples show only features the app supports (owner 2026-12-09): no page actions (Add to Prayer List
+ * saves nothing, Next lesson does nothing) and no unknown kinds.
  */
 import {
   bibleDocument,
-  inlineAction,
-  pinnedAction,
   textDocument,
   textObject,
   videoDocument,
@@ -20,7 +19,7 @@ import { type ActivitySeed, seedImageMedia } from './lesson-content.js'
 export const SAMPLE_BACKGROUND_URL = 'https://picsum.photos/seed/makeready-fixture-activities/880/1912'
 export const SAMPLE_POSTER_URL = 'https://picsum.photos/seed/makeready-fixture-poster/640/360'
 export const SAMPLE_VIDEO_PLAYBACK_URL = 'https://videodelivery.net/fixture-video-samples/manifest/video.m3u8'
-export const SAMPLE_KINDS = ['text', 'bible', 'video', 'youtube', 'write', 'quiz'] as const
+export const SAMPLE_KINDS = ['text', 'bible', 'video', 'youtube', 'write'] as const
 
 export interface SampleMedia {
   backgroundId: string
@@ -81,7 +80,7 @@ export function sampleActivities(m: SampleMedia, idBase: number, keyPrefix: stri
           textObject({ id: 'o1', role: 'eyebrow', text: 'PRAYER', size: 11, weight: 700, y: 182 }),
           textObject({ id: 'o2', role: 'prayer', text: `God, sometimes it's hard to focus my mind on good things.${suffix}`, size: 28, weight: 700, y: 470 }),
         ],
-        { imageMediaId: m.backgroundId, actions: [inlineAction('a1', 'Add to Prayer List')] }
+        { imageMediaId: m.backgroundId }
       ),
     },
     {
@@ -91,7 +90,7 @@ export function sampleActivities(m: SampleMedia, idBase: number, keyPrefix: stri
       title: 'Long text',
       document: textDocument(
         [textObject({ id: 'o1', role: 'body', text: LONG_PARAGRAPH.repeat(24), size: 20, font: 'serif', y: 1250 })],
-        { anchor: 'top', actions: [pinnedAction('a1', 'Next lesson')] }
+        { anchor: 'top' }
       ),
     },
     {
@@ -117,20 +116,5 @@ export function sampleActivities(m: SampleMedia, idBase: number, keyPrefix: stri
     },
     { id: id(5), activityKey: key(5), kind: 'youtube', title: 'YouTube', document: youtubeDocument('G-2e9mMf7E8') },
     { id: id(6), activityKey: key(6), kind: 'write', title: 'Write', document: writeDocument('What stood out to you today?') },
-    {
-      // An unknown kind, written directly: it fails parseActivityDocument on purpose (D11's fallback).
-      id: id(7),
-      activityKey: key(7),
-      kind: 'quiz',
-      title: 'Quiz',
-      document: {
-        schemaVersion: 1,
-        kind: 'quiz',
-        background: { color: '#0E4A4D' },
-        content: { type: 'quiz' },
-        chrome: { topAction: 'none' },
-        fallback: { title: 'A new activity', body: 'Update the app to see this.' },
-      },
-    },
   ]
 }

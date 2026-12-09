@@ -28,7 +28,7 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
   it('the full player scenario holds every kind, a long page and both placements', async () => {
     await runScenario('activities-player', 'full')
     const acts = await db.prisma.contentActivity.findMany({ where: { lessonVersionId: ids.activitiesPlayer.lessonVersionId } })
-    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write', 'quiz']))
+    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write']))
     const placements = acts.flatMap((a) => ((a.document as any).actions ?? []).map((x: any) => x.placement))
     expect(placements).toEqual(expect.arrayContaining(['inline', 'pinned']))
     expect(acts.some((a) => (a.document as any).background?.image?.mediaId)).toBe(true)
@@ -47,7 +47,7 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
   it('the editor lesson holds its draft with every kind', async () => {
     await runScenario('activities-editor', 'full')
     const acts = await db.prisma.contentActivity.findMany({ where: { lessonVersionId: ids.activitiesEditor.lessonVersionId } })
-    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write', 'quiz']))
+    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write']))
   }, 180_000)
 
   it('the editor draft ends with a posterless, draft-only video', async () => {
@@ -81,7 +81,7 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
   it('every fixture document validates except the fallback row', async () => {
     await runScenario('activities-editor', 'full')
     await runScenario('activities-player', 'full')
-    const bad = (await db.prisma.contentActivity.findMany()).filter((a) => a.kind !== 'quiz' && !parseActivityDocument(a.document, a.kind).ok)
+    const bad = (await db.prisma.contentActivity.findMany()).filter((a) => !parseActivityDocument(a.document, a.kind).ok)
     expect(bad.map((a) => a.id)).toEqual([])
   }, 180_000)
 })
