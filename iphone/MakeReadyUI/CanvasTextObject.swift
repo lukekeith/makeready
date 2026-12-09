@@ -549,15 +549,13 @@ struct CanvasTextObject: View {
     /// first word. `text` and every offset are unchanged — the markers and joining spaces are
     /// drawn, never segments, so they are never highlighted, selected or counted.
     private func paragraphRow(items: [Item], motion: CanvasTextRenderer.Motion) -> some View {
-        let paragraph = items.enumerated().reduce(SwiftUI.Text(verbatim: "")) { partial, pair in
-            var piece = itemText(pair.element)
-            if let marker = marker(for: pair.offset) {
-                piece = SwiftUI.Text("\(marker)\(piece)")
-            }
-            guard pair.offset > 0 else { return SwiftUI.Text("\(partial)\(piece)") }
-            return SwiftUI.Text("\(partial)\(SwiftUI.Text(verbatim: " ").font(typeface))\(piece)")
+        var pieces: [SwiftUI.Text] = []
+        for (index, item) in items.enumerated() {
+            if index > 0 { pieces.append(SwiftUI.Text(verbatim: " ").font(typeface)) }
+            if let marker = marker(for: index) { pieces.append(marker) }
+            pieces.append(itemText(item))
         }
-        return paragraph
+        return joined(pieces[...])
             .foregroundStyle(glyphColor)
             .multilineTextAlignment(textAlignment)
             .fixedSize(horizontal: false, vertical: true)
@@ -579,7 +577,7 @@ struct CanvasTextObject: View {
     /// One item as concatenated segments, each carrying its word and grapheme index (for the
     /// animations) and whether it sits inside a highlight range.
     private func itemText(_ item: Item) -> SwiftUI.Text {
-        item.segments.reduce(SwiftUI.Text(verbatim: "")) { partial, segment in
+        let pieces = item.segments.map { segment in
             let piece = segmentText(segment)
                 .font(font.face(weight: segment.bold ? .bold : weight, italic: segment.italic, size: size))
                 .underline(segment.href != nil)
@@ -592,9 +590,18 @@ struct CanvasTextObject: View {
                     length: segment.text.utf16.count
                 ))
             // §2 Highlights (legibility fix): glyphs inside a span draw `color-black`.
-            let inked = segment.highlighted ? piece.foregroundStyle(Token.black) : piece
-            return SwiftUI.Text("\(partial)\(inked)")
+            return segment.highlighted ? piece.foregroundStyle(Token.black) : piece
         }
+        return joined(pieces[...])
+    }
+
+    /// The pieces in order as one Text, joined pairwise by halves so the nesting is ~log2(n) deep.
+    /// SwiftUI resolves nested Texts recursively: one level per word overflows the stack on a
+    /// long paragraph.
+    private func joined(_ pieces: ArraySlice<SwiftUI.Text>) -> SwiftUI.Text {
+        guard pieces.count > 1 else { return pieces.first ?? SwiftUI.Text(verbatim: "") }
+        let middle = pieces.startIndex + pieces.count / 2
+        return SwiftUI.Text("\(joined(pieces[..<middle]))\(joined(pieces[middle...]))")
     }
 
     /// §2 Marks: a link is only a real link in the viewer; in the editor it is drawn, not tappable.
