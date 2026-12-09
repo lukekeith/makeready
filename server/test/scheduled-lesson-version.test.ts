@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import request from 'supertest'
 import { app } from '../src/index.js'
 import { prisma } from '../src/lib/prisma.js'
+import { hashLessonContent } from '../src/services/activity-document.js'
 import { setScheduledLessonTitle } from '../src/services/enrollment-lessons.js'
 import { bearer } from './helpers/api-auth.js'
 import { createContentWorld, destroyContentWorld, enrollAnotherGroup, seedEnrolledProgram, textObject, type ContentUser, type ContentWorld, type EnrolledProgram } from './helpers/content-world.js'
@@ -153,5 +154,97 @@ describe('writing it', () => {
     } finally {
       await prisma.studyProgram.update({ where: { id: w.programId }, data: { creatorId: w.leader.userId } })
     }
+  })
+})
+
+const POLL_DOC = {
+  schemaVersion: 1, kind: 'poll', background: { color: '#0E4A4D' }, chrome: { topAction: 'none' },
+  fallback: { title: 'Poll', body: '' },
+  content: { type: 'poll', prompt: { text: 'Q' }, options: [], multiple: false, responseRequired: true, showResults: true },
+}
+const WRITE_DOC = {
+  schemaVersion: 1, kind: 'write', background: { color: '#0E4A4D' }, chrome: { topAction: 'none' },
+  fallback: { title: 'Write', body: '' },
+  content: { type: 'write', prompt: { text: 'Q' }, responseRequired: true },
+}
+
+describe('its answers and minutes', () => {
+  let w: ContentWorld
+  beforeAll(async () => { w = await createContentWorld() })
+  afterAll(async () => { await destroyContentWorld(w) })
+
+  const open = (actor: ContentUser, scheduleId: string) =>
+    request(app).get(`/api/scheduled-lessons/${scheduleId}/version`).set('Authorization', bearer(actor.token))
+  const read = (actor: ContentUser, versionId: string) =>
+    request(app).get(`/api/lesson-versions/${versionId}`).set('Authorization', bearer(actor.token))
+  const putDoc = (actor: ContentUser, id: string, body: object) =>
+    request(app).put(`/api/content-activities/${id}`).set('Authorization', bearer(actor.token)).send(body)
+  const post = (actor: ContentUser, versionId: string, body: object) =>
+    request(app).post(`/api/lesson-versions/${versionId}/activities`).set('Authorization', bearer(actor.token)).send(body)
+  const del = (actor: ContentUser, id: string) =>
+    request(app).delete(`/api/content-activities/${id}`).set('Authorization', bearer(actor.token))
+  const order = (actor: ContentUser, versionId: string, activityIds: string[]) =>
+    request(app).patch(`/api/lesson-versions/${versionId}/activities/order`).set('Authorization', bearer(actor.token)).send({ activityIds })
+
+  /** A poll or write on lesson 0's published version, answered once by each of two groups. */
+  async function seedAnswered(kind: 'poll' | 'write') {
+    const s = await seedEnrolledProgram(w, { lessons: 1 })
+    const other = await enrollAnotherGroup(s)
+    const key = `q-${randomUUID()}`
+    await prisma.contentActivity.create({
+      data: { lessonVersionId: s.versionIds[0], activityKey: key, position: 5, kind, title: 'Q', document: kind === 'poll' ? POLL_DOC : WRITE_DOC, estimatedSeconds: 5 },
+    })
+    const answer = (scheduledLessonId: string, memberId: string) => kind === 'poll'
+      ? prisma.pollResponse.create({ data: { memberId, scheduledLessonId, activityKey: key, optionId: 'o1' } })
+      : prisma.writeResponse.create({ data: { memberId, scheduledLessonId, activityKey: key, body: 'my answer' } })
+    const count = (scheduledLessonId: string) => kind === 'poll'
+      ? prisma.pollResponse.count({ where: { activityKey: key, scheduledLessonId } })
+      : prisma.writeResponse.count({ where: { activityKey: key, scheduledLessonId } })
+    const clear = (scheduledLessonId: string) => kind === 'poll'
+      ? prisma.pollResponse.deleteMany({ where: { activityKey: key, scheduledLessonId } })
+      : prisma.writeResponse.deleteMany({ where: { activityKey: key, scheduledLessonId } })
+    await answer(s.scheduledLessonIds[0], s.memberId)
+    await answer(other.scheduledLessonId, other.memberId)
+    return { s, other, key, count, answer, clear, document: kind === 'poll' ? POLL_DOC : WRITE_DOC }
+  }
+
+  it.each(['poll', 'write'] as const)("another group's %s answers neither lock this group nor are deleted by it", async (kind) => {
+    const { s, other, key, count, answer, clear, document } = await seedAnswered(kind)
+    const own = (await open(w.leader, s.scheduledLessonIds[0])).body
+    const mine = own.activities.find((a: any) => a.activityKey === key)
+    expect(mine.responseCount).toBe(1)
+    expect((await putDoc(w.leader, mine.id, { document })).body.code).toBe(`${kind.toUpperCase()}_LOCKED`)
+    await clear(s.scheduledLessonIds[0])
+    const put = await putDoc(w.leader, mine.id, { document })
+    expect([put.status, put.body.activity.responseCount]).toEqual([200, 0])
+    await answer(s.scheduledLessonIds[0], s.memberId)
+    expect((await del(w.leader, mine.id)).status).toBe(200)
+    expect([await count(s.scheduledLessonIds[0]), await count(other.scheduledLessonId)]).toEqual([0, 1])
+  })
+
+  it("a program version still counts every group's answers", async () => {
+    const { s, key } = await seedAnswered('poll')
+    const body = (await read(w.leader, s.versionIds[0])).body
+    expect(body.activities.find((a: any) => a.activityKey === key).responseCount).toBe(2)
+  })
+
+  it("each write refreshes the owned version's seconds and hash, never a program draft's", async () => {
+    const s = await seedEnrolledProgram(w, { lessons: 1 })
+    const own = (await open(w.leader, s.scheduledLessonIds[0])).body
+    const check = async () => {
+      const v = await prisma.lessonVersion.findUniqueOrThrow({ where: { id: own.version.id }, include: { activities: true } })
+      expect(v.estimatedSeconds).toBe(v.activities.reduce((sum, a) => sum + (a.estimatedSeconds ?? 0), 0))
+      expect(v.contentHash).toBe(hashLessonContent({ title: v.title ?? '', activities: v.activities }))
+      return v.contentHash
+    }
+    const added = await post(w.leader, own.version.id, { kind: 'text', title: 'New', document: TEXT_CHANGED })
+    const id = added.body.activity.id, hashes = [await check()]
+    await putDoc(w.leader, id, { title: 'Renamed', document: TEXT_CHANGED }); hashes.push(await check())
+    await order(w.leader, own.version.id, [id, own.activities[0].id]); hashes.push(await check())
+    await del(w.leader, id); hashes.push(await check())
+    expect(new Set(hashes).size).toBe(4)
+    const draft = await post(w.leader, w.draftVersionId, { kind: 'text', title: 'Draft', document: TEXT_CHANGED })
+    expect(Object.keys(draft.body).sort()).toEqual(['activity', 'media'])
+    expect((await prisma.lessonVersion.findUniqueOrThrow({ where: { id: w.draftVersionId } })).contentHash).toBe('')
   })
 })

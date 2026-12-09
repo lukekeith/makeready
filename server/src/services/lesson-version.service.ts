@@ -7,10 +7,11 @@ import { randomUUID } from 'node:crypto'
 import type { ContentActivity, LessonVersion, Prisma } from '../generated/prisma/index.js'
 import { Prisma as PrismaNs } from '../generated/prisma/index.js'
 import { prisma } from '../lib/prisma.js'
-import { documentMediaRefs, estimateDocumentSeconds, parseActivityDocument } from './activity-document.js'
+import { documentMediaRefs, estimateDocumentSeconds, hashLessonContent, parseActivityDocument } from './activity-document.js'
 import { ContentError } from './content-errors.js'
 import { assertDocumentMediaAllowed, buildMediaMap, syncActivityMediaUsage, type MediaMap } from './content-media.service.js'
 import { canManageOrgContent, enrollmentManageFilter } from './permission.js'
+import { versionScope } from './poll-responses.js'
 import { activityResponseCounts } from './write-responses.js'
 import { summariesFor, youtubeIdOf, youtubeIdsOf, type YouTubeSummary } from './youtube-video.service.js'
 
@@ -112,9 +113,12 @@ export function serializeContentActivity(a: ContentActivity, responseCount = 0, 
   }
 }
 
+/** D17: the version a count is scoped to: an enrollment-owned version counts only its own group's answers. */
+const countScope = (version: { id: string; enrollmentId: string | null }) => (version.enrollmentId ? version.id : undefined)
+
 export async function payloadFor(tx: Tx, version: LessonVersion): Promise<LessonVersionPayload> {
   const rows = await tx.contentActivity.findMany({ where: { lessonVersionId: version.id }, orderBy: { position: 'asc' } })
-  const counts = await activityResponseCounts(tx, rows)
+  const counts = await activityResponseCounts(tx, rows, countScope(version))
   const summaries = await summariesFor(tx, youtubeIdsOf(rows), { fill: true })
   return {
     version: serializeLessonVersion(version),
@@ -226,8 +230,8 @@ async function checkedDocument(tx: Tx, userId: string, kind: string, input: unkn
 }
 
 /** What a draft write reads inside its transaction; `finishActivity` serializes it once the lock is released. */
-async function activityResult(tx: Tx, row: ContentActivity) {
-  const counts = await activityResponseCounts(tx, [row])
+async function activityResult(tx: Tx, row: ContentActivity, version: VersionAccess) {
+  const counts = await activityResponseCounts(tx, [row], countScope(version))
   return { row, responseCount: counts.get(row.activityKey), media: await buildMediaMap(tx, [row.document]) }
 }
 
@@ -235,6 +239,22 @@ async function activityResult(tx: Tx, row: ContentActivity) {
 async function finishActivity({ row, responseCount, media }: Awaited<ReturnType<typeof activityResult>>) {
   const summaries = await summariesFor(prisma, youtubeIdsOf([row]), { fill: true })
   return { activity: serializeContentActivity(row, responseCount, summaries.get(youtubeIdOf(row))), media }
+}
+
+/**
+ * D18: after a write to an enrollment-owned version, its seconds and content hash follow its activities, in the same
+ * transaction; a program draft is left for publish to settle.
+ */
+async function refreshOwnedVersion(tx: Tx, version: VersionAccess) {
+  if (!version.enrollmentId) return
+  const activities = await tx.contentActivity.findMany({ where: { lessonVersionId: version.id } })
+  await tx.lessonVersion.update({
+    where: { id: version.id },
+    data: {
+      estimatedSeconds: activities.reduce((sum, a) => sum + (a.estimatedSeconds ?? 0), 0),
+      contentHash: hashLessonContent({ title: version.title ?? '', activities }),
+    },
+  })
 }
 
 /** Gives the version's activities positions 0..n-1 in `orderedIds`, offsetting first so the unique key never collides. */
@@ -251,7 +271,7 @@ export async function createActivity(
   versionId: string,
   input: { kind: string; title: string; document?: unknown },
 ) {
-  const written = await withDraftLock(versionId, userId, async (tx) => {
+  const written = await withDraftLock(versionId, userId, async (tx, version) => {
     const { document, estimatedSeconds } = await checkedDocument(tx, userId, input.kind, input.document)
     const last = await tx.contentActivity.aggregate({ where: { lessonVersionId: versionId }, _max: { position: true } })
     const row = await tx.contentActivity.create({
@@ -266,7 +286,8 @@ export async function createActivity(
       },
     })
     await syncActivityMediaUsage(tx, row.activityKey)
-    return activityResult(tx, row)
+    await refreshOwnedVersion(tx, version)
+    return activityResult(tx, row, version)
   })
   return finishActivity(written)
 }
@@ -286,12 +307,13 @@ async function lockedActivity(tx: Tx, versionId: string, activityId: string) {
 /** Replaces an activity's whole document (and its title when sent); the stored `kind` and key stay. */
 export async function replaceActivity(userId: string, activityId: string, input: { title?: string; document?: unknown }) {
   const versionId = await versionIdOfActivity(activityId)
-  const written = await withDraftLock(versionId, userId, async (tx) => {
+  const written = await withDraftLock(versionId, userId, async (tx, version) => {
     const current = await lockedActivity(tx, versionId, activityId)
-    if (current.kind === 'poll' && (await tx.pollResponse.count({ where: { activityKey: current.activityKey } })) > 0) {
+    const scope = versionScope(countScope(version))
+    if (current.kind === 'poll' && (await tx.pollResponse.count({ where: { activityKey: current.activityKey, ...scope } })) > 0) {
       throw new ContentError(409, 'POLL_LOCKED', "Members have answered this poll, so it can't be changed.")
     }
-    if (current.kind === 'write' && (await tx.writeResponse.count({ where: { activityKey: current.activityKey } })) > 0) {
+    if (current.kind === 'write' && (await tx.writeResponse.count({ where: { activityKey: current.activityKey, ...scope } })) > 0) {
       throw new ContentError(409, 'WRITE_LOCKED', "Members have responded to this write activity, so it can't be changed.")
     }
     const { document, estimatedSeconds } = await checkedDocument(tx, userId, current.kind, input.document)
@@ -300,7 +322,8 @@ export async function replaceActivity(userId: string, activityId: string, input:
       data: { document, estimatedSeconds, ...(input.title !== undefined ? { title: input.title } : {}) },
     })
     await syncActivityMediaUsage(tx, row.activityKey)
-    return activityResult(tx, row)
+    await refreshOwnedVersion(tx, version)
+    return activityResult(tx, row, version)
   })
   return finishActivity(written)
 }
@@ -308,27 +331,30 @@ export async function replaceActivity(userId: string, activityId: string, input:
 /** Deletes an activity, closes the positions up and drops usage held only by its key. */
 export async function deleteActivity(userId: string, activityId: string): Promise<void> {
   const versionId = await versionIdOfActivity(activityId)
-  await withDraftLock(versionId, userId, async (tx) => {
+  await withDraftLock(versionId, userId, async (tx, version) => {
     const current = await lockedActivity(tx, versionId, activityId)
-    if (current.kind === 'poll') await tx.pollResponse.deleteMany({ where: { activityKey: current.activityKey } })
-    if (current.kind === 'write') await tx.writeResponse.deleteMany({ where: { activityKey: current.activityKey } })
+    const scope = versionScope(countScope(version))
+    if (current.kind === 'poll') await tx.pollResponse.deleteMany({ where: { activityKey: current.activityKey, ...scope } })
+    if (current.kind === 'write') await tx.writeResponse.deleteMany({ where: { activityKey: current.activityKey, ...scope } })
     await tx.contentActivity.delete({ where: { id: activityId } })
     await syncActivityMediaUsage(tx, current.activityKey)
     const rest = await tx.contentActivity.findMany({ where: { lessonVersionId: versionId }, orderBy: { position: 'asc' }, select: { id: true } })
     await assignPositions(tx, versionId, rest.map((r) => r.id))
+    await refreshOwnedVersion(tx, version)
   })
 }
 
 /** Reorders a draft's activities; `activityIds` must be exactly the version's set. Resolves to the serialized activities. */
 export async function reorderActivities(userId: string, versionId: string, activityIds: string[]) {
-  const { rows, counts } = await withDraftLock(versionId, userId, async (tx) => {
+  const { rows, counts } = await withDraftLock(versionId, userId, async (tx, version) => {
     const existing = await tx.contentActivity.findMany({ where: { lessonVersionId: versionId }, select: { id: true } })
     const wanted = new Set(activityIds)
     const exact = wanted.size === activityIds.length && activityIds.length === existing.length && existing.every((r) => wanted.has(r.id))
     if (!exact) throw new ContentError(400, 'VALIDATION', 'activityIds must be exactly the version\'s activities')
     await assignPositions(tx, versionId, activityIds)
+    await refreshOwnedVersion(tx, version)
     const rows = await tx.contentActivity.findMany({ where: { lessonVersionId: versionId }, orderBy: { position: 'asc' } })
-    return { rows, counts: await activityResponseCounts(tx, rows) }
+    return { rows, counts: await activityResponseCounts(tx, rows, countScope(version)) }
   })
   const summaries = await summariesFor(prisma, youtubeIdsOf(rows), { fill: true })
   return rows.map((r) => serializeContentActivity(r, counts.get(r.activityKey), summaries.get(youtubeIdOf(r))))
