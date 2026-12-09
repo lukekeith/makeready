@@ -256,17 +256,25 @@ struct DayTimeline: View {
 
     /// Lesson block (calendar-home §2.3 item 7): one C-171 drawn inside the block frame, padded
     /// as a C-117 block's content (leading 11, top `space-chip-gap`, trailing 6) and clipped to the
-    /// frame. No tap action (calendar-lessons D7); read as its two lines and its start time.
+    /// frame. A tap calls `onOpenEvent(event.id)` (calendar-home D2, superseding calendar-lessons
+    /// D7); the whole block frame is the tappable area, drawn with no press effect. Read as its
+    /// two lines and its start time.
     private func lessonBlock(_ lesson: Lesson, event: TimedEvent) -> some View {
-        CalendarLessonCard(title: lesson.title, detail: lesson.detail, coverImageURL: lesson.coverImageURL)
-            .ui2Element("C-171 CalendarLessonCard")
-            .padding(.leading, Geometry.lessonContentLeading)
-            .padding(.top, Token.Space.chipGap)
-            .padding(.trailing, Geometry.lessonContentTrailing)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .clipped()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(lesson.title), \(lesson.detail), \(event.timeRangeText)")
+        // `SwiftUI.Button`: the module's own C-105 `Button` shadows SwiftUI's.
+        SwiftUI.Button(action: { onOpenEvent(event.id) }) {
+            CalendarLessonCard(title: lesson.title, detail: lesson.detail, coverImageURL: lesson.coverImageURL)
+                .ui2Element("C-171 CalendarLessonCard")
+                .padding(.leading, Geometry.lessonContentLeading)
+                .padding(.top, Token.Space.chipGap)
+                .padding(.trailing, Geometry.lessonContentTrailing)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .contentShape(Rectangle())
+                .clipped()
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(lesson.title), \(lesson.detail), \(event.timeRangeText)")
+        .accessibilityAddTraits(.isButton)
     }
 
     private var hairline: some View {

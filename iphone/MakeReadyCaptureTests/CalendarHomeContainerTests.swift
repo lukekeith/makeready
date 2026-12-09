@@ -101,4 +101,41 @@ final class CalendarHomeContainerTests: XCTestCase {
         let bar = try XCTUnwrap(tabBarRect(height: 897))
         XCTAssertEqual(bar.maxY, 897, accuracy: 0.5)
     }
+
+    // MARK: - Lesson block (calendar-home D2: a tap opens the lesson's menu)
+
+    /// The map's rects for a day page with one lesson at 8 AM, keyed by element name.
+    private func lessonBlockRects() -> [String: CGRect] {
+        let map = UI2ElementMap()
+        let lesson = DayTimeline.TimedEvent(
+            id: "lesson-1", title: "Foundations of Faith", detail: nil, detailKind: .group,
+            eventType: .other, recurring: false, startMinute: 480, endMinute: 540,
+            timeRangeText: "8 AM to 9 AM",
+            lesson: DayTimeline.Lesson(title: "Foundations of Faith", detail: "Day 16", coverImageURL: nil)
+        )
+        let view = DayTimeline(timedEvents: [lesson], allDayEvents: [], allDayExpanded: false, nowMinute: nil, topMinute: 420)
+            .frame(width: 440, height: 700)
+            .ui2ElementMap(map)
+        let host = UIHostingController(rootView: view)
+        host.safeAreaRegions = []
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 440, height: 700))
+        window.rootViewController = host
+        window.isHidden = false
+        host.view.frame = window.bounds
+        for _ in 0..<4 {
+            host.view.setNeedsLayout()
+            host.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        window.isHidden = true
+        return Dictionary(map.elements.map { ($0.name, $0.rect) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func testALessonBlockKeepsItsFrameAsAButton() throws {
+        let rects = lessonBlockRects()
+        let block = try XCTUnwrap(rects["Lesson block 1"]), card = try XCTUnwrap(rects["C-171 CalendarLessonCard"])
+        XCTAssertEqual(block.height, 49, accuracy: 0.5)       // 60 minutes × 50/60 pt, less the 1 pt inner gap
+        XCTAssertEqual(card.minX - block.minX, 11, accuracy: 0.5)
+        XCTAssertTrue(block.insetBy(dx: -0.5, dy: -0.5).contains(CGPoint(x: card.minX, y: card.minY)))
+    }
 }
