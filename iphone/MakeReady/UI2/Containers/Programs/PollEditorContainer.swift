@@ -72,6 +72,9 @@ struct PollEditorContainer: View {
         private let report: (Error) -> Void
         private let lessonId: String?
         private let activityKey: String?
+        /// The version the activity is stored in, and whether it is a program draft (a published one is reloaded by id, D16).
+        private let storedVersionId: String?
+        private let storedInADraft: Bool
         /// The page's background colour, kept on every Save.
         private var background: String
 
@@ -88,6 +91,8 @@ struct PollEditorContainer: View {
             background = activity?.document.background.color ?? ActivityBackground.default.color
             activityKey = activity?.activityKey
             lessonId = activity.flatMap { app.lessonVersions[$0.lessonVersionId]?.lessonId }
+            storedVersionId = activity?.lessonVersionId
+            storedInADraft = activity.flatMap { app.lessonVersions[$0.lessonVersionId] }.map { $0.status == .draft } ?? true
             // Resolved here, not as default arguments: those are evaluated off the main actor.
             self.actions = actions ?? ActivityActions()
             self.report = report ?? Model.banner
@@ -160,7 +165,13 @@ struct PollEditorContainer: View {
         private func showLocked() async {
             do {
                 guard let lessonId else { throw LoadFailed() }
-                let rows = try await actions.reloadDraft(lessonId: lessonId)
+                // D16: a group's own (published) version is reloaded by its id; the lesson's draft is not its version.
+                let rows: [ContentActivity]
+                if !storedInADraft, let storedVersionId {
+                    rows = try await actions.reloadVersion(id: storedVersionId)
+                } else {
+                    rows = try await actions.reloadDraft(lessonId: lessonId)
+                }
                 let row = rows.first { $0.activityKey == activityKey }
                 if case .poll(let content)? = row?.document.renderable { previous = content }
                 responseCount = max(row?.responseCount ?? responseCount, 1)

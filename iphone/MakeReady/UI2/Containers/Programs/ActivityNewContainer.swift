@@ -165,6 +165,8 @@ struct ActivityNewContainer: View {
         var reorder: @MainActor (_ versionId: String, _ activityIds: [String]) async throws -> Void = { _, _ in }
         /// bible-verse-picker D14: `PUT /api/content-activities/:id` - a changed passage replaces the original, last.
         var update: @MainActor (_ activityId: String, _ title: String?, _ document: ActivityDocument) async throws -> Void = { _, _, _ in }
+        /// calendar-lesson-edit D16: the one version these Actions create in, when the editor is pinned; nil = the lesson's draft.
+        var pinnedVersionId: String?
 
         static var live: Actions {
             Actions(
@@ -192,6 +194,19 @@ struct ActivityNewContainer: View {
                 update: { id, title, document in
                     try await ActivityActions().save(activityId: id, title: title, document: document)
                 })
+        }
+
+        /// D16: the live calls with the version fixed — `draftVersionId` answers the pin at once and the reload reads
+        /// that version, so neither asks for (or reads) the lesson's draft; create, reorder and update are the live ones.
+        static func pinned(to versionId: String) -> Actions {
+            var actions = Actions.live
+            actions.draftVersionId = { _ in versionId }
+            actions.reloadDraftVersionId = { _ in
+                try await ActivityActions().loadVersion(id: versionId)
+                return versionId
+            }
+            actions.pinnedVersionId = versionId
+            return actions
         }
     }
 
@@ -343,7 +358,7 @@ struct ActivityNewContainer: View {
                 pendingFlowId = nil
             }
             guard let navigator, pendingFlowId == nil, !isCreatingBible, !isCreatingWrite, !isCreatingYouTube else { return }
-            let used = app.draftVersionId(forLesson: lessonId)
+            let used = (actions.pinnedVersionId ?? app.draftVersionId(forLesson: lessonId))
                 .map { BibleScripture.used(in: app.activities(forVersion: $0)) } ?? []
             let flowId = UUID()
             app.biblePickFlows[flowId] = BiblePickFlow(

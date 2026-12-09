@@ -220,6 +220,44 @@ final class ActivityActionsTests: XCTestCase {
         XCTAssertEqual(rows.map(\.id), ["a2"])
     }
 
+    // MARK: - A group's own lesson (calendar-lesson-edit)
+
+    /// A version of `l1` in the state: PUBLISHED, owned by `enrollment` when given.
+    private func store(_ id: String, enrollment: String?) {
+        state.lessonVersions.upsert(LessonVersion(id: id, lessonId: "l1", enrollmentId: enrollment, number: 5, status: .published,
+                                                  title: nil, estimatedSeconds: nil, publishedAt: nil))
+    }
+
+    func testAGroupsOrAnOlderPublishedVersionLeavesTheLessonRowAlone() throws {
+        try seedLesson(); try seed("mine", position: 0)
+        state.refreshLessonSummary(versionId: "v1")
+        store("own", enrollment: "en1"); try seed("theirs", position: 0, version: "own")
+        store("pub", enrollment: nil); try seed("old", position: 0, version: "pub")
+        let before = state.lessons["l1"]
+        state.refreshLessonSummary(versionId: "own"); state.refreshLessonSummary(versionId: "pub")
+        XCTAssertEqual(state.lessons["l1"], before)
+        XCTAssertEqual(state.lessons["l1"]?.activities.map(\.id), ["mine"])
+    }
+
+    func testOnlyTheLessonsOwnPublishedVersionRefreshesIt() throws {
+        state.lessons.upsert(Lesson(id: "l1", studyProgramId: "p1", position: 1, publishedVersionId: "pub"))
+        for id in ["pub", "older"] { store(id, enrollment: nil); try seed("a-\(id)", position: 0, version: id) }
+        state.refreshLessonSummary(versionId: "pub"); state.refreshLessonSummary(versionId: "older")
+        XCTAssertEqual(state.lessons["l1"]?.activities.map(\.id), ["a-pub"])
+    }
+
+    func testReloadVersionReturnsThatVersionAndNeverAsksForADraft() async throws {
+        api.stub("GET", "/api/lesson-versions/v9", json: #"{"version":\#(Fixture.version("v9", status: "PUBLISHED")),"activities":[\#(Fixture.activity("a9", position: 0, version: "v9"))],"media":{}}"#)
+        let rows = try await actions.reloadVersion(id: "v9")
+        XCTAssertEqual(rows.map(\.id), ["a9"])
+        XCTAssertEqual(api.calls.map(\.endpoint), ["/api/lesson-versions/v9"])
+    }
+
+    func testASentLessonsWriteThrowsLocked() async {
+        api.errorToThrow = APIHTTPError(status: 409, message: nil, details: ["code": "LOCKED"])
+        do { try await actions.save(activityId: "a1", title: nil, document: emptyText); XCTFail("saved") } catch { XCTAssertEqual(error as? ActivityActionsError, .locked) }
+    }
+
     // MARK: - Reorder
 
     func testReorderStoresTheServersOrder() async throws {

@@ -33,6 +33,10 @@ struct CalendarEvent: Codable, Identifiable, Equatable {
     var programName: String? = nil
     var programCoverImageUrl: String? = nil
     var dayNumber: Int? = nil
+    /// Lesson events only: the schedule the event stands for and the version it currently points at
+    /// (calendar-lesson-edit SC1). Nil for other events and for a payload from an older server.
+    var scheduledLessonId: String? = nil
+    var lessonVersionId: String? = nil
 }
 
 /// The last loaded span of events. `start` and `end` are the inclusive `yyyy-MM-dd` bounds requested.

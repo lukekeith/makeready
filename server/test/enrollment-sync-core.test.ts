@@ -80,6 +80,33 @@ describe('sync core', () => {
     expect((await prisma.scheduledLesson.findUnique({ where: { id: s.scheduledLessonIds[0] } }))!.currentVersionId).toBe(groupV.id)
   })
 
+  it('a first Edit that commits between the read and the repoint is kept and counted customized', async () => {
+    const s = await seedEnrolledProgram(w, { lessons: 1 })
+    const v2 = await publishNewVersion(s, { changeLesson: 0 })
+    let groupVersionId = ''
+    const r = await prisma.$transaction(tx => {
+      const racing = new Proxy(tx, {
+        get(target, prop, receiver) {
+          if (prop !== 'scheduledLesson') return Reflect.get(target, prop, receiver)
+          return new Proxy(target.scheduledLesson, {
+            get(model, method, recv) {
+              if (method !== 'findMany') return Reflect.get(model, method, recv)
+              return async (args: any) => {
+                const rows = await model.findMany(args)
+                groupVersionId = (await customizeForEnrollment(s, 0)).id
+                return rows
+              }
+            },
+          })
+        },
+      }) as typeof tx
+      return applyProgramVersion(racing, s.enrollmentId, v2.id)
+    })
+    expect(r.skippedCustomizedLessonIds).toEqual([s.lessonIds[0]])
+    expect(r.movedLessonIds).toEqual([])
+    expect((await prisma.scheduledLesson.findUnique({ where: { id: s.scheduledLessonIds[0] } }))!.currentVersionId).toBe(groupVersionId)
+  })
+
   it('writes the scheduled lesson for a lesson the enrollment never had, after its last date', async () => {
     const s = await seedEnrolledProgram(w, { lessons: 1 })
     const extra = await seedEnrolledProgram(w, { lessons: 1 })

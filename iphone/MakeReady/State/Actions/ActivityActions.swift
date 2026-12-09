@@ -20,6 +20,8 @@ enum ActivityActionsError: Error, Equatable {
     case pollLocked
     /// 409 `WRITE_LOCKED`: the write has responses, so its content can no longer change (write-activity D2, D22).
     case writeLocked
+    /// 409 `LOCKED`: the group's lesson was already sent, so its version can no longer change (calendar-lesson-edit D6).
+    case locked
 }
 
 /// What the activity editor calls (text-activity Task 25), so its save and back-out paths can be
@@ -28,6 +30,8 @@ enum ActivityActionsError: Error, Equatable {
 protocol ActivityActionsProtocol {
     /// Reloads the lesson's draft into state and returns its activities (D46's refetch).
     func reloadDraft(lessonId: String) async throws -> [ContentActivity]
+    /// Reloads that version into state and returns its activities, never asking for a draft (D16).
+    func reloadVersion(id: String) async throws -> [ContentActivity]
     func save(activityId: String, title: String?, document: ActivityDocument) async throws
     func delete(activityId: String) async throws
 }
@@ -88,6 +92,14 @@ struct ActivityActions {
             .filter { $0.lessonId == lessonId && $0.status == .draft && $0.enrollmentId == nil }
             .max { $0.number < $1.number }
         return draft.map { state.activities(forVersion: $0.id) } ?? []
+    }
+
+    /// `GET /api/lesson-versions/:id`, then that version's activities in order. Unlike `reloadDraft` it
+    /// never reads the lesson's draft, so an editor pinned to one version stays on it (D16).
+    @MainActor
+    func reloadVersion(id: String) async throws -> [ContentActivity] {
+        try await loadVersion(id: id)
+        return state.activities(forVersion: id)
     }
 
     // MARK: - Writes
@@ -164,7 +176,7 @@ struct ActivityActions {
         return try JSONDecoder.apiDecoder.decode(WriteResponse.self, from: data)
     }
 
-    /// The status-keeping request, with a 409 `NOT_DRAFT` turned into `ActivityActionsError.notDraft`, a 409 `POLL_LOCKED` into `.pollLocked`, a 409 `WRITE_LOCKED` into `.writeLocked` and a
+    /// The status-keeping request, with a 409 `NOT_DRAFT` turned into `ActivityActionsError.notDraft`, a 409 `POLL_LOCKED` into `.pollLocked`, a 409 `WRITE_LOCKED` into `.writeLocked`, a 409 `LOCKED` into `.locked` and a
     /// 404 on a PUT or DELETE into `.gone`. Every other failure (a 409 `CONFLICT`, a 413) is thrown as the status error.
     @MainActor
     private func send(_ endpoint: String, method: String, body: [String: Any]?) async throws -> Data {
@@ -176,6 +188,8 @@ struct ActivityActions {
             throw ActivityActionsError.pollLocked
         } catch let error as APIHTTPError where error.status == 409 && error.details["code"] == "WRITE_LOCKED" {
             throw ActivityActionsError.writeLocked
+        } catch let error as APIHTTPError where error.status == 409 && error.details["code"] == "LOCKED" {
+            throw ActivityActionsError.locked
         } catch let error as APIHTTPError where error.status == 404 && (method == "PUT" || method == "DELETE") {
             throw ActivityActionsError.gone
         }
@@ -184,7 +198,7 @@ struct ActivityActions {
     /// Write a loaded version into the stores: replace its activities wholesale, so one deleted
     /// elsewhere drops, then refresh the lesson row.
     @MainActor
-    private func apply(_ payload: LessonVersionPayload) {
+    func apply(_ payload: LessonVersionPayload) {
         // A loaded program draft replaces the lesson's other program drafts: a publish made elsewhere froze
         // or deleted them, and a stale one must not be picked as the draft again (D46).
         var replaced = [payload.version.id]

@@ -748,6 +748,12 @@ final class AppState {
     /// estimate, the title and the draft id. A mutating Action calls this in the same call.
     func refreshLessonSummary(versionId: String) {
         guard let version = lessonVersions[versionId], var lesson = lessons[version.lessonId] else { return }
+        // A group's own version, or a published version that is not the lesson's current one, is not what the
+        // program's lesson row shows (calendar-lesson-edit D20).
+        if version.enrollmentId != nil { return }
+        if version.status == .published,
+           draftVersionId(forLesson: version.lessonId) != nil
+            || (lesson.publishedVersionId.map { $0 != versionId } ?? false) { return }
         let rows = activities(forVersion: versionId)
         lesson.activities = rows.map {
             ActivitySummary(id: $0.id, activityKey: $0.activityKey, position: $0.position,

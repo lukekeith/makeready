@@ -51,6 +51,14 @@ final class CalendarActionsTests: XCTestCase {
         XCTAssertEqual(e.dayNumber, 14)
     }
 
+    func testDecodesTheScheduleFieldsAndTheirAbsence() throws {
+        let linked = json.replacingOccurrences(of: #""enrollmentId":null"#, with: #""enrollmentId":null,"scheduledLessonId":"s1","lessonVersionId":"v1""#)
+        let e = try JSONDecoder().decode(CalendarEventsResponse.self, from: Data(linked.utf8)).events[0]
+        XCTAssertEqual([e.scheduledLessonId, e.lessonVersionId], ["s1", "v1"])
+        let old = try JSONDecoder().decode(CalendarEventsResponse.self, from: Data(json.utf8)).events[0]
+        XCTAssertNil(old.scheduledLessonId); XCTAssertNil(old.lessonVersionId)
+    }
+
     func testDecodesWithoutTheLessonFields() throws {
         let e = try JSONDecoder().decode(CalendarEventsResponse.self, from: Data(json.utf8)).events[0]
         XCTAssertNil(e.programName); XCTAssertNil(e.programCoverImageUrl); XCTAssertNil(e.dayNumber)

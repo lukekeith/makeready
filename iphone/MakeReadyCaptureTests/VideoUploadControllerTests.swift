@@ -541,7 +541,8 @@ final class VideoUploadControllerTests: XCTestCase {
             ("404", APIHTTPError(status: 404, message: nil, details: ["code": "NOT_FOUND"])),
             ("validation", APIHTTPError(status: 400, message: nil, details: ["code": "VALIDATION"])),
             ("not-draft", ActivityActionsError.notDraft),
-            ("gone", ActivityActionsError.gone)
+            ("gone", ActivityActionsError.gone),
+            ("locked", ActivityActionsError.locked)
         ]
         for (name, error) in refusals {
             let banner = BannerSpy()

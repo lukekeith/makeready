@@ -14,6 +14,9 @@ struct CalendarHomeContainer: View {
     @Environment(AuthManager.self) private var authManager
     /// This visit's load failed (D9): ends `loading` while there is still no window.
     @State private var loadFailed = false
+    @Environment(\.ui2Navigator) private var navigator
+    /// calendar-lesson-edit D2: Preview · Edit · Reschedule · Cancel for a tapped lesson.
+    @State private var lessonMenu = CalendarLessonMenu.Model()
 
     private let onSelectTab: (TabBar.Tab) -> Void
     private let onAdd: () -> Void
@@ -39,12 +42,25 @@ struct CalendarHomeContainer: View {
         CalendarHomeScreen(
             state: CalendarHomeMapper.state(
                 window: AppState.shared.calendarWindow, loadFailed: loadFailed, now: now(), timeZone: timeZone),
-            onOpenEvent: { _ in },                              // D2: no event detail yet
+            onOpenEvent: { id in                                // calendar-lesson-edit D2/D23: only a scheduled lesson opens the menu
+                lessonMenu.open(CalendarHomeMapper.event(forScreenId: id, in: AppState.shared.calendarWindow))
+            },
             onSearch: { _ in },                                 // D5: search is not reachable
             onSelectTab: onSelectTab,
             onAdd: onAdd
         )
         .ignoresSafeArea(.container, edges: .bottom)            // D18: the screen's own 84 pt bar sits on the edge
+        .actionMenuPresentation(isPresented: lessonMenu.isOpen, onDismiss: { lessonMenu.dismiss() },
+                                onHidden: {
+            lessonMenu.push = navigator.push
+            Task { await lessonMenu.hidden() }                  // D22: the chosen row runs once the menu has slid away
+        }) {
+            ActionMenuOverlay(
+                actions: CalendarLessonMenu.rows,
+                onSelect: { item in lessonMenu.choose(item.label) },
+                onDone: { lessonMenu.dismiss() }
+            )
+        }
         .task {
             loadFailed = false
             await AppState.shared.loadInitialData()             // D15: waits for the org, as Home does

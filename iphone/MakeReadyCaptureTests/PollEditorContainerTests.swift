@@ -91,6 +91,15 @@ final class PollEditorContainerTests: XCTestCase {
         XCTAssertEqual(model.state.responseCount, 14)
     }
 
+    /// calendar-lesson-edit D16: a published stored version is reloaded by its id, never through the lesson's draft.
+    func testPollLockedOnAPublishedVersionReloadsThatVersion() async {
+        AppState.shared.lessonVersions.upsert(LessonVersion(id: "v1", lessonId: "l1", enrollmentId: "en1", number: 2, status: .published, title: nil, estimatedSeconds: nil, publishedAt: nil))
+        let spy = PollActionsSpy(saveError: ActivityActionsError.pollLocked, draft: [lockedRow(count: 3)])
+        let model = PollEditorContainer.Model(activityId: "p", actions: spy.actions, report: { _ in XCTFail("banner") })
+        await model.save(samplePoll)
+        XCTAssertEqual(spy.versionReloads, ["v1"]); XCTAssertEqual(spy.draftReloads, 0); XCTAssertEqual(model.state.responseCount, 3)
+    }
+
     func testOtherFailuresReachTheBanner() async {
         struct Boom: Error {}
         let spy = PollActionsSpy(saveError: Boom())
@@ -115,6 +124,7 @@ final class PollActionsSpy: ActivityActionsProtocol {
     private(set) var savedIds: [String] = []
     private(set) var savedDocuments: [ActivityDocument] = []
     private(set) var draftReloads = 0
+    private(set) var versionReloads: [String] = []
     var popped = false
 
     init(saveError: Error? = nil, draft: [ContentActivity] = []) {
@@ -126,6 +136,11 @@ final class PollActionsSpy: ActivityActionsProtocol {
 
     func reloadDraft(lessonId: String) async throws -> [ContentActivity] {
         draftReloads += 1
+        return draft
+    }
+
+    func reloadVersion(id: String) async throws -> [ContentActivity] {
+        versionReloads.append(id)
         return draft
     }
 

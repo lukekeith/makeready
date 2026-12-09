@@ -45,6 +45,13 @@ final class WriteEditorContainerTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(model.state.responseCount, 1); XCTAssertEqual(model.screenGeneration, 1)
     }
 
+    func testWriteLockedOnAPublishedVersionReloadsThatVersion() async {
+        let spy = WriteActionsSpy(saveError: ActivityActionsError.writeLocked)
+        let model = WriteEditorContainer.Model(activityId: "w", app: appWithWrite(background: "#123456", status: .published), actions: spy, report: { _ in XCTFail("banner") })
+        await model.save(.init(title: "T", description: "", required: true))
+        XCTAssertEqual(spy.versionReloads, ["v1"]); XCTAssertEqual(spy.draftReloads, 0)
+    }
+
     func testOtherSaveFailureReportsTheBanner() async {
         var reported: Error?
         let model = WriteEditorContainer.Model(activityId: "w", app: appWithWrite(background: "#123456"), actions: WriteActionsSpy(saveError: URLError(.timedOut)), report: { reported = $0 })
@@ -52,9 +59,9 @@ final class WriteEditorContainerTests: XCTestCase {
         XCTAssertNotNil(reported)
     }
 
-    private func appWithWrite(background: String) -> AppState {
+    private func appWithWrite(background: String, status: LessonVersion.Status = .draft) -> AppState {
         let app = AppState()
-        app.lessonVersions.upsert(LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft,
+        app.lessonVersions.upsert(LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: status,
                                                 title: nil, estimatedSeconds: nil, publishedAt: nil))
         app.activities.upsert(ContentActivity(id: "w", lessonVersionId: "v1", activityKey: "k", position: 0, kind: "write",
                                               title: "Write", document: .write(WriteContent(title: "Old"), background: background), estimatedSeconds: nil))
@@ -68,11 +75,17 @@ final class WriteActionsSpy: ActivityActionsProtocol {
     private let saveError: Error?
     private(set) var savedDocument: ActivityDocument?
     private(set) var draftReloads = 0
+    private(set) var versionReloads: [String] = []
 
     init(saveError: Error? = nil) { self.saveError = saveError }
 
     func reloadDraft(lessonId: String) async throws -> [ContentActivity] {
         draftReloads += 1
+        return []
+    }
+
+    func reloadVersion(id: String) async throws -> [ContentActivity] {
+        versionReloads.append(id)
         return []
     }
 

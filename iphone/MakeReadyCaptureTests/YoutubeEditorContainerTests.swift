@@ -172,9 +172,15 @@ private extension YouTubeSummary {
 @MainActor
 private final class YoutubeActionsSpy: ActivityActionsProtocol {
     var saveError: Error?
+    private(set) var versionReloads: [String] = []
     private(set) var saved: (title: String?, document: ActivityDocument)?
 
     func reloadDraft(lessonId: String) async throws -> [ContentActivity] { [] }
+
+    func reloadVersion(id: String) async throws -> [ContentActivity] {
+        versionReloads.append(id)
+        return []
+    }
 
     func save(activityId: String, title: String?, document: ActivityDocument) async throws {
         if let saveError { throw saveError }

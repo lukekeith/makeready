@@ -489,6 +489,27 @@ final class ActivityNewContainerTests: XCTestCase {
                        ActivityNewContainer.textDocument(title: "T", palette: nil, rng: &b))
     }
 
+
+    // MARK: calendar-lesson-edit D16 — an editor pinned to one version
+
+    func testPinnedActionsAnswerThePinWhateverTheLessonsDraftIs() async throws {
+        AppState.shared.lessons.upsert(Lesson(id: "pin-l", position: 1, draftVersionId: "program-draft"))
+        defer { AppState.shared.lessons.remove("pin-l") }
+        let id = try await ActivityNewContainer.Actions.pinned(to: "own").draftVersionId("pin-l")
+        XCTAssertEqual(id, "own")
+    }
+
+    func testThePinnedBibleTileOutlinesItsOwnVersionsPassages() {
+        let app = AppState.shared, nav = RecordingNavigator()
+        app.activities.upsert(ContentActivity(id: "pin-b", lessonVersionId: "own", activityKey: "k", position: 0, kind: "bible", title: "John", document: BibleEditorTests.bibleDoc, estimatedSeconds: nil))
+        defer { app.activities.remove("pin-b") }
+        let model = ActivityNewContainer.Model(lessonId: "pin-l", actions: .pinned(to: "own"), navigator: nav)
+        model.selectBible()
+        guard case .bibleBooks(let flowId)? = nav.pushed.first else { return XCTFail("no Books push") }
+        defer { app.endBiblePickFlow(flowId) }
+        XCTAssertEqual(app.biblePickFlows[flowId]?.used, BibleScripture.used(in: app.activities(forVersion: "own")))
+        XCTAssertFalse(app.biblePickFlows[flowId]?.used.isEmpty ?? true)
+    }
 }
 
 extension ActivityNewContainer.Actions {
@@ -499,4 +520,5 @@ extension ActivityNewContainer.Actions {
     static func stub(failing error: Error) -> Self {
         Self(draftVersionId: { _ in "draft" }, reloadDraftVersionId: { _ in "draft" }, create: { _, _, _, _ in throw error })
     }
+
 }

@@ -35,6 +35,14 @@ final class ActivityEntryTests: XCTestCase {
         XCTAssertTrue(UI2Destination.activitiesEditor(activityId: "a").isFullScreen)
     }
 
+    /// calendar-lesson-edit D16: the pin is part of the destination, so a pinned editor is a different page.
+    func testThePinIsPartOfTheEditorsDestination() {
+        let pinned = UI2Destination.activitiesEditor(activityId: "a", pinnedVersionId: "v")
+        XCTAssertTrue(pinned.isFullScreen)
+        XCTAssertNotEqual(pinned, .activitiesEditor(activityId: "a"))
+        XCTAssertEqual(UI2Destination.activitiesEditor(activityId: "a"), .activitiesEditor(activityId: "a", pinnedVersionId: nil))
+    }
+
     /// D39: a tap that cannot edit pushes nothing and reports the message through the banner channel.
     func testOpenPushesTheEditorOrSurfacesTheMessage() {
         var pushed: [UI2Destination] = []
