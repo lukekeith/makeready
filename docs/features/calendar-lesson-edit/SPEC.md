@@ -114,7 +114,7 @@ Program sync reads `currentVersion.enrollmentId` and skips it⁵.
 | D19 | Two leaders open Edit at once | The copy runs in one transaction holding `FOR UPDATE` on the `scheduled_lessons` row, and the schedule is read again under that lock, so the second caller gets the first one's copy. `setScheduledLessonTitle` takes the same lock. Rejected: catching P2002 — its unique key includes `number`, so a second copy made just after the first succeeds and would replace the first one's edits | auto (recommended) 2026-12-09 |
 | D20 | Program screens after a group edit | `AppState.refreshLessonSummary` ignores a version that is enrollment-owned, and a published version when the lesson has a draft or names another published version, so neither Preview nor Edit from the calendar changes what the Programs tab shows for that lesson. Rejected: refreshing on any loaded version (today) — it would put the group's activities on the program's lesson row | auto (recommended) 2026-12-09 |
 | D21 | The calendar after the first Edit | `openScheduledLessonVersion` writes the returned version id onto the matching event in `AppState.calendarWindow` in the same call and drops that enrollment's cached enrollment pages, so Preview straight after Edit shows the group's version. Rejected: waiting for the next calendar load — Preview would show the program's version until it lands | auto (recommended) 2026-12-09 |
-| D22 | Menu glyphs | Preview lesson `eye` · Edit lesson `pencil` · Reschedule lesson `calendar` · Cancel lesson `x-circle`, all four `.standard` tone, C-066's own Done button kept, no title. The chosen row runs once the menu has slid away (`onHidden`), as the program page's lesson menu does. Rejected: a destructive tone on Cancel — it does nothing yet | auto (recommended) 2026-12-09 |
+| D22 | Menu glyphs | Preview lesson `eye` · Edit lesson `pencil` · Reschedule lesson `calendar-days` (superseded 2026-12-09 at plan: `calendar` is not in the glyph library and would draw C-067's stub) · Cancel lesson `x-circle`, all four `.standard` tone, C-066's own Done button kept, no title. The chosen row runs once the menu has slid away (`onHidden`), as the program page's lesson menu does. Rejected: a destructive tone on Cancel — it does nothing yet | auto (recommended) 2026-12-09 |
 | D23 | Which event was tapped | `CalendarHomeScreen` reports positional ids: `event-N` is the Nth event (from 1) of the arrays `CalendarHomeMapper` passed, which are `calendarWindow.events` in order. `CalendarHomeMapper.event(forScreenId:in:)` is the one place that turns it back into a `CalendarEvent`, nil for anything else; the container reads it at the tap and keeps the event itself, so a calendar refresh under an open menu can't switch lessons. Rejected: a d2m change to pass real ids — a round trip for no visible difference | auto (recommended) 2026-12-09 |
 
 ## Contract
@@ -152,7 +152,10 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
 - **Fixtures** (`server/fixtures/screens/calendar-home.ts`): today's lesson events carry no schedule today, so no
   card would open a menu. Event 8025 ("Day 14: Foundations of Faith") links enrollment 4's day-14 schedule and
   event 8024 ("Day 30: Walking Through John") links enrollment 2's day-30 schedule, whose `smsSentAt` is set — the
-  sent lesson. Both fall today in the base plan. The fixture DB test asserts both links.
+  sent lesson. Both fall today in the base plan. Enrollment 4's day 14 already has its own version (`groups-detail`
+  customizes it), so one more event, 8028 ("Day 16: Foundations of Faith", two days from today, 8 AM), links enrollment
+  4's day-16 schedule, which is still on the program's version — the first-edit lesson. The fixture DB test asserts all
+  three links.
 
 ## iphone
 
@@ -206,10 +209,13 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
   1. Sign in as Fixtures, Calendar tab, open the day with lessons, tap the "Foundations of Faith" 8 AM card → the menu shows
      Preview lesson, Edit lesson, Reschedule lesson, Cancel lesson.
   2. Preview lesson → the viewer opens on the lesson's first activity; close returns to the calendar.
-  3. Edit lesson → the editor opens on the first activity; change its text, Done.
-  4. Preview again → the change shows. Open the same lesson from the program (Programs tab) → unchanged.
+  3. On the day two days from today, tap the "Foundations of Faith" card (Day 16, not yet edited for this group), Edit
+     lesson → the editor opens on the first activity ("Read"); change its text, Done.
+  4. Preview the same card again → the change shows. Open Day 16 of the program (Programs tab, Foundations of Faith) →
+     unchanged.
   5. Reschedule lesson and Cancel lesson → the menu closes, nothing changes.
-  6. Edit lesson, ＋, add a Text activity, Done → it is in Preview, and the program's lesson still lacks it.
+  6. Edit lesson on the Day 16 card, ＋, add a Text activity, Done → it is in Preview, and the program's lesson still
+     lacks it.
   7. Tap today's "Walking Through John" card (already sent), Edit, change the text, Done → the "Couldn't save
      activity" alert; Discard changes, Back. The program's lesson is unchanged.
 
@@ -233,8 +239,23 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
 | F7 | `estimatedSeconds` is only computed at publish, which the group's version never goes through | settled — D18 |
 | F8 | No fixture lesson dated today has a schedule (`fixtures/screens/calendar-home.ts:73-110`; enrollment 1 ended 19 days ago), so the walk had nothing to tap | settled — §server Fixtures |
 | F9 | Nothing in the server sets `ScheduledLesson.smsSentAt` today; only tests do. D6's lock is correct but won't trigger until lesson texts record it | accepted — existing behaviour, out of this feature; told to the owner in the hand-off |
-| F10 | build-time risk: whether d2m takes the C-120 tap as a fast edit or makes it itself is known only when `check_project_change` answers | the plan's d2m task (phase iphone, first) settles it |
+| F10 | build-time risk: whether d2m takes the C-120 tap as a fast edit or makes it itself is known only when `check_project_change` answers | settled at plan 2026-12-09: `check_project_change` answered `fast` (change `cmxgd8ean0001v0g99xwutsta`), only `iphone/MakeReadyUI/DayTimeline.swift` |
 | F11 | Client ⬜ checked: no file under `client/` reads `/api/calendar/events` or the draft endpoints; members read the same `currentVersionId` through existing routes | confirmed |
 | F12 | Breaking for the released iPhone app: none — two added event fields, one added endpoint, one new 409 code only on writes that were refused before | confirmed |
 | F13 | Replaced surfaces: none; the lesson tap was a no-op | confirmed |
 | F14 | The screen never had real event ids (calendar-home D14), so a lookup by `CalendarEvent.id` would have matched nothing and every tap would do nothing | settled — D23 |
+| F15 | D22's `calendar` glyph is not in the library (`Glyph.swift:48-51` has only `calendar-carbon`, `-check`, `-days`, `-range`) | settled at plan — `calendar-days`, the glyph search already uses for events |
+| F16 | Today's "Day 14" fixture lesson already has an enrollment-owned version and opens on a YouTube activity (`fixtures/screens/groups-detail.ts:149-180`), so the walk would never have exercised the first-edit copy | settled at plan — event 8028 (§server Fixtures), walk items 3-6 |
+
+## Plan
+
+The plan, task by task: `docs/features/calendar-lesson-edit/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · calendar events carry scheduledLessonId and lessonVersionId, and the fixture links them
+- Phase 1 · Task 2 · GET /api/scheduled-lessons/:id/version copies the group's own version on first open
+- Phase 1 · Task 3 · draft writes accept the group's version, and its leaders can read what it is scheduled on
+- Phase 1 · Task 4 · a group's edit counts only its own answers and keeps its minutes current; freeze the contract
+- Phase 2 · Task 5 · lesson blocks on the day page are tappable
+- Phase 2 · Task 6 · the app state behind a group's lesson
+- Phase 2 · Task 7 · the editor can be pinned to one version
+- Phase 2 · Task 8 · the calendar's lesson menu, with Preview and Edit
