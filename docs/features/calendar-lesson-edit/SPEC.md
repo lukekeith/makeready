@@ -130,10 +130,10 @@ Program sync reads `currentVersion.enrollmentId` and skips it⁵.
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | EDIT | — | `GET /api/calendar/events` + `scheduledLessonId`, `lessonVersionId` | the menu needs the schedule and its version | planned |
-| SC2 | ADD | — | `GET /api/scheduled-lessons/:id/version` | Edit opens the group's own version (D1, D6) | planned |
-| SC3 | EDIT | — | draft writes admit enrollment-owned versions, 409 `LOCKED` | live group edits (D4, D13) | planned |
-| SC4 | EDIT | — | `GET /api/lesson-versions/:id` read access | Preview for leaders who don't manage the program (D14) | planned |
+| SC1 | EDIT | — | `GET /api/calendar/events` + `scheduledLessonId`, `lessonVersionId` | the menu needs the schedule and its version | landed 2026-12-09 (no migration) |
+| SC2 | ADD | — | `GET /api/scheduled-lessons/:id/version` | Edit opens the group's own version (D1, D6) | landed 2026-12-09 (no migration) |
+| SC3 | EDIT | — | draft writes admit enrollment-owned versions, 409 `LOCKED` | live group edits (D4, D13) | landed 2026-12-09 (no migration) |
+| SC4 | EDIT | — | `GET /api/lesson-versions/:id` read access | Preview for leaders who don't manage the program (D14) | landed 2026-12-09 (no migration) |
 
 No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedOnVersionId`,
 `ScheduledLesson.currentVersionId`, `smsSentAt` and `Event.scheduledLessonId` all exist.
