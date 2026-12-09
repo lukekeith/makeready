@@ -114,6 +114,63 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNotNil(model.saveError); XCTAssertEqual(nav.pops, 0)
     }
 
+    // MARK: - calendar-lesson-edit D16: an editor pinned to one version
+
+    /// A Model on a1/k1, lesson l1, pinned to `version`, with a silent log.
+    private func pinned(_ actions: ScriptedActivityActions, version: String) -> ActivitiesEditorContainer.Model {
+        ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", lessonId: "l1", lessonVersionId: version,
+                                        pinnedVersionId: version, actions: actions, log: { _, _ in })
+    }
+
+    func testAPinnedPublishedVersionOpensFromTheStore() {
+        let model = ActivitiesEditorContainer.Model.resolving(activityId: "a1", pinnedVersionId: "v1", app: appWithActivityOutsideADraft())
+        XCTAssertEqual(model.phase, .ready)
+        XCTAssertEqual([model.activityId, model.lessonVersionId, model.lessonId], ["a1", "v1", "l1"])
+        XCTAssertEqual(ActivitiesEditorContainer.Model.resolving(activityId: "a1", app: appWithActivityOutsideADraft()).phase, .loading)
+    }
+
+    func testAPinnedLoadReadsItsVersionAndNeverTheDraft() async {
+        let actions = ScriptedActivityActions(draft: .withActivity(id: "a2", key: "k1"))
+        let model = ActivitiesEditorContainer.Model(activityId: "a2", activityKey: "", phase: .loading, pinnedVersionId: "v2", actions: actions, log: { _, _ in })
+        await model.load(app: AppState())
+        XCTAssertEqual(model.phase, .ready); XCTAssertEqual(model.lessonVersionId, "v2")
+        XCTAssertEqual(actions.versionReloads, ["v2"]); XCTAssertEqual(actions.reloads, 0)
+    }
+
+    func testAPinnedSaveRetriesOnItsOwnVersion() async {
+        let actions = ScriptedActivityActions(save: [.failure(.notDraft), .success], draft: .withActivity(id: "a1", key: "k1"))
+        let model = pinned(actions, version: "v2")
+        model.changeBackground(.colour("#FF0000")); await model.done()
+        XCTAssertEqual(actions.savedIds, ["a1", "a1"]); XCTAssertNil(model.saveError)
+        XCTAssertEqual(actions.versionReloads, ["v2"]); XCTAssertEqual(actions.reloads, 0)
+    }
+
+    func testALockedSaveShowsTheAlertAtOnce() async {
+        let actions = ScriptedActivityActions(save: [.failure(.locked)])
+        let model = pinned(actions, version: "v2")
+        model.changeBackground(.colour("#FF0000")); await model.done()
+        XCTAssertEqual(model.saveError?.message, "Couldn't save activity")
+        XCTAssertEqual(actions.savedIds, ["a1"]); XCTAssertEqual(actions.versionReloads, []); XCTAssertEqual(actions.reloads, 0)
+    }
+
+    func testAPinnedDeleteRetryAndStillStayOnTheirVersion() async {
+        let app = appWithDraft([videoActivity("a", key: "k-a", version: "ver1")])
+        app.lessonVersions.upsert(LessonVersion(id: "ver9", lessonId: "l1", enrollmentId: nil, number: 9, status: .draft, title: nil, estimatedSeconds: nil, publishedAt: nil))
+        let actions = ScriptedActivityActions(deleteSteps: [.failure(.gone)], draft: [])
+        let model = videoEditor(app: app, actions: actions, at: "a", pin: "ver1")
+        model.readDeleteEverywhere = { _ in .allowed }; model.readVersionStatus = { _ in .published }
+        model.waitForVideo = { _ in true }
+        await model.followMissingStill(app: app)
+        await model.openDeleteConfirm(app: app); await model.removeVideo(everywhere: false, app: app)
+        XCTAssertEqual(actions.versionReloads, ["ver1", "ver1"]); XCTAssertEqual(actions.reloads, 0)
+        XCTAssertEqual(model.lessonVersionId, "ver1")
+    }
+
+    func testThePinnedGridCreatesInItsVersion() async throws {
+        XCTAssertEqual(pinned(ScriptedActivityActions(), version: "v2").newActivityActions.pinnedVersionId, "v2")
+        XCTAssertNil(ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1").newActivityActions.pinnedVersionId)
+    }
+
     // MARK: - Load
 
     /// An activity opened outside a loaded draft: its lesson is known, its draft is not.
@@ -902,10 +959,10 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     }
 
     /// A Model on lesson l1, version ver1, with a silent log, opened on the video activity `at`.
-    private func videoEditor(app: AppState, actions: ScriptedActivityActions, at id: String = "vi1",
+    private func videoEditor(app: AppState, actions: ScriptedActivityActions, at id: String = "vi1", pin: String? = nil,
                              log: @escaping (Error, String) -> Void = { _, _ in }) -> ActivitiesEditorContainer.Model {
         let model = ActivitiesEditorContainer.Model(activityId: "", activityKey: "", lessonId: "l1", lessonVersionId: "ver1",
-                                                    actions: actions, log: log)
+                                                    pinnedVersionId: pin, actions: actions, log: log)
         model.open(app.activities[id]!)
         return model
     }

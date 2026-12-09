@@ -74,7 +74,9 @@ enum UI2Destination: Hashable {
     case activityNew(programId: String, lessonId: String)
     /// text-activity D39: the Text editor, over one activity. Reached from the Text tile (swapped in place)
     /// and from a canvas or video slide tap; the Background and Actions sheets are drawn in-screen.
-    case activitiesEditor(activityId: String)
+    /// calendar-lesson-edit D16: `pinnedVersionId` pins the editor to one version (the calendar's, a group's own
+    /// lesson); nil is every program entry. Reached only by pushing — no deep link or notification target.
+    case activitiesEditor(activityId: String, pinnedVersionId: String? = nil)
     /// video-recorder D18: the editor, opened on the inline recorder for a lesson's new video activity (the
     /// activity does not exist until the upload attaches it). Reached only from the Video tile.
     case lessonVideo(lessonId: String, versionId: String)

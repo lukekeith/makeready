@@ -40,9 +40,11 @@ struct ActivitiesEditorContainer: View {
     /// Bumped when the background image lands in Ui2ImageCache, which SwiftUI does not observe.
     @State private var imagesSeeded = 0
 
-    init(activityId: String) {
-        route = .activitiesEditor(activityId: activityId)
-        _model = State(initialValue: Model.resolving(activityId: activityId))
+    /// `pinnedVersionId` is the calendar's: the editor then stays on that one version (calendar-lesson-edit D16).
+    /// The route carries it, so Done and Back pop this very page.
+    init(activityId: String, pinnedVersionId: String? = nil) {
+        route = .activitiesEditor(activityId: activityId, pinnedVersionId: pinnedVersionId)
+        _model = State(initialValue: Model.resolving(activityId: activityId, pinnedVersionId: pinnedVersionId))
     }
 
     /// video-recorder D18: the `.lessonVideo` destination — the editor on the inline recorder, for a new video activity.
@@ -479,6 +481,9 @@ struct ActivitiesEditorContainer: View {
         private(set) var activityKey: String
         private(set) var lessonId: String
         private(set) var lessonVersionId: String
+        /// calendar-lesson-edit D16: the one version this editor loads, reloads, remaps, creates in and deletes from —
+        /// never the lesson's draft. Nil for every program entry.
+        let pinnedVersionId: String?
         /// The open activity's kind: `bible` shows the highlight tool and locks its scripture (D21).
         private(set) var kind: String
         /// The edit buffer: the whole document, as the next Done will PUT it.
@@ -504,10 +509,12 @@ struct ActivitiesEditorContainer: View {
 
         init(activityId: String, activityKey: String, document: ActivityDocument = ActivityDocument(raw: .object([:])),
              lessonId: String = "", lessonVersionId: String = "", phase: Phase = .ready, kind: String = "text",
+             pinnedVersionId: String? = nil,
              actions: ActivityActionsProtocol? = nil,
              newActivityActions: ActivityNewContainer.Actions? = nil,
              log: ((Error, String) -> Void)? = nil) {
-            self.newActivityActions = newActivityActions ?? .live
+            self.pinnedVersionId = pinnedVersionId
+            self.newActivityActions = newActivityActions ?? pinnedVersionId.map { .pinned(to: $0) } ?? .live
             self.activityId = activityId
             self.activityKey = activityKey
             self.document = document
@@ -522,17 +529,20 @@ struct ActivitiesEditorContainer: View {
         }
 
         /// Cache-first: an activity of a loaded draft opens at once; otherwise `load()` resolves it.
-        static func resolving(activityId: String, app: AppState? = nil) -> Model {
+        /// Pinned (D16), an activity of the pinned version opens at once whatever that version's status.
+        static func resolving(activityId: String, pinnedVersionId: String? = nil, app: AppState? = nil) -> Model {
             let app = app ?? .shared
             if let activity = app.activities[activityId],
-               let version = app.lessonVersions[activity.lessonVersionId], version.status == .draft,
+               let version = app.lessonVersions[activity.lessonVersionId],
+               pinnedVersionId.map({ $0 == version.id }) ?? (version.status == .draft),
                let content = openingContent(of: activity.document) {
                 let model = Model(activityId: activity.id, activityKey: activity.activityKey, document: activity.document,
-                                  lessonId: version.lessonId, lessonVersionId: version.id, kind: activity.kind)
+                                  lessonId: version.lessonId, lessonVersionId: version.id, kind: activity.kind,
+                                  pinnedVersionId: pinnedVersionId)
                 model.canvasContent = content
                 return model
             }
-            return Model(activityId: activityId, activityKey: "", phase: .loading)
+            return Model(activityId: activityId, activityKey: "", phase: .loading, pinnedVersionId: pinnedVersionId)
         }
 
         /// What the editor opens this document as: its canvas, a video read-only (D18), or nil for one it cannot open.
@@ -558,6 +568,7 @@ struct ActivitiesEditorContainer: View {
         func load(app: AppState? = nil) async {
             let app = app ?? .shared
             guard phase == .loading else { return }
+            if let pin = pinnedVersionId { return await loadPinned(pin, app: app) }
             let lesson: (id: String, key: String)? = {
                 if let activity = app.activities[activityId] {
                     if let version = app.lessonVersions[activity.lessonVersionId] {
@@ -595,8 +606,39 @@ struct ActivitiesEditorContainer: View {
             }
         }
 
+        /// D16: reads the pinned version, never the lesson's draft, and takes the row with this id, else this key.
+        private func loadPinned(_ pin: String, app: AppState) async {
+            do {
+                let rows = try await actions.reloadVersion(id: pin)
+                let key = app.activities[activityId]?.activityKey ?? activityKey
+                guard let row = rows.first(where: { $0.id == activityId })
+                        ?? rows.first(where: { !key.isEmpty && $0.activityKey == key }),
+                      let content = Self.openingContent(of: row.document) else { return fail() }
+                activityId = row.id
+                activityKey = row.activityKey
+                lessonId = app.lessonVersions[pin]?.lessonId ?? lessonId
+                lessonVersionId = pin
+                kind = row.kind
+                document = row.document
+                savedDocument = row.document
+                canvasContent = content
+                phase = .ready
+                screenGeneration += 1
+            } catch {
+                if UI2ImageLoader.isCancellation(error) { return }
+                log(error, ActivitiesEditorContainer.loadContext)
+                fail()
+            }
+        }
+
         private func fail() {
             phase = .failed
+        }
+
+        /// The rows of the version this editor is on again: the pinned one, else the lesson's newest draft.
+        private func reloadOwnVersion() async throws -> [ContentActivity] {
+            if let pinnedVersionId { return try await actions.reloadVersion(id: pinnedVersionId) }
+            return try await actions.reloadDraft(lessonId: lessonId)
         }
 
         // MARK: Editing
@@ -887,10 +929,10 @@ struct ActivitiesEditorContainer: View {
 
         /// Another leader published: the activity now lives in a new draft, under the same key.
         private func remapToTheNewDraft() async throws {
-            let rows = try await actions.reloadDraft(lessonId: lessonId)
+            let rows = try await reloadOwnVersion()
             guard let row = rows.first(where: { $0.activityKey == activityKey }) else { throw ActivityActionsError.notDraft }
             activityId = row.id
-            lessonVersionId = row.lessonVersionId
+            lessonVersionId = pinnedVersionId ?? row.lessonVersionId
         }
 
         // MARK: Bible scripture (bible-verse-picker D11–D14)
@@ -1148,7 +1190,7 @@ struct ActivitiesEditorContainer: View {
         private(set) var canvasContent: CanvasContent = .activity
 
         /// D27: the in-place grid's create runs the New Activity page's own create.
-        private let newActivityActions: ActivityNewContainer.Actions
+        let newActivityActions: ActivityNewContainer.Actions
         /// C-086 `pendingType` while the grid's create is in flight; "" = interactive.
         private(set) var pendingType = ""
 
@@ -1275,11 +1317,11 @@ struct ActivitiesEditorContainer: View {
             guard let videoId = missingStillVideoId(app: app ?? .shared) else { return }
             do {
                 guard try await waitForVideo(videoId), !Task.isCancelled else { return }
-                let rows = try await actions.reloadDraft(lessonId: lessonId)
+                let rows = try await reloadOwnVersion()
                 // Another leader may have published: the page's row lives in the new draft, under the same key.
                 if let row = rows.first(where: { $0.activityKey == activityKey }) {
                     activityId = row.id
-                    lessonVersionId = row.lessonVersionId
+                    lessonVersionId = pinnedVersionId ?? row.lessonVersionId
                 }
             } catch {
                 if UI2ImageLoader.isCancellation(error) { return }
@@ -1468,9 +1510,11 @@ struct ActivitiesEditorContainer: View {
             do {
                 try await actions.delete(activityId: activityId)
             } catch ActivityActionsError.notDraft, ActivityActionsError.gone {
-                let rows = try await actions.reloadDraft(lessonId: lessonId)
+                let rows = try await reloadOwnVersion()
                 // The page follows the new draft, even an empty one (its rows carry no version id).
-                if let first = rows.first {
+                if pinnedVersionId != nil {
+                    // D16: a pinned page stays on its version, whatever the reload holds.
+                } else if let first = rows.first {
                     lessonVersionId = first.lessonVersionId
                 } else if let draft = app.lessonVersions.all.filter({ $0.lessonId == lessonId && $0.status == .draft && $0.enrollmentId == nil })
                     .max(by: { $0.number < $1.number }) {
