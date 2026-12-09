@@ -1,4 +1,5 @@
 # calendar-lesson-edit — spec
+> 🤖 AGENT SIGNED OFF 2026-12-09 — f716d650 · agent walk round 1 · not human-tested · evidence: .builder/calendar-lesson-edit/agent-walk/round-1/
 > md · ticket: none
 
 ## Idea
@@ -254,16 +255,3 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
 | F15 | D22's `calendar` glyph is not in the library (`Glyph.swift:48-51` has only `calendar-carbon`, `-check`, `-days`, `-range`) | settled at plan — `calendar-days`, the glyph search already uses for events |
 | F16 | Today's "Day 14" fixture lesson already has an enrollment-owned version and opens on a YouTube activity (`fixtures/screens/groups-detail.ts:149-180`), so the walk would never have exercised the first-edit copy | settled at plan — event 8028 (§server Fixtures), walk items 3-6 |
 | F17 | Adding a Poll, Write or YouTube activity to a group's lesson saves it empty at once (D4 has no publish step to refuse it), and the editor can delete only videos. Member screens list it by title; no endpoint serves members its document today | accepted for now (auto 2026-12-09) — the member rebuild must leave unfinished activities out of a group-owned version, or the editor must remove one left empty |
-
-## Plan
-
-The plan, task by task: `docs/features/calendar-lesson-edit/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · calendar events carry scheduledLessonId and lessonVersionId, and the fixture links them
-- Phase 1 · Task 2 · GET /api/scheduled-lessons/:id/version copies the group's own version on first open
-- Phase 1 · Task 3 · draft writes accept the group's version, and its leaders can read what it is scheduled on
-- Phase 1 · Task 4 · a group's edit counts only its own answers and keeps its minutes current; freeze the contract
-- Phase 2 · Task 5 · lesson blocks on the day page are tappable
-- Phase 2 · Task 6 · the app state behind a group's lesson
-- Phase 2 · Task 7 · the editor can be pinned to one version
-- Phase 2 · Task 8 · the calendar's lesson menu, with Preview and Edit
