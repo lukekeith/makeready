@@ -113,6 +113,11 @@ IS the permission. It never touches a simulator it did not create, never opens S
 commits the walk harness or the `Info.plist` version bump, and deletes its simulator when done.
 Everything else above still needs an explicit "yes".
 
+**Named carve-out — `/phone-watch` (owner ruling 2026-12-09).** When the owner runs `/phone-watch` with the
+phone plugged in and the app not running (or not installed), the session may build the MakeReady scheme for
+that phone, install it and launch it without asking — exactly as `.claude/skills/phone-watch/SKILL.md`
+says. It never commits, never archives, and covers no other build.
+
 ---
 
 **NEVER create custom UI elements without checking for existing components first.**

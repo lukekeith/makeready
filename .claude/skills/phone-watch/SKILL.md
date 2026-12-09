@@ -6,10 +6,35 @@ description: Dev testing watch mode for the owner's plugged-in iPhone — relaun
 # phone-watch — follow the owner's phone from this chat
 
 The owner keeps the phone plugged in and tests; this session reads the app's live console and answers
-questions about what they are doing. Read-only on the app: starting watch mode relaunches the app that is
-already installed — it never builds or installs (those still need the owner's explicit "yes").
+questions about what they are doing.
 
 ## Start
+
+**Already watching?** A live `devicectl … --console` process from this session (`pgrep -f "devicectl
+device process launch.*--console"`) means watch mode is on: don't relaunch — the owner would lose their
+place. Say so and answer from the log.
+
+**Is the app running?** `xcrun devicectl device info processes --device 194BD8EF-9735-59B9-A133-925DC19B1BD1
+| grep -i MakeReady.app`. If it is not running (or not installed), **build, install and start it without
+asking** — owner ruling 2026-12-09: "if I run that and my phone is plugged in but the app isn't running,
+just build/start the app on my phone". Build from the current checkout:
+
+```bash
+cd iphone && xcodebuild -project MakeReady.xcodeproj -scheme MakeReady \
+  -destination 'id=00008150-000471E01440401C' -derivedDataPath ../build-device -allowProvisioningUpdates build
+cd .. && git checkout iphone/MakeReady/Info.plist   # the build bumps CFBundleVersion
+xcrun devicectl device install app --device 194BD8EF-9735-59B9-A133-925DC19B1BD1 \
+  build-device/Build/Products/Debug-iphoneos/MakeReady.app
+```
+
+A failed build: report the errors and stop. "Unable to find a destination": the phone is unplugged or
+locked — say so and stop. The carve-out covers only this build-and-start for watch mode; it never
+commits, never archives, and never applies to a build outside `/phone-watch`.
+
+If the app IS running but nothing is watching it, relaunching is the only way to attach the console —
+it restarts the app (it returns to its first screen); say so.
+
+**Then attach the console** (the launch starts the app if it isn't running):
 
 ```bash
 L=<scratchpad>/phone-console.log; : > "$L"
@@ -42,5 +67,6 @@ exits, the app was closed or crashed: say which (a crash leaves a `MakeReady-*.i
 ## Rules
 
 - Never put a log line containing user data (names, phone numbers, message text) in an outside request.
-- A fix found while watching is ordinary work: d2m views go through `check_project_change`; any iPhone
-  build, install or commit still needs the owner's explicit "yes".
+- A fix found while watching is ordinary work: d2m views go through `check_project_change`; rebuilding
+  to put a fix on the phone, and any commit, still need the owner's explicit "yes" — the carve-out above
+  is only for starting watch mode when the app isn't running.
