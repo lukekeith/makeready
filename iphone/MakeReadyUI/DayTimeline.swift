@@ -31,6 +31,18 @@ struct DayTimeline: View {
         let startMinute: Int
         let endMinute: Int
         let timeRangeText: String
+        /// Lesson kind (calendar-home §2.3 item 7, owner ruling 2026-12-08): non-nil draws this
+        /// block as a C-171 CalendarLessonCard inside the block frame instead of a C-117. Defaults
+        /// to nil, so every other caller's events stay C-117 blocks.
+        var lesson: Lesson? = nil
+    }
+
+    /// The lesson kind's content — C-171's own props: the program cover and the two lines,
+    /// resolved by the caller.
+    struct Lesson {
+        let title: String
+        let detail: String
+        let coverImageURL: URL?
     }
 
     /// §4 `AllDayEvent` — "`id` · `title` · `eventType: C-112 EventType`".
@@ -209,18 +221,25 @@ struct DayTimeline: View {
 
             // §2 Event blocks — "one C-117 per `timedEvents` item", packed into overlap columns.
             ForEach(Array(placedBlocks(width: width).enumerated()), id: \.element.event.id) { index, block in
-                CalendarEventBlock(
-                    title: block.event.title,
-                    detail: block.event.detail,
-                    detailKind: block.event.detailKind,
-                    eventType: block.event.eventType,
-                    recurring: block.event.recurring,
-                    timeRangeText: block.event.timeRangeText,
-                    onTap: { onOpenEvent(block.event.id) }
-                )
-                .frame(width: block.frame.width, height: block.frame.height)
-                .ui2Element("Event block \(index + 1)")
-                .position(x: block.frame.midX, y: block.frame.midY)
+                if let lesson = block.event.lesson {
+                    lessonBlock(lesson, event: block.event)
+                        .frame(width: block.frame.width, height: block.frame.height)
+                        .ui2Element("Lesson block \(index + 1)")
+                        .position(x: block.frame.midX, y: block.frame.midY)
+                } else {
+                    CalendarEventBlock(
+                        title: block.event.title,
+                        detail: block.event.detail,
+                        detailKind: block.event.detailKind,
+                        eventType: block.event.eventType,
+                        recurring: block.event.recurring,
+                        timeRangeText: block.event.timeRangeText,
+                        onTap: { onOpenEvent(block.event.id) }
+                    )
+                    .frame(width: block.frame.width, height: block.frame.height)
+                    .ui2Element("Event block \(index + 1)")
+                    .position(x: block.frame.midX, y: block.frame.midY)
+                }
             }
 
             // §2 Now line — "C-119 at `nowMinute` (centred on its y), above the blocks; label =
@@ -233,6 +252,21 @@ struct DayTimeline: View {
             }
         }
         .frame(width: width, height: Geometry.canvasHeight, alignment: .topLeading)
+    }
+
+    /// Lesson block (calendar-home §2.3 item 7): one C-171 drawn inside the block frame, padded
+    /// as a C-117 block's content (leading 11, top `space-chip-gap`, trailing 6) and clipped to the
+    /// frame. No tap action (calendar-lessons D7); read as its two lines and its start time.
+    private func lessonBlock(_ lesson: Lesson, event: TimedEvent) -> some View {
+        CalendarLessonCard(title: lesson.title, detail: lesson.detail, coverImageURL: lesson.coverImageURL)
+            .ui2Element("C-171 CalendarLessonCard")
+            .padding(.leading, Geometry.lessonContentLeading)
+            .padding(.top, Token.Space.chipGap)
+            .padding(.trailing, Geometry.lessonContentTrailing)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipped()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(lesson.title), \(lesson.detail), \(event.timeRangeText)")
     }
 
     private var hairline: some View {
@@ -280,10 +314,15 @@ struct DayTimeline: View {
     /// start (earliest leftmost, ties by longer first); each block's width = (W − 68 − (cols − 1)
     /// × 2) / cols, x = 66 + col × (width + 2)".
     private func placedBlocks(width: CGFloat) -> [PlacedBlock] {
-        let ordered = timedEvents.sorted {
-            if $0.startMinute != $1.startMinute { return $0.startMinute < $1.startMinute }
-            return ($0.endMinute - $0.startMinute) > ($1.endMinute - $1.startMinute)
-        }
+        // Full ties keep the caller's order (input index), so equal lesson blocks read left to
+        // right in the order the screen passes them (calendar-home §5 "Overlap order").
+        let ordered = timedEvents.enumerated().sorted { lhs, rhs in
+            let a = lhs.element, b = rhs.element
+            if a.startMinute != b.startMinute { return a.startMinute < b.startMinute }
+            let da = a.endMinute - a.startMinute, db = b.endMinute - b.startMinute
+            if da != db { return da > db }
+            return lhs.offset < rhs.offset
+        }.map(\.element)
 
         // Clusters of transitively intersecting ranges, each event with its greedy column.
         var clusters: [[(event: TimedEvent, column: Int)]] = []
@@ -363,6 +402,8 @@ struct DayTimeline: View {
         static let columnGap: CGFloat = 2                        // FLAGGED LITERAL — C-120 §2: "(cols − 1) × 2"
         static let minimumBlockHeight: CGFloat = 20              // FLAGGED LITERAL — C-120 §2: "max(20, …)"
         static let blockInnerGap: CGFloat = 1                    // FLAGGED LITERAL — C-120 §2: "− 1 (the 1 pt inner gap)"
+        static let lessonContentLeading: CGFloat = 11            // FLAGGED LITERAL — C-117 §2: content leading inset 11 ("padded like C-117")
+        static let lessonContentTrailing: CGFloat = 6            // FLAGGED LITERAL — C-117 §2: trailing inset 6 ("padded like C-117")
         static let collapsedChipCount = 3                        // FLAGGED LITERAL — C-120 §2: "first 3 + … \"+N more\""
     }
 }

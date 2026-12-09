@@ -5416,8 +5416,7 @@ private func buildScreenCalendarHome(_ fixture: CaptureFixture) throws -> AnyVie
             eventRecurring: c.eventRecurring ?? sample.eventRecurring,
             eventProgramNames: c.eventProgramNames ?? sample.eventProgramNames,
             eventCoverURLs: c.eventCoverURLs ?? sample.eventCoverURLs,
-            eventDayNumbers: c.eventDayNumbers ?? sample.eventDayNumbers,
-            lessonsExpanded: c.lessonsExpanded ?? sample.lessonsExpanded
+            eventDayNumbers: c.eventDayNumbers ?? sample.eventDayNumbers
         )
     ))
 }
