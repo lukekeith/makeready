@@ -1,7 +1,7 @@
 size: md
-state: building
-next: /builder:resume --path docs/features/calendar-lesson-edit
-head: d783fb32
+state: built
+next: /builder:agent-walk --path docs/features/calendar-lesson-edit
+head: 9f7ae56f
 ticket: none
 branch: builder/calendar-lesson-edit
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-09 9f7ae56f
 ui2: none
 auto: on 2026-12-09
 agent-walk: on 2026-12-09
