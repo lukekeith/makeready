@@ -120,10 +120,16 @@ export async function applyProgramVersion(
     }
     // A lesson back in the program revives its soft-removed scheduled lesson.
     if (schedule.removedAt !== null) revivedScheduleIds.add(schedule.id)
-    await tx.scheduledLesson.update({
-      where: { id: schedule.id },
+    // Conditional: a first Edit that committed since the read owns the schedule now, and is not overwritten.
+    const moved = await tx.scheduledLesson.updateMany({
+      where: { id: schedule.id, currentVersion: { enrollmentId: null } },
       data: { currentVersionId: target.lessonVersionId, removedAt: null },
     })
+    if (moved.count === 0) {
+      result.skippedCustomizedLessonIds.push(target.lessonId)
+      revivedScheduleIds.delete(schedule.id)
+      continue
+    }
     result.movedLessonIds.push(target.lessonId)
   }
 

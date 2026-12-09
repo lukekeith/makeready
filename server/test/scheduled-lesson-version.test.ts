@@ -10,7 +10,7 @@ import { prisma } from '../src/lib/prisma.js'
 import { hashLessonContent } from '../src/services/activity-document.js'
 import { setScheduledLessonTitle } from '../src/services/enrollment-lessons.js'
 import { bearer } from './helpers/api-auth.js'
-import { createContentWorld, destroyContentWorld, enrollAnotherGroup, seedEnrolledProgram, textObject, type ContentUser, type ContentWorld, type EnrolledProgram } from './helpers/content-world.js'
+import { createContentWorld, createMedia, destroyContentWorld, enrollAnotherGroup, seedEnrolledProgram, textObject, type ContentUser, type ContentWorld, type EnrolledProgram } from './helpers/content-world.js'
 
 const TEXT_CHANGED = {
   schemaVersion: 1,
@@ -122,6 +122,32 @@ describe('writing it', () => {
     expect(schedule.currentVersion!.activities[0].document).toEqual(TEXT_CHANGED)
     expect((await prisma.contentActivity.findFirstOrThrow({ where: { lessonVersionId: s.versionIds[0] } })).document).not.toEqual(TEXT_CHANGED)
     expect((await writes(w.outsider, own.version.id, own.activities[0].id)).map((r) => r.status)).toEqual([201, 200, 200, 200])
+  })
+
+  it("a group leader saves a copied activity that names the program's image and video, and only new ids are checked", async () => {
+    const s = await seedEnrolledProgram(w, { lessons: 1 })
+    const image = await createMedia(w.orgId)
+    const otherImage = await createMedia(w.orgId)
+    const videoId = randomUUID()
+    await createMedia(w.orgId, { videoId })
+    const named = {
+      ...TEXT_CHANGED,
+      background: { color: '#0E4A4D', image: { mediaId: image.id, focal: { x: 0.5, y: 0.5 } } },
+    }
+    const videoDoc = { ...TEXT_CHANGED, kind: 'video', content: { type: 'video', videoId } }
+    const base = (await open(w.leader, s.scheduledLessonIds[0])).body
+    const first = await putDoc(w.leader, base.activities[0].id, { document: named })
+    expect(first.status).toBe(200)
+    const vid = await request(app).post(`/api/lesson-versions/${base.version.id}/activities`).set('Authorization', bearer(w.leader.token))
+      .send({ kind: 'video', title: 'V', document: videoDoc })
+    expect(vid.status).toBe(201)
+    await groupLeader(s)
+    const edited = { ...named, content: { ...named.content, objects: [textObject('Edited')] } }
+    expect((await putDoc(w.outsider, base.activities[0].id, { document: edited })).status).toBe(200)
+    expect((await putDoc(w.outsider, vid.body.activity.id, { title: 'Renamed', document: videoDoc })).status).toBe(200)
+    const swapped = { ...named, background: { color: '#0E4A4D', image: { mediaId: otherImage.id, focal: { x: 0.5, y: 0.5 } } } }
+    const refused = await putDoc(w.outsider, base.activities[0].id, { document: swapped })
+    expect([refused.status, refused.body.code]).toEqual([400, 'VALIDATION'])
   })
 
   it('a sent lesson refuses every write with 409 LOCKED', async () => {

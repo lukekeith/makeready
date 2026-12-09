@@ -215,12 +215,26 @@ export async function withDraftLock<T>(
   }
 }
 
-/** Validates a document for `kind` and the media it names; returns it with its reading/playing seconds. */
-async function checkedDocument(tx: Tx, userId: string, kind: string, input: unknown) {
+/**
+ * Validates a document for `kind` and the media it names; returns it with its reading/playing seconds.
+ * On an enrollment-owned version the media and videos its stored activities already name pass (the group's
+ * leader may hold no role in the program's org); only newly added ids get the org check.
+ */
+async function checkedDocument(tx: Tx, userId: string, version: VersionAccess, kind: string, input: unknown) {
   const parsed = parseActivityDocument(input, kind)
   if (!parsed.ok) throw new ContentError(parsed.code === 'TOO_LARGE' ? 413 : 400, parsed.code, parsed.error)
   const refs = documentMediaRefs(parsed.document)
-  await assertDocumentMediaAllowed(tx, userId, refs)
+  let toCheck = refs
+  if (version.enrollmentId) {
+    const stored = await tx.contentActivity.findMany({ where: { lessonVersionId: version.id }, select: { document: true } })
+    const named = stored.map((a) => documentMediaRefs(a.document))
+    const known = (list: string[][], id: string) => list.some((ids) => ids.includes(id))
+    toCheck = {
+      mediaIds: refs.mediaIds.filter((id) => !known(named.map((n) => n.mediaIds), id)),
+      videoIds: refs.videoIds.filter((id) => !known(named.map((n) => n.videoIds), id)),
+    }
+  }
+  await assertDocumentMediaAllowed(tx, userId, toCheck)
   let estimatedSeconds = estimateDocumentSeconds(parsed.document)
   if (kind === 'video' && refs.videoIds.length) {
     const media = await tx.media.findFirst({ where: { videoId: refs.videoIds[0], duration: { not: null } }, select: { duration: true } })
@@ -272,7 +286,7 @@ export async function createActivity(
   input: { kind: string; title: string; document?: unknown },
 ) {
   const written = await withDraftLock(versionId, userId, async (tx, version) => {
-    const { document, estimatedSeconds } = await checkedDocument(tx, userId, input.kind, input.document)
+    const { document, estimatedSeconds } = await checkedDocument(tx, userId, version, input.kind, input.document)
     const last = await tx.contentActivity.aggregate({ where: { lessonVersionId: versionId }, _max: { position: true } })
     const row = await tx.contentActivity.create({
       data: {
@@ -316,7 +330,7 @@ export async function replaceActivity(userId: string, activityId: string, input:
     if (current.kind === 'write' && (await tx.writeResponse.count({ where: { activityKey: current.activityKey, ...scope } })) > 0) {
       throw new ContentError(409, 'WRITE_LOCKED', "Members have responded to this write activity, so it can't be changed.")
     }
-    const { document, estimatedSeconds } = await checkedDocument(tx, userId, current.kind, input.document)
+    const { document, estimatedSeconds } = await checkedDocument(tx, userId, version, current.kind, input.document)
     const row = await tx.contentActivity.update({
       where: { id: activityId },
       data: { document, estimatedSeconds, ...(input.title !== undefined ? { title: input.title } : {}) },
