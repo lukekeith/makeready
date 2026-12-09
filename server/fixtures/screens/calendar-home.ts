@@ -73,7 +73,12 @@ export async function full(ctx: FixtureContext): Promise<void> {
   const heldIds = new Set(held.map((h) => h.scheduledLessonId))
   const lessons = [1, 2, 3].map((k) => {
     const lessonDay = day(k - 1)
-    const match = scheduled.find((s) => localDate(s.scheduledDate, lessonTz) === lessonDay && !heldIds.has(s.id))
+    // The enrollment's own day-k schedule when none falls on that date (its run ended before today), so every
+    // lesson on the calendar stands for a scheduled lesson and opens the lesson menu (calendar-lesson-edit D2).
+    const match =
+      scheduled.find((s) => localDate(s.scheduledDate, lessonTz) === lessonDay && !heldIds.has(s.id)) ??
+      scheduled.find((s) => s.id === scheduleId(1, k) && !heldIds.has(s.id))
+    if (match) heldIds.add(match.id)
     return {
       id: fixtureId('event', 8020 + k),
       groupId: enrollment.groupId,
@@ -89,7 +94,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
   })
 
   // D10: the rest of today's lessons. The no-cover program (activities-player, run earlier) gets its own enrollment
-  // with no scheduled lessons; the hand-made lesson has no enrollment (D6's fallback card).
+  // with one scheduled lesson today; the hand-made lesson has no enrollment (D6's fallback card).
   const noCoverEnrollmentId = fixtureId('enrollment', 8030)
   await prisma.enrollment.create({
     data: {
@@ -105,6 +110,18 @@ export async function full(ctx: FixtureContext): Promise<void> {
       createdAt: ctx.daysAgo(2),
     },
   })
+  // Its one scheduled lesson for today, on the program's published lesson, so the card opens the lesson menu.
+  const noCoverScheduleId = fixtureId('schedule', 8030_001)
+  await prisma.scheduledLesson.create({
+    data: {
+      id: noCoverScheduleId,
+      enrollmentId: noCoverEnrollmentId,
+      lessonId: ACTIVITIES_PLAYER_IDS.lessonId,
+      currentVersionId: ACTIVITIES_PLAYER_IDS.lessonVersionId,
+      scheduledDate: zonedMidnight(day(0), FIXTURE_TZ),
+      createdAt: ctx.daysAgo(2),
+    },
+  })
   const enrollmentGroups = await prisma.enrollment.findMany({
     where: { id: { in: [FIXTURE_ENROLLMENT_IDS[1], FIXTURE_ENROLLMENT_IDS[3], noCoverEnrollmentId] } },
     select: { id: true, groupId: true },
@@ -115,7 +132,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
   const busyDay = [
     { id: fixtureId('event', 8024), groupId: groupOf(FIXTURE_ENROLLMENT_IDS[1]), enrollmentId: FIXTURE_ENROLLMENT_IDS[1], title: 'Day 30: Walking Through John', dayNumber: 30, startTime: '08:00', scheduledLessonId: scheduleId(2, 30) },
     { id: fixtureId('event', 8025), groupId: groupOf(FIXTURE_ENROLLMENT_IDS[3]), enrollmentId: FIXTURE_ENROLLMENT_IDS[3], title: 'Day 14: Foundations of Faith', dayNumber: 14, startTime: '08:00', scheduledLessonId: scheduleId(4, 14) },
-    { id: fixtureId('event', 8026), groupId: groupOf(noCoverEnrollmentId), enrollmentId: noCoverEnrollmentId, title: 'Day 1: Activity Player Samples', dayNumber: 1, startTime: '08:00' },
+    { id: fixtureId('event', 8026), groupId: groupOf(noCoverEnrollmentId), enrollmentId: noCoverEnrollmentId, title: 'Day 1: Activity Player Samples', dayNumber: 1, startTime: '08:00', scheduledLessonId: noCoverScheduleId },
     { id: fixtureId('event', 8027), groupId: GROUP_ID, title: 'Hand-made lesson', dayNumber: null, startTime: null, isAllDay: true },
   ].map((row) => ({ ...todayLesson, ...row }))
 

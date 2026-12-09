@@ -77,6 +77,9 @@ describe.skipIf(!TEST_DB_URL)('calendar-home fixture', () => {
     const fresh = await linked('Day 16: Foundations of Faith')
     expect([fresh.currentVersion.enrollmentId, fresh.smsSentAt]).toEqual([null, null])
     expect(events.find((e) => e.title === 'Hand-made lesson')?.scheduledLessonId).toBeNull()
+    // Every timed lesson card is tappable: each one stands for a scheduled lesson.
+    await linked('Day 1: Morning reading')
+    await linked('Day 1: Activity Player Samples')
   }, 180_000)
 
   it('a second reset succeeds with the same event ids', async () => {
