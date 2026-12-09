@@ -246,6 +246,7 @@ No schema change (established 2026-12-09): `LessonVersion.enrollmentId`, `basedO
 | F14 | The screen never had real event ids (calendar-home D14), so a lookup by `CalendarEvent.id` would have matched nothing and every tap would do nothing | settled — D23 |
 | F15 | D22's `calendar` glyph is not in the library (`Glyph.swift:48-51` has only `calendar-carbon`, `-check`, `-days`, `-range`) | settled at plan — `calendar-days`, the glyph search already uses for events |
 | F16 | Today's "Day 14" fixture lesson already has an enrollment-owned version and opens on a YouTube activity (`fixtures/screens/groups-detail.ts:149-180`), so the walk would never have exercised the first-edit copy | settled at plan — event 8028 (§server Fixtures), walk items 3-6 |
+| F17 | Adding a Poll, Write or YouTube activity to a group's lesson saves it empty at once (D4 has no publish step to refuse it), and the editor can delete only videos. Member screens list it by title; no endpoint serves members its document today | accepted for now (auto 2026-12-09) — the member rebuild must leave unfinished activities out of a group-owned version, or the editor must remove one left empty |
 
 ## Plan
 
