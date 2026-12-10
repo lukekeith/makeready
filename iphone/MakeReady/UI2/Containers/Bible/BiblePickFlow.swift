@@ -11,6 +11,8 @@ struct BiblePickFlow: Equatable {
         case newActivity(lessonId: String, afterActivityId: String?)
         /// An existing `bible` activity whose passage is being changed (D12).
         case change(activityId: String)
+        /// An existing `bible` activity that gets one more passage (activity-preview-edit D6).
+        case addToPage(activityId: String)
     }
 
     var caller: Caller

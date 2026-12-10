@@ -96,9 +96,9 @@ struct ActivitiesEditorContainer: View {
             appearing.disablesAnimations = true
             withTransaction(appearing) { model.takeNewTextNote() }
         }
-        // D12: a changed passage returns the same way, keyed by the change flow's id.
-        .onChange(of: model.changeFlowId.flatMap { BiblePassagePick.shared.pending[$0] }) { _, pick in
-            if pick != nil { Task { await model.receiveChangePick() } }
+        // D12, activity-preview-edit D6: a changed or an added passage returns the same way, keyed by its flow's id.
+        .onChange(of: model.passageRequest.flatMap { BiblePassagePick.shared.pending[$0.flowId] }) { _, pick in
+            if pick != nil { Task { await model.receivePassagePick() } }
         }
         // D2: the Bible picker's Select delivers its pick through the mailbox; the grid's model saves it.
         .onChange(of: model.bibleGrid?.pendingFlowId.flatMap { BiblePassagePick.shared.pending[$0] }) { _, pick in
@@ -871,9 +871,9 @@ struct ActivitiesEditorContainer: View {
         /// The block the edit bar acts on and the one being typed; "" = none. The typed block is always the selected one.
         private(set) var selectedBlockID = ""
         private(set) var typingBlockID = ""
-        /// What Cancel puts back: the typed block's words, and the highlights the mode opened with.
+        /// What Cancel puts back: the typed block's words, and the highlights of the page the mode opened on.
         private var typingStartText = ""
-        private var highlightsAtStart: [TextObject.Highlight] = []
+        private var highlightingStart: ActivityDocument?
         /// The typed block was added by this edit: Cancel removes it, and so does leaving it empty (D11).
         private var typingAddedBlock = false
         /// The scripture block the delete confirmation is asking about.
@@ -934,12 +934,12 @@ struct ActivitiesEditorContainer: View {
             if typed { startTyping(added.id, text: "", added: true) }
         }
 
-        /// The page control bar. Nothing here saves (D31).
+        /// The page control bar. Nothing here saves (D31); a verse does, once it is picked.
         func pageCommand(_ command: ActivitiesEditorScreen.PageCommand) async {
             guard isEditingBlocks else { return }
             switch command {
             case .addVerse:
-                break   // activity-preview-edit Task 13 opens the picker here.
+                await startAddVerse()
             case .addText:
                 await addBlock(typed: true) { BibleFlowEditing.appendText(in: $0) }
             case .addSpacer:
@@ -972,7 +972,7 @@ struct ActivitiesEditorContainer: View {
             case .highlightRange(let start, let end):
                 highlightRange(in: block, start: start, end: end)
             case .changePassage:
-                break   // activity-preview-edit Task 13 opens the Reader here.
+                await startChangePassage(ofBlock: id)
             default:
                 guard let edit = ActivitiesEditorMapper.blockEdit(for: command) else { return }
                 document = BibleFlowEditing.apply(edit, toBlock: id, in: document)
@@ -992,7 +992,7 @@ struct ActivitiesEditorContainer: View {
             guard block.kind == .scripture, block.id != highlightingObjectID else { return }
             let ended = finishBlockEdit()
             select(block.id)
-            highlightsAtStart = block.highlights
+            highlightingStart = document
             selectedHighlightID = ""
             highlightingObjectID = block.id
             if ended { _ = await saveIfChanged() }
@@ -1006,6 +1006,7 @@ struct ActivitiesEditorContainer: View {
 
         private func endHighlightingMode() {
             highlightingObjectID = nil
+            highlightingStart = nil
             selectedHighlightID = ""
         }
 
@@ -1029,7 +1030,9 @@ struct ActivitiesEditorContainer: View {
         private func cancelBlockEdit() -> Bool {
             guard document.flow != nil else { return false }
             if let id = highlightingObjectID {
-                document = BibleFlowEditing.apply(.highlights(highlightsAtStart), toBlock: id, in: document)
+                if let highlightingStart {
+                    document = BibleFlowEditing.restoringHighlights(ofBlock: id, from: highlightingStart, in: document)
+                }
                 endHighlightingMode()
                 return true
             }
@@ -1125,7 +1128,9 @@ struct ActivitiesEditorContainer: View {
         func closePageRails() async {
             document = ActivitiesEditorMapper.droppingUnlabelledActions(in: document)
             guard phase == .ready, editingIndex < 0, typingBlockID.isEmpty else { return }
-            _ = await saveIfChanged()
+            // activity-preview-edit D31: the page as it is now. A block added while this waits its turn is not in it.
+            let closed = document
+            _ = await enqueue { [self] in closed == savedDocument ? true : await put(closed) }
         }
 
         /// D40: the Background sheet's image button opens the Media pick mode for this activity.
@@ -1159,7 +1164,17 @@ struct ActivitiesEditorContainer: View {
         /// One save at a time: a save waits until no save is in flight, then PUTs the buffer as it is now.
         private func commit() async -> Bool {
             await waitForSaves()
-            let task = Task { await self.put(self.document) }
+            let snapshot = document
+            return await enqueue { [self] in await put(snapshot) }
+        }
+
+        /// Runs `save` once the saves already started have ended, and before any that starts after it.
+        private func enqueue(_ save: @escaping @MainActor () async -> Bool) async -> Bool {
+            let previous = inFlight
+            let task = Task {
+                _ = await previous?.value
+                return await save()
+            }
             inFlight = task
             let saved = await task.value
             // Another caller may have started its save once this one finished; that one stays guarded.
@@ -1176,21 +1191,12 @@ struct ActivitiesEditorContainer: View {
             }
         }
 
-        /// The PUT, with D46's one refetch-and-remap on 409 `NOT_DRAFT` or a 404 (the draft was deleted).
+        /// The save, and what the page does with its outcome.
         private func put(_ snapshot: ActivityDocument) async -> Bool {
             isSaving = true
             defer { isSaving = false }
             do {
-                do {
-                    try await actions.save(activityId: activityId, title: nil, document: snapshot)
-                } catch ActivityActionsError.notDraft {
-                    try await remapToTheNewDraft()
-                    try await actions.save(activityId: activityId, title: nil, document: snapshot)
-                } catch ActivityActionsError.gone {
-                    try await remapToTheNewDraft()
-                    try await actions.save(activityId: activityId, title: nil, document: snapshot)
-                }
-                savedDocument = snapshot
+                markSaved(try await sendRemappingOnce(snapshot))
                 return true
             } catch {
                 // Silent: a cancelled save leaves the buffer as it is; the next Done or back saves it.
@@ -1200,6 +1206,41 @@ struct ActivitiesEditorContainer: View {
                 screenGeneration += 1
                 return false
             }
+        }
+
+        /// The PUT, with D46's one refetch-and-remap on 409 `NOT_DRAFT` or a 404 (the draft was deleted). Returns the
+        /// document as it was sent.
+        private func sendRemappingOnce(_ snapshot: ActivityDocument) async throws -> ActivityDocument {
+            do {
+                return try await send(snapshot)
+            } catch ActivityActionsError.notDraft {
+                try await remapToTheNewDraft()
+            } catch ActivityActionsError.gone {
+                try await remapToTheNewDraft()
+            }
+            return try await send(snapshot)
+        }
+
+        private func send(_ snapshot: ActivityDocument) async throws -> ActivityDocument {
+            let settled = titled(snapshot)
+            try await actions.save(activityId: activityId, title: settled.title, document: settled.document)
+            return settled.document
+        }
+
+        /// activity-preview-edit D34: `document` with its fallback title settled, and the activity title to send with it;
+        /// nil leaves the stored one alone. Both follow the first passage since the last saved document.
+        private func titled(_ document: ActivityDocument) -> (document: ActivityDocument, title: String?) {
+            BibleFlowEditing.followingTitle(from: savedDocument, to: document,
+                                            title: AppState.shared.activities[activityId]?.title ?? "")
+        }
+
+        /// The server holds `saved`. The buffer may have been edited since it was sent, so it takes only the fallback
+        /// title the save wrote.
+        private func markSaved(_ saved: ActivityDocument) {
+            savedDocument = saved
+            let path: [JSONPathComponent] = ["fallback", "title"]
+            guard document.raw[path: path] != saved.raw[path: path] else { return }
+            document = document.updating { $0[path: path] = saved.raw[path: path] }
         }
 
         /// Another leader published: the activity now lives in a new draft, under the same key.
@@ -1218,14 +1259,14 @@ struct ActivitiesEditorContainer: View {
         private(set) var highlightingObjectID: String?
         /// The highlight just added in highlighting mode, selected for the Selection row.
         private(set) var selectedHighlightID = ""
-        /// The open change flow's id, until its pick arrives (D2).
-        private(set) var changeFlowId: UUID?
+        /// The open picker's request, until its pick arrives (D2).
+        private(set) var passageRequest: PassageRequest?
         /// The last change confirmation shown, so the overlay keeps its words while it slides out.
         private(set) var shownChangeConfirmation = BiblePassageMenu.changeConfirmation(removed: 0)
         private var pendingChoice: (row: ActivitiesEditorScreen.LockedObjectMenuRow.ID, object: Int)?
-        /// A change waiting for the leader's confirmation, and one that stopped part-way (Retry resumes it).
-        private var pendingChange: BibleSave.Plan?
-        private var stoppedChange: (plan: BibleSave.Plan, failure: BibleSave.Failure)?
+        /// A change waiting for the leader's confirmation, and one whose save failed (Retry runs it again).
+        private var pendingChange: PassageChange?
+        private var stoppedChange: PassageChange?
 
         var isPassageMenuOpen: Bool { if case .menu = presentation { return true } else { return false } }
         var isChangeConfirmationOpen: Bool { if case .change = presentation { return true } else { return false } }
@@ -1255,7 +1296,7 @@ struct ActivitiesEditorContainer: View {
                 selectedHighlightID = ""
                 highlightingObjectID = objects[choice.object].id
             case .changePassage:
-                startChangePassage()
+                break   // The menu belongs to a page's objects, and a Bible page has none: its blocks change by `blockCommand`.
             }
         }
 
@@ -1322,91 +1363,137 @@ struct ActivitiesEditorContainer: View {
             _ = await saveIfChanged()
         }
 
-        // Change passage (D12–D14)
+        // Passages (activity-preview-edit D6, D20, D31, D33)
 
-        /// D12: pushes the picker at the current passage — Books with the Reader at the passage's first verse on top,
+        /// What an open Bible picker was opened for: the scripture block to change, or nil to add a passage to the page.
+        struct PassageRequest: Equatable {
+            let flowId: UUID
+            let blockID: String?
+        }
+
+        /// A picked passage for one scripture block of one activity.
+        private struct PassageChange {
+            let activityKey: String
+            let blockID: String
+            let pick: BiblePick
+        }
+
+        /// D6, D20: Books for one more passage, with every passage of the lesson marked; nothing on a full page.
+        private func startAddVerse() async {
+            if finishBlockEdit() { _ = await saveIfChanged() }
+            guard let navigator, isEditingBlocks, BibleFlowEditing.limits(of: document).canAddVerse else { return }
+            let flowId = openPicker(.addToPage(activityId: activityId), blockID: nil, pagePassages: document.passages,
+                                    initial: nil, navigator: navigator)
+            navigator.push(.bibleBooks(flowId: flowId))
+        }
+
+        /// D12, D33: pushes the picker at the block's passage — Books with the Reader at the passage's first verse on top,
         /// in one path write, so the Reader's Back goes to Books; the Reader shows `initial` selected.
-        private func startChangePassage() {
-            guard let navigator, let passage = document.passages.first else { return }
-            let app = AppState.shared
-            let flowId = UUID()
-            let others = app.activities(forVersion: lessonVersionId).filter { $0.id != activityId }
-            app.biblePickFlows[flowId] = BiblePickFlow(caller: .change(activityId: activityId), returnDepth: navigator.depth,
-                                                       used: BibleScripture.used(in: others), initial: passage)
-            changeFlowId = flowId
+        private func startChangePassage(ofBlock id: String) async {
+            if finishBlockEdit() { _ = await saveIfChanged() }
+            guard let navigator, isEditingBlocks, let index = document.flow?.passageIndex(ofBlock: id) else { return }
+            var others = document.passages
+            let passage = others.remove(at: index)
+            let flowId = openPicker(.change(activityId: activityId), blockID: id, pagePassages: others,
+                                    initial: passage, navigator: navigator)
             navigator.pushAll([
                 .bibleBooks(flowId: flowId),
                 .bibleReader(book: passage.bookNumber, chapter: passage.chapterStart, verse: passage.verseStart, flowId: flowId)
             ])
         }
 
-        /// D2: takes the pick Select delivered and applies it.
-        func receiveChangePick() async {
-            guard let flowId = changeFlowId, let pick = BiblePassagePick.shared.take(for: flowId) else { return }
-            changeFlowId = nil
-            await changePassage(pick: pick)
+        /// Starts a picker's flow. `used` is the lesson's other activities as stored, then `pagePassages` from the buffer.
+        private func openPicker(_ caller: BiblePickFlow.Caller, blockID: String?, pagePassages: [BiblePassage],
+                                initial: BiblePassage?, navigator: ActivitiesEditorNavigating) -> UUID {
+            let app = AppState.shared
+            let flowId = UUID()
+            let others = app.activities(forVersion: lessonVersionId).filter { $0.id != activityId }
+            app.biblePickFlows[flowId] = BiblePickFlow(caller: caller, returnDepth: navigator.depth,
+                                                       used: BibleScripture.used(in: others) + pagePassages, initial: initial)
+            passageRequest = PassageRequest(flowId: flowId, blockID: blockID)
+            return flowId
         }
 
-        /// D13/D14: re-anchors the highlights onto the new passage (a long passage grows its page, D29); if any would be
-        /// removed the leader is asked first, otherwise the change saves.
-        func changePassage(pick: BiblePick) async {
-            guard phase == .ready, kind == "bible", await leave(),
-                  let old = BiblePassageEditing.currentPick(of: document) else { return }
-            let base = BibleSave.plan(change: activityId, pick: pick, version: lessonVersionId,
-                                      background: document.background)
-
-            let previous = BiblePassageEditing.highlights(of: document)
-            let kept = [BibleScripture.reanchor(highlights: previous, old: old, new: pick).kept]
-            let keptIDs = Set(kept.flatMap { $0.map(\.id) })
-            let removed = previous.filter { !keptIDs.contains($0.id) }.count
-
-            func withHighlights(_ document: ActivityDocument, _ highlights: [TextObject.Highlight]) -> ActivityDocument {
-                BiblePassageEditing.setting(highlights: highlights, in: document)
+        /// D2: takes the pick Select delivered and applies it to what the picker was opened for.
+        func receivePassagePick() async {
+            guard let request = passageRequest, let pick = BiblePassagePick.shared.take(for: request.flowId) else { return }
+            passageRequest = nil
+            if let blockID = request.blockID {
+                await changePassage(pick: pick, ofBlock: blockID)
+            } else {
+                await addVerse(pick: pick)
             }
-            let plan = BibleSave.Plan(
-                version: base.version,
-                posts: base.posts,
-                order: base.order,
-                // D11/D13: the original keeps the leader's page; only the passage's own fields change.
-                put: base.put.map {
-                    ($0.activityId, BiblePassageEditing.replacingPassage(in: document, with: withHighlights($0.document, kept[0]), old: old, new: pick))
-                })
+        }
 
-            guard removed > 0 else { return await runChange(plan, from: 0, created: []) }
-            pendingChange = plan
+        /// D6, D31: the passage goes last, selected, and saves at once; a failed save keeps it and raises the alert.
+        func addVerse(pick: BiblePick) async {
+            guard phase == .ready, BibleFlowEditing.limits(of: document).canAddVerse else { return }
+            document = BibleFlowEditing.addVerse(pick, in: document)
+            select(document.flow?.blocks.last?.id ?? "")
+            _ = await saveIfChanged()
+        }
+
+        /// D13, D33: the pick replaces block `id`'s passage. If any of its highlights would be lost the leader is asked
+        /// first, otherwise the change saves.
+        func changePassage(pick: BiblePick, ofBlock id: String) async {
+            guard phase == .ready, let block = block(id), block.kind == .scripture else { return }
+            let change = PassageChange(activityKey: activityKey, blockID: id, pick: pick)
+            let removed = block.highlights.count - highlightsKept(by: change, in: document).count
+            guard removed > 0 else { return await runChange(change) }
+            pendingChange = change
             shownChangeConfirmation = BiblePassageMenu.changeConfirmation(removed: removed)
             presentation = .change(shownChangeConfirmation)
         }
 
+        /// The block's highlights moved onto the picked passage. None, when its words no longer match its old passage.
+        private func highlightsKept(by change: PassageChange, in document: ActivityDocument) -> [TextObject.Highlight] {
+            guard let old = BibleFlowEditing.pick(ofBlock: change.blockID, in: document),
+                  let block = document.flow?.blocks.first(where: { $0.id == change.blockID }) else { return [] }
+            return BibleScripture.reanchor(highlights: block.highlights, old: old, new: change.pick).kept
+        }
+
+        private func applying(_ change: PassageChange, to document: ActivityDocument) -> ActivityDocument {
+            BibleFlowEditing.replacePassage(ofBlock: change.blockID, with: change.pick,
+                                            highlights: highlightsKept(by: change, in: document), in: document)
+        }
+
         /// The confirmation's Change.
         func confirmChange() async {
-            guard case .change? = presentation, let plan = pendingChange else { return }
+            guard case .change? = presentation, let change = pendingChange else { return }
             presentation = nil
             pendingChange = nil
-            await runChange(plan, from: 0, created: [])
+            await runChange(change)
         }
 
-        /// D14: Retry resumes from the failed request, never re-POSTing a created part.
+        /// The banner's Retry: the change again, on the page as it is now. Nothing once the page or the block is gone.
         func retryChange() async {
-            guard let stopped = stoppedChange else { return }
-            await runChange(stopped.plan, from: stopped.failure.step, created: stopped.failure.created)
+            guard let change = stoppedChange, change.activityKey == activityKey, block(change.blockID) != nil else { return }
+            await runChange(change)
         }
 
-        private func runChange(_ plan: BibleSave.Plan, from step: Int, created: [String]) async {
-            switch await BibleSave.run(plan, actions: newActivityActions, from: step, created: created) {
+        private func runChange(_ change: PassageChange) async {
+            stoppedChange = nil
+            _ = await enqueue { [self] in await saveChange(change) }
+        }
+
+        /// One PUT of the page with the change made. The buffer takes it only once it is saved, over any edit made
+        /// meanwhile; a failure leaves the page as it was, under the Retry banner.
+        private func saveChange(_ change: PassageChange) async -> Bool {
+            let settled = titled(applying(change, to: document))
+            let plan = BibleSave.plan(change: activityId, document: settled.document, title: settled.title, version: lessonVersionId)
+            switch await BibleSave.run(plan, actions: newActivityActions, from: 0) {
             case .success:
-                stoppedChange = nil
-                if let put = plan.put {
-                    document = put.document
-                    savedDocument = put.document
-                }
-                screenGeneration += 1
+                document = applying(change, to: document)
+                markSaved(settled.document)
+                return true
             case .failure(let failure):
-                stoppedChange = (plan, failure)
-                if UI2ImageLoader.isCancellation(failure.underlying) { return }
+                stoppedChange = change
+                // Silent: a cancelled save leaves the page as it was.
+                if UI2ImageLoader.isCancellation(failure.underlying) { return false }
                 AppState.shared.recordError(failure.underlying, context: "ActivitiesEditorContainer.changePassage", surface: true,
                                             friendlyMessage: "Couldn't change the passage",
                                             retry: { [weak self] in Task { await self?.retryChange() } })
+                return false
             }
         }
 

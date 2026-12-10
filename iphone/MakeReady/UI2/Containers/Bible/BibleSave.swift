@@ -11,8 +11,8 @@ enum BibleSave {
         let posts: [ActivityDocument]
         /// The version's full order, `slot(0)` standing for the created activity; nil = no reorder.
         let order: [String]?
-        /// A changed passage's original, replaced with the new document.
-        let put: (activityId: String, document: ActivityDocument)?
+        /// A changed passage's page, saved whole; a nil title leaves the stored one alone.
+        let put: (activityId: String, document: ActivityDocument, title: String?)?
     }
 
     /// A stopped save: the failed request (Retry resumes from it) and the ids already created.
@@ -39,11 +39,10 @@ enum BibleSave {
         return Plan(version: version, posts: [document], order: at == existing.count ? nil : order, put: nil)
     }
 
-    /// A changed passage (D15): the original `activityId` is PUT with the new document; nothing is POSTed.
-    static func plan(change activityId: String, pick: BiblePick, version: String,
-                     background: ActivityBackground? = nil) -> Plan {
-        Plan(version: version, posts: [], order: nil,
-             put: (activityId, BibleScripture.document(for: pick, background: background)))
+    /// A changed passage (D15): `activityId` is PUT with its finished document, and its title when that follows the
+    /// change (activity-preview-edit D34); nothing is POSTed.
+    static func plan(change activityId: String, document: ActivityDocument, title: String?, version: String) -> Plan {
+        Plan(version: version, posts: [], order: nil, put: (activityId, document, title))
     }
 
     /// The document's fallback title — the reference without the translation (D10, D34).
@@ -79,7 +78,7 @@ enum BibleSave {
                 index += 1
             }
             if let put = plan.put {
-                try await actions.update(put.activityId, title(of: put.document), put.document)
+                try await actions.update(put.activityId, put.title, put.document)
             }
             return .success(created)
         } catch {

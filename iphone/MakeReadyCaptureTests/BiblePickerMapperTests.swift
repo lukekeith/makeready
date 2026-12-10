@@ -96,6 +96,23 @@ final class BiblePickerMapperTests: XCTestCase {
         XCTAssertEqual(targets[1].range, 16...18)
     }
 
+    /// D1, D12: a verse without a range drops the last passage shown selected, except while one is being changed.
+    func testAVerseWithoutARangeClearsTheSelectionUnlessAPassageIsChanging() {
+        let last = BiblePassage(bookNumber: 43, chapterStart: 3, verseStart: 16, chapterEnd: 3, verseEnd: 18,
+                                startOffset: nil, endOffset: nil, translation: "KJV")
+        func initial(_ caller: BiblePickFlow.Caller, range: ClosedRange<Int>? = nil) -> BiblePassage? {
+            BibleBooksContainer.flow(BiblePickFlow(caller: caller, returnDepth: 1, used: [], initial: last),
+                                     opening: .init(book: 1, chapter: 2, verse: 3, range: range), translation: "ASV").initial
+        }
+        XCTAssertNil(initial(.newActivity(lessonId: "l", afterActivityId: nil)))
+        XCTAssertNil(initial(.addToPage(activityId: "a")))
+        XCTAssertEqual(initial(.change(activityId: "a")), last)
+        let named = BiblePassage(bookNumber: 1, chapterStart: 2, verseStart: 3, chapterEnd: 2, verseEnd: 5,
+                                 startOffset: nil, endOffset: nil, translation: "ASV")
+        XCTAssertEqual(initial(.addToPage(activityId: "a"), range: 3...5), named)
+        XCTAssertEqual(initial(.change(activityId: "a"), range: 3...5), named)
+    }
+
     func testADirectReferenceListsItsVerses() {
         let result = BibleSearchResult.direct(book: 43, chapter: 3, verses: [BibleVerse(verse: 16, text: "For God"), BibleVerse(verse: 17, text: "For God sent")])
         let s = BiblePickerMapper.books(used: [], recents: [], result: result, translation: "KJV", query: "john 3:16-17")

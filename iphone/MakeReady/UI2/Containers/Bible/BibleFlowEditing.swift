@@ -80,6 +80,16 @@ enum BibleFlowEditing {
         return setting(blocks: blocks, in: document)
     }
 
+    /// `document` with block `id`'s highlights exactly as `original` stores them, fields this build does not know and an
+    /// absent key included.
+    static func restoringHighlights(ofBlock id: String, from original: ActivityDocument, in document: ActivityDocument) -> ActivityDocument {
+        guard let source = block(id, in: original), let target = block(id, in: document) else { return document }
+        var blocks = rawBlocks(document)
+        blocks[target.rawIndex] = patched(blocks[target.rawIndex],
+                                          [("highlights", rawBlocks(original)[source.rawIndex][path: ["highlights"]])])
+        return setting(blocks: blocks, in: document)
+    }
+
     // MARK: Add, move, remove (D11, D12, D25, D33)
 
     /// A new empty text block at gap `gap` (0 = before the first shown block, the last gap = the array's end), and its id.

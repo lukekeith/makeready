@@ -76,6 +76,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         model.tapEmpty(at: CGPoint(x: 220, y: 400))
         await model.done()
         XCTAssertEqual(actions.savedDocuments, [starter])
+        XCTAssertEqual(actions.savedTitles, [nil], "a text page never sends a title (activity-preview-edit D34)")
     }
 
     /// D46: Discard changes puts back the last saved document and clears the error.
@@ -1686,6 +1687,8 @@ final class ScriptedActivityActions: ActivityActionsProtocol {
     private(set) var maxConcurrentSaves = 0
     private(set) var savedIds: [String] = []
     private(set) var savedDocuments: [ActivityDocument] = []
+    /// The title each `save` was asked to send, a failed one's included; nil = none.
+    private(set) var savedTitles: [String?] = []
     private(set) var deletedIds: [String] = []
     private(set) var reloads = 0
     /// The version ids `reloadVersion(id:)` was asked for.
@@ -1714,6 +1717,7 @@ final class ScriptedActivityActions: ActivityActionsProtocol {
 
     func save(activityId: String, title: String?, document: ActivityDocument) async throws {
         savedIds.append(activityId)
+        savedTitles.append(title)
         activeSaves += 1
         maxConcurrentSaves = max(maxConcurrentSaves, activeSaves)
         defer { activeSaves -= 1 }

@@ -1,8 +1,8 @@
 import XCTest
 @testable import MakeReady
 
-/// activity-preview-edit Task 12: a Bible page is a stack of blocks — Preview and Edit, selection, typing, block and page
-/// commands, deleting and highlighting by block. Decision numbers are activity-preview-edit's.
+/// activity-preview-edit: a Bible page is a stack of blocks — Preview and Edit, selection, typing, block and page
+/// commands, deleting and highlighting by block, adding and changing passages, and the title that follows the first. Decision numbers are activity-preview-edit's.
 @MainActor
 final class BibleEditorTests: XCTestCase {
 
@@ -19,6 +19,7 @@ final class BibleEditorTests: XCTestCase {
                                         startOffset: nil, endOffset: nil, translation: translation),
                   verses: chapter.filter { $0.verse >= from && $0.verse <= to }, bookName: "John")
     }
+    static let pick1to2 = pick(1, 2)
     static let pick16to21 = pick(16, 21)
 
     /// John 3:16-18 as the picker writes it, with "eternal life" highlighted in verse 16.
@@ -57,14 +58,42 @@ final class BibleEditorTests: XCTestCase {
         }
     }
 
+    /// `blockDoc` with "eternal life" highlighted in `s1`.
+    static var highlightedDoc: ActivityDocument {
+        blockDoc.updating { $0[path: ["content", "blocks", .index(1), "highlights"]] = bibleDoc.raw[path: ["content", "blocks", .index(1), "highlights"]] }
+    }
+
+    /// `blockDoc` with a second passage, John 3:1-2, after the note: the citation `c2` and the scripture `s2`.
+    static var twoPassageDoc: ActivityDocument {
+        BibleFlowEditing.addVerse(pick1to2, in: blockDoc).updating { raw in
+            raw[path: ["content", "blocks", .index(3), "id"]] = .string("c2")
+            raw[path: ["content", "blocks", .index(4), "id"]] = .string("s2")
+        }
+    }
+
+    /// Records the changes' PUTs.
+    private let stub = BibleSaveTests.Stub()
+
     private func bibleModel(_ doc: ActivityDocument? = nil, actions: ScriptedActivityActions? = nil) -> ActivitiesEditorContainer.Model {
         ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: doc ?? Self.blockDoc, lessonId: "l1",
-                                        lessonVersionId: "v", kind: "bible", actions: actions ?? ScriptedActivityActions())
+                                        lessonVersionId: "v", kind: "bible", actions: actions ?? ScriptedActivityActions(),
+                                        newActivityActions: stub.actions, log: { _, _ in })
+    }
+
+    private func twoPassageModel() -> ActivitiesEditorContainer.Model { editing(Self.twoPassageDoc).0 }
+
+    /// Puts an activity in the app's store until the test ends: the editor reads the open one's title, and the lesson's
+    /// other passages, from there.
+    private func store(_ id: String, title: String, document: ActivityDocument) {
+        AppState.shared.activities.upsert(ContentActivity(id: id, lessonVersionId: "v", activityKey: "k-\(id)", position: 0, kind: "bible",
+                                                          title: title, document: document, estimatedSeconds: nil))
+        addTeardownBlock { @MainActor in AppState.shared.activities.remove(id) }
     }
 
     /// `bibleModel` in Edit, with the actions that record its saves.
-    private func editing(_ doc: ActivityDocument? = nil) -> (ActivitiesEditorContainer.Model, ScriptedActivityActions) {
-        let actions = ScriptedActivityActions()
+    private func editing(_ doc: ActivityDocument? = nil,
+                         actions: ScriptedActivityActions? = nil) -> (ActivitiesEditorContainer.Model, ScriptedActivityActions) {
+        let actions = actions ?? ScriptedActivityActions()
         let model = bibleModel(doc, actions: actions)
         model.enterEdit(at: .zero)
         return (model, actions)
@@ -488,19 +517,292 @@ final class BibleEditorTests: XCTestCase {
         XCTAssertEqual(nav.pops, 0)
     }
 
-    // MARK: Passages (Task 13 gives these their pickers)
-
-    func testAddVerseAndChangePassageDoNothingYet() async {
-        let (model, actions) = editing()
-        let nav = RecordingEditorNavigator()
-        model.navigator = nav
-        let before = model.document
-        await model.pageCommand(.addVerse)
-        await model.blockCommand("s1", .changePassage)
-        await model.changePassage(pick: Self.pick16to21)
-        XCTAssertEqual(model.document, before)
-        XCTAssertTrue(nav.pushed.isEmpty && nav.pushedTogether.isEmpty && actions.savedDocuments.isEmpty)
+    /// D24, D31: Highlight then Cancel puts back exactly what was stored — no key added, no field this build can't read lost.
+    func testCancellingAHighlightLeavesTheStoredHighlightsAsTheyWere() async {
+        let path: [JSONPathComponent] = ["content", "blocks", .index(1), "highlights"]
+        let absent = Self.blockDoc.updating { $0[path: path] = nil }
+        let unknown = Self.blockDoc.updating {
+            $0[path: path] = .array([.object(["id": .string("h1"), "start": .number(0), "end": .number(3), "note": .string("kept")])])
+        }
+        for doc in [absent, unknown] {
+            for toggles in [false, true] {
+                let (model, _) = editing(doc)
+                await model.blockCommand("s1", .highlight)
+                if toggles { await model.blockCommand("s1", .highlightRange(start: 4, end: 7)) }
+                await model.cancel()
+                XCTAssertEqual(model.document, doc)
+                XCTAssertFalse(screenState(model).canSave)
+            }
+        }
     }
+
+    // MARK: Adding a passage (D6, D20, D31)
+
+    func testAddVerseSavesAtOnceAndStaysInEdit() async {
+        let (model, actions) = editing()
+        await model.addVerse(pick: Self.pick1to2)
+        XCTAssertEqual(actions.savedDocuments.count, 1)
+        XCTAssertEqual(model.document.passages.count, 2)
+        XCTAssertEqual(model.pageMode, .edit)
+        XCTAssertEqual(model.selectedBlockID, model.document.flow!.blocks.last!.id)
+        XCTAssertEqual(actions.savedTitles, [nil])
+    }
+
+    func testAddVerseOpensThePickerForThisPage() async throws {
+        let (model, _) = editing()
+        let nav = RecordingEditorNavigator(); model.navigator = nav
+        await model.pageCommand(.addVerse)
+        guard case .bibleBooks(let flowId)? = nav.pushed.first else { return XCTFail("expected Books") }
+        let flow = try XCTUnwrap(AppState.shared.biblePickFlows[flowId])
+        XCTAssertEqual(flow.caller, .addToPage(activityId: "a1"))
+        XCTAssertEqual(flow.used, model.document.passages)
+        XCTAssertNil(flow.initial)
+        AppState.shared.endBiblePickFlow(flowId)
+    }
+
+    /// D20: `used` is the whole lesson's, and a full page opens no picker and takes no passage.
+    func testAddVerseMarksTheLessonsPassagesAndStopsAtTheLimit() async throws {
+        store("b2", title: "John 3:1-2", document: BibleScripture.document(for: Self.pick1to2, background: nil))
+        let (model, _) = editing()
+        let nav = RecordingEditorNavigator(); model.navigator = nav
+        await model.pageCommand(.addVerse)
+        guard case .bibleBooks(let flowId)? = nav.pushed.first else { return XCTFail("expected Books") }
+        XCTAssertEqual(AppState.shared.biblePickFlows[flowId]?.used.map(\.verseStart), [1, 16])
+        AppState.shared.endBiblePickFlow(flowId)
+
+        let ten = (0..<9).reduce(Self.blockDoc) { doc, _ in BibleFlowEditing.addVerse(Self.pick1to2, in: doc) }
+        let (full, actions) = editing(ten)
+        let fullNav = RecordingEditorNavigator(); full.navigator = fullNav
+        await full.pageCommand(.addVerse)
+        await full.addVerse(pick: Self.pick1to2)
+        XCTAssertTrue(fullNav.pushed.isEmpty && actions.savedDocuments.isEmpty)
+        XCTAssertEqual(full.document, ten)
+    }
+
+    /// D26: Select delivers the pick to the page that asked, still in Edit.
+    func testADeliveredPickIsAddedToThePage() async throws {
+        let (model, actions) = editing()
+        let nav = RecordingEditorNavigator(); model.navigator = nav
+        await model.pageCommand(.addVerse)
+        let flowId = try XCTUnwrap(model.passageRequest?.flowId)
+        BiblePassagePick.shared.deliver(Self.pick1to2, for: flowId)
+        await model.receivePassagePick()
+        XCTAssertEqual(model.document.passages.map(\.verseStart), [16, 1])
+        XCTAssertEqual(actions.savedDocuments.count, 1)
+        XCTAssertNil(AppState.shared.biblePickFlows[flowId])
+        XCTAssertNil(model.passageRequest)
+        XCTAssertEqual(model.pageMode, .edit)
+    }
+
+    /// D31: a failed save says so and keeps the new blocks; the alert's Retry saves them.
+    func testAFailedAddKeepsTheBlocksAndRetrySavesThem() async {
+        let (model, actions) = editing(actions: ScriptedActivityActions(save: [.failure(.other)]))
+        await model.addVerse(pick: Self.pick1to2)
+        XCTAssertEqual(model.saveError, ActivitiesEditorContainer.Model.saveFailed)
+        XCTAssertEqual(model.document.passages.count, 2)
+        await model.retry()
+        XCTAssertEqual(actions.savedDocuments.map(\.passages.count), [2])
+        XCTAssertNil(model.saveError)
+    }
+
+    // MARK: Changing one passage (D33)
+
+    /// The Reader opens at the block's own passage, over Books, in one path write.
+    func testChangePassageOpensTheReaderAtTheSelectedBlocksPassageOverBooks() async throws {
+        store("b2", title: "John 3:16-21", document: BibleScripture.document(for: Self.pick16to21, background: nil))
+        let model = twoPassageModel()
+        let nav = RecordingEditorNavigator(); model.navigator = nav
+        await model.selectBlock("s2")
+        await model.blockCommand("s2", .changePassage)
+        let flowId = try XCTUnwrap(model.passageRequest?.flowId)
+        defer { AppState.shared.endBiblePickFlow(flowId) }
+        XCTAssertEqual(nav.pushedTogether, [[.bibleBooks(flowId: flowId), .bibleReader(book: 43, chapter: 3, verse: 1, flowId: flowId)]])
+        let flow = try XCTUnwrap(AppState.shared.biblePickFlows[flowId])
+        XCTAssertEqual(flow.caller, .change(activityId: "a1"))
+        XCTAssertEqual(flow.initial, model.document.passages[1])
+        XCTAssertEqual(flow.used.map(\.verseEnd), [21, 18], "the lesson's others, then this page's other passage")
+    }
+
+    /// D26: the pick changes the block it was opened for, and that block stays selected.
+    func testADeliveredPickChangesItsBlock() async throws {
+        let model = twoPassageModel()
+        let nav = RecordingEditorNavigator(); model.navigator = nav
+        await model.selectBlock("s2")
+        await model.blockCommand("s2", .changePassage)
+        BiblePassagePick.shared.deliver(Self.pick16to21, for: try XCTUnwrap(model.passageRequest?.flowId))
+        await model.receivePassagePick()
+        XCTAssertEqual(model.document.passages.map(\.verseEnd), [18, 21])
+        XCTAssertEqual([model.selectedBlockID, screenState(model).pageMode], ["s2", "edit"])
+    }
+
+    func testChangingTheSecondPassageLeavesTheFirstAlone() async {
+        let model = twoPassageModel(), first = model.document.flow!.blocks[1]
+        await model.changePassage(pick: Self.pick16to21, ofBlock: "s2")
+        XCTAssertEqual(model.document.flow!.blocks[1], first)
+        XCTAssertEqual(model.document.passages.map(\.verseEnd), [first.reference!.end.verse, 21])
+        XCTAssertEqual(stub.log, ["PUT a1"])
+        XCTAssertEqual(stub.titles, [nil])
+        XCTAssertFalse(screenState(model).canSave)
+    }
+
+    func testALostHighlightAsksBeforeChanging() async {
+        let (model, _) = editing(Self.highlightedDoc)
+        let before = model.document
+        await model.changePassage(pick: Self.pick1to2, ofBlock: "s1")
+        XCTAssertTrue(model.isChangeConfirmationOpen)
+        XCTAssertEqual(model.document, before)
+        XCTAssertEqual(model.presentation, .change(BiblePassageMenu.changeConfirmation(removed: 1)))
+        XCTAssertEqual(stub.log, [])
+    }
+
+    func testCancellingAChangeKeepsTheDocument() async {
+        let (model, _) = editing(Self.highlightedDoc)
+        await model.changePassage(pick: Self.pick1to2, ofBlock: "s1")
+        model.cancelPresentation()
+        await model.confirmChange()
+        XCTAssertEqual(model.document, Self.highlightedDoc)
+        XCTAssertEqual(stub.log, [])
+    }
+
+    func testConfirmingALossyChangeAppliesItAndSaves() async {
+        let (model, _) = editing(Self.highlightedDoc)
+        await model.changePassage(pick: Self.pick1to2, ofBlock: "s1")
+        await model.confirmChange()
+        XCTAssertNil(model.presentation)
+        XCTAssertEqual(stub.log, ["PUT a1"])
+        XCTAssertEqual(model.document.flow!.blocks[1].highlights, [])
+        XCTAssertEqual(model.document.passages.map(\.verseStart), [1])
+        XCTAssertEqual(model.document.flow!.blocks[0].text, "John 3:1-2")
+    }
+
+    func testAChangeThatKeepsEveryHighlightSavesWithoutAsking() async {
+        let (model, _) = editing(Self.highlightedDoc)
+        await model.changePassage(pick: Self.pick16to21, ofBlock: "s1")
+        XCTAssertNil(model.presentation)
+        XCTAssertEqual(stub.log, ["PUT a1"])
+        XCTAssertEqual(model.document.flow!.blocks[1].highlights.map(\.id), ["h1"])
+        XCTAssertEqual(model.document.passages.map(\.verseEnd), [21])
+    }
+
+    /// A scripture whose words no longer match its verses can't carry its highlights over: they count as lost.
+    func testAChangeAsksWhenTheOldWordsCannotBeMatched() async {
+        let odd = Self.highlightedDoc.updating { $0[path: ["content", "blocks", .index(1), "text"]] = .string(Self.v16) }
+        let (model, _) = editing(odd)
+        await model.changePassage(pick: Self.pick16to21, ofBlock: "s1")
+        XCTAssertEqual(model.presentation, .change(BiblePassageMenu.changeConfirmation(removed: 1)))
+        await model.confirmChange()
+        XCTAssertEqual(model.document.passages.map(\.verseEnd), [21])
+    }
+
+    /// D33: a failed change keeps the page and raises the banner; its Retry saves, with what was edited meanwhile.
+    func testTheBannersRetrySavesTheChange() async throws {
+        AppState.shared.clearErrors()
+        defer { AppState.shared.clearErrors() }
+        let (model, _) = editing(Self.highlightedDoc)
+        stub.failAt = 0
+        await model.changePassage(pick: Self.pick16to21, ofBlock: "s1")
+        XCTAssertEqual(model.document, Self.highlightedDoc)
+        let banner = try XCTUnwrap(AppState.shared.activeSurfacedError)
+        XCTAssertEqual(banner.message, "Couldn't change the passage")
+        await model.pageCommand(.padding(48))
+        let retry = try XCTUnwrap(banner.retry)
+        retry()
+        for _ in 0..<1000 where stub.log.isEmpty || model.document.passages[0].verseEnd != 21 { await Task.yield() }
+        XCTAssertEqual(stub.log, ["PUT a1"])
+        XCTAssertEqual(model.document.passages.map(\.verseEnd), [21])
+        XCTAssertEqual(model.document.flow!.padding, 48)
+        XCTAssertEqual(stub.documents.last, model.document)
+    }
+
+    /// An edit made while the change is on its way to the server stays in the buffer.
+    func testAnEditMadeDuringAChangeIsKept() async {
+        let (model, _) = editing()
+        stub.onUpdate = { await model.pageCommand(.padding(48)) }
+        await model.changePassage(pick: Self.pick16to21, ofBlock: "s1")
+        XCTAssertEqual(model.document.passages.map(\.verseEnd), [21])
+        XCTAssertEqual(model.document.flow!.padding, 48)
+        XCTAssertTrue(screenState(model).canSave, "the padding is still to save")
+    }
+
+    // MARK: The title (D34)
+
+    func testTheTitleFollowsTheFirstPassageOnSave() async {
+        for (stored, expected) in [("John 3:16-18", "John 3:1-2"), ("Grace", nil)] as [(String, String?)] {
+            store("a1", title: stored, document: Self.twoPassageDoc)
+            let (model, actions) = editing(Self.twoPassageDoc)
+            await model.blockCommand("s1", .delete); await model.confirmDelete()
+            XCTAssertEqual(actions.savedTitles.last!, expected)
+            XCTAssertEqual(actions.savedDocuments.last!.raw[path: ["fallback", "title"]], .string("John 3:1-2"))
+            XCTAssertFalse(screenState(model).canSave, "the title written on the way out is in the buffer too")
+        }
+    }
+
+    /// The change's PUT carries the title too.
+    func testAChangedFirstPassageSavesItsTitle() async {
+        store("a1", title: "John 3:16-18", document: Self.blockDoc)
+        let (model, _) = editing()
+        await model.changePassage(pick: Self.pick16to21, ofBlock: "s1")
+        XCTAssertEqual(stub.titles, ["John 3:16-21"])
+        XCTAssertEqual(model.document.raw[path: ["fallback", "title"]], .string("John 3:16-21"))
+    }
+
+    /// A page with no scripture has no previous reference: a passage added to it leaves the stored title alone.
+    func testAPassageAddedToAPageWithoutOneKeepsTheStoredTitle() async {
+        let bare = BibleFlowEditing.remove("s1", in: Self.blockDoc)
+        store("a1", title: "John 3:16-18", document: bare)
+        let (model, actions) = editing(bare)
+        await model.addVerse(pick: Self.pick1to2)
+        XCTAssertEqual(actions.savedTitles, [nil])
+    }
+
+    /// A save that failed leaves the next one comparing with what the server holds.
+    func testTheTitleStillFollowsAfterAFailedSave() async {
+        store("a1", title: "John 3:16-18", document: Self.twoPassageDoc)
+        let (model, actions) = editing(Self.twoPassageDoc, actions: ScriptedActivityActions(save: [.failure(.other)]))
+        await model.blockCommand("s1", .delete); await model.confirmDelete()
+        await model.changePassage(pick: Self.pick16to21, ofBlock: "s2")
+        XCTAssertEqual(stub.titles, ["John 3:16-21"])
+        XCTAssertEqual(stub.documents.last?.raw[path: ["fallback", "title"]], .string("John 3:16-21"))
+        XCTAssertEqual(actions.savedTitles, ["John 3:1-2"])
+    }
+
+    // MARK: A rail closing (D31)
+
+    /// The save a closing rail starts holds the page as it was then, not the block added right after it — with the
+    /// server free, and with another save still on its way.
+    func testARailClosingSavesThePageAsItWasThen() async {
+        for busy in [false, true] {
+            let (model, actions) = editing(actions: ScriptedActivityActions(saveDelayNanoseconds: 50_000_000))
+            var earlier: Task<Void, Never>?
+            if busy {
+                await model.pageCommand(.padding(48))
+                earlier = Task { await model.endHighlighting() }
+                while actions.savedIds.isEmpty { await Task.yield() }
+            }
+            model.changeBackground(.colour("#112233"))
+            let close = Task { await model.closePageRails() }
+            let add = Task { await model.pageCommand(.addText) }
+            await earlier?.value; await close.value; await add.value
+            XCTAssertEqual(actions.savedDocuments.last!.flow!.blocks.map(\.id), ["c1", "s1", "n1"], "busy: \(busy)")
+            XCTAssertEqual(actions.savedDocuments.last!.background.color, "#112233")
+            XCTAssertEqual(actions.savedIds.count, busy ? 2 : 1)
+            XCTAssertEqual(actions.maxConcurrentSaves, 1)
+            XCTAssertEqual(model.document.flow!.blocks.count, 4)
+        }
+    }
+
+    /// A rail that closes on a page already on its way to the server saves nothing more.
+    func testARailClosingDuringTheSameSaveAddsNone() async {
+        let (model, actions) = editing(actions: ScriptedActivityActions(saveDelayNanoseconds: 50_000_000))
+        await model.pageCommand(.padding(48))
+        let earlier = Task { await model.endHighlighting() }
+        while actions.savedIds.isEmpty { await Task.yield() }
+        await model.closePageRails()
+        await earlier.value
+        XCTAssertEqual(actions.savedIds.count, 1)
+    }
+
+    // MARK: The confirmation's words
 
     func testTheChangeConfirmationCountsTheHighlights() {
         let one = BiblePassageMenu.changeConfirmation(removed: 1)
