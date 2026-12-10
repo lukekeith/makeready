@@ -123,12 +123,20 @@ final class BibleFlowEditingTests: XCTestCase {
     }
 
     func testRemoveAndReplaceActOnOnePassage() {
+        let highlight = TextObject.Highlight(id: "h1", start: 0, end: 7, noteMarkdown: nil)
         let removed = BibleFlowEditing.remove("s1", in: two)
         XCTAssertEqual(removed.passages.map(\.chapterStart), [1])
         XCTAssertEqual(removed.flow!.blocks[0].id, "c1")
         let changed = BibleFlowEditing.replacePassage(ofBlock: "s1", with: john3v18, highlights: [], in: two)
         XCTAssertEqual(changed.flow!.blocks[0].text, "John 3:18")
         XCTAssertEqual(changed.passages.map(\.verseStart), [18, 3])
+        let swapped = BibleFlowEditing.replacePassage(ofBlock: "s1", with: john3v18, highlights: [highlight], in: two)
+        let scripture = swapped.flow!.blocks[1]
+        XCTAssertEqual(scripture.text, "Whoever believes in him is not condemned.")
+        XCTAssertEqual(scripture.startNumber, 18)
+        XCTAssertEqual(scripture.reference?.start.verse, 18)
+        XCTAssertEqual(scripture.highlights, [highlight])
+        XCTAssertEqual(changed.flow!.blocks[1].highlights, [])
         let own = BibleFlowEditing.apply(.text("My heading"), toBlock: "c1", in: two)
         XCTAssertEqual(BibleFlowEditing.replacePassage(ofBlock: "s1", with: john3v18, highlights: [], in: own).flow!.blocks[0].text, "My heading")
     }
