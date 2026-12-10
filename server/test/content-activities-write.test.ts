@@ -2,12 +2,16 @@
  * text-activity D3/D32/D34/D35: the four draft writes (create, replace, delete, reorder) run under one
  * lock on the version row, refuse a published version, validate the document, and keep media usage current.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import { app } from '../src/index.js'
 import { prisma } from '../src/lib/prisma.js'
 import { bearer } from './helpers/api-auth.js'
 import { createContentWorld, createMedia, destroyContentWorld, seedPublishedLesson, type ContentWorld } from './helpers/content-world.js'
+
+const CASE = JSON.parse(readFileSync(new URL('./fixtures/bible-flow-conversion-cases.json', import.meta.url), 'utf8'))
+  .find((c: { name: string }) => c.name === 'owner example')
 
 const EXAMPLE_TEXT = {
   schemaVersion: 1,
@@ -53,6 +57,7 @@ describe('writing a draft', () => {
   let w: ContentWorld
   beforeAll(async () => { w = await createContentWorld() })
   afterAll(async () => { await destroyContentWorld(w) })
+  afterEach(() => { vi.unstubAllEnvs() })
 
   it('create appends with a new key; replace keeps it', async () => {
     const c = await post(w, w.draftVersionId, { kind: 'text', title: 'Text', document: EXAMPLE_TEXT })
@@ -60,6 +65,16 @@ describe('writing a draft', () => {
     const p = await put(w, c.body.activity.id, { document: { ...EXAMPLE_TEXT, extra: 1 } })
     expect(p.body.activity.activityKey).toBe(c.body.activity.activityKey)
     expect(p.body.activity.document.extra).toBe(1)
+  })
+
+  it('a lesson activity create and replace follow the switch', async () => {
+    const createdOff = (await post(w, w.draftVersionId, { kind: 'bible', title: 'B', document: CASE.input })).body.activity
+    vi.stubEnv('BIBLE_FLOW_CONVERT_ON_WRITE', 'true')
+    const createdOn = (await post(w, w.draftVersionId, { kind: 'bible', title: 'B', document: CASE.input })).body.activity
+    const replacedOn = (await put(w, createdOff.id, { document: CASE.input })).body.activity
+    expect(createdOff.document).toEqual(CASE.input)
+    expect(createdOn.document).toEqual(CASE.expected)
+    expect(replacedOn.document).toEqual(CASE.expected)
   })
 
   it('256 KB + 1 byte is 413 on POST and PUT', async () => {

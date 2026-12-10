@@ -3,7 +3,7 @@
  * them into the new tables, is idempotent, and keeps a draft edited since the last import.
  * Runs on an atlas-migrated scratch database (Task 19): the old tables exist there as raw tables only.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,6 +13,9 @@ import { runExport } from '../scripts/content-export.js'
 import { runImport } from '../scripts/content-import.js'
 import { withMigratedScratchDb } from './helpers/master-search-db.js'
 import { seedOldModelDump as seedOld, seedOwner, seedSnapshotScripture as seedSnapshot, type Owner } from './helpers/old-model-dump.js'
+
+const CASE = JSON.parse(readFileSync(new URL('./fixtures/bible-flow-conversion-cases.json', import.meta.url), 'utf8'))
+  .find((c: { name: string }) => c.name === 'owner example')
 
 const stamp = randomBytes(4).toString('hex')
 const IMAGE = `https://images.test/import-${stamp}.jpg`
@@ -63,6 +66,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('content export and import', () 
     release()
     await held
   }, 60_000)
+
+  afterEach(() => { vi.unstubAllEnvs() })
 
   it('imports a published program as version 1 with its lessons, activities and media', async () => {
     const dump = await seedOldModelDump()
@@ -182,6 +187,45 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('content export and import', () 
     expect(report).toMatch(/Old types: EXEGESIS 1, READ 1, USER_INPUT 1/)
     expect(report).toMatch(/New kinds: bible 1, text 2, write 1/)
     expect(report).toMatch(/split into 2 activities/)
+  })
+
+  // Last: they rewrite a dump's activities, so a later export of the whole database would read them as edits.
+  it('the import stores and hashes the parsed document', async () => {
+    vi.stubEnv('BIBLE_FLOW_CONVERT_ON_WRITE', 'true')
+    const dump = await seedOldModelDump()
+    const bundle = await exportFrom(dump)
+    const b = JSON.parse(readFileSync(bundle, 'utf8'))
+    b.programs = b.programs.filter((p: { id: string }) => p.id === dump.programId)
+    const first = b.programs[0].lessons[0].published[0]
+    b.programs[0].lessons[0].published[0] = { ...first, kind: 'bible', document: CASE.input }
+    writeFileSync(bundle, JSON.stringify(b))
+    await runImport(url, bundle, {})
+    const row = await prisma.contentActivity.findFirstOrThrow({
+      where: { lessonVersion: { status: 'PUBLISHED', lesson: { programId: dump.programId } }, activityKey: first.activityKey },
+    })
+    expect(row.document).toEqual(CASE.expected)
+    expect((await runImport(url, bundle, {})).conflicts).toEqual([])
+  })
+
+  it('a template activity in a bundle is stored parsed, and an invalid one is skipped', async () => {
+    vi.stubEnv('BIBLE_FLOW_CONVERT_ON_WRITE', 'true')
+    const dump = await seedOldModelDump()
+    const bundle = await exportFrom(dump)
+    const b = JSON.parse(readFileSync(bundle, 'utf8'))
+    b.programs = []
+    const tpl = await prisma.lessonTemplate.create({ data: { name: `T ${stamp}`, creatorId: owner.userId, organizationId: owner.orgId } })
+    const mk = (orderNumber: number) => prisma.lessonTemplateActivity.create({ data: { templateId: tpl.id, orderNumber, title: 'B' } })
+    const [good, bad] = [await mk(1), await mk(2)]
+    b.templateActivities = [
+      { id: good.id, kind: 'bible', document: CASE.input },
+      { id: bad.id, kind: 'bible', document: { ...CASE.input, content: { type: 'nope' } } },
+    ]
+    writeFileSync(bundle, JSON.stringify(b))
+    const r = await runImport(url, bundle, {})
+    expect(r.skipped).toContain(`template activity ${bad.id}: document does not validate`)
+    expect((await prisma.lessonTemplateActivity.findUniqueOrThrow({ where: { id: good.id } })).document).toEqual(CASE.expected)
+    expect((await prisma.lessonTemplateActivity.findUniqueOrThrow({ where: { id: bad.id } })).document).toBeNull()
+    await prisma.lessonTemplate.delete({ where: { id: tpl.id } })
   })
 
   it('a production URL is refused without the flag', async () => {

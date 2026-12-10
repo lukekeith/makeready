@@ -2,12 +2,16 @@
  * text-activity Task 10 (SC6, SC9): template activities carry `kind` and a starter `document`, validated
  * like a lesson activity's; the old `type` field is refused.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import { app } from '../src/index.js'
 import { prisma } from '../src/lib/prisma.js'
 import { bearer } from './helpers/api-auth.js'
 import { createContentWorld, createMedia, destroyContentWorld, type ContentWorld } from './helpers/content-world.js'
+
+const CASE = JSON.parse(readFileSync(new URL('./fixtures/bible-flow-conversion-cases.json', import.meta.url), 'utf8'))
+  .find((c: { name: string }) => c.name === 'owner example')
 
 const EXAMPLE_TEXT = {
   schemaVersion: 1,
@@ -30,6 +34,8 @@ describe('template activities', () => {
     await prisma.lessonTemplate.deleteMany({ where: { id: templateId } })
     await destroyContentWorld(w)
   })
+
+  afterEach(() => { vi.unstubAllEnvs() })
 
   let nextOrder = 1
   /** POST a template activity; `body` is the created activity on success, the error body otherwise. */
@@ -79,5 +85,19 @@ describe('template activities', () => {
       .send({ document: { ...EXAMPLE_TEXT, kind: 'bible' } })
     expect(bad.status).toBe(400)
     await prisma.lessonTemplate.deleteMany({ where: { id: { in: [created.body.template.id, dup.body.template.id] } } })
+  })
+  it('all three template writes store flow when the switch is on', async () => {
+    vi.stubEnv('BIBLE_FLOW_CONVERT_ON_WRITE', 'true')
+    const added = await createTemplateActivity(w, { kind: 'bible', title: 'B', document: CASE.input })
+    expect(added.body.document).toEqual(CASE.expected)
+    const made = await request(app).post('/api/templates').set('Authorization', bearer(w.leader.token))
+      .send({ name: 'Flow', activities: [{ kind: 'bible', orderNumber: 1, title: 'B', document: CASE.input }] })
+    expect(made.body.template.activities[0].document).toEqual(CASE.expected)
+    const patched = await request(app).patch(`/api/templates/${templateId}/activities/${added.body.id}`)
+      .set('Authorization', bearer(w.leader.token)).send({ document: CASE.input })
+    expect(patched.status).toBe(200)
+    const row = await prisma.lessonTemplateActivity.findUniqueOrThrow({ where: { id: added.body.id } })
+    expect(row.document).toEqual(CASE.expected)
+    await prisma.lessonTemplate.delete({ where: { id: made.body.template.id } })
   })
 })
