@@ -4976,6 +4976,9 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
             // §2: width-driven; the day page's content width, 408 (440 − 2 × space-page-margin).
             PreviewFrame(width: 408)
         )
+    case "screen.2.0.activity-sort":
+        // Out of line for the same stack-frame reason as C-083.
+        return try buildScreenActivitySort(fixture)
     default:
         return nil
     }
@@ -8058,6 +8061,7 @@ enum ViewRegistry {
         "screen.2.0.youtube-activity",
         "screen.2.0.youtube-editor",
         "component.ui2.C-171",
+        "screen.2.0.activity-sort",
     ]
 }
 
@@ -8538,5 +8542,45 @@ private func buildScreenVideoNaming(_ fixture: CaptureFixture) throws -> AnyView
             promptCopy: c.promptCopy ?? sample.promptCopy,
             pairs: c.pairs?.map { .init(title: $0.title, description: $0.description) } ?? sample.pairs
         )
+    ))
+}
+
+/// `screen.2.0.activity-sort` — the Activity sort screen preview. See the case in
+/// `buildCaptureViewPart13`.
+@MainActor @inline(never)
+private func buildScreenActivitySort(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("screen.2.0.activity-sort: missing state.component")
+    }
+    // A missing field takes this build's `rest` sample, single-sourced on the screen's State.
+    // The canvas is the harness's (CaptureRunner's `screen.*` branch).
+    let sample = MakeReadyUI.ActivitySortScreen.State.rest
+    let itemImages = c.itemImages ?? sample.itemImages
+    // C-079's pictures: the harness resolves the bytes into the preview module's cache.
+    for raw in itemImages {
+        if let url = URL(string: raw), url.scheme != nil,
+           MakeReadyUI.Ui2ImageCache.shared.image(for: url) == nil,
+           let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
+            MakeReadyUI.Ui2ImageCache.shared.seed(image, for: url)
+        }
+    }
+    let posed: MakeReadyUI.ActivitySortScreen.Pose?
+    switch (c.liftedIndex, c.hoverSlot) {
+    case let (lifted?, slot?): posed = .init(liftedIndex: lifted, hoverSlot: slot)
+    case (nil, nil): posed = nil
+    default:
+        throw ViewRegistryError.unknownView("screen.2.0.activity-sort: props.liftedIndex and props.hoverSlot go together")
+    }
+    return AnyView(MakeReadyUI.ActivitySortScreen(
+        state: .init(
+            itemIDs: c.itemIDs ?? sample.itemIDs,
+            itemImages: itemImages,
+            itemGlyphs: c.itemGlyphs ?? sample.itemGlyphs,
+            itemLabels: c.itemLabels ?? sample.itemLabels,
+            saving: c.saving ?? sample.saving,
+            saveEnabled: c.saveEnabled ?? sample.saveEnabled,
+            dragEnabled: c.dragEnabled ?? sample.dragEnabled
+        ),
+        posed: posed
     ))
 }

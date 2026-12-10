@@ -658,7 +658,7 @@ struct ActivitiesEditorContainer: View {
                 phase = .ready
                 screenGeneration += 1
             } catch {
-                if UI2ImageLoader.isCancellation(error) { return }
+                if GroupActions.isCancellation(error) { return }
                 log(error, ActivitiesEditorContainer.loadContext)
                 fail()
             }

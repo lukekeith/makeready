@@ -175,6 +175,16 @@ final class ActivityActionsTests: XCTestCase {
         XCTAssertEqual(state.draftVersionId(forLesson: "l1"), "v1")
     }
 
+    /// activity-sort D19, F9: the draft read keeps the HTTP status, so a 404 can be told from an outage.
+    func testLoadDraftKeepsTheStatus() async {
+        api.errorFor = { _, _ in APIHTTPError(status: 404, message: "Not found") }
+        do {
+            try await actions.loadDraft(lessonId: "l1")
+            XCTFail("expected a throw")
+        } catch { XCTAssertEqual((error as? APIHTTPError)?.status, 404) }
+        XCTAssertEqual(api.statusEndpoints, ["/api/lessons/l1/draft"])
+    }
+
     /// A loaded draft replaces the lesson's other program drafts (frozen by a publish made elsewhere), so the
     /// stale one can't be picked as the draft again.
     func testLoadDraftDropsTheLessonsOtherProgramDrafts() async throws {

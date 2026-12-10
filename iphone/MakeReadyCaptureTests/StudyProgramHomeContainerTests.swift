@@ -71,12 +71,24 @@ final class StudyProgramHomeContainerTests: XCTestCase {
 
     /// program-lesson-add-activity D4/D16: the chevron menu's rows, in order.
     func testLessonMenuRowsInOrderWithGlyphsAndTones() {
-        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2)
-        XCTAssertEqual(rows.map(\.label), ["Add activity", "Delete lesson"])
-        XCTAssertEqual(rows.map(\.glyph), ["add-large-carbon", "trash-2"])
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, activityCount: 3)
+        XCTAssertEqual(rows.map(\.label), ["Add activity", "Sort activities", "Delete lesson"])
+        XCTAssertEqual(rows.map(\.glyph), ["add-large-carbon", "arrow-up-down", "trash-2"])
         // A glyph the library lacks draws the dashed error stub, so every row must resolve.
         for row in rows { XCTAssertNotNil(GlyphName(rawValue: row.glyph), row.glyph) }
-        XCTAssertEqual(rows.map(\.tone), [.standard, .destructive])
+        XCTAssertEqual(rows.map(\.tone), [.standard, .standard, .destructive])
+        XCTAssertEqual(StudyProgramHomeContainer.LessonMenuChoice(rawValue: rows[1].label), .sortActivities)
+    }
+
+    /// activity-sort D2/D3: Sort needs 2 activities, Delete needs 2 lessons.
+    func testSortNeedsTwoActivitiesAndDeleteTwoLessons() {
+        func labels(_ lessons: Int, _ activities: Int) -> [String] {
+            StudyProgramHomeContainer.lessonMenuRows(lessonCount: lessons, activityCount: activities).map(\.label)
+        }
+        XCTAssertEqual(labels(2, 0), ["Add activity", "Delete lesson"])
+        XCTAssertEqual(labels(2, 1), ["Add activity", "Delete lesson"])
+        XCTAssertEqual(labels(1, 2), ["Add activity", "Sort activities"])
+        XCTAssertEqual(labels(1, 1), ["Add activity"])
     }
 
     /// D5: the only lesson can't be deleted.
@@ -91,7 +103,7 @@ final class StudyProgramHomeContainerTests: XCTestCase {
     }
 
     func testLessonMenuOmitsDeleteForTheOnlyLesson() {
-        XCTAssertEqual(StudyProgramHomeContainer.lessonMenuRows(lessonCount: 1).map(\.label), ["Add activity"])
+        XCTAssertEqual(StudyProgramHomeContainer.lessonMenuRows(lessonCount: 1, activityCount: 0).map(\.label), ["Add activity"])
     }
 
     /// D8/D9: the confirmation copy and the failure banner.

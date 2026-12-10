@@ -440,6 +440,11 @@ final class UI2ShellModelTests: XCTestCase {
         XCTAssertTrue(UI2Destination.activityNew(programId: "p1", lessonId: "l1").isFullScreen)
     }
 
+    /// activity-sort D14: the Sort activities page takes the whole screen.
+    func testActivitySortIsFullScreen() {
+        XCTAssertTrue(UI2Destination.activitySort(programId: "p1", lessonId: "l1").isFullScreen)
+    }
+
     /// ui2-programs D8: a created program replaces the create form; back returns below it.
     func testCreatedProgramReplacesTheCreateForm() {
         var m = UI2ShellModel()

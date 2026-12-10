@@ -135,6 +135,14 @@ program page's rail shows a full row, a short row and the "+" card alone, and th
 lesson's activities plus the placeholder. "Single Lesson Study" (program 201, 1 day) has one empty lesson, so
 its lesson menu omits Delete lesson. Both are in the fixture org, created and led by the fixture user.
 
+### What `full` makes non-empty on the activity sort page
+
+`screens/activity-sort.ts` (activity-sort D17): "Sort Samples" (program 217, 2 days, unpublished, in the fixture org, created and
+led by the fixture user) has two draft lessons and nothing published. Day 1 holds nine activities (text, text, Bible, text,
+video, text, Bible, text, text), titled Welcome, Opening prayer, John 3:16, Big idea, Watch, Think it over, John 1:3, Try this
+week and Closing prayer, each with its own line or verse so the previews are told apart by eye. Day 2 holds one text, so its
+menu has no Sort activities. Content activity ids are 2170001–2170009 and 2170011; sample media starts at 2170000.
+
 ### What `full` makes non-empty on the poll screens
 
 `screens/poll-activity.ts` (poll-activity D16; `screens/poll-editor.ts` reads the same world and adds nothing): "Poll Samples"
