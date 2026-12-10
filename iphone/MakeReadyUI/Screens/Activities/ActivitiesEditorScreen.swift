@@ -533,7 +533,8 @@ struct ActivitiesEditorScreen: View {
     /// §29.1 (D43): each object's measured glyph rect (C-092 `onTextBounds`), kept like
     /// `measuredHeights` — wu, unscaled and unrotated, origin at the layout box's top-left.
     @SwiftUI.State private var measuredGlyphRects: [Int: CGRect] = [:]
-    @SwiftUI.State private var measuredDraftHeight: CGFloat?
+    /// Every object's height as drawn now, the edited one's included: opening an edit that keeps the height reports none.
+    @SwiftUI.State private var drawnHeights: [Int: CGFloat] = [:]
     // §2 item 6: the container rides the keyboard's top edge; the canvas does not resize.
     @SwiftUI.State private var keyboardTop = CGFloat.infinity
     @SwiftUI.State private var containerBottom: CGFloat = 0
@@ -1378,7 +1379,8 @@ struct ActivitiesEditorScreen: View {
             reservedZones: draggedEntersZone(viewport: viewport, unit: unit),
             pinnedAction: pinned,
             widthHandles: mode == .editing
-                ? widthHandles(pageOffset: offset, slotShift: editSlotShift(viewport: viewport, unit: unit)) : nil,
+                ? widthHandles(pageOffset: offset, slotShift: editSlotShift(viewport: viewport, unit: unit),
+                               lift: openTextLift(viewport: viewport, unit: unit)) : nil,
             onResizeWidth: resizeDraft,
             // §21.1 (D26): a page taller than 956 scrolls inside the canvas and §2's scroll insets
             // apply again, so the first and last content clear the bars; autoscroll stays off.
@@ -1540,7 +1542,8 @@ struct ActivitiesEditorScreen: View {
         // `transform.position`.
         .frame(width: isEdited ? draftLayoutWidth : object.transform.width ?? Self.editSlotWidth)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-            if index == editedIndex { measuredDraftHeight = height } else { measuredHeights[index] = height }
+            drawnHeights[index] = height
+            if index != editedIndex { measuredHeights[index] = height }
         }
         // D50 fix: the object's real on-screen frame — the dock and the arming read it, never a
         // page-offset estimate.
@@ -2404,7 +2407,8 @@ struct ActivitiesEditorScreen: View {
         if Self.grabTarget(at: point, objects: [area], editedIndex: nil) != nil { return true }
         // The handles' centres sit on this frame's sides, page-local wu.
         let handles = widthHandles(pageOffset: pageOffset(viewport: viewport, unit: unit),
-                                   slotShift: editSlotShift(viewport: viewport, unit: unit)).frame
+                                   slotShift: editSlotShift(viewport: viewport, unit: unit),
+                                   lift: openTextLift(viewport: viewport, unit: unit)).frame
             .offsetBy(dx: 0, dy: -canvasPageScroll)
             .insetBy(dx: -Self.handleReach, dy: -Self.handleReach)
         return handles.contains(CGPoint(x: point.x / unit, y: point.y / unit))
@@ -3574,7 +3578,7 @@ struct ActivitiesEditorScreen: View {
     private var isPageRailOpen: Bool { openTool == .background || openTool == .actions }
 
     private var draftHeight: CGFloat {
-        measuredDraftHeight ?? draftSize * Self.lineHeightFactor
+        editedIndex.flatMap { drawnHeights[$0] } ?? draftSize * Self.lineHeightFactor
     }
 
     // The edited object's style and width (§3 Editing), or the §3 defaults while none is.
@@ -3623,9 +3627,11 @@ struct ActivitiesEditorScreen: View {
     private func editSlotShift(viewport: CGFloat, unit: CGFloat) -> CGFloat {
         // §41.7 (D29): a text page in Edit is placed by C-091 and scrolls with a text open, so the slot
         // follows both and the open text stays at its screen point while the page moves behind it.
+        // A text too tall for the slot is lifted, its end above the keyboard.
         if isPagedText {
             return canvasPageScroll + (viewport - Self.referenceHeight) / 2
                 - pagedPlacement(viewport: viewport, unit: unit).offset
+                - openTextLift(viewport: viewport, unit: unit)
         }
         guard isTallPage else { return 0 }
         let pinned = actions.contains { $0.placement == .pinned }
@@ -3635,15 +3641,29 @@ struct ActivitiesEditorScreen: View {
         return canvasPageScroll + pageOffset(viewport: viewport, unit: unit) - layoutOffset
     }
 
-    private func widthHandles(pageOffset: CGFloat, slotShift: CGFloat) -> ActivityCanvas<AnyView>.WidthHandles {
+    /// How far above the slot (wu) a text page's open text is drawn so that its end — where the caret is — stays
+    /// above the bar and the keyboard; 0 while it fits. The system scrolls the page to reach a hidden caret, and
+    /// the slot follows the page, so without the lift the caret is never reached and the page runs past its end.
+    private func openTextLift(viewport: CGFloat, unit: CGFloat) -> CGFloat {
+        guard isPagedText, editedIndex != nil else { return 0 }
+        let end = Self.editSlotY + (viewport - Self.referenceHeight) / 2 + draftHeight / 2
+        let visible = viewport - (containerHeight + keyboardOverlap + Self.typingClearance) / unit
+        return max(end - visible, 0)
+    }
+
+    /// `lift`: the handles of a lifted text stay at the slot, beside the part of it that shows.
+    private func widthHandles(pageOffset: CGFloat, slotShift: CGFloat, lift: CGFloat) -> ActivityCanvas<AnyView>.WidthHandles {
         let layout = draftHandleLayout
         let outset = layout.gap + Self.handleBarWidth / 2
+        let middle = Self.editSlotY + slotShift + pageOffset
+        let end = middle + draftHeight / 2
+        let centre = max(middle, min(middle + lift, end - Self.handleReach))
         return .init(
             frame: CGRect(x: layout.centreX - draftLayoutWidth / 2 - outset,
                           // §33.2 (D51): page-local — the slot's content y plus C-091's offset.
-                          y: Self.editSlotY + slotShift + pageOffset - draftHeight / 2,
+                          y: 2 * centre - end,
                           width: draftLayoutWidth + 2 * outset,
-                          height: draftHeight),
+                          height: 2 * (end - centre)),
             rotation: .zero
         )
     }
