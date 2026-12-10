@@ -1,0 +1,134 @@
+//
+//  ActivitiesEditorHostedStackTests.swift
+//  MakeReadyCaptureTests
+//
+//  The editor's Bible page in a real window (activity-preview-edit, agent walk round 1): what only shows once UIKit
+//  lays out, scrolls and tracks a finger.
+//
+
+import XCTest
+import SwiftUI
+@testable import MakeReadyUI
+
+// MARK: - activity-preview-edit: the hosted Bible page (agent walk round 1)
+
+/// The editor in a real window over a model that answers as the container does: a command first, the new `State` a
+/// turn later.
+@MainActor
+final class ActivitiesEditorHostedStackTests: XCTestCase {
+    private typealias Screen = ActivitiesEditorScreen
+
+    @Observable
+    final class Model {
+        var state: ActivitiesEditorScreen.State
+        var commands: [ActivitiesEditorScreen.BlockCommand] = []
+        init(_ state: ActivitiesEditorScreen.State) { self.state = state }
+    }
+
+    private struct Page: View {
+        let model: Model
+        let map: UI2ElementMap
+        var body: some View {
+            ActivitiesEditorScreen(state: model.state, onBlockCommand: { id, command in
+                Task { @MainActor in
+                    model.commands.append(command)
+                    guard case .spacerHeight(let height) = command,
+                          let index = model.state.blocks.firstIndex(where: { $0.id == id }) else { return }
+                    model.state.blocks[index].frame.size.height = height
+                }
+            })
+            .ui2ElementMap(map)
+        }
+    }
+
+    private func block(_ id: String, _ kind: String, y: CGFloat, height: CGFloat, text: String = "") -> Screen.State.Block {
+        .init(id: id, kind: kind, text: text, frame: CGRect(x: 32, y: y, width: 376, height: height))
+    }
+
+    private func editing(_ blocks: [Screen.State.Block]) -> Screen.State {
+        var state = Screen.State.idleEmpty
+        state.canvasContent = "activity"
+        state.pageMode = "edit"
+        state.blockPage = true
+        state.blocks = blocks
+        return state
+    }
+
+    private func show(_ model: Model) -> (window: UIWindow, map: UI2ElementMap) {
+        let map = UI2ElementMap()
+        let window = hostedWindow(Page(model: model, map: map))
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        return (window, map)
+    }
+
+    private func rect(_ name: String, in map: UI2ElementMap) throws -> CGRect {
+        try XCTUnwrap(map.elements.first { $0.name == name }?.rect, "no \(name) in \(map.elements.map(\.name))")
+    }
+
+    /// I6 / E1: after a slider drag the page still takes the container's order, deletes and all.
+    func testThePageFollowsTheContainerAfterASliderDrag() throws {
+        let model = Model(editing([block("gap", "spacer", y: 139, height: 48),
+                                   block("note", "text", y: 203, height: 30, text: "Read it twice")]))
+        model.state.selectedBlockID = "gap"
+        let (window, map) = show(model)
+        let slider = try XCTUnwrap(descendant(UISlider.self, of: window))
+        drag(slider, to: 0.5)
+        settle(window)
+        XCTAssertEqual(model.commands.count, 1, "\(model.commands)")
+
+        let gap = model.state.blocks[0].frame.height
+        XCTAssertNotEqual(gap, 48)
+        model.state.blocks = [block("note", "text", y: 139, height: 30, text: "Read it twice"),
+                              block("gap", "spacer", y: 185, height: gap)]
+        settle(window)
+        XCTAssertEqual(try rect("Block 1", in: map).height, 30, accuracy: 1, "the moved note is not drawn first")
+        XCTAssertEqual(try rect("Block 2", in: map).height, gap, accuracy: 1)
+
+        model.state.blocks.removeLast()
+        settle(window)
+        XCTAssertNil(map.elements.first { $0.name == "Block 2" }, "the deleted spacer is still drawn")
+    }
+}
+
+// MARK: - Hosting helpers
+
+@MainActor
+private func hostedWindow(_ view: some View) -> UIWindow {
+    let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+    let window = scene.map(UIWindow.init(windowScene:)) ?? UIWindow()
+    window.frame = CGRect(x: 0, y: 0, width: 440, height: 956)
+    window.rootViewController = UIHostingController(rootView: view.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black))
+    window.makeKeyAndVisible()
+    settle(window)
+    return window
+}
+
+@MainActor
+private func settle(_ window: UIWindow, seconds: TimeInterval = 0.5) {
+    let end = Date().addingTimeInterval(seconds)
+    while Date() < end {
+        window.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
+}
+
+@MainActor
+private func descendant<V: UIView>(_ type: V.Type, of view: UIView) -> V? {
+    if let found = view as? V { return found }
+    return view.subviews.lazy.compactMap { descendant(type, of: $0) }.first
+}
+
+/// A drag and lift as iOS 26's slider reports them: values, the lift, then the thumb's own value once more as it
+/// settles, which SwiftUI takes for a new edit that never ends.
+@MainActor
+private func drag(_ slider: UISlider, to fraction: Float) {
+    for step in 1...5 {
+        slider.value += (fraction - slider.value) * Float(step) / 5
+        slider.sendActions(for: .valueChanged)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+    }
+    slider.sendActions(for: .touchUpInside)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    slider.value = fraction + 0.001
+    slider.sendActions(for: .valueChanged)
+}

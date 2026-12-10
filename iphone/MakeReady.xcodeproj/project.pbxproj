@@ -769,6 +769,7 @@
 		866E7A3E3B93D4F90B74597A /* CourierPrime-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 594AAEA8871E3A2E3F08F3FB /* CourierPrime-BoldItalic.ttf */; };
 		8698E5EBC231B22415ED1915 /* Inter-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BC0AB9099E9E2C6B5AD95C82 /* Inter-Regular.ttf */; };
 		86A697FE73A72577B778A6E8 /* BibleStackLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE2BE081E76A99341FC7AE9 /* BibleStackLayoutTests.swift */; };
+		8C2851E8B28E878EE6F85BAF /* ActivitiesEditorHostedStackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3200C918B76D226694C9C391 /* ActivitiesEditorHostedStackTests.swift */; };
 		BFE000100000000000000T1 /* BibleFlowEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE000200000000000000T1 /* BibleFlowEditingTests.swift */; };
 		86B7F09F2EF9F9C81287E88E /* EnrollmentSelectScheduleScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE2917CCA2C5196A802AAF6 /* EnrollmentSelectScheduleScreen.swift */; };
 		86E2B9A7853F8B3D1703C079 /* Inter-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5EF6DF2BD6F526321E6BD092 /* Inter-BoldItalic.ttf */; };
@@ -1798,6 +1799,7 @@
 		38E14CE4E15C37FB21E78616 /* ValuePair.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ValuePair.swift; sourceTree = "<group>"; };
 		39FB18AF6FD64AC584625A64 /* PollEditorContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PollEditorContainer.swift; sourceTree = "<group>"; };
 		3AE2BE081E76A99341FC7AE9 /* BibleStackLayoutTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibleStackLayoutTests.swift; sourceTree = "<group>"; };
+		3200C918B76D226694C9C391 /* ActivitiesEditorHostedStackTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivitiesEditorHostedStackTests.swift; sourceTree = "<group>"; };
 		BFE000200000000000000T1 /* BibleFlowEditingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibleFlowEditingTests.swift; sourceTree = "<group>"; };
 		3AFA88CF9737A3691F25B967 /* EnrollmentSelectProgramScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EnrollmentSelectProgramScreen.swift; path = Screens/Groups/EnrollmentSelectProgramScreen.swift; sourceTree = "<group>"; };
 		3B52EC30DAB12213461B48A4 /* CaptureRunner.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CaptureRunner.swift; sourceTree = "<group>"; };
@@ -3352,6 +3354,7 @@
 				9119858DFE125D9BEDEA6047 /* CalendarLessonMenuTests.swift */,
 				15F26627F3126142D473886B /* FlowContentTests.swift */,
 				3AE2BE081E76A99341FC7AE9 /* BibleStackLayoutTests.swift */,
+				3200C918B76D226694C9C391 /* ActivitiesEditorHostedStackTests.swift */,
 				BFE000200000000000000T1 /* BibleFlowEditingTests.swift */,
 			);
 			path = MakeReadyCaptureTests;
@@ -4824,6 +4827,7 @@
 				BAC969C12A746DDAF324D5D3 /* CalendarLessonMenuTests.swift in Sources */,
 				F8F9895DD5B9FE826472EE56 /* FlowContentTests.swift in Sources */,
 				86A697FE73A72577B778A6E8 /* BibleStackLayoutTests.swift in Sources */,
+				8C2851E8B28E878EE6F85BAF /* ActivitiesEditorHostedStackTests.swift in Sources */,
 				BFE000100000000000000T1 /* BibleFlowEditingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

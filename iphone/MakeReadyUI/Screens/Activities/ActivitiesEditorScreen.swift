@@ -861,9 +861,15 @@ struct ActivitiesEditorScreen: View {
         }
         // §9.1: `State.objects` is the source — a new State from the container re-seeds the display.
         // §9.1a: never while a gesture is in flight, so a late echo cannot snap the object back.
-        .onChange(of: state) { _, next in
-            // §41.2: the stack re-seeds too, but never under a slider.
-            if !stackSliding {
+        .onChange(of: state) { previous, next in
+            // §41.2: the stack re-seeds too, but a state that leaves the stack alone never moves it under a
+            // slider. A changed stack is always taken: iOS 26's slider sends one more value after the lift, which
+            // SwiftUI reports as a new edit that never ends, so `stackSliding` alone can't be trusted to clear.
+            if next.pageMode != previous.pageMode || next.selectedBlockID != previous.selectedBlockID {
+                stackSliding = false
+            }
+            if !stackSliding || next.blocks != previous.blocks || next.pagePadding != previous.pagePadding
+                || next.pageVerticalAlignment != previous.pageVerticalAlignment {
                 shownBlocks = next.blocks
                 shownPadding = next.pagePadding
                 shownVerticalAlignment = next.pageVerticalAlignment
