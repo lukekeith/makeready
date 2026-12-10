@@ -158,6 +158,26 @@ final class BibleFlowEditingTests: XCTestCase {
         XCTAssertNil(BibleFlowEditing.followingTitle(from: page, to: BibleFlowEditing.remove("s1", in: page), title: "John 3:16-17").title)
     }
 
+    func testATitleThatReadsAsAReferenceFollowsOntoAPageThatHadNoPassage() {
+        let bare = BibleFlowEditing.remove("s1", in: page)
+        let added = BibleFlowEditing.replacePassage(ofBlock: "s1", with: john3v18, highlights: [], in: page)
+        let followed = BibleFlowEditing.followingTitle(from: bare, to: added, title: "John 3:16-17")
+        XCTAssertEqual(followed.title, "John 3:18")
+        for kept in ["Reading", "Grace", "John", "Meeting 3:16"] {
+            XCTAssertNil(BibleFlowEditing.followingTitle(from: bare, to: added, title: kept).title, kept)
+        }
+    }
+
+    func testWhatReadsAsAReference() {
+        for yes in ["John 3:16", "John 3:16a", "1 John 3:16-18", "Song of Solomon 2:1", "John 3:16b-18a",
+                    "John 3:16 \u{2013} 4:2", "Acts 28:30 \u{2013} Romans 1:2"] {
+            XCTAssertTrue(BibleFlowEditing.readsAsReference(yes), yes)
+        }
+        for no in ["Reading", "Grace", "John", "John 3", "Meeting 3:16", "3:16", "John 3:16 extra", ""] {
+            XCTAssertFalse(BibleFlowEditing.readsAsReference(no), no)
+        }
+    }
+
     func testANewPageIsACitationOverItsScripture() {
         let doc = BibleScripture.document(for: BibleScriptureTests.pick16to17, background: nil), flow = doc.flow!
         XCTAssertEqual(flow.blocks.map(\.kind), [.text, .scripture])

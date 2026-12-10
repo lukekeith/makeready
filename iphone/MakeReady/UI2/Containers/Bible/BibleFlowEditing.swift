@@ -228,16 +228,46 @@ enum BibleFlowEditing {
     // MARK: Title (D34)
 
     /// `new` with its `fallback.title` settled, and the activity title to save (nil = leave it): each follows the first
-    /// scripture block's reference only while it equals the reference `old` had. With no scripture block both stay.
+    /// scripture block's reference only while it equals the reference `old` had. When `old` has no scripture block (its
+    /// passage was deleted), a stored title that reads as a reference in the picker's format counts as that reference;
+    /// any other title stays. With no scripture block in `new` both stay.
     static func followingTitle(from old: ActivityDocument, to new: ActivityDocument,
                                title: String) -> (document: ActivityDocument, title: String?) {
-        guard let oldReference = firstReference(in: old), let newReference = firstReference(in: new),
-              oldReference != newReference else { return (new, nil) }
+        guard let newReference = firstReference(in: new) else { return (new, nil) }
+        let oldReference = firstReference(in: old)
+        let storedFallback: String?
+        if case .string(let current)? = new.raw[path: ["fallback", "title"]] { storedFallback = current } else { storedFallback = nil }
+        func follows(_ stored: String?) -> Bool {
+            guard let stored else { return false }
+            if let oldReference { return stored == oldReference }
+            return readsAsReference(stored)
+        }
+        if let oldReference, oldReference == newReference { return (new, nil) }
         var settled = new
-        if case .string(let current)? = new.raw[path: ["fallback", "title"]], current == oldReference {
+        if follows(storedFallback), storedFallback != newReference {
             settled = new.updating { $0[path: ["fallback", "title"]] = .string(newReference) }
         }
-        return (settled, title == oldReference ? newReference : nil)
+        return (settled, follows(title) && title != newReference ? newReference : nil)
+    }
+
+    /// Whether `text` is what `BibleScripture.title(for:bookName:)` writes: a catalog book name (numbered and multi-word
+    /// names included), then chapter:verse or one of its range forms (`16`, `16a`, `16-18`, `16b-18a`, `3:16 – 4:2`,
+    /// or the end naming another book).
+    static func readsAsReference(_ text: String) -> Bool {
+        let place = #"\d+:\d+[ab]?"#
+        let tail = #"\d+(?::\d+)?[ab]?"#
+        let names = (1...66).compactMap { BibleBookCatalog.book($0)?.name }
+        func strippingBook(_ value: String) -> String? {
+            names.filter { value.hasPrefix($0 + " ") }.max { $0.count < $1.count }.map { String(value.dropFirst($0.count + 1)) }
+        }
+        guard let rest = strippingBook(text) else { return false }
+        func matches(_ value: String, _ pattern: String) -> Bool {
+            value.range(of: "^" + pattern + "$", options: .regularExpression) != nil
+        }
+        if matches(rest, place) || matches(rest, place + "-" + tail) { return true }
+        let parts = rest.components(separatedBy: " – ")
+        guard parts.count == 2, matches(parts[0], place) else { return false }
+        return matches(parts[1], tail) || (strippingBook(parts[1]).map { matches($0, tail) } ?? false)
     }
 
     /// The first scripture block's reference as the picker writes it, its book named by `BibleBookCatalog`.

@@ -797,10 +797,19 @@ final class BibleEditorTests: XCTestCase {
         XCTAssertEqual(model.document.raw[path: ["fallback", "title"]], .string("John 3:16-21"))
     }
 
-    /// A page with no scripture has no previous reference: a passage added to it leaves the stored title alone.
-    func testAPassageAddedToAPageWithoutOneKeepsTheStoredTitle() async {
+    /// A page with no scripture has no previous reference: a stored title that reads as one follows the added passage.
+    func testAPassageAddedToAPageWithoutOneReplacesAReferenceTitle() async {
         let bare = BibleFlowEditing.remove("s1", in: Self.blockDoc)
         store("a1", title: "John 3:16-18", document: bare)
+        let (model, actions) = editing(bare)
+        await model.addVerse(pick: Self.pick1to2)
+        XCTAssertEqual(actions.savedTitles, ["John 3:1-2"])
+    }
+
+    /// A title that is not a reference stays when a passage is added to a page without one.
+    func testAPassageAddedToAPageWithoutOneKeepsATitleThatIsNotAReference() async {
+        let bare = BibleFlowEditing.remove("s1", in: Self.blockDoc)
+        store("a1", title: "Reading", document: bare)
         let (model, actions) = editing(bare)
         await model.addVerse(pick: Self.pick1to2)
         XCTAssertEqual(actions.savedTitles, [nil])
