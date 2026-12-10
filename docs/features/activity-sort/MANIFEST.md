@@ -1,7 +1,7 @@
 size: md
 state: spec
 next: /builder:resume --path docs/features/activity-sort
-head: none
+head: 6d8ff540
 ticket: none
 branch: main
 pr: none
