@@ -7,8 +7,8 @@
 //
 //  DEPENDENCY: C-021 GlyphButton, level 1 — its own contract and preview view. It fills the
 //  leading slot and each trailing glyph and owns its 44×44 tap area (OQ-C-040-7).
-//  DEPENDENCY: C-076 ActivitySpinner, level 1 — replaces the `textButtons` trailing label
-//  while `trailingLoading` is true (D66).
+//  DEPENDENCY: C-076 ActivitySpinner, level 1 — replaces the `textButtons` / `backAndLink`
+//  trailing label while `trailingLoading` is true (D66; activity-sort D18).
 //  DEPENDENCY: C-159 DoneCheck, level 1 — the `showsDone` check.
 //
 
@@ -66,9 +66,9 @@ struct PageHeader: View {
     /// §4 `trailingEnabled` — whether the trailing text action is tappable. `false` is the
     /// undesigned dimmed look (OQ-C-040-001): `color-white-50`, not tappable, same geometry.
     var trailingEnabled: Bool = true
-    /// §4 `trailingLoading` — the `textButtons` saving look: a C-076 ActivitySpinner replaces
-    /// the trailing label and the action is not tappable. Wins over `trailingEnabled`;
-    /// `backAndLink` ignores it (D66).
+    /// §4 `trailingLoading` — the saving look of `textButtons` (D66) and `backAndLink`
+    /// (activity-sort D18): a C-076 ActivitySpinner replaces the trailing label and the action is
+    /// not tappable. Wins over `trailingEnabled`; `default` and `twoIcons` ignore it.
     var trailingLoading: Bool = false
     /// §4 `toolbarTone` (activities-editor §27, D38) — the paint for a header over a LIGHT page.
     /// `.light` (default) is every state unchanged. `.dark`: the title and the `textButtons`
@@ -158,7 +158,8 @@ struct PageHeader: View {
                     }
                 }
             }
-        case .textButtons where trailingLoading:       // D66: spinner replaces the label
+        case .textButtons where trailingLoading, .backAndLink where trailingLoading:
+            // D66 / activity-sort D18: the spinner replaces the label, so onDone never fires.
             // C-076 at its designed 24pt / color-accent — the label's line box, so the bar stays 56.
             ActivitySpinner(color: isDark ? Token.black : Token.accent)
                 .ui2Element("Trailing spinner")

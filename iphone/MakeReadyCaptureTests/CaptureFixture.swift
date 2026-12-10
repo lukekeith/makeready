@@ -1245,7 +1245,7 @@ struct CaptureComponent: Codable {
     let trailingEnabled: Bool?                 // C-040 — textButtons / backAndLink trailing action; nil = §4's true
     // C-040 update 2026-10-27 (D66). Additive; no field of either name existed.
     let leadingEnabled: Bool?                  // C-040 — textButtons leading label; nil = §4's true
-    let trailingLoading: Bool?                 // C-040 — textButtons saving spinner; nil = §4's false
+    let trailingLoading: Bool?                 // C-040 — textButtons / backAndLink saving spinner; nil = §4's false
     // C-040 update 2026-11-21 (owner). Additive; no field of this name existed.
     let showsDone: Bool?                       // C-040 — the trailing done check circle; nil = §4's false
     // ── preview props ──
@@ -1749,6 +1749,15 @@ struct CaptureComponent: Codable {
     let link: String?
     // ── preview props ── (C-171 CalendarLessonCard reuses `title` and `detail` above)
     let coverImageURL: String?                 // C-171 CalendarLessonCard — nil = placeholder
+    // ── screen activity-sort ── (`saving` is reused above)
+    let itemIDs: [String]?
+    let itemImages: [String]?                  // catalog image URLs; "" = none
+    let itemGlyphs: [String]?                  // GlyphName raw values; "" = none
+    let itemLabels: [String]?
+    let saveEnabled: Bool?
+    let dragEnabled: Bool?
+    let liftedIndex: Int?                      // capture pose (OQ-activity-sort-004), with hoverSlot
+    let hoverSlot: Int?
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.
