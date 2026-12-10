@@ -1,4 +1,5 @@
 # activity-sort — spec
+> 🤖 AGENT SIGNED OFF 2026-12-10 — 14b218bd · agent walk round 1 · not human-tested · evidence: .builder/activity-sort/agent-walk/round-1/
 > md · no ticket
 
 ## Idea
@@ -175,13 +176,3 @@ No schema change (established 2026-12-10).
 | F8 | build-time risk: the screen and the C-040 change come from d2m; the container cannot compile until both land | settled by the d2m task, which comes before the container task |
 | F9 | found at plan: `ActivityActions.loadDraft` reads through `APIClient.get`, which turns a 404 into a plain `APIError.serverError` (`iphone/MakeReady/State/API/APIClient.swift:170-203`), so D19's 404 rule could never fire | corrected in place: §iphone; `loadDraft` uses `requestWithStatus`, as `ProgramActions.loadProgram` does (plan Task 3) |
 | F10 | found at plan: D5's examples disagreed with its own formula, which gives 3 per row at 390 (3 × 112 + 2 × 4 = 344 in 358), not 2 | corrected in place: D5's examples; the formula is unchanged |
-
-## Plan
-
-The plan, task by task: `docs/features/activity-sort/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · the "Sort Samples" fixture
-- Phase 2 · Task 2 · d2m builds the Sort activities screen and the header's save spinner
-- Phase 2 · Task 3 · the sort model — order, draft load, save
-- Phase 2 · Task 4 · the Sort activities page
-- Phase 2 · Task 5 · Sort activities in the lesson menu
