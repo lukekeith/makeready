@@ -211,6 +211,7 @@
 		2520511985096B21F5F7B849 /* RecordingTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3C0455E19B5966ACC8B82B6 /* RecordingTimeline.swift */; };
 		254052C652B537294783275B /* EnrollSelectGroupContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 782E4BB024F56824A81C0E7A /* EnrollSelectGroupContainer.swift */; };
 		254BCD8783D4C6449FF1DE6E /* ActivityBackgroundPick.swift in Sources */ = {isa = PBXBuildFile; fileRef = C32EC22B6BBA4C0664B9C656 /* ActivityBackgroundPick.swift */; };
+		715846F9DD4C4AF08EB5C1DC /* NewTextActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 969DF46625794BA284C8D4D6 /* NewTextActivity.swift */; };
 		255974AB80BE5B16AFA9CDCC /* EnrollmentsHomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A140CA4833A6C31E514213 /* EnrollmentsHomeScreen.swift */; };
 		2560286E73C08B3E071D7706 /* EnrollmentSelectInviteTimeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75733538DFA580C9A87172B7 /* EnrollmentSelectInviteTimeScreen.swift */; };
 		259A9F4370775798D5F1A0A7 /* VideoRecorderModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BF450DEDB43571F5474EA21 /* VideoRecorderModel.swift */; };
@@ -573,6 +574,7 @@
 		665812C58FCD9EBB5D2A992C /* StudyProgramHomeContainerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1285B3AD3AE39C4CBA15665F /* StudyProgramHomeContainerTests.swift */; };
 		668A479AAD7D3E75E6796882 /* EnrollCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 758C509D71EF3942709BFA3C /* EnrollCalendar.swift */; };
 		669E377E64E1BB604B3A1025 /* ActivityBackgroundPick.swift in Sources */ = {isa = PBXBuildFile; fileRef = C32EC22B6BBA4C0664B9C656 /* ActivityBackgroundPick.swift */; };
+		9E8DB8EAE6944257BBD07CC6 /* NewTextActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 969DF46625794BA284C8D4D6 /* NewTextActivity.swift */; };
 		66AC5173DAF6521D3A3FE1B1 /* EnrollmentSelectProgramScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AFA88CF9737A3691F25B967 /* EnrollmentSelectProgramScreen.swift */; };
 		66BD975C6A95FA3D4B4A812B /* CalendarDateCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1919977929231856F89E8CE1 /* CalendarDateCard.swift */; };
 		66F5080D791D9E5B040078D5 /* GroupActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = STEA7C3A65D00D453EBCC6 /* GroupActions.swift */; };
@@ -2241,6 +2243,7 @@
 		C2780A1BB08D02ABED282624 /* EditEnrollmentFlowModal.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditEnrollmentFlowModal.swift; sourceTree = "<group>"; };
 		C2D3E4F5A6B70819203A4B5D /* InviteSelectGroupMapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = InviteSelectGroupMapper.swift; path = Containers/Groups/InviteSelectGroupMapper.swift; sourceTree = "<group>"; };
 		C32EC22B6BBA4C0664B9C656 /* ActivityBackgroundPick.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityBackgroundPick.swift; sourceTree = "<group>"; };
+		969DF46625794BA284C8D4D6 /* NewTextActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NewTextActivity.swift; sourceTree = "<group>"; };
 		C39FD932D5BBA702B2567F38 /* FormatStrip.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FormatStrip.swift; sourceTree = "<group>"; };
 		C3B206509F6CBD5B6063D8E1 /* EnrollmentDraftWire.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EnrollmentDraftWire.swift; sourceTree = "<group>"; };
 		C3DD4B5BE08568C630A3F074 /* ChartIntroTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChartIntroTests.swift; sourceTree = "<group>"; };
@@ -2924,6 +2927,7 @@
 				AE03024D879F254C36C9BEC3 /* ImageViewer.swift */,
 				69F70279A728CDA0D9D8F514 /* CaptureDate.swift */,
 				C32EC22B6BBA4C0664B9C656 /* ActivityBackgroundPick.swift */,
+				969DF46625794BA284C8D4D6 /* NewTextActivity.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -5201,6 +5205,7 @@
 				F53D8A161A3969BEA7052D06 /* ActivityThumbnail.swift in Sources */,
 				AE47A81CF458D58BCE4203C1 /* ActivitiesEditorContainer.swift in Sources */,
 				254BCD8783D4C6449FF1DE6E /* ActivityBackgroundPick.swift in Sources */,
+				715846F9DD4C4AF08EB5C1DC /* NewTextActivity.swift in Sources */,
 				EEFAA06D9F04624652415EE5 /* ActivityViewerContainer.swift in Sources */,
 				4FDC4B73299B869FADAD3C32 /* ActivitiesEditorMapper.swift in Sources */,
 				C1148195453B140C584E4D4C /* ViewerEngine.swift in Sources */,
@@ -5942,6 +5947,7 @@
 				1161B330C9C381327820AFCB /* ActivityThumbnail.swift in Sources */,
 				BA060A3D361068C495730F83 /* ActivitiesEditorContainer.swift in Sources */,
 				669E377E64E1BB604B3A1025 /* ActivityBackgroundPick.swift in Sources */,
+				9E8DB8EAE6944257BBD07CC6 /* NewTextActivity.swift in Sources */,
 				D26F876DA3A60642B4608E73 /* ActivityViewerContainer.swift in Sources */,
 				FC8EA81B10BDEAF5140724B1 /* ActivitiesEditorMapper.swift in Sources */,
 				4681EF27D27943E13C5737BA /* ViewerEngine.swift in Sources */,

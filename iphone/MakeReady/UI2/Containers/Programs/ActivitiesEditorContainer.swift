@@ -91,6 +91,8 @@ struct ActivitiesEditorContainer: View {
             backSwipe?.onBlockedBackSwipe = { [model] in Task { await model.back() } }
             // D40: the Media pick mode delivers here; the page is back on top.
             model.takeBackgroundPick()
+            // D26: a text activity just created opens in Edit.
+            model.takeNewTextNote()
         }
         // D12: a changed passage returns the same way, keyed by the change flow's id.
         .onChange(of: model.changeFlowId.flatMap { BiblePassagePick.shared.pending[$0] }) { _, pick in
@@ -187,6 +189,8 @@ struct ActivitiesEditorContainer: View {
             onVideoSeek: { model.seekVideo(to: $0) },
             onVideoScrubbingChange: { model.setVideoScrubbing($0) },
             onReviewSave: { Task { await model.saveReview() } },
+            onEnterEdit: { point in model.enterEdit(at: point) },
+            onExitEdit: { Task { await model.exitEdit() } },
             videoLayer: model.videoLayer,
             videoRecorder: { inlineRecorder },
             pollPage: { pollPage },
@@ -361,6 +365,7 @@ struct ActivitiesEditorContainer: View {
             state.selectedHighlightID = model.selectedHighlightID
         }
         state.editingIndex = model.editingIndex
+        applyTextPageMode(model, document: model.document, to: &state)
         state.saving = model.isSaving
         state.saveFailed = model.saveError != nil
         state.loadFailed = model.phase == .failed
@@ -423,6 +428,34 @@ struct ActivitiesEditorContainer: View {
         // Owner 2026-11-08: the Idle Done is muted until there is something to save.
         state.canSave = model.phase == .ready && model.document != model.savedDocument
         return state
+    }
+
+    /// D1, D27, D29: a text page is in Preview or Edit, and draws what the player draws — its labels, effects and
+    /// marks — over the page height the player takes. Every other kind keeps `""` until the Bible page has its own modes.
+    @MainActor
+    private static func applyTextPageMode(_ model: Model, document: ActivityDocument,
+                                          to state: inout ActivitiesEditorScreen.State) {
+        guard model.kind == "text", model.canvasContent == .activity else { return }
+        state.pageMode = model.pageMode == .edit ? "edit" : "preview"
+        state.textContentExtent = ActivityViewerMapper.objectExtent(of: document)
+        let raw = ActivitiesEditorMapper.rawObjects(document)
+        func string(_ index: Int, _ key: String) -> String {
+            if raw.indices.contains(index), case .string(let value)? = raw[index][path: [.key(key)]] { return value }
+            return "none"
+        }
+        let objects = document.textObjects
+        state.objectLabels = objects.indices.map { string($0, "label") }
+        state.objectEffects = objects.indices.map { string($0, "effect") }
+        state.objectMarks = objects.map { object in
+            object.marks.compactMap { mark -> CanvasTextObject.Mark? in
+                switch mark.kind {
+                case "bold": return .init(start: mark.start, end: mark.end, kind: .bold)
+                case "italic": return .init(start: mark.start, end: mark.end, kind: .italic)
+                case "link": return .init(start: mark.start, end: mark.end, kind: .link(href: mark.href ?? ""))
+                default: return nil
+                }
+            }
+        }
     }
 
     /// D33 item 4 (/ios-error-surface): the leader opened this activity, so its load failure is a banner.
@@ -493,6 +526,13 @@ struct ActivitiesEditorContainer: View {
         private(set) var phase: Phase
         /// The object being edited; −1 = Idle.
         private(set) var editingIndex = -1
+        /// activity-preview-edit D1: how a text page shows — drawn as the player draws it, or editable.
+        enum PageMode: Equatable { case preview, edit }
+        /// D26: a page opens in Preview; the image and passage pickers leave the mode alone, a chip resets it.
+        /// Changing it never bumps `screenGeneration`, which would cut the view's transition (D2).
+        private(set) var pageMode: PageMode = .preview {
+            didSet { if pageMode != oldValue { WatchLog.note("editor: \(pageMode == .edit ? "edit" : "preview")") } }
+        }
         private(set) var isSaving = false
         private(set) var saveError: SaveError?
         /// Bumped whenever the screen must re-seed from `State` (see the container's `.id`).
@@ -643,9 +683,33 @@ struct ActivitiesEditorContainer: View {
 
         // MARK: Editing
 
+        /// D27: a text page in Preview — a tap enters Edit and nothing else responds. Bible pages wait for their own modes.
+        private var isPreviewingText: Bool { kind == "text" && canvasContent == .activity && pageMode == .preview }
+
+        /// D2, D26: a tap on a text page in Preview enters Edit; a page with no objects also starts a new text there,
+        /// as a tap on an empty page does.
+        func enterEdit(at point: CGPoint) {
+            guard phase == .ready, kind == "text", canvasContent == .activity else { return }
+            pageMode = .edit
+            if ActivitiesEditorMapper.rawObjects(document).isEmpty { tapEmpty(at: point) }
+        }
+
+        /// D13, D31: ✓ commits an open text edit, which saves as Done does, and returns to Preview. It adds no save.
+        func exitEdit() async {
+            guard kind == "text", canvasContent == .activity else { return }
+            pageMode = .preview
+            await commitEdit()
+        }
+
+        /// D26: the text activity just created opens in Edit. Taken in `onAppear`, never in `resolving`,
+        /// which SwiftUI may run many times.
+        func takeNewTextNote() {
+            if NewTextActivity.shared.take(activityId) { pageMode = .edit }
+        }
+
         /// Idle: a tap on the empty canvas starts a new object there.
         func tapEmpty(at point: CGPoint) {
-            guard phase == .ready, editingIndex < 0 else { return }
+            guard phase == .ready, editingIndex < 0, !isPreviewingText else { return }
             editStart = document
             let added = ActivitiesEditorMapper.appendObject(to: document, centerY: Double(point.y))
             document = added.document
@@ -656,7 +720,7 @@ struct ActivitiesEditorContainer: View {
         /// Idle: a tap on an object edits it. While another object is being edited, that edit is
         /// committed first, exactly as tap-off does, then the tapped object opens (text-activity-v2 D20).
         func tapObject(_ index: Int) async {
-            guard phase == .ready, index != editingIndex else { return }
+            guard phase == .ready, index != editingIndex, !isPreviewingText else { return }
             var target = index
             if editingIndex >= 0 {
                 let droppedIndex = await commitEdit()
@@ -682,6 +746,7 @@ struct ActivitiesEditorContainer: View {
 
         /// D33: one object edit patches only its fields.
         func edit(_ edit: ActivitiesEditorScreen.ObjectEdit) {
+            guard !isPreviewingText else { return }
             var edit = edit
             // D11: a locked object takes every restyle but no text.
             if isLocked(edit.index) { edit.text = nil }
@@ -1145,7 +1210,7 @@ struct ActivitiesEditorContainer: View {
         /// D48: a text object dropped on the trash circle is deleted at once, no confirmation, and saved. The
         /// locked scripture is never dropped there (it cannot be dragged); it keeps D11's confirmation.
         func dropDelete(objectIndex: Int) async {
-            guard !isLocked(objectIndex) else { return }
+            guard !isLocked(objectIndex), !isPreviewingText else { return }
             let before = document
             document = ActivitiesEditorMapper.removeObject(at: objectIndex, from: document)
             guard document != before else { return }
@@ -1237,6 +1302,8 @@ struct ActivitiesEditorContainer: View {
             } else {
                 canvasContent = editable ? .activity : .readOnly
             }
+            // D26: a chip resets to Preview, unless this is the text just created.
+            pageMode = NewTextActivity.shared.take(target.id) ? .edit : .preview
             screenGeneration += 1
         }
 

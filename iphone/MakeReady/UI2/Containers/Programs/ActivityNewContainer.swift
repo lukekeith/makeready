@@ -314,6 +314,8 @@ struct ActivityNewContainer: View {
                     let fresh = try await actions.reloadDraftVersionId(lessonId)
                     id = try await actions.create(fresh, kind, title, document)
                 }
+                // activity-preview-edit D26: the editor opens a text just created in Edit, so it is noted first.
+                if kind == "text" { NewTextActivity.shared.note(id) }
                 if let onCreated {
                     onCreated(id)
                 } else {

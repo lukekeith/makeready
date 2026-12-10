@@ -160,6 +160,17 @@ final class ActivityNewContainerTests: XCTestCase {
         XCTAssertFalse(model.isCreating)
     }
 
+    /// activity-preview-edit D26: a created text activity is noted for the editor, before it opens; other kinds are not.
+    func testACreatedTextActivityIsNotedForTheEditorAndAPollIsNot() async {
+        let model = ActivityNewContainer.Model(lessonId: "l1", actions: .stub(createdId: "noted-text"), navigator: RecordingNavigator())
+        await model.selectText()
+        XCTAssertTrue(NewTextActivity.shared.take("noted-text"))
+        XCTAssertFalse(NewTextActivity.shared.take("noted-text"), "taken once")
+        let poll = ActivityNewContainer.Model(lessonId: "l1", actions: .stub(createdId: "noted-poll"), navigator: RecordingNavigator())
+        await poll.selectPoll()
+        XCTAssertFalse(NewTextActivity.shared.take("noted-poll"))
+    }
+
     /// D16: the create is on the lesson's draft, titled "Text", with the starter document.
     func testCreateTargetsTheDraftWithTheStarterDocument() async {
         var seen: (version: String, title: String, kind: String, document: ActivityDocument)?

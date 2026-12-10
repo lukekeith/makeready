@@ -140,6 +140,17 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(s.pageHeights[0], placed?.height)
     }
 
+    /// activity-preview-edit D29: the objects' own extent, without the action rows; nil for a page with no canvas objects.
+    func testObjectExtentIsTheCanvasObjectsBoxWithoutActionRows() {
+        let empty = ActivityNewContainer.textDocument(title: "Text")
+        XCTAssertNil(ActivityViewerMapper.objectExtent(of: empty))
+        let one = ActivitiesEditorMapper.appendObject(to: empty, centerY: 400).document
+        let extent = ActivityViewerMapper.objectExtent(of: one)
+        XCTAssertNotNil(extent)
+        XCTAssertEqual(extent.map { ($0.lowerBound + $0.upperBound) / 2 }, 400)
+        XCTAssertNil(ActivityViewerMapper.objectExtent(of: Self.flowDoc))
+    }
+
     // MARK: Flow pages (D5, D30, D35)
 
     static let v16 = "For God so loved the world, that he gave his only begotten Son."

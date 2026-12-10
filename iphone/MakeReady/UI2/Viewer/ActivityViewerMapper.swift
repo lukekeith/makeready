@@ -209,8 +209,8 @@ enum ActivityViewerMapper {
             }
             switch document.renderable {
             case .canvas(let canvas):
-                extent = contentExtent(objects: objects(canvas: canvas, raw: document.raw),
-                                       inlineRows: inline, unit: unit)
+                // D29: the editor's Preview takes the same objects' extent (`objectExtent`) and adds the same rows.
+                extent = objectExtent(of: document).map { extentAddingInlineRows(top: $0.lowerBound, bottom: $0.upperBound, inlineRows: inline, unit: unit) }
                 anchor = canvas.verticalAnchor == "top" ? .top : .center
             default:
                 return Double(size.height)
@@ -219,6 +219,13 @@ enum ActivityViewerMapper {
                                                            verticalAnchor: anchor, pinnedAction: pinned, unit: unit)
             return Double(placed.pageHeight * unit)
         }
+    }
+
+    /// D29: a canvas document's content extent in wu — its objects' rotated, scaled boxes, without the action
+    /// rows — or nil when it has no canvas objects. The player's `pageHeights` and the editor's Preview both start here.
+    static func objectExtent(of document: ActivityDocument) -> ClosedRange<CGFloat>? {
+        guard case .canvas(let canvas) = document.renderable else { return nil }
+        return contentExtent(objects: objects(canvas: canvas, raw: document.raw), inlineRows: 0, unit: 1)
     }
 
     /// `ActivitiesPlayerScreen`'s §2 Canvas placement, from measured text: the objects' rotated,
