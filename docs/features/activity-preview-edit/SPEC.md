@@ -343,3 +343,13 @@ The plan, task by task: `docs/features/activity-preview-edit/PLAN.md` (§PLAN.md
 - Phase 5 · Task 13 · add a passage, change one passage, and titles that follow
 - Phase 5 · Task 14 · retire the freeform Bible layout from the app
 - Phase 5 · Task 15 · d2m retires the old Bible inputs of the editor view
+
+## Fixes
+
+Evidence: `.builder/activity-preview-edit/agent-walk/round-1/` (report.md and the numbered screenshots).
+`iphone/MakeReadyUI/` is d2m's: `check_project_change` before any edit there.
+
+- [ ] iphone: I6 — the Bible page follows every block command after a slider was dragged — expected Move up/down and Delete to show at once and ✓ Preview to show the new order, saw the page keep the old order after any drag of spacer Height, Padding or Size while the new order was saved (without a drag the same buttons work; lead, not traced: `stackSliding` in `ActivitiesEditorScreen.swift`, the `.onChange(of: state)` re-seed and `stackSlider`) (agent walk round 1)
+- [ ] iphone: E1 — same cause as I6: after the spacer-height drag, Move up on the note — expected the note to move on the page and ✓ Preview to show the stack as saved, saw both keep the old order until the lesson was reopened (agent walk round 1)
+- [ ] iphone: I8 — typing in a block near the page's bottom — expected the block to stay above the keyboard and above its edit bar, also as it grows, saw the last block behind the edit bar and its second line touching the keyboard until the page was dragged by hand (lead: `typingOffset` in `ActivitiesEditorScreen.swift`) (agent walk round 1)
+- [ ] iphone: I9 — the samples lesson's "Long text" page — expected its text in Preview, Edit and the player, scrolling to the lowest line (D1, D29), saw a blank page in the editor and the player; text draws at 2,707 pt tall (8,122 px) and not at 2,817 pt (8,451 px), which points to an 8,192 px layer limit in the simulator (not confirmed; not known whether main or a real iPhone does the same) (agent walk round 1)
