@@ -8,14 +8,21 @@ final class BibleSaveTests: XCTestCase {
     /// Records each request as the server would see it; created ids are p1, p2, ...
     final class Stub {
         var log: [String] = []
+        /// Each PUT's title and document.
+        var titles: [String?] = []
+        var documents: [ActivityDocument] = []
         var failAt: Int?
+        /// What the failing step throws.
+        var failure: Error = Down()
+        /// Runs while a PUT is under way.
+        var onUpdate: @MainActor () async -> Void = {}
         private var calls = 0
         private var created = 0
         struct Down: Error {}
 
         func step() throws {
             defer { calls += 1 }
-            if calls == failAt { throw Down() }
+            if calls == failAt { throw failure }
         }
 
         var actions: ActivityNewContainer.Actions {
@@ -25,7 +32,11 @@ final class BibleSaveTests: XCTestCase {
                     try step(); log.append("POST"); created += 1; return "p\(created)"
                 },
                 reorder: { [self] _, ids in try step(); log.append("PATCH " + ids.joined(separator: ",")) },
-                update: { [self] id, _, _ in try step(); log.append("PUT \(id)") })
+                update: { [self] id, title, document in
+                    try step()
+                    await onUpdate()
+                    log.append("PUT \(id)"); titles.append(title); documents.append(document)
+                })
         }
     }
 
@@ -45,10 +56,16 @@ final class BibleSaveTests: XCTestCase {
         XCTAssertEqual(stub.log, ["POST", "PATCH a,p1,b"])
     }
 
-    /// D15: a change PUTs the original only - no POST, no reorder.
+    /// D15: a change PUTs the original only - no POST, no reorder - with the finished document and title it was given;
+    /// nil leaves the stored title alone (activity-preview-edit D34).
     func testAChangePutsTheOriginalOnly() async {
-        _ = await BibleSave.run(BibleSave.plan(change: "a", pick: Self.pick(1), version: "v"), actions: stub.actions, from: 0)
-        XCTAssertEqual(stub.log, ["PUT a"])
+        let document = BibleScripture.document(for: Self.pick(1), background: nil)
+        for title in ["John 3:1", nil] {
+            _ = await BibleSave.run(BibleSave.plan(change: "a", document: document, title: title, version: "v"), actions: stub.actions, from: 0)
+        }
+        XCTAssertEqual(stub.log, ["PUT a", "PUT a"])
+        XCTAssertEqual(stub.titles, ["John 3:1", nil])
+        XCTAssertEqual(stub.documents, [document, document])
     }
 
     /// A stopped run resumes from the failed request and never re-POSTs the created activity.

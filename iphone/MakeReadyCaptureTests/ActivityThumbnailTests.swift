@@ -24,16 +24,16 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertNil(o.reference)
     }
 
-    /// D26/D27/D28: the rail slide places the scripture itself and passes the style the panel writes.
-    func testABibleThumbnailPlacesScriptureAndCitationPerD26() {
+    /// D5, D30: the rail slide draws the page's blocks where the stack puts them, in their own style.
+    func testABibleThumbnailDrawsTheStack() {
         let objects = ActivityThumbnail.objects(for: BibleEditorTests.bibleDoc)
         XCTAssertEqual(objects.count, 2)
-        XCTAssertEqual(objects.map(\.pageLaidOut), [true, false], "D34: the reference keeps its own transform")
-        XCTAssertEqual(objects[0].transform.width, 376)
-        XCTAssertEqual(objects[0].verseNumbers, .gutter)
-        XCTAssertEqual(objects[0].lineHeight, 1.4)
-        XCTAssertLessThan(objects[1].transform.position.y, objects[0].transform.position.y)
-        XCTAssertEqual(objects[1].transform.position.y, BibleEditorTests.bibleDoc.textObjects[1].transform.y)
+        XCTAssertEqual(objects.map(\.pageLaidOut), [true, true])
+        XCTAssertEqual(objects.map(\.transform.width), [376, 376])
+        XCTAssertEqual(objects[1].verseNumbers, .gutter)
+        XCTAssertEqual(objects[1].lineHeight, 1.4)
+        let frames = BibleScripture.stack(of: BibleEditorTests.bibleDoc)!.frames
+        XCTAssertEqual(objects.map { Double($0.transform.position.y) }, frames.map { $0.y + $0.height / 2 })
     }
 
     /// D30: a tall page's thumbnail is still the top 440x956, drawn at the slide's size.
@@ -169,11 +169,11 @@ final class ActivityThumbnailTests: XCTestCase {
                         document: .write(WriteContent(title: title), background: "#FFFFFF"))
     }
 
-    /// write-activity D19: a write's slide is its write page; `renderVersion` is 6 since the youtube page (D19).
+    /// write-activity D19: a write's slide is its write page; `renderVersion` is 7 since the flow page (D5).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
         XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
-        XCTAssertEqual(ActivityThumbnail.renderVersion, 6)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 7)
     }
 
     /// D3/D19: the filled page and the zero state both render.
@@ -206,7 +206,25 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertEqual(ActivityThumbnail.kind(for: bare), .youtube)
         XCTAssertFalse(ActivityThumbnail.key(for: bare).isEmpty)
         XCTAssertNotEqual(ActivityThumbnail.key(for: bare), ActivityThumbnail.key(for: healed))
-        XCTAssertTrue(ActivityThumbnail.key(for: bare).contains("r=6"))
+        XCTAssertTrue(ActivityThumbnail.key(for: bare).contains("r=7"))
+    }
+
+    // MARK: Flow pages (D5)
+
+    private func summary(kind: String, document: ActivityDocument) -> ActivitySummary {
+        ActivitySummary(id: "f1", activityKey: "k", position: 0, kind: kind, title: "T", document: document)
+    }
+
+    func testAFlowPageHasACanvasThumbnail() {
+        let summary = summary(kind: "bible", document: ActivityViewerMapperTests.flowDoc)
+        XCTAssertEqual(ActivityThumbnail.kind(for: summary), .canvas)
+        XCTAssertTrue(ActivityThumbnail.key(for: summary).contains("r=7"))
+        XCTAssertEqual(ActivityThumbnail.objects(for: ActivityViewerMapperTests.flowDoc).map(\.text),
+                       ["John 3:16", ActivityViewerMapperTests.v16, "A thought"])
+    }
+
+    func testAFlowThumbnailRenders() {
+        XCTAssertNotNil(ActivityThumbnail.render(ActivityViewerMapperTests.flowDoc, backgroundImage: nil))
     }
 
     func testSeedFetchesTheCoverThenRenders() async {

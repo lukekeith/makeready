@@ -62,6 +62,24 @@ struct BibleBooksContainer: View {
         depth <= returnDepth && !pickDelivered
     }
 
+    /// `flow` once a verse result opens the Reader: a named range becomes the preselected passage. A verse without one
+    /// drops an earlier result's, except while a passage is being changed, which stays selected (D12).
+    static func flow(_ flow: BiblePickFlow, opening target: BiblePickerMapper.VerseTarget, translation: String) -> BiblePickFlow {
+        var flow = flow
+        if let range = target.range {
+            flow.initial = BiblePassage(
+                bookNumber: target.book, chapterStart: target.chapter, verseStart: range.lowerBound,
+                chapterEnd: target.chapter, verseEnd: range.upperBound, startOffset: nil, endOffset: nil,
+                translation: translation)
+        } else {
+            switch flow.caller {
+            case .newActivity, .addToPage: flow.initial = nil
+            case .change: break
+            }
+        }
+        return flow
+    }
+
     // MARK: - Effects
 
     private func queryChanged(_ text: String) {
@@ -108,16 +126,8 @@ struct BibleBooksContainer: View {
         let targets = BiblePickerMapper.verseTargets(app.bibleSearchResult)
         guard targets.indices.contains(index) else { return }
         let target = targets[index]
-        if var flow = app.biblePickFlows[flowId] {
-            if let range = target.range {
-                flow.initial = BiblePassage(
-                    bookNumber: target.book, chapterStart: target.chapter, verseStart: range.lowerBound,
-                    chapterEnd: target.chapter, verseEnd: range.upperBound, startOffset: nil, endOffset: nil,
-                    translation: app.selectedBibleTranslation)
-            } else if case .newActivity = flow.caller {
-                flow.initial = nil
-            }
-            app.biblePickFlows[flowId] = flow
+        if let flow = app.biblePickFlows[flowId] {
+            app.biblePickFlows[flowId] = Self.flow(flow, opening: target, translation: app.selectedBibleTranslation)
         }
         navigator.push(.bibleReader(book: target.book, chapter: target.chapter, verse: target.verse, flowId: flowId))
     }

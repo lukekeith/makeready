@@ -76,6 +76,30 @@ final class ActivityDocumentTests: XCTestCase {
         XCTAssertEqual((out["actions"] as! [[String: Any]]).count, 2)
     }
 
+    // MARK: - activity-preview-edit D24: a canvas Bible page reads as flow
+
+    private func bible(version: Int = 1, objects: String) -> String {
+        #"{"schemaVersion":\#(version),"kind":"bible","content":{"type":"canvas","objects":\#(objects)},"actions":[]}"#
+    }
+    private static let oneObject = #"[{"id":"o1","text":"Grace","transform":{"x":220,"y":100,"width":376,"scale":1,"rotation":0}}]"#
+
+    /// Objects this build can't read, or a newer schema, stay the fallback page, byte for byte.
+    func testABiblePageThisBuildCannotReadStaysTheFallbackPage() throws {
+        for json in [bible(objects: #"[{"id":"o1","text":"No transform"}]"#), bible(version: 2, objects: Self.oneObject)] {
+            let doc = try decode(json)
+            guard case .fallback = doc.renderable else { return XCTFail("expected fallback for \(json)") }
+            XCTAssertEqual(doc.raw, try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8)))
+            XCTAssertFalse(ActivitiesEditorMapper.isEditable(doc))
+        }
+    }
+
+    func testABibleCanvasBecomesFlowAndATextCanvasDoesNot() throws {
+        let page = try decode(bible(objects: Self.oneObject))
+        XCTAssertEqual(page.flow?.blocks.map(\.text), ["Grace"])
+        XCTAssertTrue(ActivitiesEditorMapper.isEditable(page))
+        XCTAssertNil(try decode(Fixture.textWithFutureFields).flow)
+    }
+
     func testUTF16OffsetsAfterEmoji() {
         let obj = TextObject.fixture(text: "🙏 Pray now")
         let range = obj.utf16Range(start: 3, end: 8)!

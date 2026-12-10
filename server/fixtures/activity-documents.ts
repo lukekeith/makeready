@@ -70,18 +70,87 @@ export function textDocument(objects: ReturnType<typeof textObject>[], e: Envelo
   return envelope('text', canvas(objects, e.anchor), e)
 }
 
+interface BiblePassageInput {
+  bookNumber: number
+  chapterStart: number
+  verseStart: number
+  chapterEnd: number
+  verseEnd: number
+  startOffset?: number
+  endOffset?: number
+  translation?: string
+}
+
+interface BlockStyleInput {
+  id: string
+  text: string
+  font?: 'display' | 'sans' | 'serif' | 'mono' | 'classic'
+  weight?: 400 | 500 | 700
+  size?: number
+  color?: string
+  alignment?: 'left' | 'center' | 'right'
+  lineHeight?: number
+  highlights?: unknown[]
+}
+
+/** A flow text block (a reference line, a heading or the leader's own words). */
+export function textBlock(b: BlockStyleInput & { role?: 'eyebrow' | 'heading' | 'body' | 'citation' | 'prayer' }) {
+  return {
+    id: b.id,
+    kind: 'text' as const,
+    role: b.role ?? 'body',
+    text: b.text,
+    font: b.font ?? 'sans',
+    weight: b.weight ?? 400,
+    size: b.size ?? 20,
+    lineHeight: b.lineHeight ?? 1.3,
+    color: b.color ?? '#FFFFFF',
+    alignment: b.alignment ?? 'left',
+    ...(b.highlights ? { highlights: b.highlights } : {}),
+  }
+}
+
+/** A flow scripture block: one passage's verses, paired with a passage through `reference`. */
+export function scriptureBlock(
+  b: BlockStyleInput & { startNumber: number; reference: unknown; verseNumbers?: 'gutter' | 'hidden' | 'inline' },
+) {
+  return {
+    id: b.id,
+    kind: 'scripture' as const,
+    text: b.text,
+    font: b.font ?? 'serif',
+    weight: b.weight ?? 400,
+    size: b.size ?? 22,
+    lineHeight: b.lineHeight ?? 1.4,
+    color: b.color ?? '#FFFFFF',
+    alignment: b.alignment ?? 'left',
+    startNumber: b.startNumber,
+    reference: b.reference,
+    ...(b.verseNumbers ? { verseNumbers: b.verseNumbers } : {}),
+    ...(b.highlights ? { highlights: b.highlights } : {}),
+  }
+}
+
+/** Empty height, in width units (8–240). */
+export function spacerBlock(b: { id: string; height?: number }) {
+  return { id: b.id, kind: 'spacer' as const, height: b.height ?? 48 }
+}
+
+type FlowBlock = ReturnType<typeof textBlock> | ReturnType<typeof scriptureBlock> | ReturnType<typeof spacerBlock>
+
+/** A flow Bible page: blocks stacked top to bottom, each scripture block paired with a passage. */
 export function bibleDocument(
+  blocks: FlowBlock[],
+  passages: BiblePassageInput[],
+  e: Envelope & { padding?: number; verticalAlignment?: 'top' | 'center' | 'bottom' } = {},
+) {
+  return envelope('bible', { type: 'flow', verticalAlignment: e.verticalAlignment ?? 'top', padding: e.padding ?? 32, blocks, passages }, e)
+}
+
+/** The pre-flow Bible page: canvas objects at transforms. Kept for the page the conversion walk converts. */
+export function canvasBibleDocument(
   objects: Array<ReturnType<typeof textObject> & { listStyle?: string; startNumber?: number; reference?: unknown; highlights?: unknown[] }>,
-  passages: Array<{
-    bookNumber: number
-    chapterStart: number
-    verseStart: number
-    chapterEnd: number
-    verseEnd: number
-    startOffset?: number
-    endOffset?: number
-    translation?: string
-  }>,
+  passages: BiblePassageInput[],
   e: Envelope = {},
 ) {
   return envelope('bible', { ...canvas(objects), passages }, e)

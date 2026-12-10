@@ -10,6 +10,7 @@
     "build:only": "tsc",
     "start": "node dist/index.js",
     "backfill:note-titles": "tsx src/scripts/backfill-note-titles.ts",
+    "convert:bible-flow": "tsx src/scripts/convert-bible-flow.ts",
     "lint": "eslint . --ext ts --report-unused-disable-directives --max-warnings 0",
     "test": "vitest",
     "test:run": "vitest run",

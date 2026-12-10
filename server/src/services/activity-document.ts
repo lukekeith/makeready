@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { READING_WPM } from '../lib/reading-wpm.js'
+import { canvasBibleToFlow } from './bible-flow.js'
 
 export const ACTIVITY_KINDS = ['text', 'bible', 'video', 'youtube', 'write', 'poll'] as const
 export const MAX_DOCUMENT_BYTES = 262144
@@ -30,18 +31,34 @@ const range = z
   .passthrough()
   .refine((r) => r.start < r.end, { message: 'start must be below end' })
 
+/** Style fields the canvas text object and the flow text and scripture blocks share. */
+const fontKey = z.enum(['display', 'sans', 'serif', 'mono', 'classic'])
+const fontWeight = z.union([z.literal(400), z.literal(500), z.literal(700)])
+const alignment = z.enum(['left', 'center', 'right'])
+const marks = z
+  .array(
+    z
+      .object({ kind: z.enum(['bold', 'italic', 'link']), href: z.string().optional() })
+      .passthrough()
+      .and(range),
+  )
+  .optional()
+const highlights = z
+  .array(z.object({ id: z.string(), noteMarkdown: z.string().nullish() }).passthrough().and(range))
+  .optional()
+
 const textObject = z
   .object({
     id: z.string(),
     role: z.enum(['eyebrow', 'heading', 'body', 'scripture', 'citation', 'prayer']).optional(),
     text: z.string(),
-    font: z.enum(['display', 'sans', 'serif', 'mono', 'classic']),
-    weight: z.union([z.literal(400), z.literal(500), z.literal(700)]),
+    font: fontKey,
+    weight: fontWeight,
     size: z.number().positive(),
     lineHeight: z.number().optional(),
     tracking: z.number().optional(),
     color: hex,
-    alignment: z.enum(['left', 'center', 'right']),
+    alignment,
     label: z.enum(['none', 'solidDark', 'solidLight']).optional(),
     listStyle: z.enum(['none', 'bullet', 'numbered', 'bibleVerse']).optional(),
     startNumber: z.number().int().optional(),
@@ -60,17 +77,8 @@ const textObject = z
         rotation: z.number(),
       })
       .passthrough(),
-    marks: z
-      .array(
-        z
-          .object({ kind: z.enum(['bold', 'italic', 'link']), href: z.string().optional() })
-          .passthrough()
-          .and(range),
-      )
-      .optional(),
-    highlights: z
-      .array(z.object({ id: z.string(), noteMarkdown: z.string().nullish() }).passthrough().and(range))
-      .optional(),
+    marks,
+    highlights,
   })
   .passthrough()
 
@@ -85,7 +93,7 @@ const canvasContent = z
 const scriptureEnd = z
   .object({ book: z.number().int(), chapter: z.number().int(), verse: z.number().int(), offset: offset.optional() })
   .passthrough()
-const scriptureReference = z
+export const scriptureReference = z
   .object({ start: scriptureEnd, end: scriptureEnd, translation: z.string() })
   .passthrough()
 
@@ -166,9 +174,89 @@ const bibleContent = canvasContent
     })
   })
 
+const flowBlockStyle = {
+  id: z.string(),
+  text: z.string(),
+  font: fontKey,
+  weight: fontWeight,
+  size: z.number().positive(),
+  color: hex,
+  alignment,
+  marks,
+  highlights,
+}
+
+/** D6: exactly three block kinds. D35: highlights are valid on text and scripture blocks. */
+const flowBlock = z.discriminatedUnion('kind', [
+  z
+    .object({
+      ...flowBlockStyle,
+      kind: z.literal('text'),
+      role: z.enum(['eyebrow', 'heading', 'body', 'citation', 'prayer']).optional(),
+      lineHeight: z.number().optional(),
+      tracking: z.number().optional(),
+    })
+    .passthrough(),
+  z
+    .object({
+      ...flowBlockStyle,
+      kind: z.literal('scripture'),
+      lineHeight: z.number().min(1).max(2).optional(),
+      startNumber: z.number().int(),
+      reference: scriptureReference,
+      verseNumbers: z.enum(['gutter', 'hidden', 'inline']).optional(),
+    })
+    .passthrough(),
+  z.object({ id: z.string(), kind: z.literal('spacer'), height: z.number().min(8).max(240) }).passthrough(),
+])
+
+/** D20: each scripture block claims the first unclaimed passage that matches its reference. */
+const bibleFlowContent = z
+  .object({
+    type: z.literal('flow'),
+    verticalAlignment: z.enum(['top', 'center', 'bottom']),
+    padding: z.number().min(16).max(64),
+    blocks: z.array(flowBlock).max(40),
+    passages: z.array(biblePassage).max(40),
+  })
+  .passthrough()
+  .superRefine((content, ctx) => {
+    const fail = (path: (string | number)[], message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path, message })
+    const ids = new Set<string>()
+    const claimed = new Set<number>()
+    let scriptureCount = 0
+    content.blocks.forEach((block, i) => {
+      if (ids.has(block.id)) fail(['blocks', i, 'id'], 'duplicate block id')
+      ids.add(block.id)
+      if (block.kind !== 'scripture') return
+      if (++scriptureCount === 11) fail(['blocks'], 'at most 10 scripture blocks')
+      const at = ['blocks', i, 'reference']
+      const paired = content.passages.findIndex((p, n) => !claimed.has(n) && passageMatchesReference(p, block.reference))
+      if (paired < 0) return fail(at, 'no matching passage')
+      claimed.add(paired)
+      const p = content.passages[paired]
+      const where = ['passages', paired]
+      if (p.chapterStart !== p.chapterEnd) fail([...where, 'chapterEnd'], 'a paired passage must stay within one chapter')
+      if (p.verseStart > p.verseEnd) fail([...where, 'verseEnd'], 'verseStart must not exceed verseEnd')
+      if (
+        p.verseStart === p.verseEnd && p.startOffset !== undefined && p.endOffset !== undefined &&
+        p.startOffset >= p.endOffset
+      ) {
+        fail([...where, 'endOffset'], 'startOffset must be below endOffset')
+      }
+      if (block.startNumber !== p.verseStart) fail(['blocks', i, 'startNumber'], 'startNumber must equal verseStart')
+    })
+  })
+
+const bibleContentByType = z.unknown().superRefine((content, ctx) => {
+  const isFlow = typeof content === 'object' && content !== null && (content as any).type === 'flow'
+  const result = (isFlow ? bibleFlowContent : bibleContent).safeParse(content)
+  if (!result.success) for (const issue of result.error.issues) ctx.addIssue(issue)
+})
+
 const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
   text: canvasContent,
-  bible: bibleContent,
+  bible: bibleContentByType,
   video: z
     .object({
       type: z.literal('video'),
@@ -295,7 +383,21 @@ export function parseActivityDocument(input: unknown, kind: string): ParseResult
     const issue = body.error.issues[0]
     return { ok: false, code: 'VALIDATION', error: describeIssue({ ...issue, path: ['content', ...issue.path] }) }
   }
-  return { ok: true, document: head.data }
+  return convertOnWrite(head.data)
+}
+
+/** D17: with `BIBLE_FLOW_CONVERT_ON_WRITE=true` (read per call) a valid canvas Bible page is stored as flow. */
+function convertOnWrite(document: any): ParseResult {
+  if (process.env.BIBLE_FLOW_CONVERT_ON_WRITE !== 'true' || document.kind !== 'bible' || document.content?.type !== 'canvas') {
+    return { ok: true, document }
+  }
+  const converted = canvasBibleToFlow(document)
+  const body = CONTENT_BY_KIND.bible.safeParse(converted.content)
+  if (!body.success) {
+    const issue = body.error.issues[0]
+    return { ok: false, code: 'VALIDATION', error: describeIssue({ ...issue, path: ['content', ...issue.path] }) }
+  }
+  return { ok: true, document: converted }
 }
 
 /** Media and video ids a document names, de-duplicated (D34, 05 §4). */
@@ -311,6 +413,15 @@ export function documentPassages(doc: any): any[] {
   return Array.isArray(doc?.content?.passages) ? doc.content.passages : []
 }
 
+/** A flow page's text and scripture blocks in page order; spacers read as nothing. */
+function flowTexts(doc: any): string[] {
+  const blocks: any[] = Array.isArray(doc?.content?.blocks) ? doc.content.blocks : []
+  return blocks
+    .filter((b) => b?.kind === 'text' || b?.kind === 'scripture')
+    .map((b) => b.text)
+    .filter((t): t is string => typeof t === 'string')
+}
+
 /** Canvas objects in reading order (y ascending, ties by array index — 02 §3). */
 function canvasTexts(doc: any): string[] {
   const objects: any[] = Array.isArray(doc?.content?.objects) ? doc.content.objects : []
@@ -321,7 +432,7 @@ function canvasTexts(doc: any): string[] {
     .filter((t): t is string => typeof t === 'string')
 }
 
-/** Canvas text in reading order, or the prompt (and description) of a `write`/`poll` page, joined with newlines. */
+/** Canvas or flow text in reading order, or the prompt (and description) of a `write`/`poll` page, joined with newlines. */
 export function documentText(doc: any): string {
   const prompt = doc?.content?.prompt?.text
   const isStr = (t: unknown): t is string => typeof t === 'string'
@@ -331,6 +442,8 @@ export function documentText(doc: any): string {
     texts = [prompt, doc.content.description?.text, ...options.map((o) => o?.label)].filter(isStr)
   } else if (doc?.content?.type === 'write') {
     texts = [prompt, doc.content.description?.text].filter(isStr)
+  } else if (doc?.content?.type === 'flow') {
+    texts = flowTexts(doc)
   } else {
     texts = canvasTexts(doc)
   }
@@ -359,10 +472,10 @@ export function hashLessonContent(input: {
   return createHash('sha256').update(stableStringify({ title: input.title, activities })).digest('hex')
 }
 
-/** Reading seconds for canvas and `write` pages; `null` for video/youtube (filled from media at save). */
+/** Reading seconds for canvas, flow and `write` pages; `null` for video/youtube (filled from media at save). */
 export function estimateDocumentSeconds(doc: any): number | null {
   const type = doc?.content?.type
-  if (type !== 'canvas' && type !== 'write') return null
+  if (type !== 'canvas' && type !== 'flow' && type !== 'write') return null
   const words = documentText(doc).split(/\s+/).filter(Boolean).length
   return Math.ceil((words / READING_WPM) * 60)
 }

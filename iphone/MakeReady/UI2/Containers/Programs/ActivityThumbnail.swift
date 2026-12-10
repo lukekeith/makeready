@@ -19,7 +19,8 @@ enum ActivityThumbnail {
     /// 4 = a poll's slide is one solid ground (owner 2026-12-03).
     /// 5 = the new-poll zero state: white-20 icon, arrow below "Tap to edit" (owner 2026-12-03).
     /// 6 = a `youtube` activity's rail chip is its page (D19).
-    static let renderVersion = 6
+    /// 7 = a flow `bible` page is its block stack (D5).
+    static let renderVersion = 7
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
@@ -40,6 +41,7 @@ enum ActivityThumbnail {
     static func kind(for activity: ActivitySummary) -> Kind {
         switch activity.document.renderable {
         case .canvas where ActivityEntry.canvasKinds.contains(activity.kind): return .canvas
+        case .flow where activity.kind == "bible": return .canvas   // D5: a flow page is drawn as its stack
         case .poll: return .poll
         case .write: return .write
         case .youtube: return .youtube
@@ -184,10 +186,10 @@ enum ActivityThumbnail {
     /// The document's whole page, scaled to the slide — the slide has the page's aspect, so nothing is cropped.
     @MainActor
     static func render(_ document: ActivityDocument, backgroundImage: UIImage?) -> UIImage? {
-        guard case .canvas = document.renderable else { return nil }
+        guard drawsAsCanvas(document) else { return nil }
         let scale = size.width / referenceWidth
         // D30: a tall `bible` page is drawn whole and the slide shows its top 440 x 956.
-        let height = max(referenceHeight, CGFloat(BibleScripture.layout(of: document)?.height ?? 0))
+        let height = max(referenceHeight, CGFloat(BibleScripture.stack(of: document)?.height ?? 0))
         let page = Page(background: document.background, backgroundImage: backgroundImage, objects: objects(for: document),
                         height: height)
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
@@ -204,11 +206,19 @@ enum ActivityThumbnail {
     /// exactly as the player maps them. `reference` is never passed (D10: the citation object is the scripture's only
     /// citation line), and the reference text object is drawn from its own transform (D34). Empty for any document that is not a canvas.
     static func objects(for document: ActivityDocument) -> [CanvasTextObject] {
+        // D5/D30: a flow page's blocks sit where the stack puts them, each at its own leading.
+        if document.flow != nil {
+            return BibleScripture.stackObjects(of: document).map { Page.canvasObject($0.object, pageLaidOut: true, block: $0.block) }
+        }
         guard case .canvas = document.renderable else { return [] }
-        // D26: a page-laid-out scripture is placed by the page, not by its `transform`; the reference keeps its own (D34).
-        let placed = BibleScripture.placed(document)
-        return placed.objects.enumerated().map { index, object in
-            Page.canvasObject(object, pageLaidOut: index == placed.layout?.scriptureIndex)
+        return document.textObjects.map { Page.canvasObject($0, pageLaidOut: false) }
+    }
+
+    /// A canvas document or a flow page: what the slide draws with C-092.
+    private static func drawsAsCanvas(_ document: ActivityDocument) -> Bool {
+        switch document.renderable {
+        case .canvas, .flow: return true
+        default: return false
         }
     }
 
@@ -267,10 +277,13 @@ enum ActivityThumbnail {
             .frame(width: ActivityThumbnail.referenceWidth, height: height, alignment: .topLeading)
         }
 
-        static func canvasObject(_ object: TextObject, pageLaidOut: Bool = false) -> CanvasTextObject {
-            CanvasTextObject(
+        /// `block` is a flow page's block: its own leading (nil when absent, for text as for scripture).
+        static func canvasObject(_ object: TextObject, pageLaidOut: Bool = false, block: FlowBlock? = nil) -> CanvasTextObject {
+            let lineHeight: CGFloat? = block.map { $0.lineHeight.map { CGFloat($0) } }
+                ?? (pageLaidOut && object.role == "scripture" ? CGFloat(object.lineHeight) : nil)
+            return CanvasTextObject(
                 text: object.text, mode: .viewer, font: font(object.font), weight: weight(object.weight),
-                size: CGFloat(object.size), lineHeight: pageLaidOut && object.role == "scripture" ? CGFloat(object.lineHeight) : nil,
+                size: CGFloat(object.size), lineHeight: lineHeight,
                 color: ActivityThumbnail.color(object.color), alignment: alignment(object.alignment),
                 listStyle: listStyle(object.listStyle), startNumber: object.startNumber ?? 1,
                 verseNumbers: verseNumbers(object.verseNumbers), marks: marks(object.marks),

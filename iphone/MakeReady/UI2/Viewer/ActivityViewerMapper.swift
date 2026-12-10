@@ -188,15 +188,24 @@ enum ActivityViewerMapper {
             let inline = document.actions.filter { $0.placement == .inline }.count
             let extent: ClosedRange<CGFloat>?
             let anchor: ActivityCanvas<AnyView>.VerticalAnchor
-            // D29/D30: a page-laid-out `bible` page taller than the 956 reference is as tall as its layout and the
-            // engine scrolls inside it; a page at the floor is a normal canvas page (it never scrolls in-page).
-            if let layout = BibleScripture.layout(of: document), layout.height > Double(referenceHeight) {
-                return max(layout.height * Double(unit), Double(size.height))
+            if let stack = BibleScripture.stack(of: document) {
+                // D5/D30: a flow page is as tall as its stack above 956; otherwise it is placed as a canvas page, the
+                // stack from its first drawn block to its last block, a closing spacer included, and the
+                // inline rows its content. The anchor stays `center`.
+                if stack.height > Double(referenceHeight) { return max(stack.height * Double(unit), Double(size.height)) }
+                let firstDrawn = BibleScripture.stackObjects(of: document).first?.block.id
+                let flowExtent = stack.frames.first { $0.id == firstDrawn }.map { first in
+                    extentAddingInlineRows(top: CGFloat(first.y), bottom: blocksBottom(stack) ?? CGFloat(first.y),
+                                           inlineRows: inline, unit: unit)
+                }
+                let placed = ActivityCanvas<AnyView>.placement(viewportHeight: size.height, contentExtent: flowExtent,
+                                                               verticalAnchor: .center, pinnedAction: pinned, unit: unit)
+                return Double(placed.pageHeight * unit)
             }
             switch document.renderable {
             case .canvas(let canvas):
-                extent = contentExtent(objects: objects(canvas: canvas, raw: document.raw),
-                                       inlineRows: inline, unit: unit)
+                // D29: the editor's Preview takes the same objects' extent (`objectExtent`) and adds the same rows.
+                extent = objectExtent(of: document).map { extentAddingInlineRows(top: $0.lowerBound, bottom: $0.upperBound, inlineRows: inline, unit: unit) }
                 anchor = canvas.verticalAnchor == "top" ? .top : .center
             default:
                 return Double(size.height)
@@ -205,6 +214,13 @@ enum ActivityViewerMapper {
                                                            verticalAnchor: anchor, pinnedAction: pinned, unit: unit)
             return Double(placed.pageHeight * unit)
         }
+    }
+
+    /// D29: a canvas document's content extent in wu — its objects' rotated, scaled boxes, without the action
+    /// rows — or nil when it has no canvas objects. The player's `pageHeights` and the editor's Preview both start here.
+    static func objectExtent(of document: ActivityDocument) -> ClosedRange<CGFloat>? {
+        guard case .canvas(let canvas) = document.renderable else { return nil }
+        return contentExtent(objects: objects(canvas: canvas, raw: document.raw), inlineRows: 0, unit: 1)
     }
 
     /// `ActivitiesPlayerScreen`'s §2 Canvas placement, from measured text: the objects' rotated,
@@ -222,6 +238,18 @@ enum ActivityViewerMapper {
             bottom = max(bottom, object.transform.y + half)
         }
         guard top <= bottom else { return nil }
+        return extentAddingInlineRows(top: top, bottom: bottom, inlineRows: inlineRows, unit: unit)
+    }
+
+    /// D30: the bottom of a flow page's last block, a spacer included, in wu — where its inline rows start. nil when empty.
+    private static func blocksBottom(_ stack: BibleScripture.StackLayout) -> CGFloat? {
+        stack.frames.last.map { CGFloat($0.y + $0.height) }
+    }
+
+    /// A content extent in wu, grown by the inline action rows that follow it.
+    private static func extentAddingInlineRows(top: CGFloat, bottom: CGFloat, inlineRows: Int,
+                                               unit: CGFloat) -> ClosedRange<CGFloat> {
+        var bottom = bottom
         var rowTop = bottom + Layout.inlineGap - Layout.inlineGlyphInset / unit
         for _ in 0..<inlineRows {
             bottom = rowTop + Layout.inlineRowHeight / unit
@@ -245,13 +273,6 @@ enum ActivityViewerMapper {
     /// The face C-092 draws a font key and weight (400 · 500 · 700) in, for measuring a page-laid-out scripture.
     static func measuringFont(key: String, weight: Int, size: Double) -> UIFont {
         uiFont(key: key, weight: ActivitiesEditorMapper.weightName(weight), size: size)
-    }
-
-    // MARK: - Bible pages (D26, D29, D30)
-
-    /// A `bible` document's page as the page lays it out; nil for any document that is not page-laid-out.
-    static func page(for document: ActivityDocument) -> BibleScripture.PageLayout? {
-        BibleScripture.layout(of: document)
     }
 
     // MARK: - Internals
@@ -293,15 +314,11 @@ enum ActivityViewerMapper {
         let document = activity.document
         switch document.renderable {
         case .canvas(let canvas):
-            // D26/D29: a `bible` page's scripture is placed by the page, and the page is as tall as it needs; the reference keeps its own transform (D34).
-            let placed = BibleScripture.placed(document)
-            let laidOut = placed.layout
-            s.pageKinds.append(laidOut == nil ? "canvas" : "bible")
+            s.pageKinds.append("canvas")
             s.appendPage(background: document.background, media: media, verticalAnchor: canvas.verticalAnchor,
-                         height: laidOut?.height ?? referenceHeight)
-            for (position, (object, raw)) in zip(laidOut == nil ? canvas.objects : placed.objects, rawObjects(document.raw)).enumerated() {
-                s.appendObject(object, raw: raw, page: index,
-                               pageLaidOut: position == laidOut?.scriptureIndex)
+                         height: referenceHeight)
+            for (object, raw) in zip(canvas.objects, rawObjects(document.raw)) {
+                s.appendObject(object, raw: raw, page: index)
             }
         case .write:
             // write-activity D16: the screen draws the page's ground; the container hosts the write itself in its write slot.
@@ -322,6 +339,15 @@ enum ActivityViewerMapper {
         case .fallback(let title, let body):
             s.pageKinds.append("fallback")
             s.appendPage(title: title, body: body, background: document.background, media: media)
+        case .flow:
+            // D5/D30: the stack's text and scripture blocks, each placed by the page; the anchor stays `center`.
+            s.pageKinds.append("bible")
+            let stack = BibleScripture.stack(of: document)
+            s.appendPage(background: document.background, media: media, verticalAnchor: "center",
+                         height: stack?.height ?? referenceHeight, contentBottom: stack.flatMap(blocksBottom))
+            for drawn in BibleScripture.stackObjects(of: document) {
+                s.appendObject(drawn.object, raw: .null, page: index, pageLaidOut: true, block: drawn.block)
+            }
         }
         for action in document.actions {
             s.actionPages.append(index)
@@ -391,8 +417,9 @@ enum ActivityViewerMapper {
 private extension ActivitiesPlayerScreen.State {
     mutating func appendPage(title: String = "", body: String = "", background: ActivityBackground,
                              media: [String: MediaMapEntry], verticalAnchor: String = "center", placeholder: String = "",
-                             height: Double = ActivityViewerMapper.referenceHeight) {
+                             height: Double = ActivityViewerMapper.referenceHeight, contentBottom: CGFloat? = nil) {
         pageHeights.append(height)
+        pageContentBottoms.append(contentBottom)
         pageColorHexes.append(background.color)
         pageGradients.append(ActivityThumbnail.canvasGradient(background.gradient))
         pageImageURLs.append(background.image.flatMap { media[$0.mediaId]?.url } ?? "")
@@ -435,7 +462,9 @@ private extension ActivitiesPlayerScreen.State {
     }
 
     /// One C-092 object, its marks and highlights (UTF-16 offsets, passed as stored — 02 §3).
-    mutating func appendObject(_ object: TextObject, raw: JSONValue, page: Int, pageLaidOut: Bool = false) {
+    /// A flow page's block (D35) is handed in as `block`: its own leading, nil when absent, and no inset.
+    mutating func appendObject(_ object: TextObject, raw: JSONValue, page: Int, pageLaidOut: Bool = false,
+                               block: FlowBlock? = nil) {
         let index = objectTexts.count
         func string(_ key: String, _ fallback: String) -> String {
             if case .string(let value)? = raw[path: [.key(key)]] { return value }
@@ -444,13 +473,17 @@ private extension ActivitiesPlayerScreen.State {
         objectPages.append(page)
         objectPageLaidOut.append(pageLaidOut)
         // D26/D27/D28: the player lays a page-laid-out passage out the way the editor does; other objects keep today's drawing.
-        objectLineHeights.append(pageLaidOut ? CGFloat(object.lineHeight) : nil)
+        if let block {
+            objectLineHeights.append(block.lineHeight.map { CGFloat($0) })
+        } else {
+            objectLineHeights.append(pageLaidOut ? CGFloat(object.lineHeight) : nil)
+        }
         switch pageLaidOut ? object.verseNumbers : nil {
         case .gutter?: objectVerseNumbers.append(.gutter)
         case .hidden?: objectVerseNumbers.append(.hidden)
         default: objectVerseNumbers.append(.inline)
         }
-        objectInsets.append(pageLaidOut ? object.inset.map { CGFloat($0) } : nil)
+        objectInsets.append(pageLaidOut && block == nil ? object.inset.map { CGFloat($0) } : nil)
         objectTexts.append(object.text)
         objectFonts.append(ActivitiesEditorMapper.fontKey(object.font))
         objectColors.append(object.color)
@@ -458,8 +491,8 @@ private extension ActivitiesPlayerScreen.State {
         objectSizes.append(object.size)
         objectAlignments.append(object.alignment)
         objectLabels.append(string("label", "none"))
-        objectListStyles.append(string("listStyle", "none"))
-        if case .number(let start)? = raw[path: ["startNumber"]] { objectStartNumbers.append(Int(start)) } else { objectStartNumbers.append(1) }
+        objectListStyles.append(string("listStyle", object.listStyle ?? "none"))
+        if case .number(let start)? = raw[path: ["startNumber"]] { objectStartNumbers.append(Int(start)) } else { objectStartNumbers.append(object.startNumber ?? 1) }
         if case .string(let kind)? = raw[path: ["animation", "kind"]] { objectAnimations.append(kind) } else { objectAnimations.append("none") }
         objectAnimationLoops.append(raw[path: ["animation", "loop"]] == .bool(true))
         objectEffects.append(string("effect", "none"))

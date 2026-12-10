@@ -73,9 +73,6 @@ struct TextObject: Codable, Hashable, Identifiable {
     /// The `verseNumbers` the document carries; nil = the field is absent and is never written.
     var writtenVerseNumbers: VerseNumbers?
 
-    /// D11/D23/D34: a scripture object with a `reference` is locked in the editor. The citation is ordinary text.
-    var isLockedScripture: Bool { role == "scripture" && reference != nil }
-
     /// `marks` and `highlights` count UTF-16 code units in every client (02 §3); Swift `String`
     /// distances count characters, so this converts at the boundary. Nil when the offsets are out
     /// of range, reversed or split a surrogate pair.
@@ -422,6 +419,8 @@ struct ActivityDocument: Codable, Hashable {
     /// What a page shows. `fallback` is every document this build can't render (D11).
     enum Renderable: Hashable {
         case canvas(CanvasContent)
+        /// A `bible` page whose content is `type: "flow"` — a stack of blocks (activity-preview-edit).
+        case flow(FlowContent)
         case video(VideoContent)
         case youtube(YouTubeContent)
         case write(WriteContent)
@@ -433,14 +432,16 @@ struct ActivityDocument: Codable, Hashable {
     static let fallbackBody = "Update the app to see this."
     private static let supportedSchemaVersion = 1
 
-    /// The document exactly as the server sent it, unknown fields included.
+    /// The document as the server sent it, unknown fields included — except a `bible` page stored as a canvas, which is
+    /// flow from the moment it is read (activity-preview-edit D24).
     private(set) var raw: JSONValue
     private(set) var renderable: Renderable
     private(set) var background: ActivityBackground
     /// The actions this build can draw, in document order.
     private(set) var actions: [ActivityAction]
 
-    init(raw: JSONValue) {
+    init(raw source: JSONValue) {
+        let raw = Self.readingBibleCanvasAsFlow(source)
         self.raw = raw
         renderable = Self.renderable(from: raw)
         background = Self.decodeValue(ActivityBackground.self, raw[path: ["background"]]) ?? .default
@@ -531,6 +532,18 @@ struct ActivityDocument: Codable, Hashable {
 
     // MARK: Bible passages
 
+    /// The flow page's blocks and settings; nil for any other document.
+    var flow: FlowContent? {
+        guard case .flow(let content) = renderable else { return nil }
+        return content
+    }
+
+    /// The title and body a page this build can't draw shows (D11).
+    var fallbackText: (title: String, body: String) {
+        guard case .fallback(let title, let body) = Self.fallbackPage(from: raw) else { return (Self.fallbackTitle, Self.fallbackBody) }
+        return (title, body)
+    }
+
     /// The canvas's text objects.
     var textObjects: [TextObject] {
         guard case .canvas(let canvas) = renderable else { return [] }
@@ -580,7 +593,10 @@ struct ActivityDocument: Codable, Hashable {
         guard Int(version) <= supportedSchemaVersion else { return fallback }
         let content = raw[path: ["content"]]
         switch kind {
-        case "text", "bible":
+        case "bible":
+            // `init` has converted every canvas page this build can read, so anything else here is malformed.
+            return content.flatMap(FlowContent.init(json:)).map(Renderable.flow) ?? fallback
+        case "text":
             return decoded(CanvasContent.self, content, kind: kind).map(Renderable.canvas) ?? fallback
         case "video":
             return decoded(VideoContent.self, content, kind: kind).map(Renderable.video) ?? fallback
@@ -593,6 +609,16 @@ struct ActivityDocument: Codable, Hashable {
         default:
             return fallback
         }
+    }
+
+    /// D24: a schema-version-1 `bible` canvas as flow. One whose objects this build can't decode is left as it came, and
+    /// so shows the fallback page.
+    private static func readingBibleCanvasAsFlow(_ raw: JSONValue) -> JSONValue {
+        guard case .string("bible")? = raw[path: ["kind"]],
+              case .number(1)? = raw[path: ["schemaVersion"]],
+              case .string("canvas")? = raw[path: ["content", "type"]],
+              decoded(CanvasContent.self, raw[path: ["content"]], kind: "bible") != nil else { return raw }
+        return BibleFlowConversion.flow(from: raw)
     }
 
     private static func fallbackPage(from raw: JSONValue) -> Renderable {

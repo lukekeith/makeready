@@ -65,6 +65,10 @@ struct ActivitiesPlayerScreen: View {
         /// §3 Tall pages: each page's height in wu; a missing entry is 956 (the reference height),
         /// today's short page. Above 956 the ground fills the whole height and `maxInner = pageHeight − V`.
         var pageHeights: [Double] = []
+        /// §3 Tall pages: per page, the bottom in wu of everything the page lays out — a closing
+        /// spacer included, which draws nothing. The inline rows start below it, or below the
+        /// lowest object when that is lower. nil or a missing entry is the lowest object alone.
+        var pageContentBottoms: [CGFloat?] = []
         /// `background` (02 §5): colour #rrggbb, image URL ("" = none), focal 0–1, wash #rrggbb
         /// ("" = none) and its opacity. `motion` is not carried: C-091 never draws it (deviation 9).
         var pageColorHexes: [String]
@@ -570,6 +574,8 @@ struct ActivitiesPlayerScreen: View {
         }
         var layout = ContentLayout(extent: nil, inlineTops: [])
         guard top <= bottom else { return layout }
+        // §3 Tall pages: a closing spacer draws nothing but still pushes the rows down.
+        bottom = max(bottom, page.contentBottom ?? bottom)
         // §2 Inline: 58 wu to the glyph's top, so the frame's top is 10 pt above it (OQ-C-138-001);
         // further rows 24 wu apart, frame to frame.
         var rowTop = bottom + Self.inlineGap - Self.inlineGlyphInset / unit
@@ -716,6 +722,8 @@ extension ActivitiesPlayerScreen {
         var inner: Double
         /// §3 Tall pages, wu.
         var height: CGFloat
+        /// The bottom of what the page lays out, wu; nil = its lowest object.
+        var contentBottom: CGFloat?
         var background: ActivityCanvas<AnyView>.Background
         var verticalAnchor: ActivityCanvas<AnyView>.VerticalAnchor
         var title: String
@@ -741,6 +749,7 @@ extension ActivitiesPlayerScreen {
                 kind: Kind(rawValue: v(state.pageKinds)) ?? .fallback,
                 inner: Self.value(state.inner, position, 0),
                 height: CGFloat(Self.value(state.pageHeights, position, Double(Self.referenceHeight))),
+                contentBottom: Self.value(state.pageContentBottoms, position, nil),
                 background: pageBackground(position),
                 verticalAnchor: v(state.pageVerticalAnchors) == "top" ? .top : .center,
                 title: v(state.pageTitles),

@@ -1128,6 +1128,19 @@ model ContentActivity {
   @@map("content_activities")
 }
 
+model ActivityDocumentBackup {
+  id                   String @id @default(uuid())
+  sourceTable          String // content_activities or lesson_template_activities
+  sourceId             String
+  kind                 String
+  document             Json
+  reason               String // Why it was written, e.g. bible-flow
+  createdAt            DateTime @default(now())
+
+  @@unique([sourceTable, sourceId])
+  @@map("activity_document_backups")
+}
+
 model ProgramVersion {
   id                   String @id @default(uuid())
   programId            String

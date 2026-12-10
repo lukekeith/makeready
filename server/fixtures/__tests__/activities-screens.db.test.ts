@@ -25,12 +25,14 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
     if (db) await db.close()
   })
 
-  it('the full player scenario holds every kind, a long page and both placements', async () => {
+  it('the full player scenario holds every kind, a long page and the six-block Bible example', async () => {
     await runScenario('activities-player', 'full')
     const acts = await db.prisma.contentActivity.findMany({ where: { lessonVersionId: ids.activitiesPlayer.lessonVersionId } })
     expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write']))
-    const placements = acts.flatMap((a) => ((a.document as any).actions ?? []).map((x: any) => x.placement))
-    expect(placements).toEqual(expect.arrayContaining(['inline', 'pinned']))
+    const bible = acts.find((a) => a.kind === 'bible')!.document as any
+    expect(bible.content.blocks.map((b: any) => b.role ?? b.kind)).toEqual(['citation', 'scripture', 'body', 'spacer', 'citation', 'scripture'])
+    expect(bible.content.passages).toHaveLength(2)
+    expect(parseActivityDocument(bible, 'bible')).toMatchObject({ ok: true })
     expect(acts.some((a) => (a.document as any).background?.image?.mediaId)).toBe(true)
     const long = acts.find((a) => a.title === 'Long text')!
     expect((long.document as any).content.objects[0].text.length).toBeGreaterThan(2000)

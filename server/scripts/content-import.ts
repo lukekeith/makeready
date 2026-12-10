@@ -197,16 +197,24 @@ export async function runImport(
   const ledger = readLedger(ledgerPath)
   const result: ImportResult = { created: 0, updated: 0, conflicts: [], skipped: [], warnings: [] }
 
-  // A document that no longer validates is a bundle problem, not something to store.
+  // A document that no longer validates is a bundle problem, not something to store. A valid one is replaced by its
+  // parsed form (D17) before it is hashed, so the ledger, the row and the hash agree.
   for (const program of bundle.programs) for (const lesson of program.lessons) {
     for (const side of ['published', 'draft'] as const) {
       lesson[side] = (lesson[side] ?? null) && lesson[side]!.filter((a) => {
-        const ok = parseActivityDocument(a.document, a.kind).ok
-        if (!ok) result.skipped.push(`activity ${a.activityKey}: document does not validate`)
-        return ok
+        const parsed = parseActivityDocument(a.document, a.kind)
+        if (parsed.ok) a.document = parsed.document
+        else result.skipped.push(`activity ${a.activityKey}: document does not validate`)
+        return parsed.ok
       })
     }
   }
+  bundle.templateActivities = bundle.templateActivities.filter((t) => {
+    const parsed = parseActivityDocument(t.document, t.kind)
+    if (parsed.ok) t.document = parsed.document
+    else result.skipped.push(`template activity ${t.id}: document does not validate`)
+    return parsed.ok
+  })
 
   const prisma = new PrismaClient({ datasourceUrl: databaseUrl })
   try {

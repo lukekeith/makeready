@@ -163,6 +163,40 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertTrue(images[1].hasPrefix("activity-thumbnail://"))
     }
 
+    // MARK: - activity-preview-edit: a flow page's blocks
+
+    /// D5, D7, D9: each block carries what its kind draws, at its frame; a block kind this build can't show is left out.
+    func testAFlowPageMapsItsBlocks() throws {
+        let doc = ActivityDocument(raw: .object([
+            "schemaVersion": .number(1), "kind": .string("bible"), "background": .object(["color": .string("#000000")]),
+            "content": .object([
+                "type": .string("flow"), "verticalAlignment": .string("bottom"), "padding": .number(40), "passages": .array([]),
+                "blocks": .array([
+                    .object(["id": .string("t"), "kind": .string("text"), "text": .string("Grace"), "font": .string("newface"),
+                             "weight": .number(700), "size": .number(20), "color": .string("#FFCC00"), "alignment": .string("center"),
+                             "marks": .array([.object(["start": .number(0), "end": .number(2), "kind": .string("bold")])]),
+                             "highlights": .array([.object(["id": .string("h"), "start": .number(1), "end": .number(3)])])]),
+                    .object(["id": .string("q"), "kind": .string("quote")]),
+                    .object(["id": .string("g"), "kind": .string("spacer"), "height": .number(96)]),
+                    .object(["id": .string("s"), "kind": .string("scripture"), "text": .string("In the beginning"), "font": .string("serif"),
+                             "size": .number(22), "lineHeight": .number(1.4), "startNumber": .number(3), "verseNumbers": .string("hidden")])
+                ])
+            ])
+        ]))
+        let s = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "bible")
+        let frames = try XCTUnwrap(BibleScripture.stack(of: doc)).frames.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+        XCTAssertEqual(s.blocks, [
+            .init(id: "t", kind: "text", text: "Grace", font: "sans", weight: 700, size: 20, lineHeight: nil, color: "#FFCC00",
+                  alignment: "center", marks: [.init(start: 0, end: 2, kind: .bold)], highlights: [.init(start: 1, end: 3)], frame: frames[0]),
+            .init(id: "g", kind: "spacer", font: "sans", weight: 400, size: 16, frame: frames[1]),
+            .init(id: "s", kind: "scripture", text: "In the beginning", font: "serif", weight: 400, size: 22, lineHeight: 1.4,
+                  startNumber: 3, verseNumbers: "hidden", frame: frames[2])
+        ])
+        XCTAssertEqual(s.blocks[1].frame.height, 96)
+        XCTAssertEqual(s.pagePadding, 40)
+        XCTAssertEqual(s.pageVerticalAlignment, "bottom")
+    }
+
     // MARK: - bible-verse-picker D35: the tool bar tone follows the page background
 
     private func gradient(_ base: String, _ blobs: [String]) -> ActivityBackground {

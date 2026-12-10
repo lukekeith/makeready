@@ -133,6 +133,13 @@ function checkStarterDocument(kind: string, document: unknown, ctx: z.Refinement
   if (!parsed.ok) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['document'], message: parsed.error })
 }
 
+/** D17: the document a write stores is the parser's, never the raw input; the schema already checked it, so it is ok. */
+function parsedStarterDocument(kind: string, document: unknown): Prisma.InputJsonValue {
+  const parsed = parseActivityDocument(document, kind)
+  if (!parsed.ok) throw new ContentError(400, parsed.code, parsed.error)
+  return parsed.document as Prisma.InputJsonValue
+}
+
 /** D34: every media and video the starter document names must be usable by the leader. */
 async function assertStarterMediaAllowed(userId: string | null, documents: unknown[]) {
   if (!userId) throw new ContentError(400, 'VALIDATION', 'User account required')
@@ -195,7 +202,8 @@ router.post('/templates', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'User account required to create templates' })
     }
 
-    await assertStarterMediaAllowed(userId, data.activities.map((a) => a.document))
+    const documents = data.activities.map((a) => parsedStarterDocument(a.kind, a.document))
+    await assertStarterMediaAllowed(userId, documents)
 
     // Look up creator's organization
     const creatorOrg = await prisma.organization.findFirst({
@@ -211,9 +219,9 @@ router.post('/templates', requireAuth, async (req, res) => {
         creatorId: userId,
         organizationId: creatorOrg?.id,
         activities: {
-          create: data.activities.map((a) => ({
+          create: data.activities.map((a, i) => ({
             kind: a.kind,
-            document: a.document as Prisma.InputJsonValue,
+            document: documents[i],
             orderNumber: a.orderNumber,
             title: a.title,
             referenceTitle: a.referenceTitle ?? null,
@@ -495,7 +503,8 @@ router.post('/templates/:id/activities', requireAuth, async (req, res) => {
       return res.status(403).json({ error: 'Cannot modify this template' })
     }
 
-    await assertStarterMediaAllowed(userId, [data.document])
+    const document = parsedStarterDocument(data.kind, data.document)
+    await assertStarterMediaAllowed(userId, [document])
 
     // Shift existing activities down to make room
     await prisma.lessonTemplateActivity.updateMany({
@@ -512,7 +521,7 @@ router.post('/templates/:id/activities', requireAuth, async (req, res) => {
       data: {
         templateId: req.params.id,
         kind: data.kind,
-        document: data.document as Prisma.InputJsonValue,
+        document,
         orderNumber: data.orderNumber,
         title: data.title,
         referenceTitle: data.referenceTitle ?? null,
@@ -595,6 +604,7 @@ router.patch('/templates/:id/activities/:activityId', requireAuth, async (req, r
     }
 
     // A kind or document change is checked as a pair: the sent half against the stored other half.
+    let storedDocument: Prisma.InputJsonValue | undefined
     if (data.kind !== undefined || data.document !== undefined) {
       const kind = data.kind ?? activity.kind
       const document = data.document ?? activity.document
@@ -603,14 +613,16 @@ router.patch('/templates/:id/activities/:activityId', requireAuth, async (req, r
       }
       const parsed = parseActivityDocument(document, kind)
       if (!parsed.ok) throw new ContentError(parsed.code === 'TOO_LARGE' ? 413 : 400, parsed.code, parsed.error)
-      await assertStarterMediaAllowed(userId, [document])
+      await assertStarterMediaAllowed(userId, [parsed.document])
+      // D17: only a document the caller sent is written; a kind-only change leaves the stored one as it is.
+      if (data.document !== undefined) storedDocument = parsed.document as Prisma.InputJsonValue
     }
 
     const updated = await prisma.lessonTemplateActivity.update({
       where: { id: req.params.activityId },
       data: {
         ...(data.kind !== undefined && { kind: data.kind }),
-        ...(data.document !== undefined && { document: data.document as Prisma.InputJsonValue }),
+        ...(storedDocument !== undefined && { document: storedDocument }),
         ...(data.title !== undefined && { title: data.title }),
         ...(data.referenceTitle !== undefined && { referenceTitle: data.referenceTitle }),
         ...(data.helpTitle !== undefined && { helpTitle: data.helpTitle }),

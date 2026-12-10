@@ -93,32 +93,34 @@ final class BibleScriptureTests: XCTestCase {
 
     func testTheDocumentCarriesTrimmedNumberedScriptureAndItsPassage() {
         let doc = BibleScripture.document(for: Self.pick16b18, background: nil)
-        let s = doc.textObjects[0]
-        XCTAssertEqual(s.role, "scripture"); XCTAssertEqual(s.startNumber, 16); XCTAssertEqual(s.listStyle, "bibleVerse")
+        let s = doc.flow!.blocks[1], c = doc.flow!.blocks[0]
+        XCTAssertEqual(s.kind, .scripture); XCTAssertEqual(s.startNumber, 16)
         XCTAssertEqual(s.text, [String(Self.v16.utf16.dropFirst(9))!, Self.v17, Self.v18].joined(separator: "\n"))
-        XCTAssertEqual(s.reference?.start.offset, 9); XCTAssertNil(doc.textObjects[1].reference)
-        XCTAssertEqual(doc.textObjects[1].text, "John 3:16b-18"); XCTAssertEqual(doc.passages, [Self.pick16b18.passage])
+        XCTAssertEqual(s.reference?.start.offset, 9); XCTAssertNil(c.reference)
+        XCTAssertEqual(c.text, "John 3:16b-18"); XCTAssertEqual(doc.passages, [Self.pick16b18.passage])
+        XCTAssertEqual(doc.flow!.passageIndex(ofBlock: s.id), 0)
     }
 
-    func testTheDocumentUsesTheD10Layout() {
+    /// activity-preview-edit D21: a new page is a flow — the reference, then the scripture, padding 32, at the top.
+    func testANewPageIsAFlowWithTheReferenceOverTheScripture() {
         let doc = BibleScripture.document(for: Self.pick16b18, background: nil)
-        let s = doc.textObjects[0], c = doc.textObjects[1]
+        let flow = doc.flow!, c = flow.blocks[0], s = flow.blocks[1]
+        XCTAssertEqual(flow.blocks.map(\.kind), [.text, .scripture])
+        XCTAssertEqual(flow.padding, 32); XCTAssertEqual(flow.verticalAlignment, .top)
         XCTAssertEqual(s.font, "classic"); XCTAssertEqual(s.size, 22); XCTAssertEqual(s.alignment, "left")
-        XCTAssertEqual(s.transform.width, 376)
         XCTAssertEqual(c.role, "citation"); XCTAssertEqual(c.font, "classic"); XCTAssertEqual(c.size, 18)
-        XCTAssertLessThan(c.transform.y, s.transform.y, "D34: the reference sits above the passage")
-        XCTAssertTrue(s.isLockedScripture); XCTAssertFalse(c.isLockedScripture)
-        // D34: left edge at the scripture's inset, width 440 - 2 * inset, the scripture's colour and alignment.
-        XCTAssertEqual(c.transform.width, 376); XCTAssertEqual(c.transform.x, 220)
         XCTAssertEqual(c.color, s.color); XCTAssertEqual(c.alignment, s.alignment)
+        XCTAssertEqual(doc.raw[path: ["content", "type"]], .string("flow"))
+        XCTAssertNil(doc.raw[path: ["content", "objects"]])
+        XCTAssertTrue(doc.textObjects.isEmpty)
     }
 
     func testTheReferenceHasNoTranslationAndSitsAbove() {
-        let c = BibleScripture.document(for: Self.pick16b18, background: nil).textObjects[1]
-        XCTAssertEqual(c.text, "John 3:16b-18")
-        // D34/D45: top at 107 (just under the header) on the 440 reference; transform.y is the box centre,
-        // one 18 pt line (bible-activity-defaults D13, three verses; about 25) tall.
-        XCTAssertEqual(c.transform.y, 120, accuracy: 3)
+        let doc = BibleScripture.document(for: Self.pick16b18, background: nil)
+        XCTAssertEqual(doc.flow!.blocks[0].text, "John 3:16b-18")
+        let frames = BibleScripture.stack(of: doc)!.frames
+        XCTAssertEqual(frames.map(\.width), [376, 376])
+        XCTAssertEqual(frames[1].y, frames[0].y + frames[0].height + 16, "the scripture follows one gap below (D30)")
     }
 
     func testChangePassageKeepsAnEditedReference() {
@@ -129,14 +131,14 @@ final class BibleScriptureTests: XCTestCase {
     func testTheLastVerseIsCutAtTheEndOffset() {
         let pick = BiblePick(passage: Self.passage(16, 17, endOffset: 10), verses: Self.pick16to17.verses, bookName: "John")
         let doc = BibleScripture.document(for: pick, background: nil)
-        XCTAssertEqual(doc.textObjects[0].text, Self.v16 + "\n" + String(Self.v17.utf16.prefix(10))!)
-        XCTAssertEqual(doc.textObjects[0].reference?.end.offset, 10)
+        XCTAssertEqual(doc.flow!.blocks[1].text, Self.v16 + "\n" + String(Self.v17.utf16.prefix(10))!)
+        XCTAssertEqual(doc.flow!.blocks[1].reference?.end.offset, 10)
     }
 
     func testASingleVerseIsCutAtBothOffsets() {
         let pick = BiblePick(passage: Self.passage(16, 16, startOffset: 9, endOffset: 20),
                              verses: [BibleVerse(verse: 16, text: Self.v16)], bookName: "John")
-        XCTAssertEqual(BibleScripture.document(for: pick, background: nil).textObjects[0].text,
+        XCTAssertEqual(BibleScripture.document(for: pick, background: nil).flow!.blocks[1].text,
                        (Self.v16 as NSString).substring(with: NSRange(location: 9, length: 11)))
     }
 
@@ -156,20 +158,13 @@ final class BibleScriptureTests: XCTestCase {
     }
 
     func testDefaultsHideNumbersForOneVerseAndGutterForSeveral() {
-        XCTAssertEqual(BibleScripture.document(for: Self.pick16, background: nil).textObjects[0].verseNumbers, .hidden)
-        XCTAssertEqual(BibleScripture.document(for: Self.pick16b18, background: nil).textObjects[0].verseNumbers, .gutter)
-        XCTAssertEqual(BibleScripture.document(for: Self.pick16b18, background: nil).textObjects[0].inset, 32)
+        XCTAssertEqual(BibleScripture.document(for: Self.pick16, background: nil).flow!.blocks[1].verseNumbers, .hidden)
+        XCTAssertEqual(BibleScripture.document(for: Self.pick16b18, background: nil).flow!.blocks[1].verseNumbers, .gutter)
     }
 
     func testTheDefaultsAreTheD28Style() {
-        let s = BibleScripture.document(for: Self.pick16b18, background: nil).textObjects[0]
+        let s = BibleScripture.document(for: Self.pick16b18, background: nil).flow!.blocks[1]
         XCTAssertEqual(s.size, 22); XCTAssertEqual(s.lineHeight, 1.4); XCTAssertEqual(s.font, "classic"); XCTAssertEqual(s.weight, 400)
-    }
-
-    func testPageHeightNeverDropsBelowTheTextPage() {
-        XCTAssertEqual(BibleScripture.pageHeight(scriptureHeight: 200), 956)
-        XCTAssertEqual(BibleScripture.pageHeight(scriptureHeight: 1400), 1628, "D34/D45: 143 top + 85 bottom")
-        XCTAssertEqual(BibleScripture.pageHeight(scriptureHeight: 1400, pinned: true), 1653, "D45: a pinned action reserves 110")
     }
 
     static let legacyScriptureJSON = """
@@ -204,8 +199,8 @@ final class BibleScriptureTests: XCTestCase {
     /// bible-activity-defaults D1–D3: a new Bible activity is black Playfair Display (`classic`) on a white page.
     func testANewBibleDocumentIsBlackClassicOnWhite() {
         let doc = BibleScripture.document(for: Self.pick16b18, background: nil)
-        XCTAssertEqual(doc.textObjects.map(\.font), ["classic", "classic"])
-        XCTAssertEqual(doc.textObjects.map(\.color), ["#000000", "#000000"])
+        XCTAssertEqual(doc.flow!.blocks.map(\.font), ["classic", "classic"])
+        XCTAssertEqual(doc.flow!.blocks.map(\.color), ["#000000", "#000000"])
         XCTAssertEqual(doc.background.color, "#FFFFFF")
     }
 
@@ -217,7 +212,7 @@ final class BibleScriptureTests: XCTestCase {
         XCTAssertTrue(BibleScripture.startingSizes(verseCount: 4) == (18, 16))
         XCTAssertTrue(BibleScripture.startingSizes(verseCount: 30) == (18, 16))
         let doc = BibleScripture.document(for: Self.pick16b18, background: nil)
-        XCTAssertEqual(doc.textObjects.map(\.size), [22, 18], "John 3:16b-18 is three verses")
+        XCTAssertEqual(doc.flow!.blocks.map(\.size), [18, 22], "John 3:16b-18 is three verses")
     }
 
     /// bible-activity-defaults D1: a passed background is written as given; the shared default stays black.

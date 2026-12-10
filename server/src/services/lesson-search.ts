@@ -43,7 +43,7 @@ export const isSearchedVersion = (alias: string) => `NOT EXISTS (
 const titleVector = () => raw(qualifySearchExpr(SEARCH_TEXT.lesson, 'v'))
 const documentVector = () => raw(qualifySearchExpr(LESSON_SEARCH_TEXT_SQL, 'ca'))
 /** The strings LESSON_SEARCH_TEXT_SQL indexes, one row each, for the snippet. */
-const documentTexts = () => raw(`jsonb_path_query_array(ca."document", '$.content.objects[*].text') || jsonb_path_query_array(ca."document", '$.content.prompt.text')`)
+const documentTexts = () => raw(`jsonb_path_query_array(ca."document", '$.content.objects[*].text') || jsonb_path_query_array(ca."document", '$.content.blocks[*].text') || jsonb_path_query_array(ca."document", '$.content.prompt.text')`)
 
 function mapRow(r: LessonRow): LessonSearchRow {
   return {

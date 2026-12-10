@@ -1178,27 +1178,26 @@ struct CaptureComponent: Codable {
     // OQ-C-081-6 (restored 2026-11-09): each chip's screenshot URL, parallel to `slideIDs`; "" = none.
     let slideImages: [String]?
     let showsHighlightTool: Bool?
-    // activities-editor §20 (chat change 2026-11-10, Bible D21). Additive:
-    let objectLocks: [Bool]?                   // per object isLocked, parallel to objectTexts
+    // activities-editor §20 (chat change 2026-11-10). Additive:
     let objectIDs: [String]?                   // per object id, parallel to objectTexts
     let highlightingObjectID: String?          // the object in highlighting mode; absent = none
-    // activities-editor §21 (chat change 2026-11-11, Bible D26/D28/D29). Additive:
+    // activities-editor §21 (chat change 2026-11-11, D26/D28). Additive:
     let pageHeight: Double?                    // the page's height, wu; > 956 scrolls
-    let objectPageLaidOut: [Bool]?             // per object pageLaidOut, parallel to objectTexts
-    let isBible: Bool?                         // a bible activity: five tools + the Bible font panel
-    let bibleFace: String?                     // display · sans · serif · mono
-    let bibleWeight: Int?                      // 400 · 500 · 700
-    let bibleSize: Double?                     // pt, 14–40
-    let bibleLineHeight: Double?               // ×, 1.0–2.0
-    let bibleInset: Double?                    // pt, 16–64
-    let bibleVerseNumbers: String?             // gutter · hidden · inline
-    // activities-editor §22 (chat change 2026-11-11, D28 fix). Additive:
-    let bibleColor: String?                    // #RRGGBB; "" = the scripture's own
-    let bibleAlignment: String?                // left · center · right; "" = the scripture's own
-    // activities-editor §23 (chat change 2026-11-11, D32/D33). Additive:
-    let bibleVerticalAlignment: String?        // top · center · bottom
+    let objectPageLaidOut: [Bool]?             // activities-player — per object pageLaidOut, parallel to objectTexts
     // activities-editor §25 (chat change 2026-11-11, D35). Additive:
     let toolbarTone: String?                   // light · dark
+    // activities-editor §41 (chat change 2026-12-09, activity-preview-edit). Additive; reuses
+    // `objectLabels` and `objectEffects`:
+    let pageMode: String?                      // "" · preview · edit
+    let blockPage: Bool?                       // §43 — the page is a stack of blocks
+    let blocks: [CaptureEditorBlock]?          // a Bible page's stack, page order
+    let selectedBlockID: String?
+    let typingBlockID: String?
+    let pagePadding: Double?                   // wu, 16–64
+    let pageVerticalAlignment: String?         // top · center · bottom
+    let canAddVerse: Bool?
+    let canAddBlock: Bool?
+    let textContentExtent: [Double]?           // [top, bottom] wu
     let showsEffectsTool: Bool?
     let showsEyedropper: Bool?
     let showsWell: Bool?                       // C-094 TextColorPalette
@@ -1512,6 +1511,7 @@ struct CaptureComponent: Codable {
     let sheetBodyText: String?
     let sheetPrompt: String?
     let pageHeights: [Double]?                 // activities-player §3 Tall pages, per page, wu
+    let pageContentBottoms: [Double?]?         // activities-player — where the inline rows start, per page, wu
     // ── preview props ──
     // C-140 BibleVerseReader build 2026-11-11. `selection` exists above (RETYPED to decode C-140's
     // object as well); the rest are additive, under the contract's own names and types.
@@ -1906,6 +1906,31 @@ struct CaptureUI2CanvasBackground: Codable {
         let blobs: [Blob]
     }
     let gradient: GradientPayload?             // C-091 — `ActivityCanvas.Background.Gradient`
+}
+
+/// activities-editor §41.1 `blocks` element; a missing style field is the block's own default.
+struct CaptureEditorBlock: Codable {
+    struct Frame: Codable {
+        let x: Double
+        let y: Double
+        let width: Double
+        let height: Double
+    }
+
+    let id: String
+    let kind: String
+    let text: String?
+    let font: String?
+    let weight: Int?
+    let size: Double?
+    let lineHeight: Double?
+    let color: String?
+    let alignment: String?
+    let startNumber: Int?
+    let verseNumbers: String?
+    let marks: [CaptureUI2TextMark]?           // UTF-16 offsets into `text`
+    let highlights: [CaptureHighlight]?        // UTF-16 offsets into `text`
+    let frame: Frame
 }
 
 /// activities-editor §10.8 `libraryImages` element.

@@ -38,18 +38,18 @@ final class BiblePassageDecodingTests: XCTestCase {
         let doc = try fixture(Self.d10JSON)
         XCTAssertEqual(doc.passages, [BiblePassage(bookNumber: 43, chapterStart: 3, verseStart: 16, chapterEnd: 3,
             verseEnd: 18, startOffset: 9, endOffset: nil, translation: "ENGKJV")])
-        let s = doc.textObjects.first { $0.role == "scripture" }!
-        XCTAssertEqual(s.listStyle, "bibleVerse"); XCTAssertEqual(s.startNumber, 16)
+        let flow = try XCTUnwrap(doc.flow), s = try XCTUnwrap(flow.blocks.first { $0.kind == .scripture })
+        XCTAssertEqual(s.startNumber, 16)
         XCTAssertEqual(s.reference?.start.offset, 9); XCTAssertEqual(s.reference?.translation, "ENGKJV")
         XCTAssertEqual(s.reference?.start.book, 43)
-        XCTAssertTrue(s.isLockedScripture)
-        XCTAssertFalse(doc.textObjects.first { $0.role == "citation" }!.isLockedScripture, "D34: the reference is ordinary text")
+        XCTAssertEqual(flow.passageIndex(ofBlock: s.id), 0)
+        XCTAssertEqual(flow.blocks.first { $0.role == "citation" }?.kind, .text, "the reference is ordinary text")
     }
 
-    func testALegacyPassageHasNoTranslationAndIsNotLocked() throws {
+    func testALegacyPassageHasNoTranslationAndReadsAsText() throws {
         let doc = try fixture(Self.legacyJSON)
         XCTAssertNil(doc.passages.first?.translation)
-        XCTAssertFalse(doc.textObjects.contains { $0.isLockedScripture })
+        XCTAssertEqual(doc.flow?.blocks.map(\.kind), [.text, .text])
     }
 
     func testPassagesRoundTripUnknownKeys() throws {
@@ -64,11 +64,12 @@ final class BiblePassageDecodingTests: XCTestCase {
         XCTAssertEqual(doc.passages, [])
     }
 
-    func testAMalformedReferenceDecodesNilAndStaysInTheRawJSON() throws {
+    /// activity-preview-edit D18: a reference this build cannot read makes the object plain text, its words kept.
+    func testAMalformedReferenceReadsAsAPlainTextBlock() throws {
         let doc = try fixture(Self.malformedReferenceJSON)
-        let s = doc.textObjects.first!
-        XCTAssertNil(s.reference)
-        XCTAssertFalse(s.isLockedScripture)
-        XCTAssertEqual(doc.raw[path: ["content", "objects", 0, "reference", "start"]], .string("nope"))
+        let block = try XCTUnwrap(doc.flow?.blocks.first)
+        XCTAssertEqual(block.kind, .text)
+        XCTAssertNil(block.reference)
+        XCTAssertEqual(block.text, "x")
     }
 }

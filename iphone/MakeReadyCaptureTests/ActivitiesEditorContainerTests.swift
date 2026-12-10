@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import MakeReady
 
@@ -8,6 +9,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testNotDraftRefetchesRemapsAndRePutsOnce() async {
         let actions = ScriptedActivityActions(save: [.failure(.notDraft), .success], draft: .withActivity(id: "a2", key: "k1"))
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", actions: actions)
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Hello"))
         await model.done()
         XCTAssertEqual(actions.savedIds, ["a1", "a2"]); XCTAssertNil(model.saveError)
@@ -17,6 +19,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testGoneActivityRefetchesRemapsAndRePutsOnce() async {
         let actions = ScriptedActivityActions(save: [.failure(.gone), .success], draft: .withActivity(id: "a2", key: "k1"))
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", actions: actions)
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Hello"))
         await model.done()
         XCTAssertEqual(actions.savedIds, ["a1", "a2"]); XCTAssertNil(model.saveError)
@@ -27,6 +30,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testSecondFailureShowsRetryAndDiscard() async {
         let actions = ScriptedActivityActions(save: [.failure(.notDraft), .failure(.notDraft)], draft: .withActivity(id: "a2", key: "k1"))
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", actions: actions)
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Hello"))
         await model.done()
         XCTAssertEqual(model.saveError?.message, "Couldn't save activity")
@@ -48,6 +52,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let nav = RecordingEditorNavigator()
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: ActivityNewContainer.textDocument(title: "Text"), actions: actions)
         model.navigator = nav
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400))
         model.edit(.init(index: 0, text: "Hello"))
         await model.done()
@@ -62,6 +67,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let actions = ScriptedActivityActions(save: [.success])
         let starter = ActivityNewContainer.textDocument(title: "Text")
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: starter, actions: actions)
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400))
         model.edit(.init(index: 0, text: "Hello"))
         await model.cancel()
@@ -70,6 +76,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         model.tapEmpty(at: CGPoint(x: 220, y: 400))
         await model.done()
         XCTAssertEqual(actions.savedDocuments, [starter])
+        XCTAssertEqual(actions.savedTitles, [nil], "a text page never sends a title (activity-preview-edit D34)")
     }
 
     /// D46: Discard changes puts back the last saved document and clears the error.
@@ -77,6 +84,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let actions = ScriptedActivityActions(save: [.failure(.other)])
         let starter = ActivityNewContainer.textDocument(title: "Text")
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: starter, actions: actions)
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400))
         model.edit(.init(index: 0, text: "Hello"))
         await model.done()
@@ -92,6 +100,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let nav = RecordingEditorNavigator()
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", actions: actions)
         model.navigator = nav
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Hello"))
         await model.done()                                  // ends the text edit, saves
         XCTAssertEqual(nav.pops, 0)
@@ -259,6 +268,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testTapOffWhileEditingCommitsAndSavesOnce() async {
         let actions = ScriptedActivityActions()
         let model = starterModel(actions)
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Hello"))
         await model.tapOff()
         XCTAssertEqual(model.editingIndex, -1)
@@ -269,6 +279,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testTapOffOnAnAddedEmptyObjectDropsIt() async {
         let actions = ScriptedActivityActions()
         let model = starterModel(actions)
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400))
         await model.tapOff()
         XCTAssertTrue(ActivitiesEditorMapper.rawObjects(model.document).isEmpty)
@@ -285,6 +296,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testTappingAnotherObjectCommitsThenEditsIt() async {
         let actions = ScriptedActivityActions()
         let model = starterModel(actions)
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 300)); model.edit(.init(index: 0, text: "One"))
         await model.tapOff()
         model.tapEmpty(at: CGPoint(x: 220, y: 600)); model.edit(.init(index: 1, text: "Two"))
@@ -297,6 +309,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testCancelRestoresOnlyTheObjectAndSavesPageEdits() async {
         let actions = ScriptedActivityActions()
         let model = starterModel(actions)
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Original"))
         await model.tapOff()                                            // saved 1
         await model.tapObject(0); model.edit(.init(index: 0, text: "Changed"))
@@ -317,6 +330,26 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         await model.closePageRails()
         XCTAssertEqual(actions.savedDocuments.count, 1)
         XCTAssertEqual(actions.savedDocuments[0].actions.map(\.label), ["Go"])
+    }
+
+    /// activity-preview-edit D31: a rail's save that waited its turn leaves out what was begun meanwhile — a text just
+    /// added and an action with no label yet — and both stay on the page.
+    func testARailsWaitingSaveLeavesOutWhatWasJustBegun() async {
+        let actions = ScriptedActivityActions(saveDelayNanoseconds: 50_000_000)
+        let model = starterModel(actions)
+        model.changeBackground(.colour("#445566"))
+        let earlier = Task { await model.closePageRails() }
+        while actions.savedIds.isEmpty { await Task.yield() }
+        model.changeBackground(.colour("#112233"))
+        let close = Task { await model.closePageRails() }
+        for _ in 0..<20 { await Task.yield() }
+        model.enterEdit(at: CGPoint(x: 220, y: 400))
+        model.changeActions([.init(id: "x1", kind: .write, label: "", placement: .inline, value: "", body: "")])
+        await earlier.value; await close.value
+        XCTAssertEqual(actions.savedDocuments.map(\.background.color), ["#445566", "#112233"])
+        XCTAssertEqual(actions.savedDocuments[1].textObjects.count, 0)
+        XCTAssertEqual(actions.savedDocuments[1].actions.count, 0)
+        XCTAssertEqual([model.document.textObjects.count, model.document.actions.count, model.editingIndex], [1, 1, 0])
     }
 
     // MARK: - text-activity-v2: the Background rail (D13, D14, D18, D22)
@@ -373,6 +406,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
                                                     document: app.activities["a1"]!.document, actions: actions)
         model.navigator = nav
+        model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Hi"))
         await model.selectSlide("a2", app: app)
         XCTAssertEqual(actions.savedIds, ["a1"])                 // the open edit committed and saved first
@@ -1443,6 +1477,200 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(actions.maxConcurrentSaves, 1)
         XCTAssertFalse(model.isSaving)
     }
+
+    // MARK: - activity-preview-edit: text pages open in Preview and edit in place (D1, D2, D13, D26, D27, D29, D31)
+
+    private func textModel(objects: Int, actions: ScriptedActivityActions? = nil,
+                           document: ActivityDocument? = nil) -> ActivitiesEditorContainer.Model {
+        var document = document ?? ActivityNewContainer.textDocument(title: "Text")
+        for index in 0..<objects {
+            document = ActivitiesEditorMapper.appendObject(to: document, centerY: Double(300 + 200 * index)).document
+        }
+        return ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: document,
+                                               actions: actions ?? ScriptedActivityActions())
+    }
+
+    private func screenState(_ model: ActivitiesEditorContainer.Model) -> ActivitiesEditorScreen.State {
+        ActivitiesEditorContainer.screenState(model, app: AppState())
+    }
+
+    private func activity(id: String, kind: String) -> ContentActivity {
+        ContentActivity(id: id, lessonVersionId: "v1", activityKey: "k-\(id)", position: 0, kind: kind, title: id,
+                        document: ActivityNewContainer.textDocument(title: id), estimatedSeconds: nil)
+    }
+
+    /// Objects reaching y 1400, one rotated 30 degrees, two inline actions (160 wu of rows).
+    private static let tallText: ActivityDocument = {
+        func object(_ id: String, y: Double, rotation: Double) -> JSONValue {
+            .object(["id": .string(id), "role": .string("body"), "text": .string("Line \(id)"), "font": .string("sans"),
+                     "weight": .number(700), "size": .number(40), "lineHeight": .number(1.25), "color": .string("#FFFFFF"),
+                     "alignment": .string("center"), "marks": .array([]), "highlights": .array([]),
+                     "transform": .object(["x": .number(220), "y": .number(y), "width": .number(392), "scale": .number(1),
+                                           "rotation": .number(rotation)])])
+        }
+        let base = ActivityNewContainer.textDocument(title: "Text")
+            .updating { $0[path: ["content", "objects"]] = .array([object("o1", y: 300, rotation: 0), object("o2", y: 900, rotation: 30),
+                                                                    object("o3", y: 1400, rotation: 0)]) }
+        return ActivitiesEditorMapper.applyActions([
+            .init(id: "x1", kind: .write, label: "One", placement: .inline, value: "", body: ""),
+            .init(id: "x2", kind: .write, label: "Two", placement: .inline, value: "", body: "")
+        ], to: base)
+    }()
+
+    func testATextPageOpensInPreviewAndATapEntersEdit() async {
+        let model = textModel(objects: 1)
+        XCTAssertEqual(screenState(model).pageMode, "preview")
+        await model.tapObject(0)
+        XCTAssertEqual(model.editingIndex, -1, "Preview selects nothing")
+        model.enterEdit(at: CGPoint(x: 220, y: 300))
+        XCTAssertEqual(screenState(model).pageMode, "edit")
+        XCTAssertEqual(model.editingIndex, -1)
+        await model.tapObject(0)
+        XCTAssertEqual(model.editingIndex, 0)
+    }
+
+    /// D27: in Preview a tap on the empty page, an edit and a drop on the trash change nothing.
+    func testPreviewIgnoresEveryEditingCommand() async {
+        let actions = ScriptedActivityActions()
+        let model = textModel(objects: 1, actions: actions)
+        let before = model.document
+        model.tapEmpty(at: CGPoint(x: 220, y: 600))
+        model.edit(.init(index: 0, text: "Typed"))
+        await model.dropDelete(objectIndex: 0)
+        XCTAssertEqual(model.document, before)
+        XCTAssertEqual(model.editingIndex, -1)
+        XCTAssertTrue(actions.savedIds.isEmpty)
+    }
+
+    func testAnEmptyTextPageStartsANewTextAndACreatedOneOpensInEdit() {
+        let empty = textModel(objects: 0)
+        XCTAssertEqual(empty.pageMode, .preview)
+        empty.enterEdit(at: CGPoint(x: 220, y: 300))
+        XCTAssertEqual(empty.editingIndex, 0)
+        NewTextActivity.shared.note("new1")
+        let created = textModel(objects: 0)
+        created.open(activity(id: "new1", kind: "text"))
+        XCTAssertEqual(created.pageMode, .edit)
+    }
+
+    /// D26: the note is taken once, and only for its own activity.
+    func testACreatedNoteIsTakenOnceAndOnlyByItsActivity() {
+        NewTextActivity.shared.note("new2")
+        let other = textModel(objects: 0)
+        other.open(activity(id: "other", kind: "text"))
+        XCTAssertEqual(other.pageMode, .preview)
+        other.open(activity(id: "new2", kind: "text"))
+        XCTAssertEqual(other.pageMode, .edit)
+        other.open(activity(id: "new2", kind: "text"))
+        XCTAssertEqual(other.pageMode, .preview)
+    }
+
+    /// D26: the New Activity page replaces itself with the editor, whose onAppear takes the note — once, per id.
+    func testOnAppearTakesTheNoteAndOnlyTheCreatedActivityOpensInEdit() {
+        NewTextActivity.shared.note("a1")
+        let created = textModel(objects: 0)
+        XCTAssertEqual(created.pageMode, .preview)
+        created.takeNewTextNote()
+        XCTAssertEqual(created.pageMode, .edit)
+        let second = textModel(objects: 0)
+        second.takeNewTextNote()
+        XCTAssertEqual(second.pageMode, .preview)
+    }
+
+    func testResolvingNeverTakesTheNote() {
+        let app = appWithLesson([("a1", "text")])
+        app.lessonVersions.upsert(LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft, title: nil, estimatedSeconds: nil, publishedAt: nil))
+        NewTextActivity.shared.note("a1")
+        let model = ActivitiesEditorContainer.Model.resolving(activityId: "a1", app: app)
+        XCTAssertEqual(model.pageMode, .preview)
+        XCTAssertTrue(NewTextActivity.shared.take("a1"))
+    }
+
+    /// The image picker leaves the page mode alone.
+    func testThePickersLeaveThePageMode() {
+        let model = textModel(objects: 1)
+        model.navigator = RecordingEditorNavigator()
+        model.enterEdit(at: .zero)
+        model.pickImage()
+        let mailbox = ActivityBackgroundPick()
+        mailbox.deliver(mediaId: "m1", for: model.activityId)
+        model.takeBackgroundPick(mailbox)
+        XCTAssertEqual(model.pageMode, .edit)
+    }
+
+    func testLeavingEditCommitsTypingButAddsNoSave() async {
+        let actions = ScriptedActivityActions()
+        let model = textModel(objects: 1, actions: actions)
+        model.enterEdit(at: .zero)
+        model.changeBackground(.colour("#112233"))
+        await model.exitEdit()
+        XCTAssertEqual(model.pageMode, .preview)
+        XCTAssertEqual(actions.savedDocuments.count, 0)
+        model.enterEdit(at: .zero)
+        await model.tapObject(0)
+        model.edit(.init(index: 0, text: "Typed"))
+        await model.exitEdit()
+        XCTAssertEqual(actions.savedDocuments.count, 1)
+        XCTAssertEqual(model.editingIndex, -1)
+    }
+
+    func testAChipResetsToPreview() async {
+        let app = appWithLesson([("a1", "text"), ("a2", "text")])
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
+                                                    document: app.activities["a1"]!.document, actions: ScriptedActivityActions())
+        model.enterEdit(at: .zero)
+        XCTAssertEqual(model.pageMode, .edit)
+        await model.selectSlide("a2", app: app)
+        XCTAssertEqual(model.pageMode, .preview)
+    }
+
+    /// D2: switching mode must not re-create the screen, which would cut its transition.
+    func testChangingTheModeNeverBumpsTheScreenGeneration() async {
+        let model = textModel(objects: 1)
+        let generation = model.screenGeneration
+        model.enterEdit(at: .zero)
+        await model.exitEdit()
+        XCTAssertEqual(model.screenGeneration, generation)
+    }
+
+    /// Only text and Bible pages have the two modes.
+    func testOtherKindsHaveNoPageMode() {
+        let model = ActivitiesEditorContainer.Model(activityId: "p1", activityKey: "kp", document: .poll(.empty, background: "#000000"),
+                                                    kind: "poll", actions: ScriptedActivityActions())
+        model.enterEdit(at: .zero)
+        XCTAssertEqual(screenState(model).pageMode, "")
+    }
+
+    /// D27: Preview draws what the player draws, so labels, effects and marks come from the document.
+    func testPreviewCarriesTheObjectsLabelsEffectsAndMarks() {
+        let document = ActivityNewContainer.textDocument(title: "Text").updating {
+            $0[path: ["content", "objects"]] = .array([.object([
+                "id": .string("o1"), "text": .string("Hello"), "font": .string("sans"), "weight": .number(400), "size": .number(30),
+                "color": .string("#FFFFFF"), "alignment": .string("center"), "label": .string("solidDark"),
+                "effect": .string("neon"),
+                "marks": .array([.object(["start": .number(0), "end": .number(2), "kind": .string("bold")])]),
+                "transform": .object(["x": .number(220), "y": .number(400), "width": .number(392), "scale": .number(1), "rotation": .number(0)])
+            ])])
+        }
+        let state = screenState(textModel(objects: 0, document: document))
+        XCTAssertEqual(state.objectLabels, ["solidDark"])
+        XCTAssertEqual(state.objectEffects, ["neon"])
+        XCTAssertEqual(state.objectMarks, [[.init(start: 0, end: 2, kind: .bold)]])
+    }
+
+    func testThePreviewAndThePlayerUseOnePageHeight() throws {
+        let model = textModel(objects: 0, document: Self.tallText)
+        let extent = try XCTUnwrap(ActivityViewerMapper.objectExtent(of: Self.tallText))
+        XCTAssertEqual(screenState(model).textContentExtent, extent)
+        let placed = ActivityCanvas<AnyView>.placement(viewportHeight: 956, contentExtent: extent.lowerBound...(extent.upperBound + 160), unit: 1)
+        let payload = LessonVersionPayload(
+            version: LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft,
+                                   title: "Day 1", estimatedSeconds: nil, publishedAt: nil),
+            activities: [ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "text",
+                                         title: "T", document: Self.tallText, estimatedSeconds: nil)],
+            media: [:])
+        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956))[0], Double(placed.pageHeight), accuracy: 0.01)
+    }
 }
 
 // MARK: - Doubles
@@ -1479,6 +1707,8 @@ final class ScriptedActivityActions: ActivityActionsProtocol {
     private(set) var maxConcurrentSaves = 0
     private(set) var savedIds: [String] = []
     private(set) var savedDocuments: [ActivityDocument] = []
+    /// The title each `save` was asked to send, a failed one's included; nil = none.
+    private(set) var savedTitles: [String?] = []
     private(set) var deletedIds: [String] = []
     private(set) var reloads = 0
     /// The version ids `reloadVersion(id:)` was asked for.
@@ -1507,6 +1737,7 @@ final class ScriptedActivityActions: ActivityActionsProtocol {
 
     func save(activityId: String, title: String?, document: ActivityDocument) async throws {
         savedIds.append(activityId)
+        savedTitles.append(title)
         activeSaves += 1
         maxConcurrentSaves = max(maxConcurrentSaves, activeSaves)
         defer { activeSaves -= 1 }

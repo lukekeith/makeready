@@ -19,10 +19,7 @@ enum ActivitiesEditorMapper {
     /// save/load flags on top. D17: the highlight tool, the effects tool and the eyedropper are off.
     static func state(document: ActivityDocument, media: [String: MediaMapEntry], slides: [ContentActivity],
                       activeID: String, kind: String = "text") -> ActivitiesEditorScreen.State {
-        // D26: a `bible` activity's scripture is placed by the page, never by its `transform`; the reference (D34) keeps its own. D32: the
-        // editor screen applies vertical alignment itself (State.bibleVerticalAlignment), so the frames stay un-shifted.
-        let placed = BibleScripture.placed(document, aligned: false)
-        let objects = placed.objects
+        let objects = document.textObjects
         let raw = rawObjects(document)
         let background = document.background
         let image = background.image
@@ -87,10 +84,11 @@ enum ActivitiesEditorMapper {
             loadFailed: false
         )
         state.objectIDs = objects.map(\.id)
-        state.objectLocks = document.textObjects.map(\.isLockedScripture)
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
         if kind == "text" || kind == "bible" { state.toolbarTone = toolbarTone(for: background) }
-        if kind == "bible", let layout = placed.layout { applyBibleLayout(layout, objects: objects, to: &state) }
+        if let flow = document.flow, let stack = BibleScripture.stack(of: document) {
+            applyBlockStack(flow, stack: stack, limits: BibleFlowEditing.limits(of: document), to: &state)
+        }
         // poll-activity D18: a poll is no canvas — the page area hosts the container's poll page.
         if kind == "poll" { state.canvasContent = "poll" }
         // write-activity D3/D15: a write is its own hosted page, never "poll" and never read-only.
@@ -98,28 +96,42 @@ enum ActivitiesEditorMapper {
         return state
     }
 
-    /// D26–D29: the page's layout for a `bible` activity — the five-tool row, the page's height, which objects the page
-    /// places (with their measured heights) and the style panel seeded from the scripture. Animation stays hidden (D28).
-    private static func applyBibleLayout(_ layout: BibleScripture.PageLayout, objects: [TextObject],
-                                         to state: inout ActivitiesEditorScreen.State) {
-        let laidOut = objects.indices.map { $0 == layout.scriptureIndex }
-        state.isBible = true
-        state.pageHeight = CGFloat(layout.height)
-        state.objectPageLaidOut = laidOut
-        state.objectHeights = objects.indices.map { index in
-            index == layout.scriptureIndex ? layout.scripture.height : 0
+    /// activity-preview-edit D5, D7, D10, D20: a flow page — its blocks at the stack's frames (the vertical alignment already
+    /// in them), the page's height, the values the control bar shows and whether the Add controls are open.
+    private static func applyBlockStack(_ flow: FlowContent, stack: BibleScripture.StackLayout,
+                                        limits: (canAddBlock: Bool, canAddVerse: Bool),
+                                        to state: inout ActivitiesEditorScreen.State) {
+        state.blockPage = true
+        state.pageHeight = CGFloat(stack.height)
+        state.pagePadding = CGFloat(flow.padding)
+        state.pageVerticalAlignment = flow.verticalAlignment.rawValue
+        state.canAddBlock = limits.canAddBlock
+        state.canAddVerse = limits.canAddVerse
+        state.blocks = zip(flow.blocks, stack.frames).map { block, frame in
+            ActivitiesEditorScreen.State.Block(
+                id: block.id, kind: block.kind.rawValue, text: block.text, font: fontKey(block.font), weight: block.weight,
+                size: CGFloat(block.size), lineHeight: block.lineHeight.map { CGFloat($0) }, color: block.color,
+                alignment: block.alignment, startNumber: block.startNumber ?? 1, verseNumbers: block.verseNumbers.rawValue,
+                marks: canvasMarks(block.marks),
+                highlights: block.highlights.map { .init(start: $0.start, end: $0.end, note: $0.noteMarkdown) },
+                frame: CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height))
         }
-        let scripture = objects[layout.scriptureIndex]
-        state.bibleFace = fontKey(scripture.font)
-        state.bibleWeight = scripture.weight < 450 ? 400 : scripture.weight < 600 ? 500 : 700
-        state.bibleSize = CGFloat(scripture.size)
-        state.bibleLineHeight = CGFloat(scripture.lineHeight)
-        state.bibleInset = CGFloat(scripture.inset ?? BibleScripture.defaultInset)
-        state.bibleVerseNumbers = (scripture.verseNumbers ?? .inline).rawValue
-        state.bibleColor = scripture.color
-        state.bibleAlignment = scripture.alignment
-        // D32: the screen shifts the block itself, so the frames stay top-at-96 and only the choice is passed.
-        state.bibleVerticalAlignment = (scripture.verticalAlignment ?? .top).rawValue
+    }
+
+    /// activity-preview-edit D8, D9: the edit bar's command as a change to one block's keys; nil for a command that is not one
+    /// (moving, deleting, highlighting, changing the passage) and for typing, which the model gates on its own.
+    static func blockEdit(for command: ActivitiesEditorScreen.BlockCommand) -> BibleFlowEditing.BlockEdit? {
+        switch command {
+        case .face(let face): return .font(face)
+        case .weight(let weight): return .weight(weight)
+        case .size(let size): return .size(Double(size))
+        case .lineHeight(let lineHeight): return .lineHeight(Double((lineHeight * 10).rounded() / 10))
+        case .color(let hex): return .color(hex)
+        case .alignment(let code): return .alignment(code)
+        case .verseNumbers(let mode): return VerseNumbers(rawValue: mode).map { .verseNumbers($0) }
+        case .spacerHeight(let height): return .spacerHeight(Double(height))
+        case .text, .moveUp, .moveDown, .delete, .highlight, .changePassage, .highlightRange: return nil
+        }
     }
 
     /// D35: dark icons on a light page. A solid colour's WCAG relative luminance, or a visible gradient's mean over its
@@ -160,11 +172,13 @@ enum ActivitiesEditorMapper {
         }
     }
 
-    /// Whether the editor can open this document: a canvas this build reads. Anything else (a newer
+    /// Whether the editor can open this document: a canvas or a flow page this build reads. Anything else (a newer
     /// schema, a malformed one) would lose fields it can't show, so the editor reports a load failure.
     static func isEditable(_ document: ActivityDocument) -> Bool {
-        if case .canvas = document.renderable { return true }
-        return false
+        switch document.renderable {
+        case .canvas, .flow: return true
+        default: return false
+        }
     }
 
     /// video-recorder D18: whether the editor shows this document read-only, for Replace video.
@@ -541,6 +555,34 @@ enum ActivitiesEditorMapper {
         return String(format: "#%02X%02X%02X", channel(red), channel(green), channel(blue))
     }
 
+    /// D27, D29: what Preview draws for each text object, as the player does — its label, effect and marks.
+    static func withTextObjectPresentation(_ state: ActivitiesEditorScreen.State,
+                                           document: ActivityDocument) -> ActivitiesEditorScreen.State {
+        var state = state
+        let raw = rawObjects(document)
+        func string(_ index: Int, _ key: String) -> String {
+            if raw.indices.contains(index), case .string(let value)? = raw[index][path: [.key(key)]] { return value }
+            return "none"
+        }
+        let objects = document.textObjects
+        state.objectLabels = objects.indices.map { string($0, "label") }
+        state.objectEffects = objects.indices.map { string($0, "effect") }
+        state.objectMarks = objects.map { canvasMarks($0.marks) }
+        return state
+    }
+
+    /// The marks C-092 draws; one of a kind it doesn't know draws nothing.
+    private static func canvasMarks(_ marks: [TextObject.Mark]) -> [CanvasTextObject.Mark] {
+        marks.compactMap { mark in
+            switch mark.kind {
+            case "bold": return .init(start: mark.start, end: mark.end, kind: .bold)
+            case "italic": return .init(start: mark.start, end: mark.end, kind: .italic)
+            case "link": return .init(start: mark.start, end: mark.end, kind: .link(href: mark.href ?? ""))
+            default: return nil
+            }
+        }
+    }
+
     // MARK: - Internals
 
     static func rawObjects(_ doc: ActivityDocument) -> [JSONValue] {
@@ -579,7 +621,7 @@ enum ActivitiesEditorMapper {
     }
 
     /// Whether a `#RRGGBB` page colour is light (relative luminance over one half).
-    private static func isLight(_ hex: String) -> Bool {
+    static func isLight(_ hex: String) -> Bool {
         let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
         guard digits.count == 6, let rgb = UInt32(digits, radix: 16) else { return false }
         let red = Double((rgb >> 16) & 0xFF) / 255, green = Double((rgb >> 8) & 0xFF) / 255, blue = Double(rgb & 0xFF) / 255
