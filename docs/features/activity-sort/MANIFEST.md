@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/activity-sort
-head: 620a9461
+head: 9bf65f7e
 ticket: none
 branch: builder/activity-sort
 pr: none
