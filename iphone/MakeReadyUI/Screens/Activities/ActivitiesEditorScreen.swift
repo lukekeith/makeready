@@ -535,6 +535,8 @@ struct ActivitiesEditorScreen: View {
     @SwiftUI.State private var measuredGlyphRects: [Int: CGRect] = [:]
     /// Every object's height as drawn now, the edited one's included: opening an edit that keeps the height reports none.
     @SwiftUI.State private var drawnHeights: [Int: CGFloat] = [:]
+    /// `measuredGlyphRects`, the edited object's included.
+    @SwiftUI.State private var drawnGlyphRects: [Int: CGRect] = [:]
     // §2 item 6: the container rides the keyboard's top edge; the canvas does not resize.
     @SwiftUI.State private var keyboardTop = CGFloat.infinity
     @SwiftUI.State private var containerBottom: CGFloat = 0
@@ -1530,8 +1532,11 @@ struct ActivitiesEditorScreen: View {
                 let target = tapTarget ?? index
                 if target != editedIndex { tapObject(target) }
             },
-            // §29.1 (D43): updated on every report; the edited object's draft layout is not kept.
-            onTextBounds: { rect in if index != editedIndex { measuredGlyphRects[index] = rect } }
+            // §29.1 (D43): updated on every report; the edited object's draft layout is held until it closes.
+            onTextBounds: { rect in
+                drawnGlyphRects[index] = rect
+                if index != editedIndex { measuredGlyphRects[index] = rect }
+            }
         )
         // D42: while the text editor is active only the edited object takes touches; a tap on any
         // other falls through to the canvas, which ends the edit.
@@ -1544,6 +1549,13 @@ struct ActivitiesEditorScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             drawnHeights[index] = height
             if index != editedIndex { measuredHeights[index] = height }
+        }
+        // Closing an edit that resized the object changes no layout, so neither report above comes again: take
+        // what is drawn, or drags and snapping go on using the box from before the edit.
+        .onChange(of: isEdited) { _, edited in
+            guard !edited else { return }
+            if let height = drawnHeights[index] { measuredHeights[index] = height }
+            if let rect = drawnGlyphRects[index] { measuredGlyphRects[index] = rect }
         }
         // D50 fix: the object's real on-screen frame — the dock and the arming read it, never a
         // page-offset estimate.
