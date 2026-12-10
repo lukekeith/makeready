@@ -7,6 +7,8 @@ import XCTest
 final class CalendarLessonMenuTests: XCTestCase {
 
     /// Holds `openVersion` until `release()`, and says when it was entered.
+    /// On the main actor: a nested type does not inherit it, and off it `entered()` can miss the wakeup and wait forever.
+    @MainActor
     final class Gate {
         private var entered: CheckedContinuation<Void, Never>?
         private var released: CheckedContinuation<Void, Never>?
