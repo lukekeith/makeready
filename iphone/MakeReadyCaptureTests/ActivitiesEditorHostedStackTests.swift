@@ -115,6 +115,44 @@ final class ActivitiesEditorHostedStackTests: XCTestCase {
         }
     }
 
+    /// I9: opening and typing in a text taller than the screen keeps its last line above the tool row and the
+    /// keyboard, its handles on the screen, and the page under it.
+    func testTypingInATallTextKeepsItsEndInViewAndThePageUnderIt() throws {
+        let words = String(repeating: "Grace is not a reward for the finished and the faithful. ", count: 45)
+        var state = Screen.State.idleEmpty
+        state.canvasContent = "activity"
+        state.pageMode = "edit"
+        state.objectTexts = [words]
+        state.objectSizes = [20]
+        state.objectYs = [869]
+        state.textContentExtent = 107...1632
+        let model = Model(state)
+        let (window, map) = show(model)
+        model.state.editorMode = "editing"
+        model.state.editingIndex = 0
+        settle(window, seconds: 1)
+        keyboard(top: 611)
+        settle(window, seconds: 1)
+        let input = try XCTUnwrap(descendant(UITextView.self, of: window))
+        let scroll = try XCTUnwrap(descendant(UIScrollView.self, of: window))
+
+        for step in ["open", "a", "more words than the last line has room for", "\nOne"] {
+            if step != "open" { input.insertText(step) }
+            settle(window, seconds: 0.8)
+            let caret = input.convert(input.caretRect(for: input.endOfDocument), to: scroll)
+            // What the system does after each key.
+            scroll.scrollRectToVisible(caret, animated: false)
+            settle(window, seconds: 0.3)
+            let end = try rect("C-092 CanvasTextObject", in: map).maxY
+            let row = try rect("Tool row", in: map)
+            XCTAssertLessThanOrEqual(end, row.minY, "\(step): the end is behind the tool row")
+            XCTAssertGreaterThan(end, row.minY - 60, "\(step): the end is far above the tool row")
+            XCTAssertGreaterThanOrEqual(try rect("Ground", in: map).maxY, row.minY, "\(step): the page ended above the keyboard")
+            let handle = try rect("Left width handle", in: map)
+            XCTAssertTrue(handle.minY > 56 && handle.maxY < row.minY, "\(step): handle at \(handle)")
+        }
+    }
+
     /// I9: a text taller than one render layer can hold (8,192 px here) is drawn, at its top and at its end.
     func testATextTallerThanOneRenderLayerIsDrawn() {
         let words = String(repeating: "Grace is not a reward for the finished and the faithful. ", count: 140)
