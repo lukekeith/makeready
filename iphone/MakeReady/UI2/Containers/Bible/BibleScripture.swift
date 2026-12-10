@@ -484,6 +484,36 @@ extension BibleScripture {
                            contentBottom: content + shift, height: height)
     }
 
+    /// One drawable block of a flow page: the block, and the text object the page lays out for it.
+    struct StackObject: Equatable {
+        var block: FlowBlock
+        var object: TextObject
+    }
+
+    /// The flow page's text and scripture blocks in page order, each as a `TextObject` at its frame's centre and width
+    /// (scale 1, rotation 0) — `listStyle` `bibleVerse` for scripture, none for text. A spacer draws nothing (D9) and an
+    /// unknown block is not in `blocks`. The block keeps what the object cannot: an absent `lineHeight` stays nil. Empty
+    /// for a document that is not a flow (D5, D30).
+    static func stackObjects(of document: ActivityDocument) -> [StackObject] {
+        guard let flow = document.flow, let stack = stack(of: document) else { return [] }
+        return zip(flow.blocks, stack.frames).compactMap { block, frame in
+            guard block.kind != .spacer else { return nil }
+            var object = TextObject(
+                id: block.id, text: block.text, font: block.font, weight: block.weight, size: block.size,
+                lineHeight: block.lineHeight ?? 0, color: block.color, alignment: block.alignment,
+                transform: .init(x: frame.x + frame.width / 2, y: frame.y + frame.height / 2, width: frame.width,
+                                 scale: 1, rotation: 0),
+                marks: block.marks, highlights: block.highlights, role: block.role)
+            if block.kind == .scripture {
+                object.role = "scripture"
+                object.listStyle = "bibleVerse"
+                object.startNumber = block.startNumber
+                object.verseNumbers = block.verseNumbers
+            }
+            return StackObject(block: block, object: object)
+        }
+    }
+
     /// A block's height at `width`: a spacer's own, a scripture's laid-out verses, a text block at its own leading.
     private static func blockHeight(_ block: FlowBlock, width: Double) -> Double {
         switch block.kind {

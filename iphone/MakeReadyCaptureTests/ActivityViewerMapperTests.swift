@@ -140,6 +140,120 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(s.pageHeights[0], placed?.height)
     }
 
+    // MARK: Flow pages (D5, D30, D35)
+
+    static let v16 = "For God so loved the world, that he gave his only begotten Son."
+
+    private static func flowDocument(_ blocks: [JSONValue], actions: [JSONValue] = []) -> ActivityDocument {
+        ActivityDocument(raw: .object([
+            "schemaVersion": .number(1), "kind": .string("bible"), "background": .object(["color": .string("#000000")]),
+            "content": .object(["type": .string("flow"), "verticalAlignment": .string("top"), "padding": .number(32),
+                                "blocks": .array(blocks), "passages": .array([])]),
+            "actions": .array(actions)
+        ]))
+    }
+
+    private static func textBlock(_ id: String, _ text: String, role: String) -> JSONValue {
+        .object(["id": .string(id), "kind": .string("text"), "role": .string(role), "text": .string(text),
+                 "font": .string("serif"), "weight": .number(400), "size": .number(20), "color": .string("#FFFFFF"),
+                 "alignment": .string("left")])
+    }
+
+    /// Citation, scripture (gutter, from verse 16, one highlight), a 48 spacer, then a note.
+    static let flowDoc: ActivityDocument = flowDocument([
+        textBlock("c1", "John 3:16", role: "citation"),
+        .object(["id": .string("s1"), "kind": .string("scripture"), "text": .string(v16), "font": .string("serif"),
+                 "weight": .number(400), "size": .number(22), "color": .string("#FFFFFF"), "alignment": .string("left"),
+                 "startNumber": .number(16), "verseNumbers": .string("gutter"),
+                 "highlights": .array([.object(["id": .string("h1"), "start": .number(4), "end": .number(7)])])]),
+        .object(["id": .string("g1"), "kind": .string("spacer"), "height": .number(48)]),
+        textBlock("n1", "A thought", role: "body")
+    ])
+
+    /// Eight 240 spacers: a stack well over 956.
+    static let tallFlowDoc: ActivityDocument = flowDocument((0..<8).map {
+        .object(["id": .string("g\($0)"), "kind": .string("spacer"), "height": .number(240)])
+    })
+
+    private func payload(_ document: ActivityDocument) -> LessonVersionPayload {
+        .payload([ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "bible",
+                                  title: "T", document: document, estimatedSeconds: nil)], media: [:])
+    }
+
+    private func state(for document: ActivityDocument) -> ActivitiesPlayerScreen.State {
+        ActivityViewerMapper.state(payload: payload(document), engine: .fixture(pages: 2), viewport: 440, playback: .idle)
+    }
+
+    /// D5, D30, D35: a flow page is a `bible` page whose blocks are drawn where the stack puts them.
+    func testAFlowPageDrawsItsBlocksAsThePagePlacesThem() {
+        let s = state(for: Self.flowDoc)
+        let frames = BibleScripture.stack(of: Self.flowDoc)!.frames
+        XCTAssertEqual(s.pageKinds, ["bible", "end"])
+        XCTAssertEqual(s.objectTexts, ["John 3:16", Self.v16, "A thought"])
+        XCTAssertEqual(s.objectPageLaidOut, [true, true, true])
+        XCTAssertEqual(s.objectListStyles, ["none", "bibleVerse", "none"])
+        XCTAssertEqual(s.objectVerseNumbers[1], .gutter)
+        XCTAssertEqual(s.objectStartNumbers[1], 16)
+        XCTAssertEqual(s.objectYs[2], frames[3].y + frames[3].height / 2, accuracy: 0.01)
+        XCTAssertEqual(s.highlightObjects, [1])
+    }
+
+    func testAFlowPageHandsEachBlockItsOwnLeadingAndTheStackWidth() {
+        let s = state(for: Self.flowDoc)
+        let frames = BibleScripture.stack(of: Self.flowDoc)!.frames
+        XCTAssertEqual(s.objectLineHeights.count, 3)
+        XCTAssertTrue(s.objectLineHeights.allSatisfy { $0 == nil }, "a block with no lineHeight passes nil")
+        XCTAssertEqual(s.objectWidths, [frames[0].width, frames[1].width, frames[3].width])
+        XCTAssertEqual(s.objectXs, [220, 220, 220])
+    }
+
+    /// D35: highlights and marks go through on a text block too.
+    func testAFlowTextBlockKeepsItsHighlights() {
+        var note = Self.textBlock("n1", "A thought", role: "body")
+        if case .object(var fields) = note {
+            fields["highlights"] = .array([.object(["id": .string("h2"), "start": .number(0), "end": .number(1)])])
+            fields["marks"] = .array([.object(["start": .number(0), "end": .number(1), "kind": .string("bold")])])
+            fields["lineHeight"] = .number(1.5)
+            note = .object(fields)
+        }
+        let s = state(for: Self.flowDocument([note]))
+        XCTAssertEqual(s.highlightObjects, [0])
+        XCTAssertEqual(s.markObjects, [0])
+        XCTAssertEqual(s.objectLineHeights, [1.5])
+    }
+
+    /// D30: actions are appended to a flow page as to any page.
+    func testAFlowPageCarriesItsActions() {
+        let action = JSONValue.object(["id": .string("x1"), "kind": .string("write"), "label": .string("Reflect"),
+                                       "placement": .string("inline"), "payload": .object([:])])
+        let s = state(for: Self.flowDocument([Self.textBlock("n1", "A thought", role: "body")], actions: [action]))
+        XCTAssertEqual(s.actionIDs, ["x1"])
+        XCTAssertEqual(s.actionPages, [0])
+    }
+
+    func testALongFlowPageIsAsTallAsItsStack() {   // tallFlowDoc's stack is over 956
+        let height = BibleScripture.stack(of: Self.tallFlowDoc)!.height
+        XCTAssertGreaterThan(height, 956)
+        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload(Self.tallFlowDoc), size: CGSize(width: 440, height: 956))[0], height, accuracy: 0.01)
+    }
+
+    func testAShortFlowPageIsPlacedAsACanvasPage() {
+        let heights = ActivityViewerMapper.pageHeights(payload(Self.flowDoc), size: CGSize(width: 440, height: 956))
+        XCTAssertEqual(heights[0], 956, accuracy: 0.01)
+    }
+
+    func testTheDrawableBlocksAreTheStacksTextAndScriptureInOrder() {
+        let drawn = BibleScripture.stackObjects(of: Self.flowDoc)
+        let frames = BibleScripture.stack(of: Self.flowDoc)!.frames
+        XCTAssertEqual(drawn.map(\.block.id), ["c1", "s1", "n1"], "the spacer draws nothing")
+        XCTAssertEqual(drawn.map(\.object.listStyle), [nil, "bibleVerse", nil])
+        XCTAssertEqual(drawn[1].object.transform.x, 220)
+        XCTAssertEqual(drawn[1].object.transform.width, frames[1].width)
+        XCTAssertEqual(drawn[1].object.transform.y, frames[1].y + frames[1].height / 2, accuracy: 0.01)
+        XCTAssertEqual([drawn[1].object.transform.scale, drawn[1].object.transform.rotation], [1, 0])
+        XCTAssertTrue(BibleScripture.stackObjects(of: ActivityDocument(raw: .null)).isEmpty)
+    }
+
     /// D26/D27/D28: the player is handed the scripture's line height, verse-number mode and padding, so it draws the
     /// passage the way the editor and the thumbnail do; the citation carries its own (no verse numbers).
     func testThePlayerGetsTheScriptureLayoutInputs() {
