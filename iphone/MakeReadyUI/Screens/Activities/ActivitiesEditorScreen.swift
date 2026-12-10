@@ -236,6 +236,9 @@ struct ActivitiesEditorScreen: View {
         var nextPage: [State] = []
         /// §47.7: previews only — a swipe frozen part-way, wu; negative = towards the next page.
         var previewSwipeOffset: CGFloat = 0
+        /// Owner 2026-12-10: the page control bar's Actions tool shows only when set. The container
+        /// clears it where page actions are not supported yet (Bible pages); the feature stays.
+        var showsActionsTool: Bool = true
 
         /// §41.1: one block of a Bible page. `frame` is in wu, page coordinates.
         struct Block: Equatable {
@@ -2648,7 +2651,7 @@ struct ActivitiesEditorScreen: View {
                     barTool(.add, disabled: !state.canAddVerse && !state.canAddBlock)
                     barTool(.padding)
                 }
-                barTool(.actions)
+                if state.showsActionsTool { barTool(.actions) }
                 if isBlockPage { barTool(.verticalAlignment) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

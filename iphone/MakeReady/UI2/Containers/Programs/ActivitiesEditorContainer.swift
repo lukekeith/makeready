@@ -363,6 +363,8 @@ struct ActivitiesEditorContainer: View {
         state.editingIndex = model.editingIndex
         applyPageMode(model, to: &state)
         applyNeighbourPages(model, app: app, to: &state)
+        // Owner 2026-12-10: page actions aren't fully supported yet — hide the tool on text and Bible pages, keep the feature.
+        state.showsActionsTool = false
         state.saving = model.isSaving
         state.saveFailed = model.saveError != nil
         state.loadFailed = model.phase == .failed
