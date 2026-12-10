@@ -1939,6 +1939,8 @@ struct CaptureEditorBlock: Codable {
     let alignment: String?
     let startNumber: Int?
     let verseNumbers: String?
+    let marks: [CaptureUI2TextMark]?           // UTF-16 offsets into `text`
+    let highlights: [CaptureHighlight]?        // UTF-16 offsets into `text`
     let frame: Frame
 }
 

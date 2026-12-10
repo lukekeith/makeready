@@ -5682,6 +5682,41 @@ private func buildScreenStudyPrograms(_ fixture: CaptureFixture) throws -> AnyVi
     ))
 }
 
+/// C-092 `marks` from a fixture's; `view` names the caller in the error.
+private func ui2TextMarks(_ marks: [CaptureUI2TextMark], view: String) throws -> [MakeReadyUI.CanvasTextObject.Mark] {
+    try marks.map { mark in
+        let kind: MakeReadyUI.CanvasTextObject.Mark.Kind
+        switch (mark.kind, mark.href) {
+        case ("bold", _): kind = .bold
+        case ("italic", _): kind = .italic
+        case let ("link", href?): kind = .link(href: href)
+        default:
+            throw ViewRegistryError.unknownView("\(view): mark kind \"\(mark.kind)\" must be bold|italic|link (with href)")
+        }
+        return .init(start: mark.start, end: mark.end, kind: kind)
+    }
+}
+
+/// activities-editor §41.1: one fixture block as the screen's; a missing field takes the screen's default.
+func editorBlock(_ payload: CaptureEditorBlock) throws -> MakeReadyUI.ActivitiesEditorScreen.State.Block {
+    var block = MakeReadyUI.ActivitiesEditorScreen.State.Block(
+        id: payload.id, kind: payload.kind,
+        frame: CGRect(x: payload.frame.x, y: payload.frame.y, width: payload.frame.width, height: payload.frame.height)
+    )
+    block.text = payload.text ?? block.text
+    block.font = payload.font ?? block.font
+    block.weight = payload.weight ?? block.weight
+    block.size = payload.size.map { CGFloat($0) } ?? block.size
+    block.lineHeight = payload.lineHeight.map { CGFloat($0) }
+    block.color = payload.color ?? block.color
+    block.alignment = payload.alignment ?? block.alignment
+    block.startNumber = payload.startNumber ?? block.startNumber
+    block.verseNumbers = payload.verseNumbers ?? block.verseNumbers
+    block.marks = try ui2TextMarks(payload.marks ?? [], view: "screen.2.0.activities-editor")
+    block.highlights = (payload.highlights ?? []).map { .init(start: $0.start, end: $0.end) }
+    return block
+}
+
 /// `screen.2.0.activities-editor` — the Activity Editor screen preview. See the case in
 /// `buildCaptureView`.
 @MainActor @inline(never)
@@ -5746,22 +5781,7 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
     let device = FixtureDeviceMetrics(fixture.devices.first)
     let screenHeight = device.size?.height ?? 956
     // §41.1: the Bible page's stack and the text page's extent.
-    let blocks = c.blocks?.map { payload in
-        var block = MakeReadyUI.ActivitiesEditorScreen.State.Block(
-            id: payload.id, kind: payload.kind,
-            frame: CGRect(x: payload.frame.x, y: payload.frame.y, width: payload.frame.width, height: payload.frame.height)
-        )
-        block.text = payload.text ?? block.text
-        block.font = payload.font ?? block.font
-        block.weight = payload.weight ?? block.weight
-        block.size = payload.size.map { CGFloat($0) } ?? block.size
-        block.lineHeight = payload.lineHeight.map { CGFloat($0) }
-        block.color = payload.color ?? block.color
-        block.alignment = payload.alignment ?? block.alignment
-        block.startNumber = payload.startNumber ?? block.startNumber
-        block.verseNumbers = payload.verseNumbers ?? block.verseNumbers
-        return block
-    }
+    let blocks = try c.blocks?.map(editorBlock)
     let textContentExtent = c.textContentExtent.flatMap { ends -> ClosedRange<CGFloat>? in
         guard ends.count == 2, ends[0] <= ends[1] else { return nil }
         return CGFloat(ends[0])...CGFloat(ends[1])
@@ -6788,17 +6808,7 @@ private func buildUI2C092(_ fixture: CaptureFixture) throws -> AnyView {
     case let other?:
         throw ViewRegistryError.unknownView("component.ui2.C-092: props.weight \"\(other)\" must be regular|medium|bold")
     }
-    let ui2C092Marks: [MakeReadyUI.CanvasTextObject.Mark] = try (c.marks ?? []).map { m in
-        let kind: MakeReadyUI.CanvasTextObject.Mark.Kind
-        switch (m.kind, m.href) {
-        case ("bold", _): kind = .bold
-        case ("italic", _): kind = .italic
-        case let ("link", href?): kind = .link(href: href)
-        default:
-            throw ViewRegistryError.unknownView("component.ui2.C-092: mark kind \"\(m.kind)\" must be bold|italic|link (with href)")
-        }
-        return .init(start: m.start, end: m.end, kind: kind)
-    }
+    let ui2C092Marks = try ui2TextMarks(c.marks ?? [], view: "component.ui2.C-092")
     guard let ui2C092Size = c.size?.doubleValue else {
         throw ViewRegistryError.unknownView("component.ui2.C-092: props.size (points) is required")
     }

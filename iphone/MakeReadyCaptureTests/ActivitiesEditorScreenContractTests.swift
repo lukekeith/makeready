@@ -179,9 +179,54 @@ final class ActivitiesEditorScreenContractTests: XCTestCase {
         ]
         XCTAssertEqual(block.count, 15)
         let b = ActivitiesEditorScreen.State.Block(id: "b1", kind: "text", frame: CGRect(x: 0, y: 0, width: 10, height: 5))
-        XCTAssertEqual([b.font, b.verseNumbers], ["sans", "gutter"])
+        XCTAssertEqual([b.font, b.verseNumbers], ["sans", "inline"])
         XCTAssertEqual([b.weight, b.startNumber], [400, 1])
         XCTAssertNil(b.lineHeight)
         XCTAssertTrue(b.marks.isEmpty && b.highlights.isEmpty)
+    }
+
+    // MARK: - activity-preview-edit: the block stack
+
+    /// D11: a tap on an empty page, above the first block, between two blocks and under the last one.
+    func testATapTakesTheGapNearestIt() {
+        let frames = [CGRect(x: 32, y: 139, width: 376, height: 40), CGRect(x: 32, y: 195, width: 376, height: 60)]
+        XCTAssertEqual(ActivitiesEditorScreen.insertionGap(at: 400, frames: []), 0)
+        XCTAssertEqual(ActivitiesEditorScreen.insertionGap(at: 120, frames: frames), 0)
+        XCTAssertEqual(ActivitiesEditorScreen.insertionGap(at: 187, frames: frames), 1)
+        XCTAssertEqual(ActivitiesEditorScreen.insertionGap(at: 700, frames: frames), 2)
+    }
+
+    /// D30: the inline action rows follow the last block, a spacer included; a page with nothing drawn has no extent.
+    func testTheStackEndsAtItsLastBlockASpacerIncluded() {
+        func block(_ id: String, _ kind: String, y: CGFloat, height: CGFloat) -> ActivitiesEditorScreen.State.Block {
+            .init(id: id, kind: kind, frame: CGRect(x: 32, y: y, width: 376, height: height))
+        }
+        let blocks = [block("lead", "spacer", y: 139, height: 48), block("note", "text", y: 203, height: 40),
+                      block("tail", "spacer", y: 259, height: 100)]
+        XCTAssertEqual(ActivitiesEditorScreen.stackExtent(blocks: blocks, frames: blocks.map(\.frame)), 203...359)
+        XCTAssertNil(ActivitiesEditorScreen.stackExtent(blocks: [blocks[0]], frames: [blocks[0].frame]))
+    }
+
+    // MARK: - activity-preview-edit: a text page scrolls in Edit (D29)
+
+    /// An open text or a highlighting leaves the page scrolling; a moving object still locks it, and so does today's
+    /// editor. With VoiceOver the mode goes through, so the canvas is no "Adds a text object" button mid-edit.
+    func testATextPageScrollsWhileATextIsOpen() {
+        XCTAssertEqual(ActivitiesEditorScreen.canvasMode(.editing, textPage: true, voiceOver: false), .idle)
+        XCTAssertEqual(ActivitiesEditorScreen.canvasMode(.highlighting, textPage: true, voiceOver: false), .idle)
+        XCTAssertEqual(ActivitiesEditorScreen.canvasMode(.manipulating, textPage: true, voiceOver: false), .manipulating)
+        XCTAssertEqual(ActivitiesEditorScreen.canvasMode(.editing, textPage: true, voiceOver: true), .editing)
+        XCTAssertEqual(ActivitiesEditorScreen.canvasMode(.editing, textPage: false, voiceOver: false), .editing)
+    }
+
+    // MARK: - activity-preview-edit: captures
+
+    /// D27: a capture can show a block's marks and highlights.
+    func testACaptureBlockCarriesItsMarksAndHighlights() throws {
+        let json = ##"{"id":"n1","kind":"text","text":"Read it twice","frame":{"x":32,"y":139,"width":376,"height":40},"marks":[{"start":0,"end":4,"kind":"bold"},{"start":5,"end":7,"kind":"link","href":"https://example.com"}],"highlights":[{"start":8,"end":13}]}"##
+        let block = try editorBlock(JSONDecoder().decode(CaptureEditorBlock.self, from: Data(json.utf8)))
+        XCTAssertEqual(block.marks, [.init(start: 0, end: 4, kind: .bold),
+                                     .init(start: 5, end: 7, kind: .link(href: "https://example.com"))])
+        XCTAssertEqual(block.highlights, [.init(start: 8, end: 13)])
     }
 }

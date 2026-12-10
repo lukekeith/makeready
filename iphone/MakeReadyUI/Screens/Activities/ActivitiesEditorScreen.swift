@@ -277,7 +277,7 @@ struct ActivitiesEditorScreen: View {
             var alignment: String = "left"
             var startNumber: Int = 1
             /// `gutter` · `hidden` · `inline`.
-            var verseNumbers: String = "gutter"
+            var verseNumbers: String = "inline"
             var marks: [CanvasTextObject.Mark] = []
             var highlights: [CanvasTextObject.TextRange] = []
             var frame: CGRect
@@ -670,6 +670,7 @@ struct ActivitiesEditorScreen: View {
     // §15.2 (round 8): the size before the slider drag in flight; nil while none is.
     @SwiftUI.State private var sizeBeforeDrag: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     init<Recorder: View, PollPage: View, WritePage: View, YoutubePage: View>(
         state: State,
@@ -824,6 +825,15 @@ struct ActivitiesEditorScreen: View {
         case "manipulating": return .manipulating
         default: return .idle
         }
+    }
+
+    /// §41.7 (D29): the mode C-091 is handed. It scrolls in `idle` only, so an open text or a
+    /// highlighting on a text page in Preview or Edit is `idle` to it; everything those modes draw is
+    /// the screen's own. A moving object keeps `manipulating`, which locks the page. With VoiceOver the
+    /// mode goes through: C-091's idle ground is a button that adds a text, wrong while one is open.
+    static func canvasMode(_ mode: ActivityCanvas<AnyView>.Mode, textPage: Bool,
+                           voiceOver: Bool) -> ActivityCanvas<AnyView>.Mode {
+        textPage && !voiceOver && (mode == .editing || mode == .highlighting) ? .idle : mode
     }
 
     /// Editing and Highlighting swap the header to Cancel · Done and the container to the tool
@@ -1426,7 +1436,9 @@ struct ActivitiesEditorScreen: View {
             // §31.1 (D48): C-091 draws the target in `manipulating` only, so a live one-finger drag
             // shows the canvas that mode while the target is up.
             // §41.9 (D32): a block page stays `idle` to C-091, which scrolls in that mode only.
-            mode: isBlockPage ? .idle : liveDeleteTarget != nil ? .manipulating : mode,
+            // §41.7 (D29): a text page scrolls while a text is open, too.
+            mode: isBlockPage ? .idle
+                : Self.canvasMode(liveDeleteTarget != nil ? .manipulating : mode, textPage: isPagedText, voiceOver: voiceOver),
             content: { AnyView(canvasContent(objects, unit: unit, viewport: viewport, topInset: insets.top)) },
             onTapEmpty: { point in
                 if isPreview {
@@ -1474,6 +1486,8 @@ struct ActivitiesEditorScreen: View {
             // text pages pass nothing (unchanged).
             restAtInsetTop: isPaged || state.isBible
         )
+        // §41.7: scrolling the page with a text or a block open never takes its keyboard away.
+        .scrollDismissesKeyboard(isPaged ? .never : .automatic)
         // §41.10 (D36): Preview's one action, on every element of the page.
         .accessibilityActions {
             if isPreview {
@@ -2201,6 +2215,14 @@ struct ActivitiesEditorScreen: View {
         }
     }
 
+    /// §41.8 (D30): what the stack draws, top…bottom in wu — from the first drawn block to the LAST
+    /// block's bottom, a closing spacer included, so the inline rows follow it. nil = nothing drawn.
+    static func stackExtent(blocks: [State.Block], frames: [CGRect]) -> ClosedRange<CGFloat>? {
+        guard let first = zip(blocks, frames).first(where: { $0.0.kind != "spacer" })?.1,
+              let last = frames.last else { return nil }
+        return first.minY...max(last.maxY, first.minY)
+    }
+
     /// §41.8 (D11): the gap nearest `y` — how many blocks have their middle above it.
     static func insertionGap(at y: CGFloat, frames: [CGRect]) -> Int {
         frames.prefix { $0.midY < y }.count
@@ -2378,12 +2400,17 @@ struct ActivitiesEditorScreen: View {
     }
 
     /// What the page draws, top…bottom in wu, before the inline rows: the objects' rotated, scaled
-    /// boxes, or the stack's drawn blocks (a spacer draws nothing). nil = nothing on the page.
+    /// boxes, or the stack's. nil = nothing on the page.
     private var drawnExtent: ClosedRange<CGFloat>? {
         guard isBlockPage else { return dragExtent ?? textObjectExtent }
-        let drawn = zip(shownBlocks, stackFrames).filter { $0.0.kind != "spacer" }.map(\.1)
-        guard let first = drawn.first, let last = drawn.last else { return nil }
-        return first.minY...max(last.maxY, first.minY)
+        return Self.stackExtent(blocks: shownBlocks, frames: stackFrames)
+    }
+
+    /// Where the inline rows start from: the drawn extent's bottom. A page that draws nothing has no
+    /// rows in Preview (the player's rule); in Edit they follow its spacers, or stand under the edit slot.
+    private var inlineRowsStart: CGFloat? {
+        if let drawn = drawnExtent { return drawn.upperBound }
+        return isPreview ? nil : stackFrames.last?.maxY ?? Self.editSlotY
     }
 
     /// §41.7: the container's extent, else the objects measured here at their own transforms — the
@@ -2420,14 +2447,11 @@ struct ActivitiesEditorScreen: View {
     /// C-091 `contentExtent` in Preview and Edit: the player's. A Bible page taller than 956 takes
     /// its stated height (§21.1's rule); any other page its drawn extent plus the inline rows.
     private func pagedExtent(unit: CGFloat) -> ClosedRange<CGFloat>? {
-        let drawn = drawnExtent
-        let bottom = drawn.map { inlineRows(below: $0.upperBound, unit: unit).bottom }
         if isBlockPage {
-            let height = stackHeight(rowsBottom: max(bottom ?? 0, stackFrames.last?.maxY ?? 0))
+            let height = stackHeight(rowsBottom: stackFrames.last.map { inlineRows(below: $0.maxY, unit: unit).bottom } ?? 0)
             if height > Self.referenceHeight { return tallPageExtent(height: height, pinned: hasPinnedAction) }
         }
-        guard let drawn, let bottom else { return nil }
-        return drawn.lowerBound...bottom
+        return drawnExtent.map { $0.lowerBound...inlineRows(below: $0.upperBound, unit: unit).bottom }
     }
 
     private func pagedPlacement(viewport: CGFloat, unit: CGFloat) -> (offset: CGFloat, pageHeight: CGFloat) {
@@ -2452,11 +2476,11 @@ struct ActivitiesEditorScreen: View {
     }
 
     /// §41.3: the page's inline actions as the player draws them (C-138), inert here. An empty page
-    /// has none in Preview (the player's rule); in Edit they stand under the edit slot.
+    /// has none in Preview (`inlineRowsStart`).
     @ViewBuilder
     private func pagedActionRows(unit: CGFloat) -> some View {
         let inline = actions.filter { $0.placement == .inline }
-        if let bottom = drawnExtent?.upperBound ?? (isPreview ? nil : Self.editSlotY) {
+        if let bottom = inlineRowsStart {
             ForEach(Array(zip(inline, inlineRows(below: bottom, unit: unit).tops).enumerated()), id: \.element.0.id) { index, row in
                 InlineActionRow(label: row.0.label)
                     .ui2Element(index == 0 ? "C-138 InlineActionRow" : "C-138 InlineActionRow \(index + 1)")
@@ -2470,17 +2494,34 @@ struct ActivitiesEditorScreen: View {
         }
     }
 
-    /// §41.7 / §41.9: one finger scrolls a text page in Edit, a hold in highlighting stops the page
-    /// so the selection can be dragged, and the block being typed stays above the keyboard.
+    /// §41.7 / §41.9: one finger scrolls a text page in Edit — never one that lands on the open text
+    /// or its handles — a hold in highlighting stops the page so the selection can be dragged, and
+    /// the block being typed stays above the keyboard.
     private func scrollDriver(unit: CGFloat, viewport: CGFloat, topInset: CGFloat) -> some View {
         CanvasScrollDriver(
             oneFingerOnly: isPagedText && !isPreview,
-            holdStopsScroll: isBlockPage && mode == .highlighting,
+            holdStopsScroll: mode == .highlighting,
+            stopsScroll: { openTextHolds($0, unit: unit, viewport: viewport) },
             revealOffset: typingOffset(unit: unit, viewport: viewport, topInset: topInset)
         )
         .frame(width: 1, height: 1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// §41.7 (D29): whether a touch at `point` (the bridge's points) is the open text's — its grab
+    /// area, where the caret and the selection are dragged, or a width handle — not the page's.
+    private func openTextHolds(_ point: CGPoint, unit: CGFloat, viewport: CGFloat) -> Bool {
+        guard isPagedText, let editedIndex else { return false }
+        let area = grabAreas(unit: unit, viewport: viewport)[editedIndex]
+        if Self.grabTarget(at: point, objects: [area], editedIndex: nil) != nil { return true }
+        guard !editedIsPageLaidOut else { return false }
+        // The handles' centres sit on this frame's sides, page-local wu.
+        let handles = widthHandles(pageOffset: pageOffset(viewport: viewport, unit: unit),
+                                   slotShift: editSlotShift(viewport: viewport, unit: unit)).frame
+            .offsetBy(dx: 0, dy: -canvasPageScroll)
+            .insetBy(dx: -Self.handleReach, dy: -Self.handleReach)
+        return handles.contains(CGPoint(x: point.x / unit, y: point.y / unit))
     }
 
     /// The least content offset (points) that shows the typed block's last line — where the caret is — above
@@ -3905,10 +3946,11 @@ struct ActivitiesEditorScreen: View {
     /// §33.2 (D51): how far the edit slot moves in content space so the edited object sits at the
     /// slider's screen point (`editSlotY + pageOffset` on screen) on any page height and scroll:
     /// `pageScroll + pageOffset − C-091's layout offset`. §33.5: a text page never scrolls and its
-    /// layout offset is `pageOffset`, so the shift is 0 there — pixel-identical. D49 locks the
-    /// scroll while editing, so it is constant for the whole edit. Display only (§33.4).
+    /// layout offset is `pageOffset`, so the shift is 0 there — pixel-identical. Before §41, D49 locks
+    /// the scroll while editing, so it is constant for the whole edit. Display only (§33.4).
     private func editSlotShift(viewport: CGFloat, unit: CGFloat) -> CGFloat {
-        // §41.7: a text page in Edit is placed by C-091 and may be scrolled, so the slot follows both.
+        // §41.7 (D29): a text page in Edit is placed by C-091 and scrolls with a text open, so the slot
+        // follows both and the open text stays at its screen point while the page moves behind it.
         if isPagedText {
             return canvasPageScroll + (viewport - Self.referenceHeight) / 2
                 - pagedPlacement(viewport: viewport, unit: unit).offset
@@ -4394,6 +4436,8 @@ struct ActivitiesEditorScreen: View {
     private static let handleGap: CGFloat = 6
     /// C-091's width-handle bar width (`ActivityCanvas.handleSize.width`), mirrored for placement.
     private static let handleBarWidth: CGFloat = 6
+    /// Half of C-091's 44 wu handle hit area.
+    private static let handleReach: CGFloat = 22
     /// FLAGGED LITERAL — activities-editor §2: Selection row 8 wu above the container.
     private static let selectionRowGap: CGFloat = 8
     /// FLAGGED LITERAL — activities-editor §2: inline action 24 wu below; C-105 is 36 tall;
@@ -5908,20 +5952,24 @@ struct CanvasManipulation: UIViewRepresentable {
 
 // MARK: - §41.7 / §41.9: the canvas's scroll view (UIKit bridge)
 
-/// Sits in C-091's content and steers the scroll view around it: one-finger scrolling, a hold that
-/// stops the page, and the scroll that keeps the typed block above the keyboard. Draws nothing.
+/// Sits in C-091's content and steers the scroll view around it: one-finger scrolling, the touches
+/// and the hold that stop the page, and the scroll that keeps the typed block above the keyboard. Draws nothing.
 private struct CanvasScrollDriver: UIViewRepresentable {
     /// §41.7 (D29): two fingers never scroll the page.
     let oneFingerOnly: Bool
     /// §41.9: in highlighting, a hold starts a selection, so the page stops under that finger.
     let holdStopsScroll: Bool
+    /// §41.7 (D29): whether a first finger landing here (points in the scroll view's window onto the
+    /// page) belongs to something on the page, so the page stays still until every finger is up.
+    let stopsScroll: (CGPoint) -> Bool
     /// The least content offset (points) that shows the typed line; nil = nothing to reveal.
     let revealOffset: CGFloat?
 
     func makeUIView(context: Context) -> DriverView { DriverView() }
 
     func updateUIView(_ view: DriverView, context: Context) {
-        view.apply(oneFingerOnly: oneFingerOnly, holdStopsScroll: holdStopsScroll, revealOffset: revealOffset)
+        view.apply(oneFingerOnly: oneFingerOnly, holdStopsScroll: holdStopsScroll, stopsScroll: stopsScroll,
+                   revealOffset: revealOffset)
     }
 
     static func dismantleUIView(_ view: DriverView, coordinator: ()) { view.release() }
@@ -5930,7 +5978,10 @@ private struct CanvasScrollDriver: UIViewRepresentable {
         private weak var scroll: UIScrollView?
         private var oneFingerOnly = false
         private var holdStopsScroll = false
+        private var stopsScroll: (CGPoint) -> Bool = { _ in false }
         private var revealOffset: CGFloat?
+        /// `landed` stopped the page for the touches now down.
+        private var stopped = false
         private lazy var hold: UILongPressGestureRecognizer = {
             let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(held))
             // Just before C-092's own 0.5 s hold, so the page is still when its selection starts.
@@ -5938,6 +5989,16 @@ private struct CanvasScrollDriver: UIViewRepresentable {
             recognizer.cancelsTouchesInView = false
             recognizer.delaysTouchesEnded = false
             recognizer.delegate = self
+            return recognizer
+        }()
+        private lazy var touches: CanvasManipulation.TouchTracker = {
+            let recognizer = CanvasManipulation.TouchTracker(
+                onFirstDown: { [weak self] touch in self?.landed(touch) },
+                onTravelled: {},
+                onAllUp: { [weak self] in self?.lifted() }
+            )
+            recognizer.cancelsTouchesInView = false
+            recognizer.delaysTouchesEnded = false
             return recognizer
         }()
 
@@ -5957,13 +6018,16 @@ private struct CanvasScrollDriver: UIViewRepresentable {
             release()
             scroll = found
             found.addGestureRecognizer(hold)
+            found.addGestureRecognizer(touches)
             configure()
             reveal()
         }
 
-        func apply(oneFingerOnly: Bool, holdStopsScroll: Bool, revealOffset: CGFloat?) {
+        func apply(oneFingerOnly: Bool, holdStopsScroll: Bool, stopsScroll: @escaping (CGPoint) -> Bool,
+                   revealOffset: CGFloat?) {
             self.oneFingerOnly = oneFingerOnly
             self.holdStopsScroll = holdStopsScroll
+            self.stopsScroll = stopsScroll
             configure()
             guard revealOffset != self.revealOffset else { return }
             self.revealOffset = revealOffset
@@ -5972,8 +6036,10 @@ private struct CanvasScrollDriver: UIViewRepresentable {
 
         func release() {
             scroll?.removeGestureRecognizer(hold)
+            scroll?.removeGestureRecognizer(touches)
             scroll?.panGestureRecognizer.isEnabled = true
             scroll = nil
+            stopped = false
         }
 
         private func configure() {
@@ -5992,6 +6058,23 @@ private struct CanvasScrollDriver: UIViewRepresentable {
                 guard target > scroll.contentOffset.y else { return }
                 scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: target), animated: true)
             }
+        }
+
+        private func landed(_ touch: UITouch) {
+            guard let scroll else { return }
+            let point = touch.location(in: scroll)
+            let origin = scroll.bounds.origin
+            if stopsScroll(CGPoint(x: point.x - origin.x, y: point.y - origin.y)) {
+                scroll.panGestureRecognizer.isEnabled = false
+                stopped = true
+            }
+        }
+
+        /// Only what `landed` stopped, and never a page the canvas itself has locked.
+        private func lifted() {
+            guard stopped else { return }
+            stopped = false
+            scroll?.panGestureRecognizer.isEnabled = scroll?.isScrollEnabled ?? true
         }
 
         @objc private func held(_ recognizer: UILongPressGestureRecognizer) {
