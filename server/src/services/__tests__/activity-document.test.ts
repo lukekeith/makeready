@@ -424,3 +424,57 @@ describe('youtube video ID (youtube-activity D22)', () => {
     }
   })
 })
+
+describe('bible flow', () => {
+  const ref316 = { start: { book: 43, chapter: 3, verse: 16 }, end: { book: 43, chapter: 3, verse: 16 }, translation: 'ENGKJV' }
+  const passage316 = { bookNumber: 43, chapterStart: 3, verseStart: 16, chapterEnd: 3, verseEnd: 16, translation: 'ENGKJV' }
+  const crossRef = { start: { book: 43, chapter: 3, verse: 16 }, end: { book: 43, chapter: 4, verse: 1 }, translation: 'ENGKJV' }
+  const crossPassage = { ...passage316, chapterEnd: 4, verseEnd: 1 }
+  const textBlock = (id: string, over: any = {}): any => ({
+    id, kind: 'text', text: 'John 3:16', font: 'serif', weight: 400, size: 18, color: '#FFFFFF', alignment: 'left', ...over,
+  })
+  const scriptureBlock = (id: string, over: any = {}): any => ({
+    id, kind: 'scripture', text: 'For God so loved the world', font: 'serif', weight: 400, size: 20, color: '#FFFFFF',
+    alignment: 'left', startNumber: 16, reference: ref316, ...over,
+  })
+  const spacer = (id: string, height: number): any => ({ id, kind: 'spacer', height })
+  const flow = (blocks: any[], passages: any[], over: any = {}): any =>
+    envelope('bible', { type: 'flow', verticalAlignment: 'top', padding: 32, blocks, passages, ...over })
+
+  it('a flow page with every block kind, extra passages and no blocks at all validates', () => {
+    const full = flow([textBlock('c', { role: 'citation' }), scriptureBlock('s'), spacer('g', 48)], [passage316, { ...passage316, verseStart: 1, verseEnd: 1 }])
+    expect(parseActivityDocument(full, 'bible')).toEqual({ ok: true, document: full })
+    expect(parseActivityDocument(flow([], []), 'bible').ok).toBe(true)
+  })
+
+  it('the same passage twice needs two passage entries', () => {
+    const two = [scriptureBlock('a'), scriptureBlock('b')]
+    expect(parseActivityDocument(flow(two, [passage316, passage316]), 'bible').ok).toBe(true)
+    expect(parseActivityDocument(flow(two, [passage316]), 'bible')).toEqual({
+      ok: false, code: 'VALIDATION', error: 'content.blocks.1.reference: no matching passage' })
+  })
+
+  it.each([
+    ['41 blocks', flow(Array.from({ length: 41 }, (_, i) => spacer(`g${i}`, 48)), []), 'content.blocks'],
+    ['11 scripture blocks', flow(Array.from({ length: 11 }, (_, i) => scriptureBlock(`s${i}`)), Array(11).fill(passage316)), 'content.blocks'],
+    ['41 passages', flow([], Array(41).fill(passage316)), 'content.passages'],
+    ['spacer 300', flow([spacer('g', 300)], []), 'content.blocks.0.height'],
+    ['padding 8', flow([], [], { padding: 8 }), 'content.padding'],
+    ['unknown kind', flow([{ id: 'x', kind: 'quote' }], []), 'content.blocks.0.kind'],
+    ['duplicate ids', flow([spacer('g', 48), spacer('g', 48)], []), 'content.blocks.1.id'],
+    ['scripture line height 2.5', flow([scriptureBlock('s', { lineHeight: 2.5 })], [passage316]), 'content.blocks.0.lineHeight'],
+    ['unknown vertical alignment', flow([], [], { verticalAlignment: 'middle' }), 'content.verticalAlignment'],
+    ['cross-chapter', flow([scriptureBlock('s', { reference: crossRef })], [crossPassage]), 'content.passages.0.chapterEnd'],
+  ])('refuses %s', (_name, doc, path) => {
+    const r = parseActivityDocument(doc, 'bible')
+    expect(r).toMatchObject({ ok: false, code: 'VALIDATION' })
+    expect((r as any).error.startsWith(`${path}:`)).toBe(true)
+  })
+
+  it('unknown fields and text highlights are kept, and a text page refuses flow', () => {
+    const doc = flow([textBlock('t', { glow: 'soft', lineHeight: 3, highlights: [{ id: 'h', start: 0, end: 2, noteMarkdown: 'n' }] })], [])
+    const r: any = parseActivityDocument(doc, 'bible')
+    expect(r.document.content.blocks[0]).toMatchObject({ glow: 'soft', highlights: [{ id: 'h', noteMarkdown: 'n' }] })
+    expect(parseActivityDocument({ ...doc, kind: 'text' }, 'text').ok).toBe(false)
+  })
+})

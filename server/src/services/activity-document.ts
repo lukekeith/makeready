@@ -30,18 +30,34 @@ const range = z
   .passthrough()
   .refine((r) => r.start < r.end, { message: 'start must be below end' })
 
+/** Style fields the canvas text object and the flow text and scripture blocks share. */
+const fontKey = z.enum(['display', 'sans', 'serif', 'mono', 'classic'])
+const fontWeight = z.union([z.literal(400), z.literal(500), z.literal(700)])
+const alignment = z.enum(['left', 'center', 'right'])
+const marks = z
+  .array(
+    z
+      .object({ kind: z.enum(['bold', 'italic', 'link']), href: z.string().optional() })
+      .passthrough()
+      .and(range),
+  )
+  .optional()
+const highlights = z
+  .array(z.object({ id: z.string(), noteMarkdown: z.string().nullish() }).passthrough().and(range))
+  .optional()
+
 const textObject = z
   .object({
     id: z.string(),
     role: z.enum(['eyebrow', 'heading', 'body', 'scripture', 'citation', 'prayer']).optional(),
     text: z.string(),
-    font: z.enum(['display', 'sans', 'serif', 'mono', 'classic']),
-    weight: z.union([z.literal(400), z.literal(500), z.literal(700)]),
+    font: fontKey,
+    weight: fontWeight,
     size: z.number().positive(),
     lineHeight: z.number().optional(),
     tracking: z.number().optional(),
     color: hex,
-    alignment: z.enum(['left', 'center', 'right']),
+    alignment,
     label: z.enum(['none', 'solidDark', 'solidLight']).optional(),
     listStyle: z.enum(['none', 'bullet', 'numbered', 'bibleVerse']).optional(),
     startNumber: z.number().int().optional(),
@@ -60,17 +76,8 @@ const textObject = z
         rotation: z.number(),
       })
       .passthrough(),
-    marks: z
-      .array(
-        z
-          .object({ kind: z.enum(['bold', 'italic', 'link']), href: z.string().optional() })
-          .passthrough()
-          .and(range),
-      )
-      .optional(),
-    highlights: z
-      .array(z.object({ id: z.string(), noteMarkdown: z.string().nullish() }).passthrough().and(range))
-      .optional(),
+    marks,
+    highlights,
   })
   .passthrough()
 
@@ -166,9 +173,89 @@ const bibleContent = canvasContent
     })
   })
 
+const flowBlockStyle = {
+  id: z.string(),
+  text: z.string(),
+  font: fontKey,
+  weight: fontWeight,
+  size: z.number().positive(),
+  color: hex,
+  alignment,
+  marks,
+  highlights,
+}
+
+/** D6: exactly three block kinds. D35: highlights are valid on text and scripture blocks. */
+const flowBlock = z.discriminatedUnion('kind', [
+  z
+    .object({
+      ...flowBlockStyle,
+      kind: z.literal('text'),
+      role: z.enum(['eyebrow', 'heading', 'body', 'citation', 'prayer']).optional(),
+      lineHeight: z.number().optional(),
+      tracking: z.number().optional(),
+    })
+    .passthrough(),
+  z
+    .object({
+      ...flowBlockStyle,
+      kind: z.literal('scripture'),
+      lineHeight: z.number().min(1).max(2).optional(),
+      startNumber: z.number().int(),
+      reference: scriptureReference,
+      verseNumbers: z.enum(['gutter', 'hidden', 'inline']).optional(),
+    })
+    .passthrough(),
+  z.object({ id: z.string(), kind: z.literal('spacer'), height: z.number().min(8).max(240) }).passthrough(),
+])
+
+/** D20: each scripture block claims the first unclaimed passage that matches its reference. */
+const bibleFlowContent = z
+  .object({
+    type: z.literal('flow'),
+    verticalAlignment: z.enum(['top', 'center', 'bottom']),
+    padding: z.number().min(16).max(64),
+    blocks: z.array(flowBlock).max(40),
+    passages: z.array(biblePassage).max(40),
+  })
+  .passthrough()
+  .superRefine((content, ctx) => {
+    const fail = (path: (string | number)[], message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path, message })
+    const ids = new Set<string>()
+    const claimed = new Set<number>()
+    let scriptureCount = 0
+    content.blocks.forEach((block, i) => {
+      if (ids.has(block.id)) fail(['blocks', i, 'id'], 'duplicate block id')
+      ids.add(block.id)
+      if (block.kind !== 'scripture') return
+      if (++scriptureCount === 11) fail(['blocks'], 'at most 10 scripture blocks')
+      const at = ['blocks', i, 'reference']
+      const paired = content.passages.findIndex((p, n) => !claimed.has(n) && passageMatchesReference(p, block.reference))
+      if (paired < 0) return fail(at, 'no matching passage')
+      claimed.add(paired)
+      const p = content.passages[paired]
+      const where = ['passages', paired]
+      if (p.chapterStart !== p.chapterEnd) fail([...where, 'chapterEnd'], 'a paired passage must stay within one chapter')
+      if (p.verseStart > p.verseEnd) fail([...where, 'verseEnd'], 'verseStart must not exceed verseEnd')
+      if (
+        p.verseStart === p.verseEnd && p.startOffset !== undefined && p.endOffset !== undefined &&
+        p.startOffset >= p.endOffset
+      ) {
+        fail([...where, 'endOffset'], 'startOffset must be below endOffset')
+      }
+      if (block.startNumber !== p.verseStart) fail(['blocks', i, 'startNumber'], 'startNumber must equal verseStart')
+    })
+  })
+
+const bibleContentByType = z.unknown().superRefine((content, ctx) => {
+  const isFlow = typeof content === 'object' && content !== null && (content as any).type === 'flow'
+  const result = (isFlow ? bibleFlowContent : bibleContent).safeParse(content)
+  if (!result.success) for (const issue of result.error.issues) ctx.addIssue(issue)
+})
+
 const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
   text: canvasContent,
-  bible: bibleContent,
+  bible: bibleContentByType,
   video: z
     .object({
       type: z.literal('video'),
