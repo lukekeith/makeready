@@ -52,12 +52,12 @@ struct ActivityActions {
     // MARK: - Reads
 
     /// `GET /api/lessons/:id/draft` — the lesson's draft (created from the latest published version
-    /// when it has none) with its activities.
+    /// when it has none) with its activities. A non-2xx throws `APIHTTPError` with its status, so a
+    /// caller can tell a lesson that is gone (404) from an outage (activity-sort D19).
     @MainActor
     func loadDraft(lessonId: String) async throws {
-        let payload: LessonVersionPayload = try await api.get("/api/lessons/\(lessonId)/draft",
-                                                              responseType: LessonVersionPayload.self)
-        apply(payload)
+        let data = try await send("/api/lessons/\(lessonId)/draft", method: "GET", body: nil)
+        apply(try JSONDecoder.apiDecoder.decode(LessonVersionPayload.self, from: data))
     }
 
     /// `GET /api/lesson-versions/:id` — any version, read-only (the viewer).
