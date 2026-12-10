@@ -13,12 +13,8 @@ enum BibleScripture {
     private static let minimumPageHeight = 956.0
     /// D28: the default padding from the page edge.
     private static let sideInset = 32.0
-    /// D45: the page's clear top band (the editor header / the player's top chrome, §18 `Snap.top` = 107)
-    /// plus room for the reference line above the passage (D34).
-    private static let topInset = 143.0
     /// D45: the player's end space (`Snap.bottom`), and with a pinned action its pinned band (`Snap.bottomPinned`).
     private static let bottomInset = 85.0
-    private static let bottomInsetPinned = 110.0
     /// D34/D45: the reference's starting top — the top of the clear band, just under the header.
     private static let citationTop = 107.0
     /// bible-activity-defaults D13: the starting sizes, by how many verses the pick holds — a short pick fills the
@@ -32,11 +28,6 @@ enum BibleScripture {
     }
     /// D28: the default line height multiple.
     private static let lineHeight = 1.4
-
-    /// D29/D34: the page is at least the text page, and grows to hold the laid-out scripture; the reference is not counted.
-    static func pageHeight(scriptureHeight: CGFloat, pinned: Bool = false) -> CGFloat {
-        max(minimumPageHeight, topInset + scriptureHeight + (pinned ? bottomInsetPinned : bottomInset))
-    }
 
     // MARK: Citation
 
@@ -265,72 +256,13 @@ enum BibleScripture {
     }
 }
 
-// MARK: - Page layout (D26–D29)
+// MARK: - Measuring
 
 extension BibleScripture {
-    /// Where the page puts one object, in the 440-wide reference's units: the centre and the box.
-    struct Placement: Equatable {
-        var centerX: Double
-        var centerY: Double
-        var width: Double
-        var height: Double
-    }
-
-    /// One `bible` page as the page lays it out (D26): the scripture placement by its index in
-    /// `textObjects` and the page's height (D29). The reference is not part of the layout (D34).
-    struct PageLayout: Equatable {
-        var scriptureIndex: Int
-        var scripture: Placement
-        var height: Double
-        /// D32: the scripture's top on the page after vertical alignment — 96 for `top`, and always 96 on a page
-        /// taller than 956 (no slack). `scripture` stays at the top-at-96 frame.
-        var scriptureTop: Double
-    }
-
-    /// D28: the default padding from the page edge.
-    static let defaultInset = 32.0
     private static let gutterGap = 8.0
     private static let gutterNumberScale = 0.7
     /// C-092 OQ-C-092-6: an inline verse number is drawn at half the object's size.
     private static let inlineNumberScale = 0.5
-
-    /// D26: the page that lays this document out — nil unless it holds a locked scripture object (D11, D23: a
-    /// legacy object with no `reference` is ordinary text and keeps its transform).
-    static func layout(of document: ActivityDocument) -> PageLayout? {
-        let objects = document.textObjects
-        guard let scriptureIndex = objects.firstIndex(where: { $0.role == "scripture" && $0.isLockedScripture }) else { return nil }
-        let scripture = objects[scriptureIndex]
-        let inset = min(max(scripture.inset ?? defaultInset, 16), 64)
-        let width = pageWidth - 2 * inset
-        let scriptureHeight = scriptureHeight(scripture, width: width)
-        let scriptureBox = Placement(centerX: pageWidth / 2, centerY: topInset + scriptureHeight / 2,
-                                     width: width, height: scriptureHeight)
-        let pinned = document.actions.contains { $0.placement == .pinned }
-        let height = Double(pageHeight(scriptureHeight: CGFloat(scriptureHeight), pinned: pinned))
-        // D32: the block moves only when the page is 956 tall; a taller page has no slack and reads top.
-        let bottom = pinned ? bottomInsetPinned : bottomInset
-        let slack = height > minimumPageHeight ? 0 : max(minimumPageHeight - bottom - (topInset + scriptureHeight), 0)
-        let shift: Double
-        switch scripture.verticalAlignment ?? .top {
-        case .top: shift = 0
-        case .center: shift = slack / 2
-        case .bottom: shift = slack
-        }
-        return PageLayout(scriptureIndex: scriptureIndex, scripture: scriptureBox, height: height, scriptureTop: topInset + shift)
-    }
-
-    /// The document's text objects with the page's placement applied (D26): the scripture takes the layout's centre
-    /// and width and an identity scale and rotation; every other object, the reference included, is returned as it is.
-    /// `aligned` applies D32's vertical alignment (player, thumbnail); the editor screen shifts the block itself, so
-    /// its mapper asks for `aligned: false`.
-    static func placed(_ document: ActivityDocument, aligned: Bool = true) -> (objects: [TextObject], layout: PageLayout?) {
-        var objects = document.textObjects
-        guard let layout = layout(of: document) else { return (objects, nil) }
-        let shift = aligned ? layout.scriptureTop - topInset : 0
-        let box = layout.scripture
-        objects[layout.scriptureIndex].transform = .init(x: box.centerX, y: box.centerY + shift, width: box.width, scale: 1, rotation: 0)
-        return (objects, layout)
-    }
 
     // MARK: Measuring
 
@@ -347,13 +279,6 @@ extension BibleScripture {
 
     /// The scripture's laid-out height (D27): gutter and inline put each verse on its own line(s), hidden runs them
     /// on as one paragraph; the gutter takes a column from the text's width.
-    private static func scriptureHeight(_ scripture: TextObject, width: Double) -> Double {
-        scriptureHeight(ScriptureStyle(
-            text: scripture.text, font: scripture.font, weight: scripture.weight, size: scripture.size,
-            lineHeight: scripture.lineHeight, startNumber: scripture.startNumber ?? 1,
-            verseNumbers: scripture.verseNumbers ?? .inline), width: width)
-    }
-
     private static func scriptureHeight(_ scripture: ScriptureStyle, width: Double) -> Double {
         let verses = scripture.text.components(separatedBy: "\n")
         let first = scripture.startNumber

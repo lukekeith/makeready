@@ -73,9 +73,6 @@ struct TextObject: Codable, Hashable, Identifiable {
     /// The `verseNumbers` the document carries; nil = the field is absent and is never written.
     var writtenVerseNumbers: VerseNumbers?
 
-    /// D11/D23/D34: a scripture object with a `reference` is locked in the editor. The citation is ordinary text.
-    var isLockedScripture: Bool { role == "scripture" && reference != nil }
-
     /// `marks` and `highlights` count UTF-16 code units in every client (02 §3); Swift `String`
     /// distances count characters, so this converts at the boundary. Nil when the offsets are out
     /// of range, reversed or split a surrogate pair.

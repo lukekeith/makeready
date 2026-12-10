@@ -189,7 +189,7 @@ enum ActivityThumbnail {
         guard drawsAsCanvas(document) else { return nil }
         let scale = size.width / referenceWidth
         // D30: a tall `bible` page is drawn whole and the slide shows its top 440 x 956.
-        let height = max(referenceHeight, CGFloat(BibleScripture.layout(of: document)?.height ?? BibleScripture.stack(of: document)?.height ?? 0))
+        let height = max(referenceHeight, CGFloat(BibleScripture.stack(of: document)?.height ?? 0))
         let page = Page(background: document.background, backgroundImage: backgroundImage, objects: objects(for: document),
                         height: height)
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
@@ -211,11 +211,7 @@ enum ActivityThumbnail {
             return BibleScripture.stackObjects(of: document).map { Page.canvasObject($0.object, pageLaidOut: true, block: $0.block) }
         }
         guard case .canvas = document.renderable else { return [] }
-        // D26: a page-laid-out scripture is placed by the page, not by its `transform`; the reference keeps its own (D34).
-        let placed = BibleScripture.placed(document)
-        return placed.objects.enumerated().map { index, object in
-            Page.canvasObject(object, pageLaidOut: index == placed.layout?.scriptureIndex)
-        }
+        return document.textObjects.map { Page.canvasObject($0, pageLaidOut: false) }
     }
 
     /// A canvas document or a flow page: what the slide draws with C-092.

@@ -62,17 +62,6 @@ struct ActivitiesEditorContainer: View {
         // generation (loaded, a failed save, a discard) re-seeds them.
         .id(model.screenGeneration)
         .ui2PushedPageFill()
-        // bible-verse-picker D12: Change passage · Highlight; the chosen row runs once the menu has hidden.
-        .actionMenuPresentation(isPresented: model.isPassageMenuOpen, onDismiss: { model.cancelPresentation() },
-                                onHidden: { model.menuHidden() }) {
-            ActionMenuOverlay(
-                actions: BiblePassageMenu.items,
-                onSelect: { item in
-                    model.choose(ActivitiesEditorScreen.lockedObjectMenuRows.first { $0.label == item.label }?.id)
-                },
-                onDone: { model.cancelPresentation() }
-            )
-        }
         // D13: the count of highlights a change removes, before anything saves.
         .actionMenuPresentation(isPresented: model.isChangeConfirmationOpen, onDismiss: { model.cancelPresentation() }) {
             confirmationOverlay(model.shownChangeConfirmation, onConfirm: { Task { await model.confirmChange() } })
@@ -173,13 +162,10 @@ struct ActivitiesEditorContainer: View {
             onBackground: { command in model.changeBackground(command) },
             onActionsChange: { actions in model.changeActions(actions) },
             onPageRailsClosed: { Task { await model.closePageRails() } },
-            onToggleHighlight: { model.startHighlighting() },
             onDeleteHighlight: { Task { await model.deleteSelectedHighlight() } },
             onRetry: { Task { await model.retry() } },
             onDiscard: { model.discard() },
-            onHighlightRange: { index, start, end in model.highlightRange(objectIndex: index, start: start, end: end) },
             onEndHighlighting: { Task { await model.endHighlighting() } },
-            onBibleStyleChange: { change in model.setBibleStyle(change) },
             // D48: a text dropped on the trash circle is deleted and saved.
             onDeleteObject: { index in Task { await model.dropDelete(objectIndex: index) } },
             onReplaceVideo: { model.replaceVideo() },
@@ -368,14 +354,7 @@ struct ActivitiesEditorContainer: View {
         state = ActivitiesEditorMapper.withBackgroundRail(state, document: model.document, library: app.mediaLibrary.all,
                                                           hasMoreImages: app.mediaLibrary.count < app.mediaLibraryTotal)
         state.editorMode = model.editingIndex >= 0 ? "editing" : "idle"
-        // D12/D21: Highlight enters the mode on one locked object, with no keyboard.
-        if let id = model.highlightingObjectID, state.objectIDs.contains(id) {
-            state.editorMode = "highlighting"
-            state.openTool = "highlight"
-            state.highlightingObjectID = id
-            state.selectedHighlightID = model.selectedHighlightID
-        }
-        // activity-preview-edit D8: or on one scripture block, by its id.
+        // activity-preview-edit D8: Highlight enters the mode on one scripture block, by its id.
         if let id = model.highlightingObjectID, state.blocks.contains(where: { $0.id == id }) {
             state.editorMode = "highlighting"
             state.highlightingObjectID = id
@@ -740,11 +719,6 @@ struct ActivitiesEditorContainer: View {
                 if let droppedIndex, droppedIndex < target { target -= 1 }
             }
             guard target >= 0, target < ActivitiesEditorMapper.rawObjects(document).count else { return }
-            // D12/D34: a locked scripture opens the passage menu; it is never typed into. The reference edits as text.
-            if isLocked(target) {
-                presentation = .menu(object: target)
-                return
-            }
             editStart = document
             editingIndex = target
             editAddedObject = false
@@ -759,50 +733,7 @@ struct ActivitiesEditorContainer: View {
         /// D33: one object edit patches only its fields.
         func edit(_ edit: ActivitiesEditorScreen.ObjectEdit) {
             guard !isPreviewing else { return }
-            var edit = edit
-            // D11: a locked object takes every restyle but no text.
-            if isLocked(edit.index) { edit.text = nil }
-            // D26: the page places the scripture — a move, pinch, rotate or width is never written.
-            if isPageLaidOut(edit.index) {
-                edit.transform = nil
-                edit.width = nil
-            }
             document = ActivitiesEditorMapper.apply(edit, to: document)
-        }
-
-        /// D33/D34: one Bible tool bar change. Every change writes the scripture alone — the reference is ordinary text
-        /// with its own style. Reached from the Idle tool bar (D28), so there is no edit session: Done saves it.
-        func setBibleStyle(_ change: ActivitiesEditorScreen.BibleStyleChange) {
-            guard kind == "bible", let layout = BibleScripture.layout(of: document) else { return }
-            let scripture: [JSONPathComponent] = ["content", "objects", .index(layout.scriptureIndex)]
-            document = document.updating { raw in
-                switch change {
-                case .face(let face):
-                    raw[path: scripture + ["font"]] = .string(face)
-                case .weight(let weight):
-                    raw[path: scripture + ["weight"]] = .number(Double(weight))
-                case .size(let size):
-                    raw[path: scripture + ["size"]] = .number(Double(size))
-                case .lineHeight(let lineHeight):
-                    raw[path: scripture + ["lineHeight"]] = .number(Double((lineHeight * 10).rounded() / 10))
-                case .inset(let inset):
-                    raw[path: scripture + ["inset"]] = .number(Double(inset))
-                case .verseNumbers(let mode):
-                    raw[path: scripture + ["verseNumbers"]] = .string(mode)
-                case .verticalAlignment(let code):
-                    raw[path: scripture + ["verticalAlignment"]] = .string(code)
-                case .color(let hex):
-                    raw[path: scripture + ["color"]] = .string(hex)
-                case .alignment(let code):
-                    raw[path: scripture + ["alignment"]] = .string(code)
-                }
-            }
-        }
-
-        /// Whether the page places object `index` (the scripture); every other object keeps its transform.
-        private func isPageLaidOut(_ index: Int) -> Bool {
-            guard kind == "bible", let layout = BibleScripture.layout(of: document) else { return false }
-            return index == layout.scriptureIndex
         }
 
         /// Cancel restores only the edited object — an added one is removed, an existing one goes back
@@ -852,10 +783,8 @@ struct ActivitiesEditorContainer: View {
                 document = ActivitiesEditorMapper.removeObject(at: editingIndex, from: document)
                 dropped = editingIndex
             }
-            // A style-tools visit to a locked object saves only when something changed.
-            let visitedLocked = isLocked(editingIndex)
             endEditing()
-            if !visitedLocked || document != savedDocument { _ = await commit() }
+            _ = await commit()
             return dropped
         }
 
@@ -1285,51 +1214,12 @@ struct ActivitiesEditorContainer: View {
         private(set) var passageRequest: PassageRequest?
         /// The last change confirmation shown, so the overlay keeps its words while it slides out.
         private(set) var shownChangeConfirmation = BiblePassageMenu.changeConfirmation(removed: 0)
-        private var pendingChoice: (row: ActivitiesEditorScreen.LockedObjectMenuRow.ID, object: Int)?
         /// A change waiting for the leader's confirmation, and one whose save failed (Retry runs it again).
         private var pendingChange: PassageChange?
         private var stoppedChange: PassageChange?
 
-        var isPassageMenuOpen: Bool { if case .menu = presentation { return true } else { return false } }
         var isChangeConfirmationOpen: Bool { if case .change = presentation { return true } else { return false } }
         var isDeleteConfirmationOpen: Bool { if case .delete = presentation { return true } else { return false } }
-
-        /// D11/D23/D34: a referenced scripture object — never an ordinary one, and never the reference.
-        private func isLocked(_ index: Int) -> Bool {
-            guard kind == "bible" else { return false }
-            let objects = document.textObjects
-            return objects.indices.contains(index) && objects[index].isLockedScripture
-        }
-
-        /// A menu row was chosen: it runs once the menu has hidden (`menuHidden`).
-        func choose(_ row: ActivitiesEditorScreen.LockedObjectMenuRow.ID?) {
-            guard case .menu(let object)? = presentation, let row else { return }
-            pendingChoice = (row, object)
-            presentation = nil
-        }
-
-        func menuHidden() {
-            guard let choice = pendingChoice else { return }
-            pendingChoice = nil
-            switch choice.row {
-            case .highlight:
-                let objects = document.textObjects
-                guard objects.indices.contains(choice.object) else { return }
-                selectedHighlightID = ""
-                highlightingObjectID = objects[choice.object].id
-            case .changePassage:
-                break   // The menu belongs to a page's objects, and a Bible page has none: its blocks change by `blockCommand`.
-            }
-        }
-
-        /// D12/D28: the Idle Bible tool bar's Highlight — highlighting on the page's scripture object, as the menu's row.
-        func startHighlighting() {
-            guard kind == "bible", let layout = BibleScripture.layout(of: document) else { return }
-            let objects = document.textObjects
-            guard objects.indices.contains(layout.scriptureIndex) else { return }
-            selectedHighlightID = ""
-            highlightingObjectID = objects[layout.scriptureIndex].id
-        }
 
         /// Dismisses whatever is showing without acting on it.
         func cancelPresentation() {
@@ -1339,15 +1229,6 @@ struct ActivitiesEditorContainer: View {
         }
 
         // Highlighting (D21)
-
-        /// A range selected in the highlighting object: a range inside an existing highlight removes it, any other adds one.
-        func highlightRange(objectIndex: Int, start: Int, end: Int) {
-            let objects = document.textObjects
-            guard objects.indices.contains(objectIndex),
-                  let list = togglingHighlight(in: objects[objectIndex].highlights, start: start, end: end,
-                                               length: objects[objectIndex].text.utf16.count) else { return }
-            document = BiblePassageEditing.setting(highlights: list, at: objectIndex, in: document)
-        }
 
         /// `highlights` with the range toggled, the added one selected; nil for a range that is not in the `length` UTF-16 units.
         private func togglingHighlight(in highlights: [TextObject.Highlight], start: Int, end: Int,
@@ -1370,11 +1251,6 @@ struct ActivitiesEditorContainer: View {
             guard !selectedHighlightID.isEmpty else { return }
             if let id = highlightingObjectID, let block = block(id) {
                 document = BibleFlowEditing.apply(.highlights(block.highlights.filter { $0.id != selectedHighlightID }), toBlock: id, in: document)
-            }
-            let objects = document.textObjects
-            for (index, object) in objects.enumerated() where object.highlights.contains(where: { $0.id == selectedHighlightID }) {
-                document = BiblePassageEditing.setting(highlights: object.highlights.filter { $0.id != selectedHighlightID },
-                                                       at: index, in: document)
             }
             selectedHighlightID = ""
         }
@@ -1551,10 +1427,9 @@ struct ActivitiesEditorContainer: View {
             await deleteBlock(id)
         }
 
-        /// D48: a text object dropped on the trash circle is deleted at once, no confirmation, and saved. The
-        /// locked scripture is never dropped there (it cannot be dragged); it keeps D11's confirmation.
+        /// D48: a text object dropped on the trash circle is deleted at once, no confirmation, and saved.
         func dropDelete(objectIndex: Int) async {
-            guard !isLocked(objectIndex), !isPreviewing else { return }
+            guard !isPreviewing else { return }
             let before = document
             document = ActivitiesEditorMapper.removeObject(at: objectIndex, from: document)
             guard document != before else { return }

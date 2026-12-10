@@ -26,4 +26,22 @@ final class BiblePassageEditingTests: XCTestCase {
         let changed = BibleFlowEditing.replacePassage(ofBlock: id, with: pick(book: 22, name: "Song of Solomon", to: 5), highlights: [], in: doc)
         XCTAssertEqual(changed.flow!.blocks[0].text, "Song of Solomon 2:1-5")
     }
+
+    /// D5: the freeform Bible layout is gone from the app — no source file names what only it used.
+    func testNoRetiredBibleNameRemainsInTheApp() throws {
+        for name in ["BiblePassageEditing", "isLockedScripture", "applyBibleLayout", "setBibleStyle", "lockedObjectMenuRows", "onBibleStyleChange"] {
+            XCTAssertEqual(try Self.appFiles(containing: name), [], name)
+        }
+    }
+
+    /// The Swift files under `iphone/MakeReady` whose text holds `name`.
+    private static func appFiles(containing name: String, file: String = #filePath) throws -> [String] {
+        let root = URL(fileURLWithPath: file).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("MakeReady")
+        guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil) else { return ["missing \(root.path)"] }
+        var found: [String] = []
+        for case let url as URL in walker where url.pathExtension == "swift" {
+            if try String(contentsOf: url, encoding: .utf8).contains(name) { found.append(url.lastPathComponent) }
+        }
+        return found.sorted()
+    }
 }

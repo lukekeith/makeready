@@ -19,10 +19,7 @@ enum ActivitiesEditorMapper {
     /// save/load flags on top. D17: the highlight tool, the effects tool and the eyedropper are off.
     static func state(document: ActivityDocument, media: [String: MediaMapEntry], slides: [ContentActivity],
                       activeID: String, kind: String = "text") -> ActivitiesEditorScreen.State {
-        // D26: a `bible` activity's scripture is placed by the page, never by its `transform`; the reference (D34) keeps its own. D32: the
-        // editor screen applies vertical alignment itself (State.bibleVerticalAlignment), so the frames stay un-shifted.
-        let placed = BibleScripture.placed(document, aligned: false)
-        let objects = placed.objects
+        let objects = document.textObjects
         let raw = rawObjects(document)
         let background = document.background
         let image = background.image
@@ -87,10 +84,8 @@ enum ActivitiesEditorMapper {
             loadFailed: false
         )
         state.objectIDs = objects.map(\.id)
-        state.objectLocks = document.textObjects.map(\.isLockedScripture)
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
         if kind == "text" || kind == "bible" { state.toolbarTone = toolbarTone(for: background) }
-        if kind == "bible", let layout = placed.layout { applyBibleLayout(layout, objects: objects, to: &state) }
         if let flow = document.flow, let stack = BibleScripture.stack(of: document) {
             applyBlockStack(flow, stack: stack, limits: BibleFlowEditing.limits(of: document), to: &state)
         }
@@ -99,30 +94,6 @@ enum ActivitiesEditorMapper {
         // write-activity D3/D15: a write is its own hosted page, never "poll" and never read-only.
         if kind == "write" { state.canvasContent = "write" }
         return state
-    }
-
-    /// D26–D29: the page's layout for a `bible` activity — the five-tool row, the page's height, which objects the page
-    /// places (with their measured heights) and the style panel seeded from the scripture. Animation stays hidden (D28).
-    private static func applyBibleLayout(_ layout: BibleScripture.PageLayout, objects: [TextObject],
-                                         to state: inout ActivitiesEditorScreen.State) {
-        let laidOut = objects.indices.map { $0 == layout.scriptureIndex }
-        state.isBible = true
-        state.pageHeight = CGFloat(layout.height)
-        state.objectPageLaidOut = laidOut
-        state.objectHeights = objects.indices.map { index in
-            index == layout.scriptureIndex ? layout.scripture.height : 0
-        }
-        let scripture = objects[layout.scriptureIndex]
-        state.bibleFace = fontKey(scripture.font)
-        state.bibleWeight = scripture.weight < 450 ? 400 : scripture.weight < 600 ? 500 : 700
-        state.bibleSize = CGFloat(scripture.size)
-        state.bibleLineHeight = CGFloat(scripture.lineHeight)
-        state.bibleInset = CGFloat(scripture.inset ?? BibleScripture.defaultInset)
-        state.bibleVerseNumbers = (scripture.verseNumbers ?? .inline).rawValue
-        state.bibleColor = scripture.color
-        state.bibleAlignment = scripture.alignment
-        // D32: the screen shifts the block itself, so the frames stay top-at-96 and only the choice is passed.
-        state.bibleVerticalAlignment = (scripture.verticalAlignment ?? .top).rawValue
     }
 
     /// activity-preview-edit D5, D7, D10, D20: a flow page — its blocks at the stack's frames (the vertical alignment already

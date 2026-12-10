@@ -188,11 +188,6 @@ enum ActivityViewerMapper {
             let inline = document.actions.filter { $0.placement == .inline }.count
             let extent: ClosedRange<CGFloat>?
             let anchor: ActivityCanvas<AnyView>.VerticalAnchor
-            // D29/D30: a page-laid-out `bible` page taller than the 956 reference is as tall as its layout and the
-            // engine scrolls inside it; a page at the floor is a normal canvas page (it never scrolls in-page).
-            if let layout = BibleScripture.layout(of: document), layout.height > Double(referenceHeight) {
-                return max(layout.height * Double(unit), Double(size.height))
-            }
             if let stack = BibleScripture.stack(of: document) {
                 // D5/D30: a flow page is as tall as its stack above 956; otherwise it is placed as a canvas page, the
                 // stack from its first drawn block to its last block, a closing spacer included, and the
@@ -280,13 +275,6 @@ enum ActivityViewerMapper {
         uiFont(key: key, weight: ActivitiesEditorMapper.weightName(weight), size: size)
     }
 
-    // MARK: - Bible pages (D26, D29, D30)
-
-    /// A `bible` document's page as the page lays it out; nil for any document that is not page-laid-out.
-    static func page(for document: ActivityDocument) -> BibleScripture.PageLayout? {
-        BibleScripture.layout(of: document)
-    }
-
     // MARK: - Internals
 
     /// `ActivitiesPlayerScreen` §2's flagged literals that the page height depends on, in wu unless
@@ -326,15 +314,11 @@ enum ActivityViewerMapper {
         let document = activity.document
         switch document.renderable {
         case .canvas(let canvas):
-            // D26/D29: a `bible` page's scripture is placed by the page, and the page is as tall as it needs; the reference keeps its own transform (D34).
-            let placed = BibleScripture.placed(document)
-            let laidOut = placed.layout
-            s.pageKinds.append(laidOut == nil ? "canvas" : "bible")
+            s.pageKinds.append("canvas")
             s.appendPage(background: document.background, media: media, verticalAnchor: canvas.verticalAnchor,
-                         height: laidOut?.height ?? referenceHeight)
-            for (position, (object, raw)) in zip(laidOut == nil ? canvas.objects : placed.objects, rawObjects(document.raw)).enumerated() {
-                s.appendObject(object, raw: raw, page: index,
-                               pageLaidOut: position == laidOut?.scriptureIndex)
+                         height: referenceHeight)
+            for (object, raw) in zip(canvas.objects, rawObjects(document.raw)) {
+                s.appendObject(object, raw: raw, page: index)
             }
         case .write:
             // write-activity D16: the screen draws the page's ground; the container hosts the write itself in its write slot.

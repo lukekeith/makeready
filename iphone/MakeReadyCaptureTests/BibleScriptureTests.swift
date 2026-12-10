@@ -167,12 +167,6 @@ final class BibleScriptureTests: XCTestCase {
         XCTAssertEqual(s.size, 22); XCTAssertEqual(s.lineHeight, 1.4); XCTAssertEqual(s.font, "classic"); XCTAssertEqual(s.weight, 400)
     }
 
-    func testPageHeightNeverDropsBelowTheTextPage() {
-        XCTAssertEqual(BibleScripture.pageHeight(scriptureHeight: 200), 956)
-        XCTAssertEqual(BibleScripture.pageHeight(scriptureHeight: 1400), 1628, "D34/D45: 143 top + 85 bottom")
-        XCTAssertEqual(BibleScripture.pageHeight(scriptureHeight: 1400, pinned: true), 1653, "D45: a pinned action reserves 110")
-    }
-
     static let legacyScriptureJSON = """
     {"id":"s","text":"x","role":"scripture","transform":{"x":220,"y":100,"width":376,"scale":1,"rotation":0}}
     """
