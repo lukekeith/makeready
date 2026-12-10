@@ -1,0 +1,15 @@
+size: md
+state: spec
+next: /builder:resume --path docs/features/activity-sort
+head: none
+ticket: none
+branch: main
+pr: none
+apps: server+iphone
+contract: none
+hold: none
+go-ahead: none
+walk: none
+verify: none
+ui2: none (d2m handover new:activity-sort)
+auto: off
