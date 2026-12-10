@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:agent-walk --path docs/features/activity-preview-edit
-head: 6a6afb82
+state: signed-off
+next: /builder:resume --path docs/features/activity-preview-edit
+head: 90417e26
 ticket: none
 branch: builder/activity-preview-edit
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-09
 tests: walk=risk review=slice
 target: main
-walk: none
+walk: agent-pass 2026-12-10 90417e26
 verify: none
 ready: yes 2026-12-10 6a6afb82
 ui2: none (d2m handover — the editor view's Preview state, control bar and Bible block stack are requested from d2m per §iphone)
