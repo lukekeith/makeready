@@ -13,3 +13,5 @@ walk: none
 verify: none
 ui2: none (d2m handover new:activity-sort)
 auto: off
+tests: walk=risk review=slice
+target: main
