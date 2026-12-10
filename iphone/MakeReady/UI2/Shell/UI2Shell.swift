@@ -351,6 +351,7 @@ struct UI2Shell: View {
         case .mediaHome: MediaHomeContainer(mode: .pushed)   // master-search D9: a video result's exit
         case .programsHome: ProgramsHomeHost()                // master-search D27: a template result's exit
         case let .activityNew(programId, lessonId): ActivityNewContainer(programId: programId, lessonId: lessonId)  // program-lesson-add-activity D2
+        case let .activitySort(programId, lessonId): ActivitySortContainer(programId: programId, lessonId: lessonId)  // activity-sort D14
         case let .activitiesEditor(activityId, pinnedVersionId): ActivitiesEditorContainer(activityId: activityId, pinnedVersionId: pinnedVersionId)  // text-activity D39
         case let .lessonVideo(lessonId, versionId):
             ActivitiesEditorContainer(recordingIn: lessonId, versionId: versionId)  // video-recorder D18
