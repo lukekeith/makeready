@@ -1,12 +1,12 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/activity-preview-edit
-head: f3159bbe
+head: 026875d3
 ticket: none
 branch: builder/activity-preview-edit
 pr: none
 apps: server+iphone
-contract: open
+contract: frozen 2026-12-09
 hold: none
 go-ahead: auto (recommended) 2026-12-09
 tests: walk=risk review=slice
