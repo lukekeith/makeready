@@ -541,6 +541,31 @@ enum ActivitiesEditorMapper {
         return String(format: "#%02X%02X%02X", channel(red), channel(green), channel(blue))
     }
 
+    /// D27, D29: what Preview draws for each text object, as the player does — its label, effect and marks.
+    static func withTextObjectPresentation(_ state: ActivitiesEditorScreen.State,
+                                           document: ActivityDocument) -> ActivitiesEditorScreen.State {
+        var state = state
+        let raw = rawObjects(document)
+        func string(_ index: Int, _ key: String) -> String {
+            if raw.indices.contains(index), case .string(let value)? = raw[index][path: [.key(key)]] { return value }
+            return "none"
+        }
+        let objects = document.textObjects
+        state.objectLabels = objects.indices.map { string($0, "label") }
+        state.objectEffects = objects.indices.map { string($0, "effect") }
+        state.objectMarks = objects.map { object in
+            object.marks.compactMap { mark -> CanvasTextObject.Mark? in
+                switch mark.kind {
+                case "bold": return .init(start: mark.start, end: mark.end, kind: .bold)
+                case "italic": return .init(start: mark.start, end: mark.end, kind: .italic)
+                case "link": return .init(start: mark.start, end: mark.end, kind: .link(href: mark.href ?? ""))
+                default: return nil
+                }
+            }
+        }
+        return state
+    }
+
     // MARK: - Internals
 
     static func rawObjects(_ doc: ActivityDocument) -> [JSONValue] {

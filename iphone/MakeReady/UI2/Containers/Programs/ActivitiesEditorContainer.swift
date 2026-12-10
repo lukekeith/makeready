@@ -91,8 +91,10 @@ struct ActivitiesEditorContainer: View {
             backSwipe?.onBlockedBackSwipe = { [model] in Task { await model.back() } }
             // D40: the Media pick mode delivers here; the page is back on top.
             model.takeBackgroundPick()
-            // D26: a text activity just created opens in Edit.
-            model.takeNewTextNote()
+            // D26: a text activity just created opens in Edit — it simply appears there, no strip/bar swap.
+            var appearing = Transaction()
+            appearing.disablesAnimations = true
+            withTransaction(appearing) { model.takeNewTextNote() }
         }
         // D12: a changed passage returns the same way, keyed by the change flow's id.
         .onChange(of: model.changeFlowId.flatMap { BiblePassagePick.shared.pending[$0] }) { _, pick in
@@ -365,7 +367,7 @@ struct ActivitiesEditorContainer: View {
             state.selectedHighlightID = model.selectedHighlightID
         }
         state.editingIndex = model.editingIndex
-        applyTextPageMode(model, document: model.document, to: &state)
+        applyTextPageMode(model, to: &state)
         state.saving = model.isSaving
         state.saveFailed = model.saveError != nil
         state.loadFailed = model.phase == .failed
@@ -433,29 +435,11 @@ struct ActivitiesEditorContainer: View {
     /// D1, D27, D29: a text page is in Preview or Edit, and draws what the player draws — its labels, effects and
     /// marks — over the page height the player takes. Every other kind keeps `""` until the Bible page has its own modes.
     @MainActor
-    private static func applyTextPageMode(_ model: Model, document: ActivityDocument,
-                                          to state: inout ActivitiesEditorScreen.State) {
+    private static func applyTextPageMode(_ model: Model, to state: inout ActivitiesEditorScreen.State) {
         guard model.kind == "text", model.canvasContent == .activity else { return }
         state.pageMode = model.pageMode == .edit ? "edit" : "preview"
-        state.textContentExtent = ActivityViewerMapper.objectExtent(of: document)
-        let raw = ActivitiesEditorMapper.rawObjects(document)
-        func string(_ index: Int, _ key: String) -> String {
-            if raw.indices.contains(index), case .string(let value)? = raw[index][path: [.key(key)]] { return value }
-            return "none"
-        }
-        let objects = document.textObjects
-        state.objectLabels = objects.indices.map { string($0, "label") }
-        state.objectEffects = objects.indices.map { string($0, "effect") }
-        state.objectMarks = objects.map { object in
-            object.marks.compactMap { mark -> CanvasTextObject.Mark? in
-                switch mark.kind {
-                case "bold": return .init(start: mark.start, end: mark.end, kind: .bold)
-                case "italic": return .init(start: mark.start, end: mark.end, kind: .italic)
-                case "link": return .init(start: mark.start, end: mark.end, kind: .link(href: mark.href ?? ""))
-                default: return nil
-                }
-            }
-        }
+        state.textContentExtent = ActivityViewerMapper.objectExtent(of: model.document)
+        state = ActivitiesEditorMapper.withTextObjectPresentation(state, document: model.document)
     }
 
     /// D33 item 4 (/ios-error-surface): the leader opened this activity, so its load failure is a banner.

@@ -1544,6 +1544,39 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(other.pageMode, .preview)
     }
 
+    /// D26: the New Activity page replaces itself with the editor, whose onAppear takes the note — once, per id.
+    func testOnAppearTakesTheNoteAndOnlyTheCreatedActivityOpensInEdit() {
+        NewTextActivity.shared.note("a1")
+        let created = textModel(objects: 0)
+        XCTAssertEqual(created.pageMode, .preview)
+        created.takeNewTextNote()
+        XCTAssertEqual(created.pageMode, .edit)
+        let second = textModel(objects: 0)
+        second.takeNewTextNote()
+        XCTAssertEqual(second.pageMode, .preview)
+    }
+
+    func testResolvingNeverTakesTheNote() {
+        let app = appWithLesson([("a1", "text")])
+        app.lessonVersions.upsert(LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft, title: nil, estimatedSeconds: nil, publishedAt: nil))
+        NewTextActivity.shared.note("a1")
+        let model = ActivitiesEditorContainer.Model.resolving(activityId: "a1", app: app)
+        XCTAssertEqual(model.pageMode, .preview)
+        XCTAssertTrue(NewTextActivity.shared.take("a1"))
+    }
+
+    /// The image picker leaves the page mode alone.
+    func testThePickersLeaveThePageMode() {
+        let model = textModel(objects: 1)
+        model.navigator = RecordingEditorNavigator()
+        model.enterEdit(at: .zero)
+        model.pickImage()
+        let mailbox = ActivityBackgroundPick()
+        mailbox.deliver(mediaId: "m1", for: model.activityId)
+        model.takeBackgroundPick(mailbox)
+        XCTAssertEqual(model.pageMode, .edit)
+    }
+
     func testLeavingEditCommitsTypingButAddsNoSave() async {
         let actions = ScriptedActivityActions()
         let model = textModel(objects: 1, actions: actions)
