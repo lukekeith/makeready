@@ -18,12 +18,14 @@ describe.skipIf(!TEST_DB_URL)('bible screens (bible-verse-picker Task 4)', () =>
     if (db) await db.close()
   })
 
-  it('the full scenario seeds bible recents and a valid D10 activity', async () => {
+  it('Bible fixtures are valid flow pages, except the one kept for the conversion walk', async () => {
     await db.run('reset', 'full')
     expect(await db.prisma.searchHistory.count({ where: { userId: FIXTURE_USER_ID, searchType: 'bible' } })).toBe(6)
     const acts = await db.prisma.contentActivity.findMany({ where: { lessonVersionId: ids.bibleReader.lessonVersionId, kind: 'bible' } })
-    const d10 = acts.find((a) => (a.document as any).content.passages?.[0]?.startOffset !== undefined)!
-    expect(parseActivityDocument(d10.document, 'bible')).toMatchObject({ ok: true })
-    expect((d10.document as any).content.objects.find((o: any) => o.role === 'citation').text).toBe('John 3:16b-18 ENGKJV')
+    const byKey = new Map(acts.map((a) => [a.activityKey, a.document as any]))
+    expect(byKey.get('fixture-bible-1').content).toMatchObject({ type: 'flow', padding: 32, verticalAlignment: 'top' })
+    expect(byKey.get('fixture-bible-1').content.blocks.map((b: any) => [b.kind, b.text.slice(0, 8)])).toEqual([['text', 'John 3:1'], ['scripture', 'that he ']])
+    expect(byKey.get('fixture-bible-2').content.type).toBe('canvas')
+    for (const d of byKey.values()) expect(parseActivityDocument(d, 'bible')).toMatchObject({ ok: true })
   }, 180_000)
 })

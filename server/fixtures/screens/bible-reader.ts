@@ -5,7 +5,7 @@
  * with no `reference` (D23). `ids.bibleReader` names it. Reads only base ids, never touches ctx.rand, creates no org,
  * user or group.
  */
-import { bibleDocument, textObject } from '../activity-documents.js'
+import { bibleDocument, canvasBibleDocument, scriptureBlock, textBlock, textObject } from '../activity-documents.js'
 import { lessonId } from '../base.js'
 import type { FixtureContext } from '../context.js'
 import { BIBLE_READER_IDS as IDS, FIXTURE_ORG_ID, FIXTURE_USER_ID, fixtureId } from '../ids.js'
@@ -30,27 +30,32 @@ const reference = {
 const passage = { bookNumber: 43, chapterStart: 3, verseStart: 16, chapterEnd: 3, verseEnd: 18, startOffset: 28, translation: 'ENGKJV' }
 
 function d10Document() {
-  const doc = bibleDocument(
+  return bibleDocument(
     [
-      {
-        ...textObject({ id: 'o1', role: 'scripture', text: SCRIPTURE_TEXT, font: 'classic', color: '#000000', size: 18, x: 220, y: 300, width: 376 }),
-        listStyle: 'bibleVerse',
+      textBlock({ id: 'o2', role: 'citation', text: 'John 3:16b-18 ENGKJV', font: 'classic', color: '#000000', size: 14 }),
+      scriptureBlock({
+        id: 'o1',
+        text: SCRIPTURE_TEXT,
+        font: 'classic',
+        color: '#000000',
+        size: 18,
         startNumber: 16,
         reference,
         highlights: [{ id: 'h1', start: HIGHLIGHT_START, end: HIGHLIGHT_START + HIGHLIGHTED.length }],
-      },
-      textObject({ id: 'o2', role: 'citation', text: 'John 3:16b-18 ENGKJV', font: 'classic', color: '#000000', size: 14, y: 520, width: 376 }),
+      }),
     ],
     [passage],
     // bible-activity-defaults D8: the defaults a new Bible activity gets — black Playfair Display (`classic`) on white.
     { color: '#FFFFFF' }
   )
-  return doc
 }
 
-/** D23: the converter-shaped sample — scripture-looking text with no `reference`, ordinary text in the editor. */
+/**
+ * D23: the converter-shaped sample — scripture-looking text with no `reference`, ordinary text in the editor.
+ * Canvas on purpose (activity-preview-edit D14): it is the page the conversion walk converts.
+ */
 function legacyDocument() {
-  return bibleDocument(
+  return canvasBibleDocument(
     [
       textObject({ id: 'o1', role: 'scripture', text: '16 For God so loved the world, that he gave his only Son.', font: 'serif', size: 26, y: 440 }),
       textObject({ id: 'o2', role: 'citation', text: 'John 3:16', size: 14, weight: 700, y: 560 }),

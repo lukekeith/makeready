@@ -6,6 +6,9 @@
  */
 import {
   bibleDocument,
+  scriptureBlock,
+  spacerBlock,
+  textBlock,
   textDocument,
   textObject,
   videoDocument,
@@ -65,6 +68,15 @@ const LONG_PARAGRAPH =
   'Grace is not a reward for the finished and the faithful. It meets us in the middle of the story, before we have ' +
   'earned anything, and it keeps meeting us after we have failed again. Read this slowly and let each line settle. '
 
+const johnReference = (chapter: number, verse: number) => ({
+  start: { book: 43, chapter, verse },
+  end: { book: 43, chapter, verse },
+  translation: 'ENGKJV',
+})
+const johnPassage = (chapter: number, verse: number) => ({
+  bookNumber: 43, chapterStart: chapter, verseStart: verse, chapterEnd: chapter, verseEnd: verse, translation: 'ENGKJV',
+})
+
 /** The samples in rail order; `suffix` marks a draft's text so the two reads differ. */
 export function sampleActivities(m: SampleMedia, idBase: number, keyPrefix: string, suffix = ''): ActivitySeed[] {
   const key = (k: number) => `${keyPrefix}-${k}`
@@ -100,10 +112,14 @@ export function sampleActivities(m: SampleMedia, idBase: number, keyPrefix: stri
       title: 'Bible',
       document: bibleDocument(
         [
-          textObject({ id: 'o1', role: 'scripture', text: '16 For God so loved the world, that he gave his only Son.', font: 'serif', size: 26, y: 440 }),
-          textObject({ id: 'o2', role: 'citation', text: 'John 3:16', size: 14, weight: 700, y: 560 }),
+          textBlock({ id: 'b1', role: 'citation', text: 'John 3:16', size: 14, weight: 700 }),
+          scriptureBlock({ id: 'b2', text: 'For God so loved the world, that he gave his only Son.', startNumber: 16, reference: johnReference(3, 16) }),
+          textBlock({ id: 'b3', role: 'body', text: 'This is the whole story in one line.' }),
+          spacerBlock({ id: 'b4', height: 48 }),
+          textBlock({ id: 'b5', role: 'citation', text: 'John 1:3', size: 14, weight: 700 }),
+          scriptureBlock({ id: 'b6', text: 'All things were made by him.', startNumber: 3, reference: johnReference(1, 3) }),
         ],
-        [{ bookNumber: 43, chapterStart: 3, verseStart: 16, chapterEnd: 3, verseEnd: 16 }]
+        [johnPassage(3, 16), johnPassage(1, 3)]
       ),
     },
     {
