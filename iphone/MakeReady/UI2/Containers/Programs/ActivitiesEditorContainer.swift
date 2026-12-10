@@ -383,7 +383,7 @@ struct ActivitiesEditorContainer: View {
         }
         if model.canvasContent == .videoRecorder {
             // No page is open: none of its tools show.
-            state.isBible = false
+            state.blockPage = false
             state.videoRecorderHidesChrome = model.recorder.map { $0.isCapturing || $0.isCountingDown } ?? false
             // D6, D18: Done becomes the purple check while the recorder is in Review.
             state.reviewSaving = model.recorder?.showsSaveCheck ?? false
@@ -1206,7 +1206,7 @@ struct ActivitiesEditorContainer: View {
 
         /// The menu or confirmation over the canvas, if any.
         private(set) var presentation: BiblePassageMenu.Presentation?
-        /// D12: the object or block Highlight put in highlighting mode (an id in `State.objectIDs` or `State.blocks`).
+        /// D12: the block Highlight put in highlighting mode (an id in `State.objectIDs` or `State.blocks`).
         private(set) var highlightingObjectID: String?
         /// The highlight just added in highlighting mode, selected for the Selection row.
         private(set) var selectedHighlightID = ""

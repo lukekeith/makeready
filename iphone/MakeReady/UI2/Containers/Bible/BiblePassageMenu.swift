@@ -20,7 +20,7 @@ enum BiblePassageMenu {
     enum Presentation: Equatable {
         /// D13: a change that removes highlights asks first.
         case change(Confirmation)
-        /// D11/D34: deleting the locked scripture asks first (the reference deletes as ordinary text, with no question).
+        /// D11/D34: deleting a scripture block asks first (the reference deletes as ordinary text, with no question).
         case delete(Confirmation)
     }
 

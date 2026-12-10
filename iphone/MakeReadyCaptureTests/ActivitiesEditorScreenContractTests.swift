@@ -166,6 +166,14 @@ final class ActivitiesEditorScreenContractTests: XCTestCase {
         XCTAssertTrue(s.canAddVerse && s.canAddBlock)
     }
 
+    /// D5, D32: the editor's state names no freeform Bible input; a Bible page is a stack of blocks.
+    func testTheEditorHasNoFreeformBibleSurface() {
+        let names = Set(Mirror(reflecting: Self.baseState).children.compactMap(\.label))
+        XCTAssertTrue(names.filter { $0.hasPrefix("bible") }.isEmpty)
+        XCTAssertTrue(names.isDisjoint(with: ["isBible", "objectPageLaidOut", "objectLocks"]))
+        XCTAssertTrue(names.isSuperset(of: ["pageMode", "blocks", "selectedBlockID", "blockPage"]))
+    }
+
     /// activity-preview-edit: the command and block shapes the container codes against.
     func testPageAndBlockCommandsHaveTheirContractShapes() {
         let page: [ActivitiesEditorScreen.PageCommand] = [

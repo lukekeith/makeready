@@ -101,7 +101,7 @@ enum ActivitiesEditorMapper {
     private static func applyBlockStack(_ flow: FlowContent, stack: BibleScripture.StackLayout,
                                         limits: (canAddBlock: Bool, canAddVerse: Bool),
                                         to state: inout ActivitiesEditorScreen.State) {
-        state.isBible = true
+        state.blockPage = true
         state.pageHeight = CGFloat(stack.height)
         state.pagePadding = CGFloat(flow.padding)
         state.pageVerticalAlignment = flow.verticalAlignment.rawValue

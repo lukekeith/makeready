@@ -152,11 +152,11 @@ final class BibleEditorTests: XCTestCase {
     /// A bible page is drawn from its blocks alone: no freeform object, no effects tool.
     func testABiblePageHasBlocksAndNoObjects() {
         let s = state(Self.bibleDoc, kind: "bible")
-        XCTAssertTrue(s.isBible)
+        XCTAssertTrue(s.blockPage)
         XCTAssertFalse(s.showsEffectsTool)
-        XCTAssertTrue(s.objectIDs.isEmpty && s.objectTexts.isEmpty && s.objectLocks.isEmpty)
+        XCTAssertTrue(s.objectIDs.isEmpty && s.objectTexts.isEmpty)
         XCTAssertEqual(s.blocks.map(\.kind), ["text", "scripture"])
-        XCTAssertFalse(state(Self.textDoc, kind: "text").isBible)
+        XCTAssertFalse(state(Self.textDoc, kind: "text").blockPage)
         XCTAssertTrue(state(Self.textDoc, kind: "text").blocks.isEmpty)
     }
 

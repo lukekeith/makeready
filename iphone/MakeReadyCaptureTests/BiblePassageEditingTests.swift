@@ -29,7 +29,8 @@ final class BiblePassageEditingTests: XCTestCase {
 
     /// D5: the freeform Bible layout is gone from the app — no source file names what only it used.
     func testNoRetiredBibleNameRemainsInTheApp() throws {
-        for name in ["BiblePassageEditing", "isLockedScripture", "applyBibleLayout", "setBibleStyle", "lockedObjectMenuRows", "onBibleStyleChange"] {
+        XCTAssertFalse(try Self.appFiles(containing: "BibleFlowEditing").isEmpty, "the sweep reads the app's files")
+        for name in ["BiblePassageEditing", "isLockedScripture", "applyBibleLayout", "setBibleStyle", "lockedObjectMenuRows", "onBibleStyleChange", "isBible"] {
             XCTAssertEqual(try Self.appFiles(containing: name), [], name)
         }
     }
