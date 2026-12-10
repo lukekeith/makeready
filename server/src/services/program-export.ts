@@ -153,6 +153,10 @@ export async function previewProgramExport(programId: string, userId: string): P
   }
   const documentOf = (a: { document: Prisma.JsonValue }) => (a.document && typeof a.document === 'object' && !Array.isArray(a.document) ? a.document : {}) as Record<string, any>
   const arrayLength = (value: unknown) => (Array.isArray(value) ? value.length : 0)
+  // Canvas objects plus the flow blocks that carry text; a spacer is not read.
+  const readBlockCount = (doc: Record<string, any>) =>
+    arrayLength(doc.content?.objects) +
+    (Array.isArray(doc.content?.blocks) ? doc.content.blocks.filter((b: any) => b?.kind === 'text' || b?.kind === 'scripture').length : 0)
   return {
     id: program.id,
     name: program.name,
@@ -174,7 +178,7 @@ export async function previewProgramExport(programId: string, userId: string): P
       },
       videos: activities.filter((a) => a.kind === 'video' || a.kind === 'youtube').length,
       scriptureReferences: activities.reduce((sum, a) => sum + arrayLength(documentOf(a).passages), 0),
-      readBlocks: activities.reduce((sum, a) => sum + arrayLength(documentOf(a).content?.objects), 0),
+      readBlocks: activities.reduce((sum, a) => sum + readBlockCount(documentOf(a)), 0),
     },
   }
 }

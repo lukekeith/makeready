@@ -33,8 +33,9 @@ describe('master-search text constants', () => {
   it('every SEARCH_TEXT constant appears verbatim in the migration', () => {
     const sql = readMigration('_master_search_indexes.sql')
     const lessonSql = readMigration('_text_activity_search_indexes.sql')
+    const flowSql = readMigration('_bible_flow_search_index.sql')
     for (const [key, expr] of Object.entries(SEARCH_TEXT)) {
-      expect(key === 'lesson' || key === 'activity' ? lessonSql : sql).toContain(`gin (${expr})`)
+      expect(key === 'activity' ? flowSql : key === 'lesson' ? lessonSql : sql).toContain(`gin (${expr})`)
     }
     for (const expr of Object.values(SEARCH_TITLE)) expect(sql).toContain(`(${expr} text_pattern_ops)`)
   })
@@ -102,6 +103,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('master-search indexes', () => {
           CREATE TABLE IF NOT EXISTS "activity_read_blocks" ("id" text PRIMARY KEY, "title" text, "content" text, "lessonActivityId" text)`)
         await client.query(readMigration('_master_search_indexes.sql'))
         await client.query(readMigration('_text_activity_search_indexes.sql'))
+        await client.query(readMigration('_bible_flow_search_index.sql'))
         const r = await client.query(`SELECT indexname FROM pg_indexes WHERE indexname IN ('posts_search_idx', 'lesson_versions_search_idx', 'content_activities_search_idx', 'lessons_search_idx')`)
         expect(r.rows.map((row: { indexname: string }) => row.indexname).sort()).toEqual(['content_activities_search_idx', 'lesson_versions_search_idx', 'posts_search_idx'])
       } finally { await client.end() }
@@ -111,6 +113,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('master-search indexes', () => {
   it('the migration can be applied twice', async () => {
     await pg.query(readMigration('_master_search_indexes.sql'))
     await pg.query(readMigration('_text_activity_search_indexes.sql'))
+    await pg.query(readMigration('_bible_flow_search_index.sql'))
   })
 
   it.each(Object.entries(TEXT_INDEX))('EXPLAIN uses the text index for %s', async (key, index) => {

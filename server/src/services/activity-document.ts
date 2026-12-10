@@ -413,6 +413,15 @@ export function documentPassages(doc: any): any[] {
   return Array.isArray(doc?.content?.passages) ? doc.content.passages : []
 }
 
+/** A flow page's text and scripture blocks in page order; spacers read as nothing. */
+function flowTexts(doc: any): string[] {
+  const blocks: any[] = Array.isArray(doc?.content?.blocks) ? doc.content.blocks : []
+  return blocks
+    .filter((b) => b?.kind === 'text' || b?.kind === 'scripture')
+    .map((b) => b.text)
+    .filter((t): t is string => typeof t === 'string')
+}
+
 /** Canvas objects in reading order (y ascending, ties by array index — 02 §3). */
 function canvasTexts(doc: any): string[] {
   const objects: any[] = Array.isArray(doc?.content?.objects) ? doc.content.objects : []
@@ -423,7 +432,7 @@ function canvasTexts(doc: any): string[] {
     .filter((t): t is string => typeof t === 'string')
 }
 
-/** Canvas text in reading order, or the prompt (and description) of a `write`/`poll` page, joined with newlines. */
+/** Canvas or flow text in reading order, or the prompt (and description) of a `write`/`poll` page, joined with newlines. */
 export function documentText(doc: any): string {
   const prompt = doc?.content?.prompt?.text
   const isStr = (t: unknown): t is string => typeof t === 'string'
@@ -433,6 +442,8 @@ export function documentText(doc: any): string {
     texts = [prompt, doc.content.description?.text, ...options.map((o) => o?.label)].filter(isStr)
   } else if (doc?.content?.type === 'write') {
     texts = [prompt, doc.content.description?.text].filter(isStr)
+  } else if (doc?.content?.type === 'flow') {
+    texts = flowTexts(doc)
   } else {
     texts = canvasTexts(doc)
   }
@@ -461,10 +472,10 @@ export function hashLessonContent(input: {
   return createHash('sha256').update(stableStringify({ title: input.title, activities })).digest('hex')
 }
 
-/** Reading seconds for canvas and `write` pages; `null` for video/youtube (filled from media at save). */
+/** Reading seconds for canvas, flow and `write` pages; `null` for video/youtube (filled from media at save). */
 export function estimateDocumentSeconds(doc: any): number | null {
   const type = doc?.content?.type
-  if (type !== 'canvas' && type !== 'write') return null
+  if (type !== 'canvas' && type !== 'flow' && type !== 'write') return null
   const words = documentText(doc).split(/\s+/).filter(Boolean).length
   return Math.ceil((words / READING_WPM) * 60)
 }

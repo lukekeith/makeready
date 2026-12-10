@@ -22,9 +22,8 @@ const normalizeSql = (sql: string) => sql.replace(/\s+/g, ' ').trim()
 
 describe('the lesson search expressions', () => {
   it('the index expression matches the query expression', () => {
-    const sql = findMigration('text_activity_search')
-    expect(sql).toContain(normalizeSql(LESSON_SEARCH_TEXT_SQL))
-    expect(sql).toContain(normalizeSql(SEARCH_TEXT.lesson))
+    expect(findMigration('bible_flow_search_index')).toContain(normalizeSql(LESSON_SEARCH_TEXT_SQL))
+    expect(findMigration('text_activity_search')).toContain(normalizeSql(SEARCH_TEXT.lesson))
   })
 })
 
@@ -57,6 +56,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('lesson search over versions and
       data: { kind: 'write', document: { schemaVersion: 1, kind: 'write', content: { type: 'write', prompt: textObject('Describe your marjoramword') }, actions: [] } },
     })
     expect(await foundIds('marjoramword')).toEqual([pub.lessonId])
+  })
+
+  it('search finds text inside a flow Bible page', async () => {
+    const pub = await seedPublishedLesson(w, [{ activityKey: 'f1' }])
+    const block = { font: 'serif', weight: 400, size: 18, color: '#FFFFFF', alignment: 'left' }
+    await prisma.contentActivity.updateMany({
+      where: { lessonVersionId: pub.versionId },
+      data: {
+        kind: 'bible',
+        document: {
+          schemaVersion: 1, kind: 'bible', actions: [],
+          content: { type: 'flow', verticalAlignment: 'top', padding: 32, passages: [], blocks: [{ id: 'n', kind: 'text', text: 'A note about marshmallowroot', ...block }] },
+        },
+      },
+    })
+    expect(await foundIds('marshmallowroot')).toEqual([pub.lessonId])
   })
 
   it('reads the latest published version, not an older one or a newer draft', async () => {

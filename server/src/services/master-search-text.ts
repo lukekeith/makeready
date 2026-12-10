@@ -1,7 +1,7 @@
 /**
  * master-search D23/D40: the text each search arm matches, as SQL.
  * Every value is character-for-character the expression of the hand-managed index in
- * atlas/migrations/*_master_search_indexes.sql (the lesson arms: *_text_activity_search_indexes.sql), so the
+ * atlas/migrations/*_master_search_indexes.sql (the lesson title: *_text_activity_search_indexes.sql; the activity text: *_bible_flow_search_index.sql), so the
  * planner can use that index. test/master-search-indexes.test.ts and test/master-search-lessons.test.ts prove
  * the two stay equal.
  * Written over unqualified column names; use qualifySearchExpr to add a table alias.
@@ -10,11 +10,11 @@ const text = (config: 'english' | 'simple', columns: string[]) =>
   `to_tsvector('${config}', ${columns.map(c => `coalesce("${c}",'')`).join(` || ' ' || `)})`
 
 /**
- * The text of an activity's document (02 §3, §8): every canvas object's `text` plus a `write`/`poll` page's prompt.
+ * The text of an activity's document (02 §3, §8): every canvas object's `text`, every flow block's `text` plus a `write`/`poll` page's prompt.
  * `jsonb_path_query_array` is immutable, so it can sit in a GIN index; lax mode reads a missing path as no text.
  */
 export const LESSON_SEARCH_TEXT_SQL =
-  `to_tsvector('english', jsonb_path_query_array("document", '$.content.objects[*].text') || jsonb_path_query_array("document", '$.content.prompt.text'))`
+  `to_tsvector('english', jsonb_path_query_array("document", '$.content.objects[*].text') || jsonb_path_query_array("document", '$.content.blocks[*].text') || jsonb_path_query_array("document", '$.content.prompt.text'))`
 
 export const SEARCH_TEXT = {
   group: text('english', ['name', 'description', 'code']),

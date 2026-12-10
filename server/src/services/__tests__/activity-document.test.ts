@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { READING_WPM } from '../../lib/reading-wpm.js'
 import {
   documentMediaRefs,
   documentPassages,
@@ -441,6 +442,13 @@ describe('bible flow', () => {
   const spacer = (id: string, height: number): any => ({ id, kind: 'spacer', height })
   const flow = (blocks: any[], passages: any[], over: any = {}): any =>
     envelope('bible', { type: 'flow', verticalAlignment: 'top', padding: 32, blocks, passages, ...over })
+
+  it('a flow page reads its blocks in order', () => {
+    const doc = flow([textBlock('c', { text: 'John 3:16' }), spacer('g', 48), scriptureBlock('s', { text: 'For God so loved' })], [passage316])
+    expect(documentText(doc)).toBe('John 3:16\nFor God so loved')
+    expect(estimateDocumentSeconds(doc)).toBe(Math.ceil((6 / READING_WPM) * 60))
+    expect(documentPassages(doc)).toEqual([passage316])
+  })
 
   it('a flow page with every block kind, extra passages and no blocks at all validates', () => {
     const full = flow([textBlock('c', { role: 'citation' }), scriptureBlock('s'), spacer('g', 48)], [passage316, { ...passage316, verseStart: 1, verseEnd: 1 }])
