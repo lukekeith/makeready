@@ -1,5 +1,5 @@
 # activity-preview-edit — spec
-> 🤖 AGENT SIGNED OFF 2026-12-10 — 90417e26 · agent walk round 4 · not human-tested · evidence: .builder/activity-preview-edit/agent-walk/round-4/
+> ✅ SHIPPED 2026-12-10 — merged into main · no ticket · 🤖 agent signed off (walk round 4), not human-tested · quick-checked
 > lg · ticket none
 
 ## Idea
@@ -324,6 +324,7 @@ is the owner's call at release time.
 | F9 | build-time risk: d2m holds `activities-editor` as a draft with an open stop, an unrecorded change about the YouTube page's header (`cmxbitnlh000qv09vaaln9bq3`, unrelated to this feature) and OQ-activities-editor-040 open | the first iphone handover task settles these through the d2m channel before requesting the new states |
 | F10 | build-time risk: d2m's recent edits landed uncommitted in the main checkout, not a worktree | the handover task names this branch in the request and confirms the edits are in this worktree before its commit |
 | F11 | build-time risk: the scripture block edit bar holds about 11 controls on a 440 wu page | the handover asks for a sideways-scrolling bar; the walk checks every control is reachable |
+| L1 | lesson for §Standing traps: on iOS 26 a SwiftUI `Slider` can send one more value after the finger lifts, so `onEditingChanged` starts an edit that never ends — never let an "is sliding" flag alone block a view from taking new state, or the screen stays stale until it is reopened | proposed |
 
 ## Fixes
 
