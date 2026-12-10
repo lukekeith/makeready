@@ -494,19 +494,21 @@ struct CanvasTextObject: View {
                     .textRenderer(renderer(box: boxColor, caret: .none, motion: motion))
                     .ui2Element("Marker \(index + 1)")
             }
-            itemText(item)
-                .foregroundStyle(glyphColor)
-                // §4 `.gutter`: lines are left-aligned in the text column whatever `alignment` says.
-                .multilineTextAlignment(inGutter ? .leading : textAlignment)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: inGutter ? .infinity : nil, alignment: .leading)
-                .textRenderer(renderer(
+            CanvasTextRow(
+                text: itemText(item)
+                    .foregroundStyle(glyphColor)
+                    // §4 `.gutter`: lines are left-aligned in the text column whatever `alignment` says.
+                    .multilineTextAlignment(inGutter ? .leading : textAlignment)
+                    .fixedSize(horizontal: false, vertical: true),
+                renderer: renderer(
                     box: boxColor,
                     caret: isEditing && index == items.count - 1 ? .end : .none,
                     motion: motion,
                     sparkles: index == 0,
                     selectionItem: isHighlighting ? index : nil
-                ))
+                )
+            )
+                .frame(maxWidth: inGutter ? .infinity : nil, alignment: .leading)
                 // §4 `isHighlighting`: the item's origin in the block, so its drawn glyph runs
                 // can be hit-tested. Markers and the reference line are never recorded.
                 .onGeometryChange(for: CGPoint.self) { proxy in
@@ -555,17 +557,19 @@ struct CanvasTextObject: View {
             if let marker = marker(for: index) { pieces.append(marker) }
             pieces.append(itemText(item))
         }
-        return joined(pieces[...])
-            .foregroundStyle(glyphColor)
-            .multilineTextAlignment(textAlignment)
-            .fixedSize(horizontal: false, vertical: true)
-            .textRenderer(renderer(
+        return CanvasTextRow(
+            text: joined(pieces[...])
+                .foregroundStyle(glyphColor)
+                .multilineTextAlignment(textAlignment)
+                .fixedSize(horizontal: false, vertical: true),
+            renderer: renderer(
                 box: boxColor,
                 caret: isEditing ? .end : .none,
                 motion: motion,
                 sparkles: true,
                 selectionItem: isHighlighting ? 0 : nil
-            ))
+            )
+        )
             .onGeometryChange(for: CGPoint.self) { proxy in
                 proxy.frame(in: .named(Self.selectionSpace)).origin
             } action: { origin in
@@ -1231,6 +1235,57 @@ final class CanvasTextSelectionGeometry {
     var itemOrigins: [Int: CGPoint] = [:]
 }
 
+/// Draws `text` (one Text of the block) with `renderer`. One render layer holds at most 8,192 px,
+/// and a taller Text draws blank; past `CanvasTextRenderer.sliceLimit` the Text keeps its layout,
+/// links, selection and accessibility but paints nothing, and a stack of Canvas slices draws the same
+/// Text over it, each slice shifted to its own part.
+private struct CanvasTextRow<Content: View>: View {
+    let text: Content
+    let renderer: CanvasTextRenderer
+
+    /// No slice is taller than this, the padding above the first and below the last included.
+    private let sliceHeight: CGFloat = 1024
+
+    var body: some View {
+        text
+            .textRenderer(renderer)
+            .overlay {
+                GeometryReader { proxy in
+                    // The renderer alone decides who paints, from the lines both copies lay out. The
+                    // slices mount one padding early, so rounding never leaves neither painting.
+                    if proxy.size.height > CanvasTextRenderer.sliceLimit - room {
+                        slices(size: proxy.size)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+    }
+
+    /// The renderer's drawing room in whole points, so every cut falls on a pixel.
+    private var room: CGFloat { renderer.displayPadding.top.rounded(.up) }
+
+    private func slices(size: CGSize) -> some View {
+        let total = size.height + room * 2
+        return VStack(spacing: 0) {
+            ForEach(0..<Int((total / sliceHeight).rounded(.up)), id: \.self) { index in
+                let top = CGFloat(index) * sliceHeight
+                Canvas { context, _ in
+                    guard let drawing = context.resolveSymbol(id: 0) else { return }
+                    context.draw(drawing, at: CGPoint(x: room, y: room - top), anchor: .topLeading)
+                } symbols: {
+                    text
+                        .textRenderer(renderer.slice)
+                        .frame(width: size.width, height: size.height, alignment: .topLeading)
+                        .tag(0)
+                }
+                .frame(width: size.width + room * 2, height: min(total - top, sliceHeight))
+            }
+        }
+        .offset(x: -room, y: -room)
+    }
+}
+
 /// Draws one Text of the block, back to front (§2 Label): label box per wrapped line, highlight
 /// spans, glyphs (with the animation), the effect, and the caret.
 private struct CanvasTextRenderer: TextRenderer {
@@ -1259,6 +1314,18 @@ private struct CanvasTextRenderer: TextRenderer {
     let size: CGFloat
     /// §2 Effects: the sparkle's three glints belong to the block, so one Text draws them.
     let sparkles: Bool
+    /// Whether this copy is drawn into a `CanvasTextRow` slice.
+    private(set) var isSlice = false
+
+    /// A Text taller than this is drawn in slices (`CanvasTextRow`).
+    static let sliceLimit: CGFloat = 2048
+
+    /// The same drawing, for a slice.
+    var slice: CanvasTextRenderer {
+        var copy = self
+        copy.isSlice = true
+        return copy
+    }
 
     /// FLAGGED LITERAL — C-092 §2 Label: box radius 6 wu (no token).
     private let boxRadius: CGFloat = 6
@@ -1279,12 +1346,19 @@ private struct CanvasTextRenderer: TextRenderer {
     }
 
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
-        recordRuns(layout)
+        if !isSlice { recordRuns(layout) }
+        // Exactly one of the Text and its slices paints.
+        guard isSlice == isTall(layout) else { return }
         drawBoxes(layout, in: &ctx)
         drawHighlights(layout, in: &ctx)
         drawGlyphs(layout, in: &ctx)
         drawEffectOverlay(layout, in: &ctx)
         drawCaret(layout, in: &ctx)
+    }
+
+    private func isTall(_ layout: Text.Layout) -> Bool {
+        guard let first = layout.first, let last = layout.last else { return false }
+        return last.typographicBounds.rect.maxY - first.typographicBounds.rect.minY > Self.sliceLimit
     }
 
     // 1 — §2 Label: one box per wrapped line (OQ-C-092-005), never one around the block.

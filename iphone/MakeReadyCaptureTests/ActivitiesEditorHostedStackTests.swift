@@ -115,6 +115,29 @@ final class ActivitiesEditorHostedStackTests: XCTestCase {
         }
     }
 
+    /// I9: a text taller than one render layer can hold (8,192 px here) is drawn, at its top and at its end.
+    func testATextTallerThanOneRenderLayerIsDrawn() {
+        let words = String(repeating: "Grace is not a reward for the finished and the faithful. ", count: 140)
+        func pixels(_ text: String, _ alignment: Alignment) -> (lit: Int, height: CGFloat) {
+            var height: CGFloat = 0
+            let window = hostedWindow(
+                CanvasTextObject(text: text, mode: .viewer, font: .serif, size: 20, editing: false)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .frame(height: 894, alignment: alignment)
+            )
+            defer { window.isHidden = true }
+            return (lit(window), height)
+        }
+        let short = pixels(String(words.prefix(2400)), .top)
+        XCTAssertLessThan(short.height, 2048)
+        for alignment in [Alignment.top, .bottom] {
+            let tall = pixels(words, alignment)
+            XCTAssertGreaterThan(tall.height, 2 * 2048)
+            XCTAssertEqual(Double(tall.lit), Double(short.lit), accuracy: Double(short.lit) * 0.15, "\(alignment)")
+        }
+    }
+
     private func keyboard(top: CGFloat) {
         NotificationCenter.default.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil, userInfo: [
             UIResponder.keyboardFrameEndUserInfoKey: CGRect(x: 0, y: top, width: 440, height: 956 - top),
@@ -149,6 +172,23 @@ private func settle(_ window: UIWindow, seconds: TimeInterval = 0.5) {
 private func descendant<V: UIView>(_ type: V.Type, of view: UIView) -> V? {
     if let found = view as? V { return found }
     return view.subviews.lazy.compactMap { descendant(type, of: $0) }.first
+}
+
+/// How many pixels of the window (at 1×) are light.
+@MainActor
+private func lit(_ window: UIWindow) -> Int {
+    let size = window.bounds.size
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+        _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    }
+    guard let cg = image.cgImage else { return -1 }
+    var bytes = [UInt8](repeating: 0, count: cg.width * cg.height * 4)
+    guard let ctx = CGContext(data: &bytes, width: cg.width, height: cg.height, bitsPerComponent: 8, bytesPerRow: cg.width * 4,
+                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return -1 }
+    ctx.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+    return stride(from: 0, to: bytes.count, by: 4).reduce(0) { $0 + (bytes[$1] > 128 ? 1 : 0) }
 }
 
 /// A drag and lift as iOS 26's slider reports them: values, the lift, then the thumb's own value once more as it
