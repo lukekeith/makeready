@@ -9,6 +9,8 @@ apps: server+iphone
 contract: open
 hold: none
 go-ahead: none
+tests: walk=risk review=slice
+target: main
 walk: none
 verify: none
 ui2: none (d2m handover — the editor view's Preview state, control bar and Bible block stack are requested from d2m per §iphone)
