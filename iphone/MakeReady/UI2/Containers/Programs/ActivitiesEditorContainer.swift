@@ -798,8 +798,13 @@ struct ActivitiesEditorContainer: View {
             // Owner 2026-11-08: the Idle header's Done saves, then leaves the editor. A failed save
             // stays on the page with the alert, so the edits are not lost.
             guard editingIndex >= 0 else {
-                // Nothing to save → nothing happens (the header's Done is muted then anyway).
-                guard phase == .ready, document != savedDocument, await saveIfChanged() else { return }
+                guard phase == .ready else { return }
+                // Owner 2026-12-10: in page Edit mode Done is live with nothing to save — it just leaves.
+                if document == savedDocument {
+                    if hasPageModes && pageMode == .edit { navigator?.pop() }
+                    return
+                }
+                guard await saveIfChanged() else { return }
                 navigator?.pop()
                 return
             }

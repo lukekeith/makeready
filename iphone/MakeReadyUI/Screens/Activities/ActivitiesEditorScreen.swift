@@ -1306,7 +1306,9 @@ struct ActivitiesEditorScreen: View {
             showsDone: showsReviewSave,
             leadingGlyph: .back,
             rightButtons: [],
-            trailingEnabled: isToolMode || state.canSave,
+            // Owner 2026-12-10: in page Edit mode Done is always live (it leaves the editor), even
+            // with nothing to save — the bar's ✓ only returns to Preview.
+            trailingEnabled: isToolMode || state.canSave || (isPaged && state.pageMode == "edit"),
             onLeading: onBack,
             onCancel: onCancel,
             // §20.2: Done ends the highlighting mode of an object.
