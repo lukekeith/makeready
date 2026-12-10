@@ -234,6 +234,54 @@ struct ActivitiesEditorScreen: View {
         /// relative luminance ≥ 0.5 → `.dark`); the screen only takes it. §27.1 (D38): `ToolbarTone`
         /// is the top-level type the components share.
         var toolbarTone: ToolbarTone = .light
+        /// §41.1 (activity-preview-edit): `""` today's behaviour · `preview` the page as members see
+        /// it · `edit` in-place editing. Text and Bible pages only; every other `canvasContent`
+        /// ignores it.
+        var pageMode: String = ""
+        /// §41.1: a Bible page's stack, in page order, each block at the frame the container laid out.
+        var blocks: [Block] = []
+        /// §41.1: the selected and the typed block's id; "" = none.
+        var selectedBlockID: String = ""
+        var typingBlockID: String = ""
+        /// §41.1: the values the page control bar shows — padding in wu, `top` · `center` · `bottom`.
+        var pagePadding: CGFloat = 32
+        var pageVerticalAlignment: String = "top"
+        /// §41.5 (D20): Add verse, and Add text · Add spacer · tap-to-insert, are within the limits.
+        var canAddVerse: Bool = true
+        var canAddBlock: Bool = true
+        /// §41.7: a text page's object extent in wu, WITHOUT inline action rows; nil = measured here.
+        var textContentExtent: ClosedRange<CGFloat>?
+        /// §41.3: what Preview draws of a text object beyond today's inputs, parallel to
+        /// `objectTexts` (a short array = none): the label box (`none` · `solidDark` · `solidLight`),
+        /// the effect (`none` · `sparkle` · `neon` · `shimmer` · `pixel`) and the inline marks.
+        var objectLabels: [String] = []
+        var objectEffects: [String] = []
+        var objectMarks: [[CanvasTextObject.Mark]] = []
+
+        /// §41.1: one block of a Bible page. `frame` is in wu, page coordinates.
+        struct Block: Equatable {
+            var id: String
+            /// `text` · `scripture` · `spacer`.
+            var kind: String
+            var text: String = ""
+            /// The C-092 key: `display` · `sans` · `serif` · `mono` · `classic`.
+            var font: String = "sans"
+            /// 400 · 500 · 700.
+            var weight: Int = 400
+            var size: CGFloat = 18
+            /// × `size`; nil = the face's natural leading.
+            var lineHeight: CGFloat?
+            /// `#RRGGBB`.
+            var color: String = "#FFFFFF"
+            /// `left` · `center` · `right`.
+            var alignment: String = "left"
+            var startNumber: Int = 1
+            /// `gutter` · `hidden` · `inline`.
+            var verseNumbers: String = "gutter"
+            var marks: [CanvasTextObject.Mark] = []
+            var highlights: [CanvasTextObject.TextRange] = []
+            var frame: CGRect
+        }
 
         /// §10.8 `gradient`: `base` `#RRGGBB`, `blobs`, `hidden`.
         struct Gradient: Equatable {
@@ -362,11 +410,31 @@ struct ActivitiesEditorScreen: View {
         case verticalAlignment(String)
     }
 
+    /// §41.2: what the page control bar reports; the container owns the document.
+    enum PageCommand: Equatable {
+        case addVerse, addText, addSpacer
+        /// wu, all four edges, 16–64 — once, when the slider lifts.
+        case padding(CGFloat)
+        /// `top` · `center` · `bottom`.
+        case verticalAlignment(String)
+    }
+
+    /// §41.2: what a block's edit bar (and typing in it) reports, with the block's id.
+    enum BlockCommand: Equatable {
+        case text(String), face(String), weight(Int), size(CGFloat), lineHeight(CGFloat), color(String)
+        case alignment(String), verseNumbers(String), spacerHeight(CGFloat)
+        case moveUp, moveDown, delete, highlight, changePassage
+        /// UTF-16 offsets into the block's text, `end` exclusive.
+        case highlightRange(start: Int, end: Int)
+    }
+
     /// §3 Tools — the tool row, order 1–7. §23.1 (D33): `size`, `lineHeight` and `padding` are a
     /// `bible` activity's own tools — never in any other activity's row.
     enum Tool: String, CaseIterable {
         case color, background, alignment, font, highlight, animation, actions
         case size, lineHeight, padding
+        /// §41.5 / §41.9: the page control bar's and the scripture edit bar's own rails.
+        case verticalAlignment, verseNumbers
     }
 
     /// `actions[]` element (D8; 02 §7).
@@ -451,6 +519,19 @@ struct ActivitiesEditorScreen: View {
     var onVideoScrubbingChange: (Bool) -> Void = { _ in }
     /// §36.6: the header's check, in place of Done.
     var onReviewSave: () -> Void = {}
+    /// §41.3: a tap in Preview — the tapped page point, wu (as `onTapEmpty`'s).
+    var onEnterEdit: (CGPoint) -> Void = { _ in }
+    /// §41.5: ✓ on the page control bar.
+    var onExitEdit: () -> Void = {}
+    /// §41.8: a block was tapped; "" deselects.
+    var onSelectBlock: (String) -> Void = { _ in }
+    /// §41.8: a second tap on the selected text block.
+    var onTypeBlock: (String) -> Void = { _ in }
+    /// §41.8: an empty-page tap — the gap index, 0 before the first block, `blocks.count` after the last.
+    var onInsertBlock: (Int) -> Void = { _ in }
+    var onPageCommand: (PageCommand) -> Void = { _ in }
+    /// §41.9: the block's id, and its command.
+    var onBlockCommand: (String, BlockCommand) -> Void = { _, _ in }
     /// §36.2: the container's live player layer, over the still; nil draws nothing.
     private let videoLayer: CALayer?
     /// §35.1 `videoRecorder`: the inline recorder the container supplies (the `video-recorder`
@@ -489,6 +570,15 @@ struct ActivitiesEditorScreen: View {
     // §9.1: the screen's display state of `State.objects` — an edit applies here and is reported
     // through `onEditObject`, without waiting for the container's echo; a new `State` re-seeds it.
     @SwiftUI.State private var shownObjects: [CommittedObject]
+    // §41.2: the stack and the page settings as shown — a bar's change applies here at once (a
+    // slider per frame) and is reported through `onBlockCommand` / `onPageCommand`; a new `State`
+    // re-seeds them, except while a slider is under the finger.
+    @SwiftUI.State private var shownBlocks: [State.Block]
+    @SwiftUI.State private var shownPadding: CGFloat
+    @SwiftUI.State private var shownVerticalAlignment: String
+    @SwiftUI.State private var stackSliding = false
+    // §41.8: each block's text height as laid out (wu), for the stack's reflow under a live slider.
+    @SwiftUI.State private var measuredBlockHeights: [String: CGFloat] = [:]
     @SwiftUI.State private var draftAnimation: CanvasTextObject.Animation = .none
     @SwiftUI.State private var draftEffect: CanvasTextObject.Effect = .none
     @SwiftUI.State private var draftAnimationStart: Date?
@@ -619,6 +709,13 @@ struct ActivitiesEditorScreen: View {
         onVideoSeek: @escaping (TimeInterval) -> Void = { _ in },
         onVideoScrubbingChange: @escaping (Bool) -> Void = { _ in },
         onReviewSave: @escaping () -> Void = {},
+        onEnterEdit: @escaping (CGPoint) -> Void = { _ in },
+        onExitEdit: @escaping () -> Void = {},
+        onSelectBlock: @escaping (String) -> Void = { _ in },
+        onTypeBlock: @escaping (String) -> Void = { _ in },
+        onInsertBlock: @escaping (Int) -> Void = { _ in },
+        onPageCommand: @escaping (PageCommand) -> Void = { _ in },
+        onBlockCommand: @escaping (String, BlockCommand) -> Void = { _, _ in },
         videoLayer: CALayer? = nil,
         @ViewBuilder videoRecorder: () -> Recorder = { EmptyView() },
         @ViewBuilder pollPage: () -> PollPage = { EmptyView() },
@@ -662,6 +759,13 @@ struct ActivitiesEditorScreen: View {
         self.onVideoSeek = onVideoSeek
         self.onVideoScrubbingChange = onVideoScrubbingChange
         self.onReviewSave = onReviewSave
+        self.onEnterEdit = onEnterEdit
+        self.onExitEdit = onExitEdit
+        self.onSelectBlock = onSelectBlock
+        self.onTypeBlock = onTypeBlock
+        self.onInsertBlock = onInsertBlock
+        self.onPageCommand = onPageCommand
+        self.onBlockCommand = onBlockCommand
         self.videoLayer = videoLayer
         self.videoRecorder = AnyView(videoRecorder())
         self.pollPage = AnyView(pollPage())
@@ -671,6 +775,9 @@ struct ActivitiesEditorScreen: View {
         _videoOverlay = SwiftUI.State(initialValue: state.replaceVideoMenuOpen ? .menu : state.videoOverlaySeed)
         _bibleStyle = SwiftUI.State(initialValue: BibleStyle(state))
         _shownObjects = SwiftUI.State(initialValue: Self.committedObjects(state))
+        _shownBlocks = SwiftUI.State(initialValue: state.blocks)
+        _shownPadding = SwiftUI.State(initialValue: state.pagePadding)
+        _shownVerticalAlignment = SwiftUI.State(initialValue: state.pageVerticalAlignment)
         let actions = Self.pageActions(state)
         _actions = SwiftUI.State(initialValue: actions)
         _selectedActionID = SwiftUI.State(initialValue: actions.first?.id)
@@ -703,6 +810,10 @@ struct ActivitiesEditorScreen: View {
     private var mode: ActivityCanvas<AnyView>.Mode {
         // §14.1: no edit mode outside the editable canvas — the Idle header and the chips rail.
         guard showsActivity else { return .idle }
+        // §41.3 / §41.8: Preview is never an edit mode; a block page edits in place, so only its
+        // highlighting is one.
+        if isPreview { return .idle }
+        if isBlockPage { return state.editorMode == "highlighting" ? .highlighting : .idle }
         // D48 fix: a live one-finger drag IS Manipulating on screen — the container never sets
         // "manipulating", so without this the header and the opaque bottom bar stayed up and hid
         // the trash circle drawn under them.
@@ -717,13 +828,31 @@ struct ActivitiesEditorScreen: View {
 
     /// Editing and Highlighting swap the header to Cancel · Done and the container to the tool
     /// row (§2 items 2 + 4).
-    private var isToolMode: Bool { !state.loadFailed && (mode == .editing || mode == .highlighting) }
+    private var isToolMode: Bool {
+        // §41.6 (D32): on a block page only typing and highlighting are.
+        if isBlockPage && !isPreview && !state.typingBlockID.isEmpty { return true }
+        return !state.loadFailed && (mode == .editing || mode == .highlighting)
+    }
+
+    /// §41: a text or Bible page in Preview or Edit. False keeps every rule before §41.
+    private var isPaged: Bool {
+        showsActivity && !state.loadFailed && ["preview", "edit"].contains(state.pageMode)
+    }
+
+    private var isPreview: Bool { isPaged && state.pageMode == "preview" }
+
+    /// §41.8: a Bible page drawn from `State.blocks` — the objects, the old Bible inputs and the
+    /// canvas-wide recognizers take no part in it.
+    private var isBlockPage: Bool { isPaged && state.isBible }
+
+    /// §41.7: a text page in Preview or Edit.
+    private var isPagedText: Bool { isPaged && !state.isBible }
 
     /// §22.1 (D28 fix): a bible activity in Idle — the eight-tool row (§23.1) shows and works above the
     /// chips rail with no object selected; its tools act on the page's scripture.
-    private var isBibleIdle: Bool { state.isBible && !state.loadFailed && mode == .idle }
+    private var isBibleIdle: Bool { state.isBible && !isPaged && !state.loadFailed && mode == .idle }
     /// §24.3: the tool row is the Bible set when `mode == .idle && state.isBible`, else the text tools.
-    private var isBibleToolSet: Bool { state.isBible && mode == .idle }
+    private var isBibleToolSet: Bool { state.isBible && !isPaged && mode == .idle }
 
     /// §22.2: the scripture as shown — the `bibleVerse` object the Idle tools act on.
     private var bibleScripture: CommittedObject? {
@@ -811,6 +940,12 @@ struct ActivitiesEditorScreen: View {
         // §9.1: `State.objects` is the source — a new State from the container re-seeds the display.
         // §9.1a: never while a gesture is in flight, so a late echo cannot snap the object back.
         .onChange(of: state) { _, next in
+            // §41.2: the stack re-seeds too, but never under a slider.
+            if !stackSliding {
+                shownBlocks = next.blocks
+                shownPadding = next.pagePadding
+                shownVerticalAlignment = next.pageVerticalAlignment
+            }
             guard dragged == nil, sizeBeforeDrag == nil else { return }
             shownObjects = Self.committedObjects(next)
             deletedIndex = nil
@@ -826,6 +961,10 @@ struct ActivitiesEditorScreen: View {
             endField()
             closeRails()
         }
+        // §41.4 / §41.6: one bottom bar at a time — leaving Edit, and selecting another block or
+        // none, closes the rails the previous bar opened.
+        .onChange(of: state.pageMode) { _, _ in closePagedRails() }
+        .onChange(of: state.selectedBlockID) { _, _ in closePagedRails() }
         // §10.3: once the document follows the rail's pick, the derived option rules again.
         .onChange(of: state.backgroundOption) { _, _ in pickedBackgroundOption = nil }
         // §36.4: the attached video's hold menu — Replace, Delete, plus C-066's own Done.
@@ -916,8 +1055,8 @@ struct ActivitiesEditorScreen: View {
                 furniture(unit: unit)
                     .offset(y: -keyboardOverlap)
                     // §28 (D39): the pinned pill is a page object too — dimmed while editing.
-                    .opacity(editedIndex != nil ? Self.editDimOpacity : 1)
-                    .animation(Self.editTransition, value: editedIndex)
+                    .opacity(dimsFurniture ? Self.editDimOpacity : 1)
+                    .animation(Self.editTransition, value: dimsFurniture)
             }
             if state.videoScrubberVisible && isAttachedVideo {
                 ScrubTrack(
@@ -948,12 +1087,22 @@ struct ActivitiesEditorScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { containerBottom = $0 }
     }
 
+    /// §28 (D39): the pinned pill dims with the page while a text is edited or a block typed.
+    private var dimsFurniture: Bool { editedIndex != nil || (isBlockPage && isToolMode) }
+
     /// §2 item 3: page furniture drawn in points from wu, fixed to the screen: the Selection row
     /// and the pinned pill.
     @ViewBuilder
     private func furniture(unit: CGFloat) -> some View {
         if mode == .highlighting && !state.selectedHighlightID.isEmpty {
             selectionRow(unit: unit)
+        } else if isPaged, let pinned = actions.first(where: { $0.placement == .pinned }) {
+            // §41.3: the player's own pill (C-139), standing above the bottom bar; inert here.
+            PinnedActionPill(label: pinned.label, unit: unit)
+                .ui2Element("C-139 PinnedActionPill")
+                .padding(.horizontal, Self.pinnedInset * unit)
+                .padding(.bottom, Self.pinnedInset * unit)
+                .allowsHitTesting(false)
         } else if let pinned = actions.first(where: { $0.placement == .pinned }) {
             // FLAGGED LITERAL — activities-editor §2: the pinned pill, a screen-drawn preview with
             // no registry row, 46 wu tall, 16 wu inset.
@@ -1189,7 +1338,7 @@ struct ActivitiesEditorScreen: View {
             onLeading: onBack,
             onCancel: onCancel,
             // §20.2: Done ends the highlighting mode of a locked object.
-            onDone: showsReviewSave ? onReviewSave : (highlightingIndex != nil ? onEndHighlighting : onDone)
+            onDone: showsReviewSave ? onReviewSave : (endsHighlighting ? onEndHighlighting : onDone)
         )
         .modifier(ReviewSaveAccessibility(active: showsReviewSave, title: Self.title,
                                           onBack: onBack, onSave: onReviewSave))
@@ -1208,6 +1357,9 @@ struct ActivitiesEditorScreen: View {
         .opacity(mode == .manipulating ? 0 : 1)
         .modifier(recorderChromeFade)
     }
+
+    /// §20.2 / §41.9: Done ends the highlighting of a locked object, or of a block.
+    private var endsHighlighting: Bool { highlightingIndex != nil || (isBlockPage && mode == .highlighting) }
 
     /// §36.6: the header's trailing control is C-040's check, in place of the Done text.
     private var showsReviewSave: Bool { state.reviewSaving && !isToolMode && !state.loadFailed }
@@ -1261,17 +1413,30 @@ struct ActivitiesEditorScreen: View {
         // §2: fixed at drag start, so neither the page nor any object re-places under the finger.
         // §30.2 (D46): a Bible page ≤ 956 scrolls too, but its page positions never change — the
         // extent is a point mid-page, so C-091's placement keeps step 1's offset and page = viewport.
-        let extent = isTallPage ? tallPageExtent(pinned: pinned)
+        // §41.7 / §41.8: in Preview and Edit the extent is the player's, so the page is as tall as
+        // a member's, and every page scrolls within its insets.
+        let extent = isPaged ? pagedExtent(unit: unit)
+            : isTallPage ? tallPageExtent(pinned: pinned)
             : state.isBible ? Self.bibleFixedExtent
             : (dragExtent ?? measuredExtent(objects))
-        let offset = pageOffset(viewport: viewport)
+        let offset = pageOffset(viewport: viewport, unit: unit)
+        let insets = isPaged ? pagedInsets(viewport: viewport, unit: unit, headerBottom: headerBottom) : .init()
         return ActivityCanvas<AnyView>(
             background: background,
             // §31.1 (D48): C-091 draws the target in `manipulating` only, so a live one-finger drag
             // shows the canvas that mode while the target is up.
-            mode: liveDeleteTarget != nil ? .manipulating : mode,
-            content: { AnyView(canvasContent(objects, unit: unit, viewport: viewport)) },
-            onTapEmpty: { point in tapCanvas(at: point) },
+            // §41.9 (D32): a block page stays `idle` to C-091, which scrolls in that mode only.
+            mode: isBlockPage ? .idle : liveDeleteTarget != nil ? .manipulating : mode,
+            content: { AnyView(canvasContent(objects, unit: unit, viewport: viewport, topInset: insets.top)) },
+            onTapEmpty: { point in
+                if isPreview {
+                    tapPreview(at: point)
+                } else if isBlockPage {
+                    tapStack(at: point.y - offset)
+                } else {
+                    tapCanvas(at: point)
+                }
+            },
             // §18.7 (D33): the guides active now — the centre guide is one of them.
             activeGuides: canvasGuides(viewport: viewport, unit: unit),
             // §31.1 (D48): the live target is the screen's; `State.deleteTargetShown` is previews only.
@@ -1284,18 +1449,19 @@ struct ActivitiesEditorScreen: View {
             contentExtent: extent,
             // §2 (D3): the screen only turns the guides on — §18.7 (D33): only while the
             // dragged layer enters a zone.
-            reservedZones: draggedEntersZone(viewport: viewport),
+            reservedZones: draggedEntersZone(viewport: viewport, unit: unit),
             pinnedAction: pinned,
             // §21.2: a page-laid-out object has no transform handles.
             widthHandles: mode == .editing && !editedIsPageLaidOut
-                ? widthHandles(pageOffset: offset, slotShift: editSlotShift(viewport: viewport)) : nil,
+                ? widthHandles(pageOffset: offset, slotShift: editSlotShift(viewport: viewport, unit: unit)) : nil,
             onResizeWidth: resizeDraft,
             // §21.1 (D26): a page taller than 956 scrolls inside the canvas and §2's scroll insets
             // apply again, so the first and last content clear the bars; autoscroll stays off (a
             // page-laid-out object cannot be dragged).
             // §30.2 (D46): a Bible page ALWAYS scrolls within the same insets — the header's height
             // above, the bottom container's below — so content behind either bar scrolls into view.
-            scrollInsets: canvasScrolls
+            scrollInsets: isPaged ? insets
+                : canvasScrolls
                 ? .init(top: headerBottom, bottom: (containerHeight + keyboardOverlap) / unit)
                 : .init(),
             // §33.1 (D51): the page scroll, so the edit slot stays on the slider's screen point.
@@ -1303,11 +1469,19 @@ struct ActivitiesEditorScreen: View {
             // §11 (D24): otherwise (`text` pages) the canvas is fixed to the screen in every mode —
             // no scroll range, no scroll insets, no autoscroll. The header and bottom area stay
             // opaque over it.
-            scrolls: canvasScrolls,
+            scrolls: isPaged || canvasScrolls,
             // §34 (D52): a Bible page opens resting below the header — page y 0 just under it;
             // text pages pass nothing (unchanged).
-            restAtInsetTop: state.isBible
+            restAtInsetTop: isPaged || state.isBible
         )
+        // §41.10 (D36): Preview's one action, on every element of the page.
+        .accessibilityActions {
+            if isPreview {
+                SwiftUI.Button(Self.editPageLabel) {
+                    onEnterEdit(CGPoint(x: Self.referenceWidth / 2, y: Self.referenceHeight / 2))
+                }
+            }
+        }
         .coordinateSpace(.named(Self.screenSpace))
         .overlay(alignment: .topLeading) {
             // §21.3: a page-laid-out object's size is the Bible panel's slider, not C-093's wedge.
@@ -1355,14 +1529,29 @@ struct ActivitiesEditorScreen: View {
 
     /// C-091's `content` slot, laid out in wu: the committed objects at their transforms, the
     /// edited object at the edit slot and the inline action previews.
-    private func canvasContent(_ objects: [CommittedObject], unit: CGFloat, viewport: CGFloat) -> some View {
+    private func canvasContent(_ objects: [CommittedObject], unit: CGFloat, viewport: CGFloat,
+                               topInset: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            ForEach(objects.indices, id: \.self) { index in
-                canvasObject(objects[index], index: index, unit: unit, viewport: viewport)
+            if isBlockPage {
+                blockStack
+            } else {
+                ForEach(objects.indices, id: \.self) { index in
+                    canvasObject(objects[index], index: index, unit: unit, viewport: viewport)
+                }
             }
-            actionPreviews(objects)
-                // The edited object renders above the others (OQ-010), still under the previews.
-                .zIndex(2)
+            if isPaged {
+                pagedActionRows(unit: unit)
+                    .zIndex(2)
+            } else {
+                actionPreviews(objects)
+                    // The edited object renders above the others (OQ-010), still under the previews.
+                    .zIndex(2)
+            }
+        }
+        // §41.3: Preview takes no touch on the page's objects — every tap is the page's.
+        .allowsHitTesting(!isPreview)
+        .background(alignment: .topLeading) {
+            if isPaged { scrollDriver(unit: unit, viewport: viewport, topInset: topInset) }
         }
         // §30.2 (D46): where page y 0 sits on screen now (wu), so the bridge's grab areas follow a
         // scrolled Bible page — the touch that starts on an editable object acts on it.
@@ -1397,12 +1586,14 @@ struct ActivitiesEditorScreen: View {
             lineHeight: object.lineHeight,
             color: object.color,
             alignment: object.alignment,
+            label: object.label,
             listStyle: isDrafted ? .none : object.listStyle,
             startNumber: isDrafted ? 1 : object.startNumber,
             verseNumbers: object.verseNumbers,
+            marks: isDrafted ? [] : object.marks,
             animation: isEdited ? draftAnimation : .none,
             animationStart: isEdited ? draftAnimationStart : nil,
-            effect: isEdited ? draftEffect : .none,
+            effect: isEdited && draftEffect != .none ? draftEffect : object.effect,
             // C-092 draws scale 1 and rotation 0 while editing (§3: re-opening shows the object at
             // `size`, unscaled); its committed transform returns on Done.
             transform: isSlotted ? .identity : dock != nil ? dockedTransform(object.transform) : object.transform,
@@ -1450,8 +1641,8 @@ struct ActivitiesEditorScreen: View {
         }
         .ui2Element(index == 0 ? "C-092 CanvasTextObject" : "C-092 CanvasTextObject \(index + 1)")
         // §33.2 (D51): the slot is the slider's screen point in page space — 0 on a text page.
-        .position(isDrafted ? CGPoint(x: draftCentreX, y: Self.editSlotY + editSlotShift(viewport: viewport))
-                  : isSlotted ? CGPoint(x: Self.referenceWidth / 2, y: Self.editSlotY + editSlotShift(viewport: viewport))
+        .position(isDrafted ? CGPoint(x: draftCentreX, y: Self.editSlotY + editSlotShift(viewport: viewport, unit: unit))
+                  : isSlotted ? CGPoint(x: Self.referenceWidth / 2, y: Self.editSlotY + editSlotShift(viewport: viewport, unit: unit))
                   : dock ?? CGPoint(x: object.transform.position.x,
                                     y: object.transform.position.y + (laidOut ? bibleVerticalShift : 0)))
         .zIndex(isSlotted ? 1 : 0)
@@ -1466,7 +1657,9 @@ struct ActivitiesEditorScreen: View {
         // frame never flips it, so the tracking path stays unanimated.
         .animation(reduceMotion ? nil : Self.dockAnimation, value: dock != nil)
         // §32.3 (D50): released on the target — gone at once, outside every animation above.
-        .opacity(index == deletedIndex ? 0 : 1)
+        // §41.3: an empty object draws nothing in Preview, as in the player (no placeholder).
+        .opacity(index == deletedIndex || (isPreview && object.text.isEmpty) ? 0 : 1)
+        .accessibilityRemoveTraits(isPreview ? .isButton : [])
     }
 
     /// §32.2 (D50): where a docked object is drawn (page wu) — its glyph rect's centre on the top
@@ -1491,7 +1684,7 @@ struct ActivitiesEditorScreen: View {
         let ringTop = ActivityCanvas<AnyView>.deleteRingTop(viewport: viewport, bottomSafeArea: safeBottom, unit: unit)
         let shift = glyphShift(index)
         return CGPoint(x: Self.referenceWidth / 2 - shift.dx * Self.dockScale,
-                       y: ringTop - pageOffset(viewport: viewport) - shift.dy * Self.dockScale)
+                       y: ringTop - viewportOffset(viewport: viewport, unit: unit) - shift.dy * Self.dockScale)
     }
 
     /// §32.2 (D50): the docked object's transform — its scale at 20 %, rotation kept.
@@ -1512,6 +1705,8 @@ struct ActivitiesEditorScreen: View {
         return CanvasManipulation(
             accepts: { point in point.y > top && point.y < bottom },
             canBegin: { kind in
+                // §41.3 / §41.8 (D5): nothing moves in Preview, and no block ever does.
+                guard !isPreview, !isBlockPage else { return false }
                 guard let target = manipulationTarget, !isImageRailOpen else { return false }
                 // §21.2 (D28): a page-laid-out object takes no drag, pinch or rotate.
                 guard !shownObjects[target].pageLaidOut else { return false }
@@ -1560,12 +1755,15 @@ struct ActivitiesEditorScreen: View {
     private func grabAreas(unit: CGFloat, viewport: CGFloat) -> [GrabArea] {
         // §30.2 (D46): on a scrolling Bible page the boxes follow the page under the bars — the
         // content's measured top is step 1's offset less the scroll.
-        let offset = state.isBible ? (canvasContentTop ?? pageOffset(viewport: viewport)) : pageOffset(viewport: viewport)
+        if isPreview || isBlockPage { return [] }
+        // §41.7: a text page that scrolls in Edit does the same.
+        let placed = pageOffset(viewport: viewport, unit: unit)
+        let offset = state.isBible || isPagedText ? (canvasContentTop ?? placed) : placed
         return shownObjects.indices.map { index in
             if index == editedIndex {
                 // §33.2 (D51): the grab area follows the slotted object.
                 return GrabArea(center: CGPoint(x: draftCentreX * unit,
-                                                y: (Self.editSlotY + editSlotShift(viewport: viewport) + offset) * unit),
+                                                y: (Self.editSlotY + editSlotShift(viewport: viewport, unit: unit) + offset) * unit),
                                 size: CGSize(width: draftLayoutWidth * unit, height: draftHeight * unit))
             }
             let object = shownObjects[index]
@@ -1627,7 +1825,10 @@ struct ActivitiesEditorScreen: View {
         let shown = shownObjects[index].transform
         switch update.phase {
         case .began:
-            if activeManipulations.isEmpty, dragExtent == nil { dragExtent = .some(measuredExtent(shownObjects)) }
+            if activeManipulations.isEmpty, dragExtent == nil {
+                // §41.7: the page height is frozen while an object moves.
+                dragExtent = .some(isPagedText ? textObjectExtent : measuredExtent(shownObjects))
+            }
             activeManipulations.insert(update.kind)
             trackDeleteTarget(update, index: index, unit: unit, viewport: viewport)
             // Each recognizer starts from the object as it is now, so one restarting mid-gesture
@@ -1701,7 +1902,7 @@ struct ActivitiesEditorScreen: View {
                                 width: zone.width / unit, height: zone.height / unit)
             // D50 fix: the drawn frame (global points, like the zone), not the computed box.
             let meets = drawnFrames[index].map { $0.intersects(zone) }
-                ?? snapBox(index, offset: pageOffset(viewport: viewport)).intersects(zoneWU)
+                ?? snapBox(index, offset: viewportOffset(viewport: viewport, unit: unit)).intersects(zoneWU)
             if !meets || fingerIn { deleteRearmHeld = false }
             // D50 fix (on-device log 2026-11-12): the finger and the zone share the viewport's point
             // space, while the computed box sat ~115 pt above the drawn text, so a finger on the ring
@@ -1756,7 +1957,7 @@ struct ActivitiesEditorScreen: View {
     /// §18.2: one move frame — the raw page position snapped in viewport wu, the guides and the
     /// engaged targets kept, the haptic fired on a new engage (§18.4). Returns page wu.
     private func snappedMove(_ raw: CGPoint, index: Int, unit: CGFloat, viewport: CGFloat) -> CGPoint {
-        let offset = pageOffset(viewport: viewport)
+        let offset = viewportOffset(viewport: viewport, unit: unit)
         // §29.2: the dragged object's own extent is its glyph rect, whose centre sits `shift` from
         // the object's centre; snap that centre, then move the object by the same amount.
         let shift = glyphShift(index)
@@ -1783,7 +1984,7 @@ struct ActivitiesEditorScreen: View {
     private func canvasGuides(viewport: CGFloat, unit: CGFloat) -> [ActivityCanvasGuideSegment] {
         var guides = liveGuides
         if dragged == nil, mode == .manipulating, shownObjects.indices.contains(state.snapIndex) {
-            let offset = pageOffset(viewport: viewport)
+            let offset = viewportOffset(viewport: viewport, unit: unit)
             let index = state.snapIndex
             let box = snapBox(index, offset: offset)
             guides = Self.snapPosition(
@@ -1805,10 +2006,10 @@ struct ActivitiesEditorScreen: View {
     }
 
     /// §18.7: C-091's reserved zones draw only while the dragged layer's box enters one.
-    private func draggedEntersZone(viewport: CGFloat) -> Bool {
+    private func draggedEntersZone(viewport: CGFloat, unit: CGFloat) -> Bool {
         let seeded = mode == .manipulating && shownObjects.indices.contains(state.snapIndex) ? state.snapIndex : nil
         guard let index = dragged?.index ?? seeded, shownObjects.indices.contains(index) else { return false }
-        return Self.entersReservedZone(snapBox(index, offset: pageOffset(viewport: viewport)),
+        return Self.entersReservedZone(snapBox(index, offset: viewportOffset(viewport: viewport, unit: unit)),
                                        viewport: viewport, pinnedAction: hasPinnedAction)
     }
 
@@ -1974,6 +2175,599 @@ struct ActivitiesEditorScreen: View {
         .padding(.bottom, Self.selectionRowGap * unit)
     }
 
+    // MARK: - §41: Preview and Edit
+
+    /// §41.3 (D23): a tap anywhere in Preview enters Edit and selects nothing; a scroll is no tap.
+    private func tapPreview(at point: CGPoint) {
+        guard !touchWasManipulation else { return }
+        onEnterEdit(point)
+    }
+
+    /// §41.8 (D11, D20): a tap that hit no block, at content y (wu). A focused field or an open page
+    /// rail closes first (§10.5); highlighting ends like Done; a selection is dropped; otherwise the
+    /// gap nearest the tap takes a new block.
+    private func tapStack(at y: CGFloat) {
+        guard !touchWasManipulation else { return }
+        if focusedField != nil {
+            endField()
+        } else if mode == .highlighting {
+            onEndHighlighting()
+        } else if !state.selectedBlockID.isEmpty || !state.typingBlockID.isEmpty {
+            onSelectBlock("")
+        } else if openTool != nil {
+            setOpenTool(nil)
+        } else if state.canAddBlock {
+            onInsertBlock(Self.insertionGap(at: y, frames: stackFrames))
+        }
+    }
+
+    /// §41.8 (D11): the gap nearest `y` — how many blocks have their middle above it.
+    static func insertionGap(at y: CGFloat, frames: [CGRect]) -> Int {
+        frames.prefix { $0.midY < y }.count
+    }
+
+    /// §41.8: the first tap selects a block; a second on a selected TEXT block types in it (D8: a
+    /// scripture's words never are).
+    private func tapBlock(_ block: State.Block) {
+        guard !touchWasManipulation else { return }
+        endField()
+        if block.id != state.selectedBlockID {
+            onSelectBlock(block.id)
+        } else if block.kind == "text", block.id != state.typingBlockID {
+            onTypeBlock(block.id)
+        }
+    }
+
+    private func closePagedRails() {
+        guard openTool != nil else { return }
+        endField()
+        closeRails()
+    }
+
+    // MARK: §41.8: the block stack
+
+    private var blockStack: some View {
+        let frames = stackFrames
+        return ForEach(Array(shownBlocks.enumerated()), id: \.element.id) { index, block in
+            blockView(block, frame: frames[index])
+                .ui2Element("Block \(index + 1)")
+                .position(x: frames[index].midX, y: frames[index].midY)
+        }
+    }
+
+    /// One block at its frame. Its touches are the wrapper's — C-092 takes them only while it is
+    /// typed in or highlighted — so a drag that starts on a block scrolls the page.
+    private func blockView(_ block: State.Block, frame: CGRect) -> some View {
+        let typing = isTyping(block)
+        let highlighting = isHighlighting(block)
+        let interactive = typing || highlighting
+        return Group {
+            if block.kind == "spacer" {
+                spacerBand
+            } else {
+                blockText(block, typing: typing, highlighting: highlighting)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .allowsHitTesting(interactive)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredBlockHeights[block.id] = $0 }
+                    // §41.3: Preview draws no placeholder, as the player.
+                    .opacity(isPreview && block.text.isEmpty ? 0 : 1)
+            }
+        }
+        .frame(width: frame.width, height: frame.height)
+        .overlay {
+            if !isPreview && block.id == state.selectedBlockID { selectionOutline }
+        }
+        .contentShape(Rectangle())
+        .gesture(TapGesture().onEnded { tapBlock(block) }, isEnabled: !interactive)
+        // §41.10 (D36): a block reads its kind and its text.
+        .accessibilityElement(children: typing ? .contain : .ignore)
+        .accessibilityLabel(typing ? "" : Self.spokenBlock(block))
+        .accessibilityAddTraits(isPreview || typing ? [] : .isButton)
+        .accessibilityAddTraits(!isPreview && block.id == state.selectedBlockID ? .isSelected : [])
+        .accessibilityAction { if !isPreview { tapBlock(block) } }
+        // §41.3 (D9): a spacer is nothing in Preview.
+        .accessibilityHidden(isPreview && block.kind == "spacer")
+    }
+
+    private func blockText(_ block: State.Block, typing: Bool, highlighting: Bool) -> some View {
+        CanvasTextObject(
+            text: block.text,
+            onChange: { report(.text($0), for: block.id) },
+            font: Self.font(block.font),
+            weight: Self.weight(code: block.weight),
+            size: block.size,
+            lineHeight: block.lineHeight,
+            color: Self.hexColor(block.color) ?? Token.textPrimary,
+            alignment: Self.alignment(block.alignment),
+            listStyle: block.kind == "scripture" ? .bibleVerse : .none,
+            startNumber: block.startNumber,
+            verseNumbers: Self.verseNumbers(block.verseNumbers),
+            marks: block.marks,
+            // §41.8 (D5): the page places it — no drag, pinch, rotate or handle.
+            pageLaidOut: true,
+            manipulation: .host,
+            editing: typing && !isPageRailOpen,
+            isLocked: block.kind == "scripture",
+            isHighlighting: highlighting,
+            highlights: block.highlights,
+            onHighlightRange: { start, end in onBlockCommand(block.id, .highlightRange(start: start, end: end)) }
+        )
+        .ui2Element("C-092 CanvasTextObject")
+    }
+
+    /// §41.8: the selected block's outline, in the page's ink.
+    private var selectionOutline: some View {
+        RoundedRectangle(cornerRadius: Token.Radius.card)
+            .strokeBorder(toneInk ?? Token.white100, lineWidth: Self.selectionStroke)
+            .padding(-Self.selectionOutset)
+            .allowsHitTesting(false)
+            .ui2Element("Selection outline")
+    }
+
+    /// §41.8 (D9): a spacer — a faint dashed band in Edit, nothing in Preview.
+    @ViewBuilder private var spacerBand: some View {
+        if isPreview {
+            Color.clear
+        } else {
+            Rectangle()
+                .strokeBorder(state.toolbarTone == .dark ? Token.black40 : Token.white40, style: Self.spacerEdge)
+                .ui2Element("Spacer band")
+        }
+    }
+
+    private func isTyping(_ block: State.Block) -> Bool {
+        !isPreview && block.kind == "text" && block.id == state.typingBlockID
+    }
+
+    private func isHighlighting(_ block: State.Block) -> Bool {
+        mode == .highlighting && block.id == state.highlightingObjectID
+    }
+
+    private static func spokenBlock(_ block: State.Block) -> String {
+        switch block.kind {
+        case "scripture": return "Scripture, \(block.text)"
+        case "spacer": return "Spacer, \(Int(block.frame.height.rounded()))"
+        default: return block.text.isEmpty ? "Text, empty" : "Text, \(block.text)"
+        }
+    }
+
+    // MARK: §41: the page's size and scroll
+
+    /// The stack as shown: the container's frames, or — while a change here is ahead of `State`
+    /// (a slider under the finger) — the same stack reflowed: the gaps kept, each changed block at
+    /// its measured height, the padding and the vertical alignment's slack applied.
+    private var stackFrames: [CGRect] {
+        let settled = state.blocks
+        guard isStackAhead, let first = settled.first else { return shownBlocks.map(\.frame) }
+        let padded = shownPadding - state.pagePadding
+        let heights = zip(shownBlocks, settled).map { shown, old -> CGFloat in
+            if shown.kind == "spacer" { return shown.frame.height }
+            if shown == old && padded == 0 { return old.frame.height }
+            return measuredBlockHeights[shown.id] ?? old.frame.height
+        }
+        let grown = zip(heights, settled).reduce(0) { $0 + $1.0 - $1.1.frame.height }
+        let fraction: CGFloat
+        switch Self.verticalAlignmentCode(state.pageVerticalAlignment) {
+        case "center": fraction = 0.5
+        case "bottom": fraction = 1
+        default: fraction = 0
+        }
+        // A page taller than 956 has no slack to take from.
+        let taken = isTallPage ? 0 : fraction * (grown + 2 * padded)
+        var top = max(first.frame.minY + padded - taken, Self.canvasTopInset + shownPadding)
+        return settled.indices.map { index in
+            if index > 0 { top += settled[index].frame.minY - settled[index - 1].frame.maxY }
+            let frame = CGRect(x: shownPadding, y: top,
+                               width: Self.referenceWidth - 2 * shownPadding, height: heights[index])
+            top = frame.maxY
+            return frame
+        }
+    }
+
+    /// A style, spacer or padding change is shown here before the container's `State` carries it.
+    private var isStackAhead: Bool {
+        shownBlocks.count == state.blocks.count
+            && (shownPadding != state.pagePadding || shownBlocks != state.blocks)
+    }
+
+    /// The Bible page's height, wu: the container's, or the reflowed stack's while it is ahead.
+    private func stackHeight(rowsBottom: CGFloat) -> CGFloat {
+        guard isStackAhead else { return state.pageHeight }
+        return max(Self.referenceHeight,
+                   rowsBottom + Self.canvasEndSpace + shownPadding + (hasPinnedAction ? Self.pinnedHeight : 0))
+    }
+
+    /// What the page draws, top…bottom in wu, before the inline rows: the objects' rotated, scaled
+    /// boxes, or the stack's drawn blocks (a spacer draws nothing). nil = nothing on the page.
+    private var drawnExtent: ClosedRange<CGFloat>? {
+        guard isBlockPage else { return dragExtent ?? textObjectExtent }
+        let drawn = zip(shownBlocks, stackFrames).filter { $0.0.kind != "spacer" }.map(\.1)
+        guard let first = drawn.first, let last = drawn.last else { return nil }
+        return first.minY...max(last.maxY, first.minY)
+    }
+
+    /// §41.7: the container's extent, else the objects measured here at their own transforms — the
+    /// edited one too, so opening an edit never moves the page.
+    private var textObjectExtent: ClosedRange<CGFloat>? {
+        if let extent = state.textContentExtent { return extent }
+        let boxes = shownObjects.indices.map { index -> CGRect in
+            let transform = shownObjects[index].transform
+            let size = layoutSize(index)
+            return Self.rotatedBounds(center: transform.position,
+                                      size: CGSize(width: size.width * transform.scale, height: size.height * transform.scale),
+                                      rotation: transform.rotation)
+        }
+        guard let top = boxes.map(\.minY).min(), let bottom = boxes.map(\.maxY).max() else { return nil }
+        return top...bottom
+    }
+
+    /// Each inline row's top (wu) and the last one's bottom, under `bottom` — the player's own
+    /// spacing: 58 wu to the first glyph, then 24 wu from row to row, each row 44 pt.
+    private func inlineRows(below bottom: CGFloat, unit: CGFloat) -> (tops: [CGFloat], bottom: CGFloat) {
+        var tops: [CGFloat] = []
+        var end = bottom
+        var top = bottom + Self.inlineRowGap - Self.inlineRowGlyphInset / unit
+        for _ in actions where tops.count < inlineCount {
+            tops.append(top)
+            end = top + Self.inlineRowHeight / unit
+            top = end + Self.inlineRowPitch
+        }
+        return (tops, end)
+    }
+
+    private var inlineCount: Int { actions.filter { $0.placement == .inline }.count }
+
+    /// C-091 `contentExtent` in Preview and Edit: the player's. A Bible page taller than 956 takes
+    /// its stated height (§21.1's rule); any other page its drawn extent plus the inline rows.
+    private func pagedExtent(unit: CGFloat) -> ClosedRange<CGFloat>? {
+        let drawn = drawnExtent
+        let bottom = drawn.map { inlineRows(below: $0.upperBound, unit: unit).bottom }
+        if isBlockPage {
+            let height = stackHeight(rowsBottom: max(bottom ?? 0, stackFrames.last?.maxY ?? 0))
+            if height > Self.referenceHeight { return tallPageExtent(height: height, pinned: hasPinnedAction) }
+        }
+        guard let drawn, let bottom else { return nil }
+        return drawn.lowerBound...bottom
+    }
+
+    private func pagedPlacement(viewport: CGFloat, unit: CGFloat) -> (offset: CGFloat, pageHeight: CGFloat) {
+        ActivityCanvas<AnyView>.placement(viewportHeight: viewport, contentExtent: pagedExtent(unit: unit),
+                                          verticalAnchor: .center, pinnedAction: hasPinnedAction, unit: 1)
+    }
+
+    /// The scroll range past the page's ends. Top: only what the header covers of the clear band
+    /// every page keeps at its top (107 wu), so the first line rests below the header and the page
+    /// otherwise opens where a member's does. Bottom: the bars and the keyboard. A text page the
+    /// viewport holds whole has neither — it does not scroll — unless Preview's chips cover its end.
+    private func pagedInsets(viewport: CGFloat, unit: CGFloat, headerBottom: CGFloat) -> ActivityCanvas<AnyView>.ScrollInsets {
+        let insets = ActivityCanvas<AnyView>.ScrollInsets(
+            top: max(headerBottom - Self.canvasTopInset, 0),
+            bottom: (containerHeight + keyboardOverlap) / unit
+        )
+        guard !isBlockPage else { return insets }
+        let placed = pagedPlacement(viewport: viewport, unit: unit)
+        let end = (pagedExtent(unit: unit)?.upperBound ?? 0) + placed.offset
+        let covered = isPreview && end > viewport - Self.chipsRailHeight / unit
+        return placed.pageHeight > viewport || covered ? insets : .init()
+    }
+
+    /// §41.3: the page's inline actions as the player draws them (C-138), inert here. An empty page
+    /// has none in Preview (the player's rule); in Edit they stand under the edit slot.
+    @ViewBuilder
+    private func pagedActionRows(unit: CGFloat) -> some View {
+        let inline = actions.filter { $0.placement == .inline }
+        if let bottom = drawnExtent?.upperBound ?? (isPreview ? nil : Self.editSlotY) {
+            ForEach(Array(zip(inline, inlineRows(below: bottom, unit: unit).tops).enumerated()), id: \.element.0.id) { index, row in
+                InlineActionRow(label: row.0.label)
+                    .ui2Element(index == 0 ? "C-138 InlineActionRow" : "C-138 InlineActionRow \(index + 1)")
+                    .frame(width: Self.referenceWidth * unit, height: Self.inlineRowHeight)
+                    .scaleEffect(1 / unit, anchor: .topLeading)
+                    .frame(width: Self.referenceWidth, height: Self.inlineRowHeight / unit, alignment: .topLeading)
+                    .offset(y: row.1)
+            }
+            .allowsHitTesting(false)
+            .opacity(dimsFurniture && !isBlockPage ? Self.editDimOpacity : 1)
+        }
+    }
+
+    /// §41.7 / §41.9: one finger scrolls a text page in Edit, a hold in highlighting stops the page
+    /// so the selection can be dragged, and the block being typed stays above the keyboard.
+    private func scrollDriver(unit: CGFloat, viewport: CGFloat, topInset: CGFloat) -> some View {
+        CanvasScrollDriver(
+            oneFingerOnly: isPagedText && !isPreview,
+            holdStopsScroll: isBlockPage && mode == .highlighting,
+            revealOffset: typingOffset(unit: unit, viewport: viewport, topInset: topInset)
+        )
+        .frame(width: 1, height: 1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// The least content offset (points) that shows the typed block's last line — where the caret is — above
+    /// the bar and the keyboard; nil while nothing is typed.
+    private func typingOffset(unit: CGFloat, viewport: CGFloat, topInset: CGFloat) -> CGFloat? {
+        guard isBlockPage, let index = shownBlocks.firstIndex(where: isTyping) else { return nil }
+        let end = stackFrames[index].maxY + pageOffset(viewport: viewport, unit: unit)
+        let visible = viewport * unit - containerHeight - keyboardOverlap - Self.typingClearance
+        return (end + topInset) * unit - visible
+    }
+
+    // MARK: §41.4–6, §41.9: the bottom bar
+
+    /// §41.4 (D2, D13): the chips strip and the Edit bar trade places in one slide; §41.6 (D32):
+    /// exactly one bar shows.
+    private var pagedStack: some View {
+        ZStack(alignment: .bottom) {
+            if isPreview {
+                chipsRail
+                    .transition(.move(edge: .bottom))
+            } else {
+                VStack(spacing: 0) {
+                    if let block = selectedBlock {
+                        blockRails(block)
+                        blockBar(block)
+                    } else if isToolMode && !isBlockPage {
+                        topRail
+                        middleRail
+                        toolRow()
+                    } else {
+                        pageRails
+                        pageControlBar
+                    }
+                }
+                .transition(.move(edge: .bottom))
+            }
+        }
+        .animation(reduceMotion ? nil : Token.Motion.sheetPresent, value: isPreview)
+    }
+
+    private var selectedBlock: State.Block? {
+        guard isBlockPage, !isPreview else { return nil }
+        let id = state.selectedBlockID.isEmpty ? state.typingBlockID : state.selectedBlockID
+        return shownBlocks.first { $0.id == id }
+    }
+
+    /// §41.5: the page control bar — text (D3) Background · Actions; Bible (D25) Add verse · Add
+    /// text · Add spacer · Padding · Background · Actions · Vertical alignment; then ✓, fixed at the
+    /// right while the rest scrolls when it does not fit.
+    private var pageControlBar: some View {
+        HStack(spacing: Token.Space.elementGap) {
+            fittingBar {
+                if isBlockPage {
+                    barButton(.bookOpen, "Add verse", disabled: !state.canAddVerse) { pageCommand(.addVerse) }
+                    barButton(.textContent, "Add text", disabled: !state.canAddBlock) { pageCommand(.addText) }
+                    barButton(.arrowUpDown, "Add spacer", disabled: !state.canAddBlock) { pageCommand(.addSpacer) }
+                    barTool(.padding)
+                }
+                barTool(.background)
+                barTool(.actions)
+                if isBlockPage { barTool(.verticalAlignment) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            barContainer {
+                barButton(.checkmarkCarbon, Self.doneEditingLabel) {
+                    endField()
+                    setOpenTool(nil)
+                    onExitEdit()
+                }
+            }
+            .ui2Element("Done editing")
+        }
+        .padding(.horizontal, Token.Space.pageMargin)
+        .padding(.bottom, barBottomPadding)
+        .ui2Element("Page control bar")
+    }
+
+    /// §41.9: the selected block's edit bar. The first block has no Move up, the last no Move down.
+    private func blockBar(_ block: State.Block) -> some View {
+        let index = shownBlocks.firstIndex { $0.id == block.id } ?? 0
+        return fittingBar {
+            if block.kind != "spacer" {
+                barTool(.font)
+                barTool(.size)
+                barTool(.color)
+                barTool(.alignment)
+            }
+            if block.kind == "scripture" {
+                barTool(.lineHeight)
+                barTool(.verseNumbers)
+                barButton(.textHighlight, "Highlight", selected: mode == .highlighting) {
+                    endField()
+                    setOpenTool(nil)
+                    if mode == .highlighting { onEndHighlighting() } else { onBlockCommand(block.id, .highlight) }
+                }
+                barButton(.bookOpen, "Change passage") { blockCommand(.changePassage, block.id) }
+            }
+            if index > 0 {
+                barButton(.arrowUp, "Move up") { onBlockCommand(block.id, .moveUp) }
+            }
+            if index < shownBlocks.count - 1 {
+                barButton(.arrowDown, "Move down") { onBlockCommand(block.id, .moveDown) }
+            }
+            barButton(.trash2, "Delete", tone: .destructive) { blockCommand(.delete, block.id) }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, barBottomPadding)
+        .ui2Element("Block edit bar")
+    }
+
+    /// The tool row's own clearance (§19.1): 16 pt above the keyboard or the bottom safe area.
+    private var barBottomPadding: CGFloat { Token.Space.pageMargin + max(safeBottom - keyboardOverlap, 0) }
+
+    /// A bar's controls in the tool row's container, or scrolling sideways when they do not fit.
+    private func fittingBar<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
+        let bar = barContainer(controls)
+        return ViewThatFits(in: .horizontal) {
+            bar
+            HorizontalRail(showsIndicators: false) { bar }
+                .contentMargins(.horizontal, selectedBlock == nil ? 0 : Token.Space.pageMargin, for: .scrollContent)
+        }
+    }
+
+    /// §15.1: the tool row's floating container — 4 pt padding, 8 pt radius, 16 pt gaps.
+    private func barContainer<Controls: View>(@ViewBuilder _ controls: () -> Controls) -> some View {
+        HStack(spacing: Self.toolRowGap) { controls() }
+            .padding(Self.toolRowPadding)
+            .floatingControlMaterial(cornerRadius: Self.toolRowRadius)
+    }
+
+    private func barButton(_ glyph: GlyphName, _ label: String, tone: IconButton.Tone = .default,
+                           selected: Bool = false, disabled: Bool = false,
+                           onTap: @escaping () -> Void) -> some View {
+        IconButton(glyph: glyph, tone: tone, style: .plain, selected: selected, accessibilityLabel: label,
+                   isDisabled: disabled, toolbarTone: state.toolbarTone, onTap: onTap)
+            .frame(width: Self.toolSize, height: Self.toolSize)
+            .ui2Element("C-102 IconButton \(label)")
+    }
+
+    /// A control that opens its rail (§10.1: tapping it again closes it).
+    private func barTool(_ tool: Tool) -> some View {
+        barButton(Self.glyph(for: tool, isBible: true), Self.toolLabel(tool), selected: openTool == tool) { tap(tool) }
+    }
+
+    private func pageCommand(_ command: PageCommand) {
+        endField()
+        setOpenTool(nil)
+        onPageCommand(command)
+    }
+
+    private func blockCommand(_ command: BlockCommand, _ id: String) {
+        endField()
+        setOpenTool(nil)
+        onBlockCommand(id, command)
+    }
+
+    // MARK: §41.5, §41.9: the rails
+
+    /// Nothing selected: today's Background and Actions rails, the padding slider, and the vertical
+    /// alignment's three buttons.
+    @ViewBuilder private var pageRails: some View {
+        switch openTool {
+        case .background, .actions:
+            topRail
+            middleRail
+        case .padding where isBlockPage:
+            stackSlider(label: "Padding", value: shownPadding, range: Self.bibleInsetRange, step: Self.bibleInsetStep,
+                        format: Self.points, onChange: { shownPadding = $0 },
+                        onLift: { onPageCommand(.padding(shownPadding)) })
+        case .verticalAlignment where isBlockPage:
+            buttonRail(options: Self.verticalAlignmentOptions,
+                       selectedCode: Self.verticalAlignmentCode(shownVerticalAlignment),
+                       element: "C-102 IconButton Vertical") { code in
+                shownVerticalAlignment = code
+                onPageCommand(.verticalAlignment(code))
+            }
+        default:
+            EmptyView()
+        }
+    }
+
+    /// The selected block's open tool, on today's Bible panels; a spacer's height slider is always up.
+    @ViewBuilder
+    private func blockRails(_ block: State.Block) -> some View {
+        if block.kind == "spacer" {
+            stackSlider(label: "Height", value: block.frame.height, range: Self.spacerRange, step: Self.spacerStep,
+                        format: Self.points, onChange: { show(.spacerHeight($0), for: block.id) },
+                        onLift: { if let height = shownBlock(block.id)?.frame.height { onBlockCommand(block.id, .spacerHeight(height)) } })
+        } else {
+            switch openTool {
+            case .font:
+                ChipStrip(items: Self.weightItems, selectedID: Self.weightID(Self.weight(code: block.weight)),
+                          onSelect: { report(.weight(Self.weightCode(Self.weight($0))), for: block.id) },
+                          chipMaterial: true, toolbarTone: state.toolbarTone)
+                    .ui2Element("C-106 ChipStrip")
+                    .padding(.bottom, -Token.Space.elementGap)
+                ChipStrip(items: Self.fontItems, selectedID: block.font,
+                          onSelect: { report(.face($0), for: block.id) },
+                          chipMaterial: true, toolbarTone: state.toolbarTone)
+                    .ui2Element("C-106 ChipStrip 2")
+            case .size:
+                stackSlider(label: "Size", value: block.size, range: Self.bibleSizeRange, step: Self.bibleSizeStep,
+                            format: Self.points, onChange: { show(.size($0), for: block.id) },
+                            onLift: { if let size = shownBlock(block.id)?.size { onBlockCommand(block.id, .size(size)) } })
+            case .color:
+                TextColorPalette(
+                    currentColor: Self.hexColor(block.color) ?? Token.textPrimary,
+                    swatches: Self.palettePages,
+                    page: palettePage,
+                    onSelect: { picked in
+                        guard let hex = Self.presetHex(picked) else { return }
+                        report(.color(hex), for: block.id)
+                    },
+                    onPageChange: { palettePage = $0 },
+                    showsWell: false,
+                    swatchMaterial: true,
+                    toolbarTone: state.toolbarTone
+                )
+                .ui2Element("C-094 TextColorPalette")
+            case .alignment:
+                alignmentRail(selected: Self.alignment(block.alignment), onSelect: { report(.alignment($0), for: block.id) })
+            case .lineHeight where block.kind == "scripture":
+                stackSlider(label: "Line height", value: block.lineHeight ?? Self.bibleLineHeightRange.lowerBound,
+                            range: Self.bibleLineHeightRange, step: Self.bibleLineHeightStep,
+                            format: { String(format: "%.1f×", $0) },
+                            onChange: { show(.lineHeight($0), for: block.id) },
+                            onLift: { if let ratio = shownBlock(block.id)?.lineHeight { onBlockCommand(block.id, .lineHeight(ratio)) } })
+            case .verseNumbers where block.kind == "scripture":
+                ChipStrip(items: Self.verseNumberItems, selectedID: block.verseNumbers,
+                          onSelect: { report(.verseNumbers($0), for: block.id) },
+                          chipMaterial: true, toolbarTone: state.toolbarTone)
+                    .ui2Element("C-106 ChipStrip 3")
+            default:
+                EmptyView()
+            }
+        }
+    }
+
+    private static func points(_ value: CGFloat) -> String { "\(Int(value.rounded())) pt" }
+
+    /// §41.2: the docked slider — the page follows every frame, the value is reported once, on lift.
+    private func stackSlider(label: String, value: CGFloat, range: ClosedRange<CGFloat>, step: CGFloat,
+                             format: (CGFloat) -> String, onChange: @escaping (CGFloat) -> Void,
+                             onLift: @escaping () -> Void) -> some View {
+        sliderRow(label: label, value: format(value)) {
+            SwiftUI.Slider(
+                value: Binding(get: { min(max(value, range.lowerBound), range.upperBound) },
+                               set: { if $0 != value { onChange($0) } }),
+                in: range, step: step,
+                onEditingChanged: { editing in
+                    stackSliding = editing
+                    if !editing { onLift() }
+                }
+            )
+            .tint(toneInk ?? Token.white100)
+            .accessibilityLabel(label)
+            .accessibilityValue(format(value))
+        }
+        .ui2Element("\(label) slider")
+    }
+
+    private func shownBlock(_ id: String) -> State.Block? { shownBlocks.first { $0.id == id } }
+
+    /// A change shown on the page at once and reported.
+    private func report(_ command: BlockCommand, for id: String) {
+        show(command, for: id)
+        onBlockCommand(id, command)
+    }
+
+    /// A change shown on the page only — a slider's frame.
+    private func show(_ command: BlockCommand, for id: String) {
+        guard let index = shownBlocks.firstIndex(where: { $0.id == id }) else { return }
+        switch command {
+        case .text(let text): shownBlocks[index].text = text
+        case .face(let face): shownBlocks[index].font = face
+        case .weight(let weight): shownBlocks[index].weight = weight
+        case .size(let size): shownBlocks[index].size = size
+        case .lineHeight(let ratio): shownBlocks[index].lineHeight = ratio
+        case .color(let hex): shownBlocks[index].color = hex
+        case .alignment(let code): shownBlocks[index].alignment = code
+        case .verseNumbers(let mode): shownBlocks[index].verseNumbers = mode
+        case .spacerHeight(let height): shownBlocks[index].frame.size.height = height
+        // The container's alone: it owns the order, the passages and the highlights.
+        case .moveUp, .moveDown, .delete, .highlight, .changePassage, .highlightRange: break
+        }
+    }
+
     // MARK: - §10: the rail stack
 
     /// §10.1 (round 2): two forms swapped by mode. Idle is the chips rail (C-081) alone; editing
@@ -1984,7 +2778,9 @@ struct ActivitiesEditorScreen: View {
     /// one unit, so the tool row stays visible.
     private var railStack: some View {
         VStack(spacing: 0) {
-            if isToolMode {
+            if isPaged {
+                pagedStack
+            } else if isToolMode {
                 topRail
                 middleRail
                 toolRow()
@@ -1999,13 +2795,7 @@ struct ActivitiesEditorScreen: View {
                 // C-081 §5: the editor passes `bottomInset: 16`, measured from the bar's position
                 // before the inset (the chrome ignores the bottom safe area) — SPEC D11, D23.
                 // §14.2: chips and ＋ only report; ＋ is disabled while the type grid shows.
-                ActivityNavBar(slides: slides, activeID: state.activeID, bottomInset: Token.Space.pageMargin,
-                               onSelectSlide: onSelectSlide,
-                               addEnabled: state.canvasContent != "typeGrid", onAdd: onAdd)
-                    .ui2Element("C-081 ActivityNavBar")
-                    // §15.1 (D29): nothing opaque spans the width while editing; the chips rail is
-                    // unchanged.
-                    .background(Token.layoutBackground)
+                chipsRail
             }
         }
         // The stack states its own height; the canvas takes what is left (§2).
@@ -2013,6 +2803,16 @@ struct ActivitiesEditorScreen: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { containerHeight = $0 }
         .offset(y: -keyboardOverlap)
         .modifier(recorderChromeFade)
+    }
+
+    private var chipsRail: some View {
+        ActivityNavBar(slides: slides, activeID: state.activeID, bottomInset: Token.Space.pageMargin,
+                       onSelectSlide: onSelectSlide,
+                       addEnabled: state.canvasContent != "typeGrid", onAdd: onAdd)
+            .ui2Element("C-081 ActivityNavBar")
+            // §15.1 (D29): nothing opaque spans the width while editing; the chips rail is
+            // unchanged.
+            .background(Token.layoutBackground)
     }
 
     /// §35.1: the chips stay under the keyboard while the recorder's own Teleprompter sheet types.
@@ -2248,10 +3048,7 @@ struct ActivitiesEditorScreen: View {
                              range: ClosedRange<CGFloat>, step: CGFloat,
                              format: @escaping (CGFloat) -> String,
                              change: @escaping (CGFloat) -> BibleStyleChange) -> some View {
-        HStack(spacing: Token.Space.elementGap) {
-            SwiftUI.Text(verbatim: label)
-                .designTextStyle(Token.TypeStyle.footnote)
-                .foregroundStyle(toneInk ?? Token.textPrimary)          // §26.2 (D38)
+        sliderRow(label: label, value: format(bibleStyle[keyPath: value])) {
             SwiftUI.Slider(
                 value: Binding(get: { bibleStyle[keyPath: value] }, set: { bibleStyle[keyPath: value] = $0 }),
                 in: range, step: step,
@@ -2262,7 +3059,19 @@ struct ActivitiesEditorScreen: View {
             )
             .tint(toneInk ?? Token.white100)                                // §26.2 (D38)
             .accessibilityLabel(label)
-            SwiftUI.Text(verbatim: format(bibleStyle[keyPath: value]))
+        }
+        .ui2Element("Bible \(label.lowercased()) slider")
+    }
+
+    /// The docked row every one of these sliders sits in: label, slider, value, on the rails' blur.
+    private func sliderRow<Track: View>(label: String, value: String,
+                                        @ViewBuilder track: () -> Track) -> some View {
+        HStack(spacing: Token.Space.elementGap) {
+            SwiftUI.Text(verbatim: label)
+                .designTextStyle(Token.TypeStyle.footnote)
+                .foregroundStyle(toneInk ?? Token.textPrimary)          // §26.2 (D38)
+            track()
+            SwiftUI.Text(verbatim: value)
                 .designTextStyle(Token.TypeStyle.footnote)
                 .foregroundStyle(toneInk ?? Token.textPrimary)          // §26.2 (D38)
                 .monospacedDigit()
@@ -2272,7 +3081,6 @@ struct ActivitiesEditorScreen: View {
         .floatingControlMaterial(cornerRadius: Token.Radius.card)
         .padding(.horizontal, Token.Space.pageMargin)
         .padding(.vertical, Token.Space.elementGap / 2)
-        .ui2Element("Bible \(label.lowercased()) slider")
     }
 
     /// §21.4: a chip change applies to the display and is reported at once.
@@ -2629,7 +3437,9 @@ struct ActivitiesEditorScreen: View {
             switch tool {
             case .highlight: return state.showsHighlightTool
             case .animation: return state.showsEffectsTool
-            case .size, .lineHeight, .padding: return false
+            // §41.7 (D3): both are on the page control bar instead.
+            case .background, .actions: return !isPaged
+            case .size, .lineHeight, .padding, .verticalAlignment, .verseNumbers: return false
             default: return true
             }
         }
@@ -2822,6 +3632,10 @@ struct ActivitiesEditorScreen: View {
         /// scripture; otherwise C-092's defaults (natural leading, inline numbers).
         var lineHeight: CGFloat?
         var verseNumbers: CanvasTextObject.VerseNumbers = .inline
+        /// §41.3: the label box, the effect and the inline marks.
+        var label: CanvasTextObject.Label = .none
+        var effect: CanvasTextObject.Effect = .none
+        var marks: [CanvasTextObject.Mark] = []
 
         var color: Color { ActivitiesEditorScreen.hexColor(colorHex) ?? Token.textPrimary }
     }
@@ -2926,7 +3740,10 @@ struct ActivitiesEditorScreen: View {
                 ),
                 highlights: highlights(state, forObject: index),
                 isLocked: element(state.objectLocks, index, false),
-                pageLaidOut: element(state.objectPageLaidOut, index, false)
+                pageLaidOut: element(state.objectPageLaidOut, index, false),
+                label: label(element(state.objectLabels, index, "")),
+                effect: effects.first { "\($0)" == element(state.objectEffects, index, "") } ?? .none,
+                marks: element(state.objectMarks, index, [])
             )
         }
         if !state.verseTexts.isEmpty {
@@ -3007,9 +3824,17 @@ struct ActivitiesEditorScreen: View {
     /// and the slider follows the edit slot, while C-091 keeps the slot's offset to itself.
     /// §11 (D24): on the fixed canvas (`scrolls: false`) the offset is 02 §4 step 1 only — no nudge
     /// and no growth — so objects stay where the author put them, past an edge if need be.
-    private func pageOffset(viewport: CGFloat) -> CGFloat {
+    private func pageOffset(viewport: CGFloat, unit: CGFloat) -> CGFloat {
+        // §41.7: in Preview and Edit the offset is C-091's own placement, as in the player.
+        if isPaged { return pagedPlacement(viewport: viewport, unit: unit).offset }
         // §21.1 (D26): a tall page sits at page y 0 = viewport y 0 at rest (`tallPageExtent`).
-        isTallPage ? 0 : (viewport - Self.referenceHeight) / 2
+        return isTallPage ? 0 : (viewport - Self.referenceHeight) / 2
+    }
+
+    /// §41.7: page y 0's place in the VIEWPORT — the offset less the scroll of a text page in Edit,
+    /// so snapping, the zones and the dock keep working in viewport wu on a scrolled page.
+    private func viewportOffset(viewport: CGFloat, unit: CGFloat) -> CGFloat {
+        pageOffset(viewport: viewport, unit: unit) - (isPagedText ? canvasPageScroll : 0)
     }
 
     /// §21.1 (D26): the page is taller than the 956 reference — it scrolls inside the canvas.
@@ -3021,8 +3846,8 @@ struct ActivitiesEditorScreen: View {
 
     /// §21.1: the `contentExtent` that makes C-091's placement give exactly `pageHeight` with
     /// offset 0 — top at C-091's T, bottom `pageHeight` less its B (and the pinned band).
-    private func tallPageExtent(pinned: Bool) -> ClosedRange<CGFloat> {
-        let bottom = state.pageHeight - Self.canvasEndSpace - (pinned ? Self.pinnedHeight : 0)
+    private func tallPageExtent(height: CGFloat? = nil, pinned: Bool) -> ClosedRange<CGFloat> {
+        let bottom = (height ?? state.pageHeight) - Self.canvasEndSpace - (pinned ? Self.pinnedHeight : 0)
         return Self.canvasTopInset...max(bottom, Self.canvasTopInset)
     }
 
@@ -3082,14 +3907,19 @@ struct ActivitiesEditorScreen: View {
     /// `pageScroll + pageOffset − C-091's layout offset`. §33.5: a text page never scrolls and its
     /// layout offset is `pageOffset`, so the shift is 0 there — pixel-identical. D49 locks the
     /// scroll while editing, so it is constant for the whole edit. Display only (§33.4).
-    private func editSlotShift(viewport: CGFloat) -> CGFloat {
+    private func editSlotShift(viewport: CGFloat, unit: CGFloat) -> CGFloat {
+        // §41.7: a text page in Edit is placed by C-091 and may be scrolled, so the slot follows both.
+        if isPagedText {
+            return canvasPageScroll + (viewport - Self.referenceHeight) / 2
+                - pagedPlacement(viewport: viewport, unit: unit).offset
+        }
         guard canvasScrolls else { return 0 }
         let pinned = actions.contains { $0.placement == .pinned }
         let extent = isTallPage ? tallPageExtent(pinned: pinned) : Self.bibleFixedExtent
         let layoutOffset = ActivityCanvas<AnyView>.placement(
             viewportHeight: viewport, contentExtent: extent,
             verticalAnchor: .center, pinnedAction: pinned, unit: 1).offset
-        return canvasPageScroll + pageOffset(viewport: viewport) - layoutOffset
+        return canvasPageScroll + pageOffset(viewport: viewport, unit: unit) - layoutOffset
     }
 
     private func widthHandles(pageOffset: CGFloat, slotShift: CGFloat) -> ActivityCanvas<AnyView>.WidthHandles {
@@ -3235,6 +4065,15 @@ struct ActivitiesEditorScreen: View {
         }
     }
 
+    /// §41.3: C-092 `label`.
+    private static func label(_ name: String) -> CanvasTextObject.Label {
+        switch name {
+        case "solidDark": return .solidDark
+        case "solidLight": return .solidLight
+        default: return .none
+        }
+    }
+
     private static func listStyle(_ name: String) -> CanvasTextObject.ListStyle {
         switch name {
         case "bullet": return .bullet
@@ -3340,6 +4179,9 @@ struct ActivitiesEditorScreen: View {
         case .size: return .textScale
         case .lineHeight: return .panVertical
         case .padding: return .panHorizontal
+        // §41.5 / §41.9.
+        case .verticalAlignment: return .alignVerticalCenter
+        case .verseNumbers: return .listOrdered
         }
     }
 
@@ -3377,6 +4219,8 @@ struct ActivitiesEditorScreen: View {
         case .size: return "Size"
         case .lineHeight: return "Line height"
         case .padding: return "Padding"
+        case .verticalAlignment: return "Vertical alignment"
+        case .verseNumbers: return "Verse numbers"
         }
     }
 
@@ -3450,6 +4294,9 @@ struct ActivitiesEditorScreen: View {
     private static let deleteVideoTitle = "Delete this video?"
     private static let deleteEverywhereLabel = "Delete video everywhere"
     private static let cancelLabel = "Cancel"
+    /// §41 copy.
+    private static let editPageLabel = "Edit page"
+    private static let doneEditingLabel = "Done editing"
     /// FLAGGED LITERAL — §36.3: the 0.5 s hold.
     private static let videoHold = 0.5
     /// FLAGGED LITERAL — owner walk 2026-11-25: the play glyph's ~64 pt disc.
@@ -3587,6 +4434,24 @@ struct ActivitiesEditorScreen: View {
     private static let alignTripleGap: CGFloat = Token.Space.step16
     /// FLAGGED LITERAL — activities-editor §21.3: a slider row's 44pt height (undrawn default).
     private static let bibleSliderRowHeight: CGFloat = 44
+    /// §41.9 (D9): a spacer's height, 8–240 wu (undrawn default: step 4).
+    private static let spacerRange: ClosedRange<CGFloat> = 8...240
+    private static let spacerStep: CGFloat = 4
+    /// FLAGGED LITERAL — §41.8 (undrawn defaults): the selection outline stands 6 wu off the block,
+    /// 2 wu thick; a spacer's band is a 1 wu dashed edge.
+    private static let selectionOutset: CGFloat = 6
+    private static let selectionStroke: CGFloat = 2
+    private static let spacerEdge = StrokeStyle(lineWidth: 1, dash: [4, 4])
+    /// FLAGGED LITERAL — activities-player §2 (C-138): the player's inline rows — 58 wu to the glyph,
+    /// whose top is 10 pt inside the 44 pt row, 24 wu between rows.
+    private static let inlineRowGap: CGFloat = 58
+    private static let inlineRowGlyphInset: CGFloat = 10
+    private static let inlineRowHeight: CGFloat = 44
+    private static let inlineRowPitch: CGFloat = 24
+    /// C-081's 104 pt plus the editor's 16 pt inset — Preview's bottom bar before it is measured.
+    private static let chipsRailHeight: CGFloat = 120
+    /// FLAGGED LITERAL — §41.9 (undrawn default): the typed line stays 16 pt clear of the bar.
+    private static let typingClearance: CGFloat = 16
     /// §21.3: the verse-number options, in order.
     private static let verseNumberItems: [ChipStrip.Item] = [
         .init(id: "gutter", label: "Gutter"),
@@ -4182,6 +5047,118 @@ extension ActivitiesEditorScreen.State {
         s.loadFailed = true
         return s
     }()
+
+    // MARK: §41.12 — Preview and Edit (activity-preview-edit)
+
+    /// text-preview-tall — a text page taller than the screen, as members see it, with an inline action.
+    static let textPreviewTall: Self = {
+        var s = base
+        s.canSave = true
+        s.pageMode = "preview"
+        s.pageColorHex = "#141F6B"
+        s.objectTexts = [
+            "Grace for today",
+            "Start where you are. Bring the week you actually had, not the one you planned.",
+            "Paul was in prison when he wrote that he had learned to be content. He did not say it came easily. He said he learned it, one day and one need at a time, and that the strength for it was never his own.",
+            "Think of one thing you have been carrying by yourself. Name it. It does not have to be large, and it does not have to be new. It only has to be true.",
+            "Grace is not a reward for handling it well. It is what meets you before you have handled anything at all, and it is still there on the days when you go back and pick the same thing up again.",
+            "Before you close this page, tell one person in your group what you named. You do not have to explain it. Ask them to pray, and ask what they are carrying too."
+        ]
+        s.objectFonts = ["display", "sans", "sans", "sans", "sans", "sans"]
+        s.objectWeights = ["bold", "regular", "regular", "regular", "regular", "regular"]
+        s.objectSizes = [38, 22, 22, 22, 22, 22]
+        s.objectAlignments = Array(repeating: "left", count: 6)
+        s.objectColors = Array(repeating: white, count: 6)
+        s.objectXs = Array(repeating: 220, count: 6)
+        s.objectYs = [173.0, 267.9, 427.8, 600.8, 773.9, 960.3]
+        s.objectWidths = Array(repeating: 392, count: 6)
+        s.objectHeights = [46.0, 79.9, 159.7, 106.5, 159.7, 133.1]
+        s.textContentExtent = 150...1026.9
+        s.actionIDs = ["action-1"]
+        s.actionKinds = ["openUrl"]
+        s.actionLabels = ["Read Philippians 4"]
+        s.actionPlacements = ["inline"]
+        s.actionValues = ["https://www.bible.com/bible/1/PHP.4.KJV"]
+        s.actionBodies = [""]
+        return s
+    }()
+    /// text-edit-control-bar — the same page in Edit, nothing selected: Background · Actions · ✓.
+    static let textEditControlBar: Self = {
+        var s = textPreviewTall
+        s.pageMode = "edit"
+        return s
+    }()
+    /// bible-preview — two passages with a citation each, a note and a spacer (which draws nothing).
+    static let biblePreview: Self = {
+        var s = base
+        s.canSave = true
+        s.isBible = true
+        s.pageMode = "preview"
+        s.pageColorHex = "#141F6B"
+        s.blocks = [
+            citation("citation-1", "John 3:16-17 KJV", CGRect(x: 32, y: 139, width: 376, height: 24)),
+            scripture("scripture-1", [
+                "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.",
+                "For God sent not his Son into the world to condemn the world; but that the world through him might be saved."
+            ], from: 16, numbers: "gutter", CGRect(x: 32, y: 179, width: 376, height: 244.9)),
+            Block(id: "note", kind: "text", text: "Read it twice. Who is the “whosoever” in your own week?",
+                  frame: CGRect(x: 32, y: 439.9, width: 376, height: 43.6)),
+            Block(id: "spacer", kind: "spacer", frame: CGRect(x: 32, y: 499.5, width: 376, height: 48)),
+            citation("citation-2", "John 1:3 KJV", CGRect(x: 32, y: 563.5, width: 376, height: 24)),
+            scripture("scripture-2", [johnOneThree], from: 3, numbers: "hidden", CGRect(x: 32, y: 603.5, width: 376, height: 90.9))
+        ]
+        return s
+    }()
+    /// bible-edit-empty — the same page in Edit, nothing selected: the page control bar.
+    static let bibleEditEmpty: Self = {
+        var s = biblePreview
+        s.pageMode = "edit"
+        return s
+    }()
+    static let bibleEditScriptureSelected = bibleEdit(selecting: "scripture-1")
+    static let bibleEditTextSelected = bibleEdit(selecting: "note")
+    static let bibleEditSpacerSelected = bibleEdit(selecting: "spacer")
+    /// bible-edit-padding — Padding open on the page control bar.
+    static let bibleEditPadding: Self = {
+        var s = bibleEditEmpty
+        s.openTool = "padding"
+        return s
+    }()
+    /// bible-center-short — a short page on white, its stack centred, the vertical alignment rail open.
+    static let bibleCenterShort: Self = {
+        var s = bibleEditEmpty
+        s.pageColorHex = "#FFFFFF"
+        s.toolbarTone = .dark
+        s.pageVerticalAlignment = "center"
+        s.openTool = "verticalAlignment"
+        s.blocks = [
+            citation("citation-2", "John 1:3 KJV", CGRect(x: 32, y: 423.6, width: 376, height: 24)),
+            scripture("scripture-2", [johnOneThree], from: 3, numbers: "hidden", CGRect(x: 32, y: 463.6, width: 376, height: 90.9))
+        ]
+        for index in s.blocks.indices {
+            s.blocks[index].color = "#000000"
+            s.blocks[index].alignment = "center"
+        }
+        return s
+    }()
+
+    private static let johnOneThree = "All things were made by him; and without him was not any thing made that was made."
+
+    private static func bibleEdit(selecting id: String) -> Self {
+        var s = bibleEditEmpty
+        s.selectedBlockID = id
+        return s
+    }
+
+    private static func citation(_ id: String, _ text: String, _ frame: CGRect) -> Block {
+        Block(id: id, kind: "text", text: text, font: "classic", size: 18, lineHeight: 1.4, frame: frame)
+    }
+
+    private static func scripture(_ id: String, _ verses: [String], from first: Int, numbers: String,
+                                  _ frame: CGRect) -> Block {
+        Block(id: id, kind: "scripture", text: verses.joined(separator: "\n"), font: "classic", size: 22,
+              lineHeight: 1.4, startNumber: first, verseNumbers: numbers, frame: frame)
+    }
 }
 
 #Preview("Idle-empty") {
@@ -4402,6 +5379,60 @@ extension ActivitiesEditorScreen.State {
 
 #Preview("Editing rails gradient") {
     ActivitiesEditorScreen(state: .editingRailsGradient)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Text preview tall") {
+    ActivitiesEditorScreen(state: .textPreviewTall)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Text edit control bar") {
+    ActivitiesEditorScreen(state: .textEditControlBar)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Bible preview") {
+    ActivitiesEditorScreen(state: .biblePreview)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Bible edit empty") {
+    ActivitiesEditorScreen(state: .bibleEditEmpty)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Bible edit scripture selected") {
+    ActivitiesEditorScreen(state: .bibleEditScriptureSelected)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Bible edit text selected") {
+    ActivitiesEditorScreen(state: .bibleEditTextSelected)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Bible edit spacer selected") {
+    ActivitiesEditorScreen(state: .bibleEditSpacerSelected)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Bible edit padding") {
+    ActivitiesEditorScreen(state: .bibleEditPadding)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Bible center short") {
+    ActivitiesEditorScreen(state: .bibleCenterShort)
         .safeAreaPadding(.top, 59)
         .frame(width: 440, height: 956, alignment: .top)
 }
@@ -4872,6 +5903,107 @@ struct CanvasManipulation: UIViewRepresentable {
 
         override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
         override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+    }
+}
+
+// MARK: - §41.7 / §41.9: the canvas's scroll view (UIKit bridge)
+
+/// Sits in C-091's content and steers the scroll view around it: one-finger scrolling, a hold that
+/// stops the page, and the scroll that keeps the typed block above the keyboard. Draws nothing.
+private struct CanvasScrollDriver: UIViewRepresentable {
+    /// §41.7 (D29): two fingers never scroll the page.
+    let oneFingerOnly: Bool
+    /// §41.9: in highlighting, a hold starts a selection, so the page stops under that finger.
+    let holdStopsScroll: Bool
+    /// The least content offset (points) that shows the typed line; nil = nothing to reveal.
+    let revealOffset: CGFloat?
+
+    func makeUIView(context: Context) -> DriverView { DriverView() }
+
+    func updateUIView(_ view: DriverView, context: Context) {
+        view.apply(oneFingerOnly: oneFingerOnly, holdStopsScroll: holdStopsScroll, revealOffset: revealOffset)
+    }
+
+    static func dismantleUIView(_ view: DriverView, coordinator: ()) { view.release() }
+
+    final class DriverView: UIView, UIGestureRecognizerDelegate {
+        private weak var scroll: UIScrollView?
+        private var oneFingerOnly = false
+        private var holdStopsScroll = false
+        private var revealOffset: CGFloat?
+        private lazy var hold: UILongPressGestureRecognizer = {
+            let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(held))
+            // Just before C-092's own 0.5 s hold, so the page is still when its selection starts.
+            recognizer.minimumPressDuration = 0.45
+            recognizer.cancelsTouchesInView = false
+            recognizer.delaysTouchesEnded = false
+            recognizer.delegate = self
+            return recognizer
+        }()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return release() }
+            var view = superview
+            while let current = view, !(current is UIScrollView) { view = current.superview }
+            guard let found = view as? UIScrollView, found !== scroll else { return }
+            release()
+            scroll = found
+            found.addGestureRecognizer(hold)
+            configure()
+            reveal()
+        }
+
+        func apply(oneFingerOnly: Bool, holdStopsScroll: Bool, revealOffset: CGFloat?) {
+            self.oneFingerOnly = oneFingerOnly
+            self.holdStopsScroll = holdStopsScroll
+            configure()
+            guard revealOffset != self.revealOffset else { return }
+            self.revealOffset = revealOffset
+            reveal()
+        }
+
+        func release() {
+            scroll?.removeGestureRecognizer(hold)
+            scroll?.panGestureRecognizer.isEnabled = true
+            scroll = nil
+        }
+
+        private func configure() {
+            scroll?.panGestureRecognizer.maximumNumberOfTouches = oneFingerOnly ? 1 : Int.max
+            hold.isEnabled = holdStopsScroll
+        }
+
+        /// After this pass's layout, so the column already has the keyboard's inset. Only ever
+        /// scrolls further down, and never against a finger.
+        private func reveal() {
+            guard revealOffset != nil else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let scroll = self.scroll, let least = self.revealOffset, !scroll.isTracking else { return }
+                let limit = max(scroll.contentSize.height - scroll.bounds.height, 0)
+                let target = min(least, limit)
+                guard target > scroll.contentOffset.y else { return }
+                scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: target), animated: true)
+            }
+        }
+
+        @objc private func held(_ recognizer: UILongPressGestureRecognizer) {
+            switch recognizer.state {
+            case .began: scroll?.panGestureRecognizer.isEnabled = false
+            case .ended, .cancelled, .failed: scroll?.panGestureRecognizer.isEnabled = true
+            default: break
+            }
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }
 

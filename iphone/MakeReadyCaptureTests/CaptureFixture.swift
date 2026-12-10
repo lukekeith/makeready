@@ -1199,6 +1199,17 @@ struct CaptureComponent: Codable {
     let bibleVerticalAlignment: String?        // top · center · bottom
     // activities-editor §25 (chat change 2026-11-11, D35). Additive:
     let toolbarTone: String?                   // light · dark
+    // activities-editor §41 (chat change 2026-12-09, activity-preview-edit). Additive; reuses
+    // `objectLabels` and `objectEffects`:
+    let pageMode: String?                      // "" · preview · edit
+    let blocks: [CaptureEditorBlock]?          // a Bible page's stack, page order
+    let selectedBlockID: String?
+    let typingBlockID: String?
+    let pagePadding: Double?                   // wu, 16–64
+    let pageVerticalAlignment: String?         // top · center · bottom
+    let canAddVerse: Bool?
+    let canAddBlock: Bool?
+    let textContentExtent: [Double]?           // [top, bottom] wu
     let showsEffectsTool: Bool?
     let showsEyedropper: Bool?
     let showsWell: Bool?                       // C-094 TextColorPalette
@@ -1906,6 +1917,29 @@ struct CaptureUI2CanvasBackground: Codable {
         let blobs: [Blob]
     }
     let gradient: GradientPayload?             // C-091 — `ActivityCanvas.Background.Gradient`
+}
+
+/// activities-editor §41.1 `blocks` element; a missing style field is the block's own default.
+struct CaptureEditorBlock: Codable {
+    struct Frame: Codable {
+        let x: Double
+        let y: Double
+        let width: Double
+        let height: Double
+    }
+
+    let id: String
+    let kind: String
+    let text: String?
+    let font: String?
+    let weight: Int?
+    let size: Double?
+    let lineHeight: Double?
+    let color: String?
+    let alignment: String?
+    let startNumber: Int?
+    let verseNumbers: String?
+    let frame: Frame
 }
 
 /// activities-editor §10.8 `libraryImages` element.

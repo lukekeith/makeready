@@ -153,4 +153,35 @@ final class ActivitiesEditorScreenContractTests: XCTestCase {
         let view = ActivitiesEditorScreen(state: state, writePage: { Text("write") })
         XCTAssertNotNil(view.body)
     }
+
+    private static var baseState: ActivitiesEditorScreen.State { .idleEmpty }
+
+    /// activity-preview-edit (D1): every new input defaults so today's editor draws as before.
+    func testTheNewInputsDefaultToTodaysEditor() {
+        let s = Self.baseState
+        XCTAssertEqual([s.pageMode, s.selectedBlockID, s.typingBlockID, s.pageVerticalAlignment], ["", "", "", "top"])
+        XCTAssertTrue(s.blocks.isEmpty)
+        XCTAssertNil(s.textContentExtent)
+        XCTAssertEqual(s.pagePadding, 32)
+        XCTAssertTrue(s.canAddVerse && s.canAddBlock)
+    }
+
+    /// activity-preview-edit: the command and block shapes the container codes against.
+    func testPageAndBlockCommandsHaveTheirContractShapes() {
+        let page: [ActivitiesEditorScreen.PageCommand] = [
+            .addVerse, .addText, .addSpacer, .padding(48), .verticalAlignment("center")
+        ]
+        XCTAssertEqual(page.count, 5)
+        let block: [ActivitiesEditorScreen.BlockCommand] = [
+            .text("a"), .face("serif"), .weight(700), .size(20), .lineHeight(1.5), .color("#000000"),
+            .alignment("right"), .verseNumbers("hidden"), .spacerHeight(48), .moveUp, .moveDown,
+            .delete, .highlight, .changePassage, .highlightRange(start: 1, end: 4)
+        ]
+        XCTAssertEqual(block.count, 15)
+        let b = ActivitiesEditorScreen.State.Block(id: "b1", kind: "text", frame: CGRect(x: 0, y: 0, width: 10, height: 5))
+        XCTAssertEqual([b.font, b.verseNumbers], ["sans", "gutter"])
+        XCTAssertEqual([b.weight, b.startNumber], [400, 1])
+        XCTAssertNil(b.lineHeight)
+        XCTAssertTrue(b.marks.isEmpty && b.highlights.isEmpty)
+    }
 }

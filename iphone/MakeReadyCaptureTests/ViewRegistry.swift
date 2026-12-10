@@ -5745,6 +5745,27 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
     // One device per fixture, as d2m records this screen.
     let device = FixtureDeviceMetrics(fixture.devices.first)
     let screenHeight = device.size?.height ?? 956
+    // §41.1: the Bible page's stack and the text page's extent.
+    let blocks = c.blocks?.map { payload in
+        var block = MakeReadyUI.ActivitiesEditorScreen.State.Block(
+            id: payload.id, kind: payload.kind,
+            frame: CGRect(x: payload.frame.x, y: payload.frame.y, width: payload.frame.width, height: payload.frame.height)
+        )
+        block.text = payload.text ?? block.text
+        block.font = payload.font ?? block.font
+        block.weight = payload.weight ?? block.weight
+        block.size = payload.size.map { CGFloat($0) } ?? block.size
+        block.lineHeight = payload.lineHeight.map { CGFloat($0) }
+        block.color = payload.color ?? block.color
+        block.alignment = payload.alignment ?? block.alignment
+        block.startNumber = payload.startNumber ?? block.startNumber
+        block.verseNumbers = payload.verseNumbers ?? block.verseNumbers
+        return block
+    }
+    let textContentExtent = c.textContentExtent.flatMap { ends -> ClosedRange<CGFloat>? in
+        guard ends.count == 2, ends[0] <= ends[1] else { return nil }
+        return CGFloat(ends[0])...CGFloat(ends[1])
+    }
     return AnyView(MakeReadyUI.ActivitiesEditorScreen(
         state: .init(
             editorMode: c.editorMode ?? sample.editorMode,
@@ -5839,7 +5860,18 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             bibleAlignment: c.bibleAlignment ?? sample.bibleAlignment,
             bibleVerticalAlignment: c.bibleVerticalAlignment ?? sample.bibleVerticalAlignment,
             toolbarTone: c.toolbarTone.flatMap(MakeReadyUI.ToolbarTone.init(rawValue:))
-                ?? sample.toolbarTone
+                ?? sample.toolbarTone,
+            pageMode: c.pageMode ?? sample.pageMode,
+            blocks: blocks ?? sample.blocks,
+            selectedBlockID: c.selectedBlockID ?? sample.selectedBlockID,
+            typingBlockID: c.typingBlockID ?? sample.typingBlockID,
+            pagePadding: c.pagePadding.map { CGFloat($0) } ?? sample.pagePadding,
+            pageVerticalAlignment: c.pageVerticalAlignment ?? sample.pageVerticalAlignment,
+            canAddVerse: c.canAddVerse ?? sample.canAddVerse,
+            canAddBlock: c.canAddBlock ?? sample.canAddBlock,
+            textContentExtent: textContentExtent ?? sample.textContentExtent,
+            objectLabels: c.objectLabels ?? sample.objectLabels,
+            objectEffects: c.objectEffects ?? sample.objectEffects
         ),
         // §35.5 `video-recorder-inline`: a stand-in in the slot — the real recorder is the
         // container's (the `video-recorder` screen), which this screen never draws.
