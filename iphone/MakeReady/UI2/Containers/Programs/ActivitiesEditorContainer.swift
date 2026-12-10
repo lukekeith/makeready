@@ -466,6 +466,8 @@ struct ActivitiesEditorContainer: View {
               ActivitiesEditorMapper.isEditable(activity.document) else { return [] }
         var page = ActivitiesEditorMapper.state(document: activity.document, media: app.mediaMap, slides: slides,
                                                 activeID: activity.id, kind: activity.kind)
+        // The gradient background is set here, not in `state()` — without it the page draws only its base colour.
+        page = ActivitiesEditorMapper.withBackgroundRail(page, document: activity.document, library: [], hasMoreImages: false)
         page.pageMode = "preview"
         if activity.kind == "text" {
             page.textContentExtent = ActivityViewerMapper.objectExtent(of: activity.document)
