@@ -107,12 +107,16 @@ struct ActivitySortContainer: View {
                 confirmLabel: EditGroupCoverContainer.discardLabel,
                 onConfirm: {
                     discardMenuOpen = false
+                    // D11: a save the banner's Retry started is already in flight; the order is not discarded then.
+                    guard EditGroupCoverContainer.discardPops(isSaving: model.isSaving) else { return }
                     model.close()
                     navigator.pop()
                 }
             )
         }
         .onAppear { installBackSwipeGuard() }
+        // An unvetoed edge swipe pops without Back: a banner's Retry must not reload or save for a page that is gone.
+        .onDisappear { model.close() }
         .task { await load() }
         // D4: the rail's images, seeded as the program page does it; the page redraws when one lands.
         .task(id: Self.imageKeys(model, media: AppState.shared.mediaMap)) {
@@ -143,9 +147,9 @@ struct ActivitySortContainer: View {
     /// D11: the edge swipe is vetoed while a change or a save is in the way; a vetoed swipe asks to
     /// discard as Back does, or does nothing while saving.
     private func installBackSwipeGuard() {
-        backSwipe?.blocksBackSwipe = { [model] in model.blocksBack }
-        backSwipe?.onBlockedBackSwipe = { [model] in
-            if model.backAction == .confirmDiscard { discardMenuOpen = true }
+        backSwipe?.blocksBackSwipe = { [weak model] in model?.blocksBack ?? false }
+        backSwipe?.onBlockedBackSwipe = { [weak model] in
+            if model?.backAction == .confirmDiscard { discardMenuOpen = true }
         }
     }
 
