@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:agent-walk --path docs/features/activity-preview-edit
-head: bc9a4d2b
+next: /builder:resume --path docs/features/activity-preview-edit
+head: 37d6af2c
 ticket: none
 branch: builder/activity-preview-edit
 pr: none
