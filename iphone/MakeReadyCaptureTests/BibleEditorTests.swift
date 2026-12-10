@@ -2,7 +2,8 @@ import XCTest
 @testable import MakeReady
 
 /// activity-preview-edit: a Bible page is a stack of blocks — Preview and Edit, selection, typing, block and page
-/// commands, deleting and highlighting by block, adding and changing passages, and the title that follows the first. Decision numbers are activity-preview-edit's.
+/// commands, deleting and highlighting by block, adding and changing passages, and the title that follows the first.
+/// Decision numbers are activity-preview-edit's.
 @MainActor
 final class BibleEditorTests: XCTestCase {
 
@@ -724,6 +725,56 @@ final class BibleEditorTests: XCTestCase {
         XCTAssertTrue(screenState(model).canSave, "the padding is still to save")
     }
 
+    /// D33: Retry asks again when a highlight added since the failure would go too, and not for one already agreed to.
+    func testRetryAsksBeforeLosingAHighlightNotAgreedTo() async {
+        AppState.shared.clearErrors()
+        defer { AppState.shared.clearErrors() }
+        let (model, _) = editing(Self.highlightedDoc)
+        stub.failAt = 0
+        await model.changePassage(pick: Self.pick(17, 18), ofBlock: "s1")
+        await model.confirmChange()
+        XCTAssertEqual(stub.log, [])
+        stub.failAt = 1
+        await model.retryChange()
+        XCTAssertNil(model.presentation, "the loss was agreed to")
+        await model.blockCommand("s1", .highlight)
+        await model.blockCommand("s1", .highlightRange(start: 0, end: 3))
+        await model.endHighlighting()
+        await model.retryChange()
+        XCTAssertEqual(model.presentation, .change(BiblePassageMenu.changeConfirmation(removed: 2)))
+        XCTAssertEqual(stub.log, [])
+        await model.confirmChange()
+        XCTAssertEqual(stub.log, ["PUT a1"])
+        XCTAssertEqual(model.document.passages.map(\.verseStart), [17])
+    }
+
+    /// Highlighting begun while a change is in flight: Cancel puts the highlights back where the new words have them.
+    func testCancellingAHighlightBegunDuringAChangeFitsTheNewWords() async {
+        let doc = BibleFlowEditing.replacePassage(ofBlock: "s1", with: Self.pick(17, 18),
+                                                  highlights: [TextObject.Highlight(id: "h1", start: 0, end: 7)], in: Self.blockDoc)
+        let (model, _) = editing(doc)
+        stub.onUpdate = { await model.blockCommand("s1", .highlight) }
+        await model.changePassage(pick: Self.pick(16, 18), ofBlock: "s1")
+        XCTAssertEqual(model.highlightingObjectID, "s1")
+        await model.cancel()
+        let verse17 = Self.v16.utf16.count + 1
+        XCTAssertEqual(model.document.flow!.blocks[1].highlights.map { [$0.start, $0.end] }, [[verse17, verse17 + 7]])
+    }
+
+    /// A change refused because the draft was published goes to the new draft's copy, as every other save does.
+    func testAChangeOnAPublishedDraftGoesToTheNewDraft() async {
+        AppState.shared.clearErrors()
+        defer { AppState.shared.clearErrors() }
+        let (model, _) = editing(actions: ScriptedActivityActions(draft: .withActivity(id: "a2", key: "k1")))
+        stub.failAt = 0
+        stub.failure = ActivityActionsError.notDraft
+        await model.changePassage(pick: Self.pick16to21, ofBlock: "s1")
+        XCTAssertEqual(stub.log, ["PUT a2"])
+        XCTAssertEqual(model.activityId, "a2")
+        XCTAssertEqual(model.document.passages.map(\.verseEnd), [21])
+        XCTAssertNil(AppState.shared.activeSurfacedError)
+    }
+
     // MARK: The title (D34)
 
     func testTheTitleFollowsTheFirstPassageOnSave() async {
@@ -800,6 +851,43 @@ final class BibleEditorTests: XCTestCase {
         await model.closePageRails()
         await earlier.value
         XCTAssertEqual(actions.savedIds.count, 1)
+    }
+
+    /// D31, D33: a rail that closes while a passage change is on its way never sends the old passage over it: an
+    /// untouched rail saves nothing, a changed one saves the new passage with it.
+    func testARailClosingDuringAPassageChangeKeepsTheNewPassage() async {
+        for recolours in [false, true] {
+            store("a1", title: "John 3:16-18", document: Self.blockDoc)
+            let (model, actions) = editing()
+            var close: Task<Void, Never>?
+            stub.onUpdate = {
+                if recolours { model.changeBackground(.colour("#112233")) }
+                close = Task { await model.closePageRails() }
+                for _ in 0..<20 { await Task.yield() }
+            }
+            await model.changePassage(pick: Self.pick16to21, ofBlock: "s1")
+            await close?.value
+            XCTAssertNotNil(close)
+            XCTAssertEqual(stub.documents.last!.passages.map(\.verseEnd), [21])
+            XCTAssertEqual(actions.savedDocuments.map { $0.passages.map(\.verseEnd) }, recolours ? [[21]] : [])
+            XCTAssertEqual(actions.savedDocuments.last ?? stub.documents.last, model.document)
+            XCTAssertEqual(model.document.raw[path: ["fallback", "title"]], .string("John 3:16-21"))
+            XCTAssertFalse(screenState(model).canSave)
+        }
+    }
+
+    /// D34: a rail that closes while a delete is saving the next passage's title leaves that title alone.
+    func testARailClosingDuringADeleteKeepsTheNewTitle() async {
+        let (model, actions) = editing(Self.twoPassageDoc, actions: ScriptedActivityActions(saveDelayNanoseconds: 50_000_000))
+        await model.blockCommand("s1", .delete)
+        let delete = Task { await model.confirmDelete() }
+        while actions.savedIds.isEmpty { await Task.yield() }
+        await model.closePageRails()
+        await delete.value
+        XCTAssertEqual(actions.savedIds.count, 1)
+        XCTAssertEqual(actions.savedDocuments.last!.raw[path: ["fallback", "title"]], .string("John 3:1-2"))
+        XCTAssertEqual(model.document.raw[path: ["fallback", "title"]], .string("John 3:1-2"))
+        XCTAssertFalse(screenState(model).canSave)
     }
 
     // MARK: The confirmation's words

@@ -332,6 +332,26 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(actions.savedDocuments[0].actions.map(\.label), ["Go"])
     }
 
+    /// activity-preview-edit D31: a rail's save that waited its turn leaves out what was begun meanwhile — a text just
+    /// added and an action with no label yet — and both stay on the page.
+    func testARailsWaitingSaveLeavesOutWhatWasJustBegun() async {
+        let actions = ScriptedActivityActions(saveDelayNanoseconds: 50_000_000)
+        let model = starterModel(actions)
+        model.changeBackground(.colour("#445566"))
+        let earlier = Task { await model.closePageRails() }
+        while actions.savedIds.isEmpty { await Task.yield() }
+        model.changeBackground(.colour("#112233"))
+        let close = Task { await model.closePageRails() }
+        for _ in 0..<20 { await Task.yield() }
+        model.enterEdit(at: CGPoint(x: 220, y: 400))
+        model.changeActions([.init(id: "x1", kind: .write, label: "", placement: .inline, value: "", body: "")])
+        await earlier.value; await close.value
+        XCTAssertEqual(actions.savedDocuments.map(\.background.color), ["#445566", "#112233"])
+        XCTAssertEqual(actions.savedDocuments[1].textObjects.count, 0)
+        XCTAssertEqual(actions.savedDocuments[1].actions.count, 0)
+        XCTAssertEqual([model.document.textObjects.count, model.document.actions.count, model.editingIndex], [1, 1, 0])
+    }
+
     // MARK: - text-activity-v2: the Background rail (D13, D14, D18, D22)
 
     func testBackgroundCommandsPatchLiveAndSaveOnRailClose() async {

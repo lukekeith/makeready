@@ -12,6 +12,8 @@ final class BibleSaveTests: XCTestCase {
         var titles: [String?] = []
         var documents: [ActivityDocument] = []
         var failAt: Int?
+        /// What the failing step throws.
+        var failure: Error = Down()
         /// Runs while a PUT is under way.
         var onUpdate: @MainActor () async -> Void = {}
         private var calls = 0
@@ -20,7 +22,7 @@ final class BibleSaveTests: XCTestCase {
 
         func step() throws {
             defer { calls += 1 }
-            if calls == failAt { throw Down() }
+            if calls == failAt { throw failure }
         }
 
         var actions: ActivityNewContainer.Actions {
