@@ -1,7 +1,7 @@
 size: md
 state: signed-off
 next: /builder:resume --path docs/features/activity-sort
-head: 14b218bd
+head: 334f1b04
 ticket: none
 branch: builder/activity-sort
 pr: none
@@ -10,7 +10,7 @@ contract: frozen 2026-12-10
 hold: none
 go-ahead: auto (recommended) 2026-12-10
 walk: agent-pass 2026-12-10 14b218bd
-verify: none
+verify: QUICK 2026-12-10 334f1b04
 ui2: none (d2m handover new:activity-sort)
 auto: on 2026-12-10
 tests: walk=risk review=slice
