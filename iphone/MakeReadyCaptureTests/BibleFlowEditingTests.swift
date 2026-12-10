@@ -159,7 +159,7 @@ final class BibleFlowEditingTests: XCTestCase {
     }
 
     func testANewPageIsACitationOverItsScripture() {
-        let doc = BibleScripture.flowDocument(for: BibleScriptureTests.pick16to17, background: nil), flow = doc.flow!
+        let doc = BibleScripture.document(for: BibleScriptureTests.pick16to17, background: nil), flow = doc.flow!
         XCTAssertEqual(flow.blocks.map(\.kind), [.text, .scripture])
         XCTAssertEqual([flow.blocks[0].role, flow.blocks[0].text], ["citation", "John 3:16-17"])
         XCTAssertEqual(flow.blocks.map(\.size), [18, 22])

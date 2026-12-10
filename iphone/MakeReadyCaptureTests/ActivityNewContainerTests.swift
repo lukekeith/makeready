@@ -119,8 +119,9 @@ final class ActivityNewContainerTests: XCTestCase {
     /// D14/D15: a picked passage is created and the first part opens in the editor.
     func testAPickCreatesTheActivityAndOpensIt() async {
         let nav = RecordingNavigator()
-        let actions = ActivityNewContainer.Actions(draftVersionId: { _ in "draft" }, create: { _, kind, _, _ in
-            XCTAssertEqual(kind, "bible"); return "b1" })
+        var created: ActivityDocument?
+        let actions = ActivityNewContainer.Actions(draftVersionId: { _ in "draft" }, create: { _, kind, _, document in
+            XCTAssertEqual(kind, "bible"); created = document; return "b1" })
         let model = ActivityNewContainer.Model(lessonId: "l1", actions: actions, navigator: nav)
         let pick = BiblePick(
             passage: BiblePassage(bookNumber: 43, chapterStart: 3, verseStart: 16, chapterEnd: 3, verseEnd: 16,
@@ -128,6 +129,9 @@ final class ActivityNewContainerTests: XCTestCase {
             verses: [BibleVerse(verse: 16, text: "For God so loved the world.")], bookName: "John")
         await model.createBible(pick: pick)
         XCTAssertEqual(nav.replaced, [.activitiesEditor(activityId: "b1")])
+        // activity-preview-edit D21, D26: the page is a flow, and it opens in Preview (only a new text opens in Edit).
+        XCTAssertEqual(created?.flow?.blocks.map(\.kind), [.text, .scripture])
+        XCTAssertFalse(NewTextActivity.shared.take("b1"))
     }
 
     /// D14: a failed save surfaces the banner with a Retry that resumes, never re-POSTing a created part.

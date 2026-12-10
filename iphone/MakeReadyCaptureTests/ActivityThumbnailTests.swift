@@ -24,16 +24,16 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertNil(o.reference)
     }
 
-    /// D26/D27/D28: the rail slide places the scripture itself and passes the style the panel writes.
-    func testABibleThumbnailPlacesScriptureAndCitationPerD26() {
+    /// D5, D30: the rail slide draws the page's blocks where the stack puts them, in their own style.
+    func testABibleThumbnailDrawsTheStack() {
         let objects = ActivityThumbnail.objects(for: BibleEditorTests.bibleDoc)
         XCTAssertEqual(objects.count, 2)
-        XCTAssertEqual(objects.map(\.pageLaidOut), [true, false], "D34: the reference keeps its own transform")
-        XCTAssertEqual(objects[0].transform.width, 376)
-        XCTAssertEqual(objects[0].verseNumbers, .gutter)
-        XCTAssertEqual(objects[0].lineHeight, 1.4)
-        XCTAssertLessThan(objects[1].transform.position.y, objects[0].transform.position.y)
-        XCTAssertEqual(objects[1].transform.position.y, BibleEditorTests.bibleDoc.textObjects[1].transform.y)
+        XCTAssertEqual(objects.map(\.pageLaidOut), [true, true])
+        XCTAssertEqual(objects.map(\.transform.width), [376, 376])
+        XCTAssertEqual(objects[1].verseNumbers, .gutter)
+        XCTAssertEqual(objects[1].lineHeight, 1.4)
+        let frames = BibleScripture.stack(of: BibleEditorTests.bibleDoc)!.frames
+        XCTAssertEqual(objects.map { Double($0.transform.position.y) }, frames.map { $0.y + $0.height / 2 })
     }
 
     /// D30: a tall page's thumbnail is still the top 440x956, drawn at the slide's size.

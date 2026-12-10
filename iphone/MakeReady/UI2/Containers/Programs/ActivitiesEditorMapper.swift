@@ -91,6 +91,9 @@ enum ActivitiesEditorMapper {
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
         if kind == "text" || kind == "bible" { state.toolbarTone = toolbarTone(for: background) }
         if kind == "bible", let layout = placed.layout { applyBibleLayout(layout, objects: objects, to: &state) }
+        if let flow = document.flow, let stack = BibleScripture.stack(of: document) {
+            applyBlockStack(flow, stack: stack, limits: BibleFlowEditing.limits(of: document), to: &state)
+        }
         // poll-activity D18: a poll is no canvas — the page area hosts the container's poll page.
         if kind == "poll" { state.canvasContent = "poll" }
         // write-activity D3/D15: a write is its own hosted page, never "poll" and never read-only.
@@ -120,6 +123,44 @@ enum ActivitiesEditorMapper {
         state.bibleAlignment = scripture.alignment
         // D32: the screen shifts the block itself, so the frames stay top-at-96 and only the choice is passed.
         state.bibleVerticalAlignment = (scripture.verticalAlignment ?? .top).rawValue
+    }
+
+    /// activity-preview-edit D5, D7, D10, D20: a flow page — its blocks at the stack's frames (the vertical alignment already
+    /// in them), the page's height, the values the control bar shows and whether the Add controls are open.
+    private static func applyBlockStack(_ flow: FlowContent, stack: BibleScripture.StackLayout,
+                                        limits: (canAddBlock: Bool, canAddVerse: Bool),
+                                        to state: inout ActivitiesEditorScreen.State) {
+        state.isBible = true
+        state.pageHeight = CGFloat(stack.height)
+        state.pagePadding = CGFloat(flow.padding)
+        state.pageVerticalAlignment = flow.verticalAlignment.rawValue
+        state.canAddBlock = limits.canAddBlock
+        state.canAddVerse = limits.canAddVerse
+        state.blocks = zip(flow.blocks, stack.frames).map { block, frame in
+            ActivitiesEditorScreen.State.Block(
+                id: block.id, kind: block.kind.rawValue, text: block.text, font: fontKey(block.font), weight: block.weight,
+                size: CGFloat(block.size), lineHeight: block.lineHeight.map { CGFloat($0) }, color: block.color,
+                alignment: block.alignment, startNumber: block.startNumber ?? 1, verseNumbers: block.verseNumbers.rawValue,
+                marks: canvasMarks(block.marks),
+                highlights: block.highlights.map { .init(start: $0.start, end: $0.end, note: $0.noteMarkdown) },
+                frame: CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height))
+        }
+    }
+
+    /// activity-preview-edit D8, D9: the edit bar's command as a change to one block's keys; nil for a command that is not one
+    /// (moving, deleting, highlighting, changing the passage) and for typing, which the model gates on its own.
+    static func blockEdit(for command: ActivitiesEditorScreen.BlockCommand) -> BibleFlowEditing.BlockEdit? {
+        switch command {
+        case .face(let face): return .font(face)
+        case .weight(let weight): return .weight(weight)
+        case .size(let size): return .size(Double(size))
+        case .lineHeight(let lineHeight): return .lineHeight(Double((lineHeight * 10).rounded() / 10))
+        case .color(let hex): return .color(hex)
+        case .alignment(let code): return .alignment(code)
+        case .verseNumbers(let mode): return VerseNumbers(rawValue: mode).map { .verseNumbers($0) }
+        case .spacerHeight(let height): return .spacerHeight(Double(height))
+        case .text, .moveUp, .moveDown, .delete, .highlight, .changePassage, .highlightRange: return nil
+        }
     }
 
     /// D35: dark icons on a light page. A solid colour's WCAG relative luminance, or a visible gradient's mean over its
@@ -160,11 +201,13 @@ enum ActivitiesEditorMapper {
         }
     }
 
-    /// Whether the editor can open this document: a canvas this build reads. Anything else (a newer
+    /// Whether the editor can open this document: a canvas or a flow page this build reads. Anything else (a newer
     /// schema, a malformed one) would lose fields it can't show, so the editor reports a load failure.
     static func isEditable(_ document: ActivityDocument) -> Bool {
-        if case .canvas = document.renderable { return true }
-        return false
+        switch document.renderable {
+        case .canvas, .flow: return true
+        default: return false
+        }
     }
 
     /// video-recorder D18: whether the editor shows this document read-only, for Replace video.
@@ -553,17 +596,20 @@ enum ActivitiesEditorMapper {
         let objects = document.textObjects
         state.objectLabels = objects.indices.map { string($0, "label") }
         state.objectEffects = objects.indices.map { string($0, "effect") }
-        state.objectMarks = objects.map { object in
-            object.marks.compactMap { mark -> CanvasTextObject.Mark? in
-                switch mark.kind {
-                case "bold": return .init(start: mark.start, end: mark.end, kind: .bold)
-                case "italic": return .init(start: mark.start, end: mark.end, kind: .italic)
-                case "link": return .init(start: mark.start, end: mark.end, kind: .link(href: mark.href ?? ""))
-                default: return nil
-                }
+        state.objectMarks = objects.map { canvasMarks($0.marks) }
+        return state
+    }
+
+    /// The marks C-092 draws; one of a kind it doesn't know draws nothing.
+    private static func canvasMarks(_ marks: [TextObject.Mark]) -> [CanvasTextObject.Mark] {
+        marks.compactMap { mark in
+            switch mark.kind {
+            case "bold": return .init(start: mark.start, end: mark.end, kind: .bold)
+            case "italic": return .init(start: mark.start, end: mark.end, kind: .italic)
+            case "link": return .init(start: mark.start, end: mark.end, kind: .link(href: mark.href ?? ""))
+            default: return nil
             }
         }
-        return state
     }
 
     // MARK: - Internals

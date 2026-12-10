@@ -99,11 +99,11 @@ final class FlowContentTests: XCTestCase {
         XCTAssertEqual(flow.blocks[0].weight, 400)
     }
 
-    func testACanvasBibleDocumentStaysACanvasWhenRead() throws {
-        let canvas = try XCTUnwrap(try Self.sharedCases().first { $0.name == "owner example" }).input
-        let data = try JSONEncoder().encode(canvas)
-        let doc = try JSONDecoder().decode(ActivityDocument.self, from: data)
-        XCTAssertNil(doc.flow)
-        XCTAssertEqual(doc.textObjects.count, 3)
+    func testACanvasBibleDocumentIsReadAndWrittenAsFlow() throws {
+        let shared = try XCTUnwrap(try Self.sharedCases().first { $0.name == "owner example" })
+        let doc = try JSONDecoder().decode(ActivityDocument.self, from: JSONEncoder().encode(shared.input))
+        XCTAssertEqual(doc.flow?.blocks.count, 3)
+        XCTAssertTrue(doc.textObjects.isEmpty)
+        XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(doc)), shared.expected)
     }
 }

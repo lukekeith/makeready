@@ -1612,10 +1612,11 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(model.screenGeneration, generation)
     }
 
-    /// Every other kind keeps today's behaviour until Task 12.
+    /// Only text and Bible pages have the two modes.
     func testOtherKindsHaveNoPageMode() {
-        let model = ActivitiesEditorContainer.Model(activityId: "b1", activityKey: "kb", document: ActivityNewContainer.textDocument(title: "B"),
-                                                    kind: "bible", actions: ScriptedActivityActions())
+        let model = ActivitiesEditorContainer.Model(activityId: "p1", activityKey: "kp", document: .poll(.empty, background: "#000000"),
+                                                    kind: "poll", actions: ScriptedActivityActions())
+        model.enterEdit(at: .zero)
         XCTAssertEqual(screenState(model).pageMode, "")
     }
 

@@ -2,9 +2,9 @@ import Foundation
 import UIKit
 
 /// bible-verse-picker: the Bible activity's document logic, with no view and no network — a picked passage
-/// becomes its document (D10, D27, D28) and citation, a changed passage re-anchors its highlights (D13), a
-/// long one is never split but grows its page (D29), and a lesson's `used` passages come from its draft (D16).
-/// The reference is an ordinary text object above the passage (D34); only the scripture is page-laid-out.
+/// becomes its document (a flow page, activity-preview-edit D21) and citation, a changed passage re-anchors its highlights
+/// (D13), a long one is never split but grows its page (D29), and a lesson's `used` passages come from its draft (D16).
+/// The reference is an ordinary text block above the passage (D34).
 enum BibleScripture {
     // MARK: D10 / D28 default style
 
@@ -38,9 +38,6 @@ enum BibleScripture {
         max(minimumPageHeight, topInset + scriptureHeight + (pinned ? bottomInsetPinned : bottomInset))
     }
 
-    /// The default scripture layout width.
-    static var textWidth: Double { pageWidth - 2 * sideInset }
-
     // MARK: Citation
 
     /// "John 3:16b-18": the formatter's reference (`b` on a start verse that begins mid-verse, `a` on an end verse that
@@ -61,54 +58,6 @@ enum BibleScripture {
         let end = CanvasTextObject.Reference.Point(
             book: bookName, chapter: passage.chapterEnd, verse: passage.verseEnd, isPartial: endPartial)
         return BibleReferenceFormatter.format(.init(start: start, end: end))
-    }
-
-    // MARK: Document
-
-    /// D10/D34: a `bible` document holding the locked scripture and the reference above it, over `background`. A pick is one
-    /// document whatever its length (D29).
-    static func document(for pick: BiblePick, background: ActivityBackground?) -> ActivityDocument {
-        let passage = pick.passage
-        let verses = selected(pick)
-        let text = verses.map(\.text).joined(separator: "\n")
-        let citationText = title(for: passage, bookName: pick.bookName)
-        let (scriptureSize, citationSize) = startingSizes(verseCount: verses.count)
-
-        let scriptureHeight = height(of: numbered(verses, from: passage.verseStart), size: scriptureSize, width: textWidth)
-        let citationHeight = height(of: citationText, size: citationSize, width: textWidth)
-
-        var scripture = textObject(
-            role: "scripture", text: text, size: scriptureSize, y: topInset + scriptureHeight / 2)
-        scripture["listStyle"] = .string("bibleVerse")
-        scripture["startNumber"] = .number(Double(passage.verseStart))
-        // D27: one verse reads as plain prose, several are numbered in a gutter.
-        scripture["verseNumbers"] = .string(verses.count > 1 ? "gutter" : "hidden")
-        scripture["inset"] = .number(sideInset)
-        if let reference = referenceJSON(for: passage) { scripture["reference"] = reference }
-        // D34: left edge at the scripture's inset, the scripture's face, colour and horizontal alignment (textObject writes them).
-        let citationObject = textObject(
-            role: "citation", text: citationText, size: citationSize, y: citationTop + citationHeight / 2)
-
-        // bible-activity-defaults D1: a new Bible activity starts on a white page; text activities keep the shared black default.
-        let backgroundJSON = background.flatMap(json) ?? .object(["color": .string(defaultPageColor)])
-        var document = ActivityDocument(raw: .object([
-            "schemaVersion": .number(1),
-            "kind": .string("bible"),
-            "background": backgroundJSON,
-            "content": .object([
-                "type": .string("canvas"),
-                "verticalAnchor": .string("center"),
-                "objects": .array([.object(scripture), .object(citationObject)])
-            ]),
-            "actions": .array([]),
-            "chrome": .object(["topAction": .string("share")]),
-            "fallback": .object([
-                "title": .string(title(for: passage, bookName: pick.bookName)),
-                "body": .string(ActivityDocument.fallbackBody)
-            ])
-        ]))
-        document.passages = [passage]
-        return document
     }
 
     // MARK: Flow page (D21, D22)
@@ -170,9 +119,9 @@ enum BibleScripture {
         return [.object(citationBlock), .object(scriptureBlock)]
     }
 
-    /// D21: a new Bible page — the reference over its scripture, `padding` 32, `top`, on `background` (white when none).
-    /// Task 12 makes this the one `document(for:background:)`.
-    static func flowDocument(for pick: BiblePick, background: ActivityBackground?) -> ActivityDocument {
+    /// D21: a new Bible page — the reference over its scripture, `padding` 32, `top`, on `background` (bible-activity-defaults
+    /// D1: white when none). A pick is one page whatever its length.
+    static func document(for pick: BiblePick, background: ActivityBackground?) -> ActivityDocument {
         let styles = startingFlowStyles(verseCount: selected(pick).count)
         let backgroundJSON = background.flatMap(json) ?? .object(["color": .string(defaultPageColor)])
         var document = ActivityDocument(raw: .object([
@@ -206,26 +155,6 @@ enum BibleScripture {
     static let defaultFace = "classic"
     static let defaultTextColor = "#000000"
     static let defaultPageColor = "#FFFFFF"
-
-    private static func textObject(role: String, text: String, size: Double, y: Double) -> [String: JSONValue] {
-        [
-            "id": .string(UUID().uuidString.lowercased()),
-            "role": .string(role),
-            "text": .string(text),
-            "font": .string(defaultFace),   // bible-activity-defaults D3: Playfair Display by default
-            "weight": .number(400),
-            "size": .number(size),
-            "lineHeight": .number(lineHeight),
-            "color": .string(defaultTextColor),   // bible-activity-defaults D2
-            "alignment": .string("left"),
-            "marks": .array([]),
-            "highlights": .array([]),
-            "transform": .object([
-                "x": .number(pageWidth / 2), "y": .number(y), "width": .number(textWidth),
-                "scale": .number(1), "rotation": .number(0)
-            ])
-        ]
-    }
 
     /// SC2: written only with a translation — a reference without one would fail the server's pairing rule.
     static func referenceJSON(for passage: BiblePassage) -> JSONValue? {
@@ -333,24 +262,6 @@ enum BibleScripture {
         let from = verse.verse == passage.verseStart ? min(max(passage.startOffset ?? 0, 0), units.count) : 0
         let to = verse.verse == passage.verseEnd ? min(max(passage.endOffset ?? units.count, from), units.count) : units.count
         return from == 0 && to == units.count ? verse.text : String(decoding: units[from..<to], as: UTF16.self)
-    }
-
-    /// The scripture as the canvas lays it out: each verse on its own line behind its number.
-    private static func numbered(_ verses: [BibleVerse], from firstNumber: Int) -> String {
-        verses.enumerated().map { "\(firstNumber + $0.offset) \($0.element.text)" }.joined(separator: "\n")
-    }
-
-    private static func height(of text: String, size: Double, width: Double) -> Double {
-        let style = NSMutableParagraphStyle()
-        style.minimumLineHeight = size * lineHeight
-        style.maximumLineHeight = size * lineHeight
-        // bible-activity-defaults D3: measured in the default face, Playfair Display (`classic`) at 400.
-        let font = ActivityViewerMapper.measuringFont(key: defaultFace, weight: 400, size: size)
-        let box = (text as NSString).boundingRect(
-            with: CGSize(width: width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: font, .paragraphStyle: style], context: nil)
-        return ceil(box.height)
     }
 }
 
