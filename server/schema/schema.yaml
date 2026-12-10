@@ -2762,6 +2762,32 @@ models:
       - fields: [lessonVersionId, activityKey]
       - fields: [lessonVersionId, position]
 
+  ActivityDocumentBackup:
+    table_name: activity_document_backups
+    description: "SC2: the original of a document `convert:bible-flow` rewrote; spans two tables, so no foreign key"
+    fields:
+      id:
+        type: uuid
+        primary: true
+        default: uuid()
+      sourceTable:
+        type: string
+        description: "content_activities or lesson_template_activities"
+      sourceId:
+        type: string
+      kind:
+        type: string
+      document:
+        type: json
+      reason:
+        type: string
+        description: "Why it was written, e.g. bible-flow"
+      createdAt:
+        type: datetime
+        default: now()
+    unique:
+      - fields: [sourceTable, sourceId]
+
   ProgramVersion:
     table_name: program_versions
     fields:

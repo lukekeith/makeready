@@ -1,0 +1,2 @@
+-- Create "activity_document_backups" table
+CREATE TABLE "activity_document_backups" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "sourceTable" character varying NOT NULL, "sourceId" character varying NOT NULL, "kind" character varying NOT NULL, "document" jsonb NOT NULL, "reason" character varying NOT NULL, "createdAt" timestamp NOT NULL DEFAULT now(), PRIMARY KEY ("id"), CONSTRAINT "activity_document_backups_sourceTable_sourceId_key" UNIQUE ("sourceTable", "sourceId"));
