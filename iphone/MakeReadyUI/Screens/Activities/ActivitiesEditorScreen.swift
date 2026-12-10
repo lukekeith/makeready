@@ -5321,11 +5321,17 @@ private struct CanvasScrollDriver: UIViewRepresentable {
     static func dismantleUIView(_ view: DriverView, coordinator: ()) { view.release() }
 
     final class DriverView: UIView, UIGestureRecognizerDelegate {
+        /// GAP — §41.9: no duration stated for the reveal; the keyboard's own 0.25 s.
+        private static let revealDuration: TimeInterval = 0.25
         private weak var scroll: UIScrollView?
         private var oneFingerOnly = false
         private var holdStopsScroll = false
         private var stopsScroll: (CGPoint) -> Bool = { _ in false }
         private var revealOffset: CGFloat?
+        /// The column was still too short to reach `revealOffset`: it grows with the keyboard's animation, so
+        /// the reveal goes on as it does.
+        private var isShortOfReveal = false
+        private var contentGrowth: NSKeyValueObservation?
         /// `landed` stopped the page for the touches now down.
         private var stopped = false
         private lazy var hold: UILongPressGestureRecognizer = {
@@ -5365,6 +5371,12 @@ private struct CanvasScrollDriver: UIViewRepresentable {
             scroll = found
             found.addGestureRecognizer(hold)
             found.addGestureRecognizer(touches)
+            contentGrowth = found.observe(\.contentSize) { [weak self] _, _ in
+                MainActor.assumeIsolated {
+                    guard let self, self.isShortOfReveal else { return }
+                    self.reveal()
+                }
+            }
             configure()
             reveal()
         }
@@ -5377,6 +5389,7 @@ private struct CanvasScrollDriver: UIViewRepresentable {
             configure()
             guard revealOffset != self.revealOffset else { return }
             self.revealOffset = revealOffset
+            if revealOffset == nil { isShortOfReveal = false }
             reveal()
         }
 
@@ -5384,6 +5397,8 @@ private struct CanvasScrollDriver: UIViewRepresentable {
             scroll?.removeGestureRecognizer(hold)
             scroll?.removeGestureRecognizer(touches)
             scroll?.panGestureRecognizer.isEnabled = true
+            contentGrowth = nil
+            isShortOfReveal = false
             scroll = nil
             stopped = false
         }
@@ -5393,16 +5408,25 @@ private struct CanvasScrollDriver: UIViewRepresentable {
             hold.isEnabled = holdStopsScroll
         }
 
-        /// After this pass's layout, so the column already has the keyboard's inset. Only ever
-        /// scrolls further down, and never against a finger.
+        /// Only ever scrolls further down, and never against a finger. Two turns after this pass: a bar, a
+        /// keyboard or a new line also resizes the canvas's column, and C-091 answers by queueing a scroll back
+        /// to where the page was — written before that one, this offset is undone. Set once inside a view
+        /// animation, because the scroll view keeps a plain offset but not UIKit's animated one.
         private func reveal() {
             guard revealOffset != nil else { return }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let scroll = self.scroll, let least = self.revealOffset, !scroll.isTracking else { return }
-                let limit = max(scroll.contentSize.height - scroll.bounds.height, 0)
-                let target = min(least, limit)
-                guard target > scroll.contentOffset.y else { return }
-                scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: target), animated: true)
+            DispatchQueue.main.async {
+                DispatchQueue.main.async { [weak self] in self?.scrollToReveal() }
+            }
+        }
+
+        private func scrollToReveal() {
+            guard let scroll, let least = revealOffset, !scroll.isTracking else { return }
+            let limit = max(scroll.contentSize.height - scroll.bounds.height, 0)
+            let target = min(least, limit)
+            isShortOfReveal = limit < least
+            guard target > scroll.contentOffset.y else { return }
+            UIView.animate(withDuration: Self.revealDuration, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                scroll.contentOffset.y = target
             }
         }
 

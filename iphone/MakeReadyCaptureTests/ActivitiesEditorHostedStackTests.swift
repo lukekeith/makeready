@@ -88,6 +88,39 @@ final class ActivitiesEditorHostedStackTests: XCTestCase {
         settle(window)
         XCTAssertNil(map.elements.first { $0.name == "Block 2" }, "the deleted spacer is still drawn")
     }
+
+    /// I8: the block being typed stays clear of its edit bar and the keyboard, from the first key and as it grows.
+    func testTheTypedBlockStaysAboveItsBar() throws {
+        let words = "Read it twice and then let it rest for a while before you go on."
+        var blocks = (0..<9).map { block("b\($0)", "text", y: 139 + CGFloat($0) * 76, height: 60, text: words) }
+        blocks.append(block("last", "text", y: 139 + 9 * 76, height: 22, text: "One"))
+        let model = Model(editing(blocks))
+        model.state.pageHeight = 139 + 9 * 76 + 22 + 85 + 32
+        model.state.selectedBlockID = "last"
+        let (window, map) = show(model)
+        model.state.typingBlockID = "last"
+        settle(window, seconds: 0.2)
+        keyboard(top: 611)
+        settle(window, seconds: 1.5)
+        var bar = try rect("Block edit bar", in: map)
+        XCTAssertLessThanOrEqual(try rect("Block 10", in: map).maxY, bar.minY, "typed block behind its bar")
+
+        for lines in 2...4 {
+            model.state.blocks[9].text = Array(repeating: "One", count: lines).joined(separator: "\n")
+            model.state.blocks[9].frame.size.height = 22 * CGFloat(lines)
+            model.state.pageHeight += 22
+            settle(window, seconds: 0.8)
+            bar = try rect("Block edit bar", in: map)
+            XCTAssertLessThanOrEqual(try rect("Block 10", in: map).maxY, bar.minY, "line \(lines) behind the bar")
+        }
+    }
+
+    private func keyboard(top: CGFloat) {
+        NotificationCenter.default.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil, userInfo: [
+            UIResponder.keyboardFrameEndUserInfoKey: CGRect(x: 0, y: top, width: 440, height: 956 - top),
+            UIResponder.keyboardAnimationDurationUserInfoKey: 0.25
+        ])
+    }
 }
 
 // MARK: - Hosting helpers
