@@ -2788,8 +2788,16 @@ struct ActivitiesEditorScreen: View {
         .fixedSize(horizontal: true, vertical: false)
         .floatingControlMaterial(cornerRadius: Token.Radius.card)
         .ui2Element("Add panel")
-        .frame(maxWidth: .infinity)
+        // Owner 2026-12-10: the panel's left edge lines up with the + it opens from, not centred.
+        .padding(.leading, Self.addPanelLeading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.bottom, Token.Space.elementGap)
+    }
+
+    /// The + bar button's left edge (§46: it follows Background): the bar's page margin and inner
+    /// padding, then one tool and one gap.
+    private static var addPanelLeading: CGFloat {
+        Token.Space.pageMargin + toolRowPadding + toolSize + toolRowGap
     }
 
     /// §45.3: glyph + label, in C-102's paints: `color-nav-text`, or `color-black` on a light page
