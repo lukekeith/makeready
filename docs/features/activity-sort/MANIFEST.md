@@ -1,12 +1,12 @@
 size: md
 state: planned
 next: /builder:resume --path docs/features/activity-sort
-head: f8089cf8
+head: f619b149
 ticket: none
 branch: builder/activity-sort
 pr: none
 apps: server+iphone
-contract: none
+contract: frozen 2026-12-10
 hold: none
 go-ahead: auto (recommended) 2026-12-10
 walk: none
