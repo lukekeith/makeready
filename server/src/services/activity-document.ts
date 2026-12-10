@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { READING_WPM } from '../lib/reading-wpm.js'
+import { canvasBibleToFlow } from './bible-flow.js'
 
 export const ACTIVITY_KINDS = ['text', 'bible', 'video', 'youtube', 'write', 'poll'] as const
 export const MAX_DOCUMENT_BYTES = 262144
@@ -92,7 +93,7 @@ const canvasContent = z
 const scriptureEnd = z
   .object({ book: z.number().int(), chapter: z.number().int(), verse: z.number().int(), offset: offset.optional() })
   .passthrough()
-const scriptureReference = z
+export const scriptureReference = z
   .object({ start: scriptureEnd, end: scriptureEnd, translation: z.string() })
   .passthrough()
 
@@ -382,7 +383,21 @@ export function parseActivityDocument(input: unknown, kind: string): ParseResult
     const issue = body.error.issues[0]
     return { ok: false, code: 'VALIDATION', error: describeIssue({ ...issue, path: ['content', ...issue.path] }) }
   }
-  return { ok: true, document: head.data }
+  return convertOnWrite(head.data)
+}
+
+/** D17: with `BIBLE_FLOW_CONVERT_ON_WRITE=true` (read per call) a valid canvas Bible page is stored as flow. */
+function convertOnWrite(document: any): ParseResult {
+  if (process.env.BIBLE_FLOW_CONVERT_ON_WRITE !== 'true' || document.kind !== 'bible' || document.content?.type !== 'canvas') {
+    return { ok: true, document }
+  }
+  const converted = canvasBibleToFlow(document)
+  const body = CONTENT_BY_KIND.bible.safeParse(converted.content)
+  if (!body.success) {
+    const issue = body.error.issues[0]
+    return { ok: false, code: 'VALIDATION', error: describeIssue({ ...issue, path: ['content', ...issue.path] }) }
+  }
+  return { ok: true, document: converted }
 }
 
 /** Media and video ids a document names, de-duplicated (D34, 05 §4). */

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   documentMediaRefs,
   documentPassages,
@@ -476,5 +477,29 @@ describe('bible flow', () => {
     const r: any = parseActivityDocument(doc, 'bible')
     expect(r.document.content.blocks[0]).toMatchObject({ glow: 'soft', highlights: [{ id: 'h', noteMarkdown: 'n' }] })
     expect(parseActivityDocument({ ...doc, kind: 'text' }, 'text').ok).toBe(false)
+  })
+})
+
+describe('bible canvas to flow switch (D17)', () => {
+  const cases: any[] = JSON.parse(
+    readFileSync(new URL('../../../test/fixtures/bible-flow-conversion-cases.json', import.meta.url), 'utf8'),
+  )
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('a canvas Bible page is returned unchanged with the switch off and as flow with it on', () => {
+    const canvas = cases.find((c) => c.name === 'owner example')!
+    expect(parseActivityDocument(canvas.input, 'bible')).toEqual({ ok: true, document: canvas.input })
+    vi.stubEnv('BIBLE_FLOW_CONVERT_ON_WRITE', 'true')
+    expect(parseActivityDocument(canvas.input, 'bible')).toEqual({ ok: true, document: canvas.expected })
+  })
+
+  it('with the switch on, a malformed canvas and one over 40 objects are validation errors', () => {
+    vi.stubEnv('BIBLE_FLOW_CONVERT_ON_WRITE', 'true')
+    const { input } = cases.find((c) => c.name === 'owner example')!
+    const bad = { ...input, content: { ...input.content, objects: [{ id: 'x' }] } }
+    expect(parseActivityDocument(bad, 'bible')).toMatchObject({ ok: false, code: 'VALIDATION' })
+    const note = input.content.objects.find((o: any) => o.id === 'note')
+    const many = { ...input, content: { ...input.content, objects: Array.from({ length: 41 }, (_, i) => ({ ...note, id: `n${i}` })) } }
+    expect(parseActivityDocument(many, 'bible')).toMatchObject({ ok: false, code: 'VALIDATION' })
   })
 })

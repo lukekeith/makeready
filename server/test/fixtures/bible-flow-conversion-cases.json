@@ -1,0 +1,1709 @@
+[
+  {
+    "name": "owner example",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "note",
+            "text": "Remember this when you pray",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 500,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            },
+            "role": "body"
+          },
+          {
+            "id": "scripture",
+            "role": "scripture",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "lineHeight": 1.5,
+            "startNumber": 16,
+            "reference": {
+              "start": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 16
+              },
+              "end": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 17
+              },
+              "translation": "ESV"
+            },
+            "verseNumbers": "inline",
+            "transform": {
+              "x": 220,
+              "y": 900,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            },
+            "verticalAlignment": "top",
+            "inset": 40
+          },
+          {
+            "id": "citation",
+            "text": "John 3:16-17",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 107,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            },
+            "role": "citation"
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "top",
+        "padding": 40,
+        "blocks": [
+          {
+            "id": "citation",
+            "kind": "text",
+            "text": "John 3:16-17",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "role": "citation"
+          },
+          {
+            "id": "scripture",
+            "kind": "scripture",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "lineHeight": 1.5,
+            "startNumber": 16,
+            "reference": {
+              "start": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 16
+              },
+              "end": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 17
+              },
+              "translation": "ESV"
+            },
+            "verseNumbers": "inline"
+          },
+          {
+            "id": "note",
+            "kind": "text",
+            "text": "Remember this when you pray",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "role": "body"
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "stale y center",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "after",
+            "text": "after",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 600,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          },
+          {
+            "id": "scripture",
+            "role": "scripture",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "lineHeight": 1.5,
+            "startNumber": 16,
+            "reference": {
+              "start": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 16
+              },
+              "end": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 17
+              },
+              "translation": "ESV"
+            },
+            "verseNumbers": "inline",
+            "transform": {
+              "x": 220,
+              "y": 900,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            },
+            "verticalAlignment": "center",
+            "inset": 24
+          },
+          {
+            "id": "before",
+            "text": "before",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 400,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "center",
+        "padding": 24,
+        "blocks": [
+          {
+            "id": "before",
+            "kind": "text",
+            "text": "before",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          },
+          {
+            "id": "scripture",
+            "kind": "scripture",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "lineHeight": 1.5,
+            "startNumber": 16,
+            "reference": {
+              "start": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 16
+              },
+              "end": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 17
+              },
+              "translation": "ESV"
+            },
+            "verseNumbers": "inline"
+          },
+          {
+            "id": "after",
+            "kind": "text",
+            "text": "after",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "stale y bottom",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "after",
+            "text": "after",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 950,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          },
+          {
+            "id": "scripture",
+            "role": "scripture",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "lineHeight": 1.5,
+            "startNumber": 16,
+            "reference": {
+              "start": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 16
+              },
+              "end": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 17
+              },
+              "translation": "ESV"
+            },
+            "verseNumbers": "inline",
+            "transform": {
+              "x": 220,
+              "y": 50,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            },
+            "verticalAlignment": "bottom"
+          },
+          {
+            "id": "before",
+            "text": "before",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 800,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "bottom",
+        "padding": 32,
+        "blocks": [
+          {
+            "id": "before",
+            "kind": "text",
+            "text": "before",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          },
+          {
+            "id": "scripture",
+            "kind": "scripture",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "lineHeight": 1.5,
+            "startNumber": 16,
+            "reference": {
+              "start": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 16
+              },
+              "end": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 17
+              },
+              "translation": "ESV"
+            },
+            "verseNumbers": "inline"
+          },
+          {
+            "id": "after",
+            "kind": "text",
+            "text": "after",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "ties",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "a",
+            "text": "a",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 300,
+              "y": 100,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          },
+          {
+            "id": "b",
+            "text": "b",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 100,
+              "y": 100,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          },
+          {
+            "id": "c",
+            "text": "c",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 100,
+              "y": 100,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          }
+        ],
+        "passages": []
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "top",
+        "padding": 32,
+        "blocks": [
+          {
+            "id": "b",
+            "kind": "text",
+            "text": "b",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          },
+          {
+            "id": "c",
+            "kind": "text",
+            "text": "c",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          },
+          {
+            "id": "a",
+            "kind": "text",
+            "text": "a",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          }
+        ],
+        "passages": []
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "scale",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "big",
+            "text": "scaled",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 100,
+              "width": 392,
+              "scale": 1.333,
+              "rotation": 0
+            }
+          },
+          {
+            "id": "scripture",
+            "role": "scripture",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "lineHeight": 1.5,
+            "startNumber": 16,
+            "reference": {
+              "start": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 16
+              },
+              "end": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 17
+              },
+              "translation": "ESV"
+            },
+            "verseNumbers": "inline",
+            "transform": {
+              "x": 220,
+              "y": 300,
+              "width": 392,
+              "scale": 1.5,
+              "rotation": 0
+            }
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "top",
+        "padding": 32,
+        "blocks": [
+          {
+            "id": "big",
+            "kind": "text",
+            "text": "scaled",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 26.66
+          },
+          {
+            "id": "scripture",
+            "kind": "scripture",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "lineHeight": 1.5,
+            "startNumber": 16,
+            "reference": {
+              "start": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 16
+              },
+              "end": {
+                "book": 43,
+                "chapter": 3,
+                "verse": 17
+              },
+              "translation": "ESV"
+            },
+            "verseNumbers": "inline"
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "legacy",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "title",
+            "text": "Grace",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 50,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            },
+            "role": "heading"
+          },
+          {
+            "id": "verse",
+            "role": "scripture",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "startNumber": 1,
+            "verseNumbers": "hidden",
+            "inset": 40,
+            "verticalAlignment": "bottom",
+            "transform": {
+              "x": 220,
+              "y": 200,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "bottom",
+        "padding": 40,
+        "blocks": [
+          {
+            "id": "title",
+            "kind": "text",
+            "text": "Grace",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "role": "heading"
+          },
+          {
+            "id": "verse",
+            "kind": "text",
+            "text": "For God so loved the world",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 18,
+            "role": "body"
+          }
+        ],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "empty objects",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "blank",
+            "text": "   \n ",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 100,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          },
+          {
+            "id": "empty",
+            "text": "",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 150,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          },
+          {
+            "id": "kept",
+            "text": "kept",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 200,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          }
+        ],
+        "passages": []
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "top",
+        "padding": 32,
+        "blocks": [
+          {
+            "id": "kept",
+            "kind": "text",
+            "text": "kept",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          }
+        ],
+        "passages": []
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "duplicate ids",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "a",
+            "text": "one",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 100,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          },
+          {
+            "id": "a",
+            "text": "two",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 200,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          },
+          {
+            "id": "a-2",
+            "text": "three",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 300,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          }
+        ],
+        "passages": []
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "top",
+        "padding": 32,
+        "blocks": [
+          {
+            "id": "a",
+            "kind": "text",
+            "text": "one",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          },
+          {
+            "id": "a-2",
+            "kind": "text",
+            "text": "two",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          },
+          {
+            "id": "a-2-2",
+            "kind": "text",
+            "text": "three",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          }
+        ],
+        "passages": []
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "fields",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "rich",
+            "text": "Rich text here",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 100,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            },
+            "role": "body",
+            "tracking": 0.1,
+            "lineHeight": 1.4,
+            "glow": "soft",
+            "label": "solidDark",
+            "listStyle": "bullet",
+            "effect": "neon",
+            "animation": {
+              "kind": "fade"
+            },
+            "marks": [
+              {
+                "kind": "bold",
+                "start": 0,
+                "end": 4
+              }
+            ],
+            "highlights": [
+              {
+                "id": "h1",
+                "start": 5,
+                "end": 9,
+                "noteMarkdown": "a note"
+              }
+            ]
+          }
+        ],
+        "passages": [],
+        "sourceNote": "kept"
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "top",
+        "padding": 32,
+        "blocks": [
+          {
+            "id": "rich",
+            "kind": "text",
+            "text": "Rich text here",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "role": "body",
+            "tracking": 0.1,
+            "lineHeight": 1.4,
+            "glow": "soft",
+            "marks": [
+              {
+                "kind": "bold",
+                "start": 0,
+                "end": 4
+              }
+            ],
+            "highlights": [
+              {
+                "id": "h1",
+                "start": 5,
+                "end": 9,
+                "noteMarkdown": "a note"
+              }
+            ]
+          }
+        ],
+        "passages": [],
+        "sourceNote": "kept"
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "no objects",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "top",
+        "padding": 32,
+        "blocks": [],
+        "passages": [
+          {
+            "bookNumber": 43,
+            "chapterStart": 3,
+            "verseStart": 16,
+            "chapterEnd": 3,
+            "verseEnd": 17,
+            "translation": "ESV"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "already flow",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "center",
+        "padding": 48,
+        "blocks": [
+          {
+            "id": "n",
+            "kind": "text",
+            "text": "Already a stack",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          },
+          {
+            "id": "g",
+            "kind": "spacer",
+            "height": 40
+          }
+        ],
+        "passages": []
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "bible",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "flow",
+        "verticalAlignment": "center",
+        "padding": 48,
+        "blocks": [
+          {
+            "id": "n",
+            "kind": "text",
+            "text": "Already a stack",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20
+          },
+          {
+            "id": "g",
+            "kind": "spacer",
+            "height": 40
+          }
+        ],
+        "passages": []
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  },
+  {
+    "name": "text page",
+    "input": {
+      "schemaVersion": 1,
+      "kind": "text",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "o",
+            "text": "A text page",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 100,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    },
+    "expected": {
+      "schemaVersion": 1,
+      "kind": "text",
+      "background": {
+        "color": "#112233"
+      },
+      "content": {
+        "type": "canvas",
+        "verticalAnchor": "center",
+        "objects": [
+          {
+            "id": "o",
+            "text": "A text page",
+            "font": "serif",
+            "weight": 400,
+            "color": "#FFFFFF",
+            "alignment": "left",
+            "size": 20,
+            "transform": {
+              "x": 220,
+              "y": 100,
+              "width": 392,
+              "scale": 1,
+              "rotation": 0
+            }
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "a1",
+          "kind": "write",
+          "label": "Reflect",
+          "placement": "inline",
+          "payload": {}
+        }
+      ],
+      "chrome": {
+        "topAction": "share"
+      },
+      "fallback": {
+        "title": "John 3",
+        "body": "Update the app to see this."
+      }
+    }
+  }
+]
