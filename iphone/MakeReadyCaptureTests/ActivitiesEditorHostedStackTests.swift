@@ -22,6 +22,7 @@ final class ActivitiesEditorHostedStackTests: XCTestCase {
     final class Model {
         var state: ActivitiesEditorScreen.State
         var commands: [ActivitiesEditorScreen.BlockCommand] = []
+        var edits: [ActivitiesEditorScreen.ObjectEdit] = []
         init(_ state: ActivitiesEditorScreen.State) { self.state = state }
     }
 
@@ -29,7 +30,7 @@ final class ActivitiesEditorHostedStackTests: XCTestCase {
         let model: Model
         let map: UI2ElementMap
         var body: some View {
-            ActivitiesEditorScreen(state: model.state, onBlockCommand: { id, command in
+            ActivitiesEditorScreen(state: model.state, onEditObject: { model.edits.append($0) }, onBlockCommand: { id, command in
                 Task { @MainActor in
                     model.commands.append(command)
                     guard case .spacerHeight(let height) = command,
@@ -151,6 +152,88 @@ final class ActivitiesEditorHostedStackTests: XCTestCase {
             let handle = try rect("Left width handle", in: map)
             XCTAssertTrue(handle.minY > 56 && handle.maxY < row.minY, "\(step): handle at \(handle)")
         }
+    }
+
+    /// I9: a text resized while open answers a drag over all of it once closed, its first and last lines included.
+    func testAResizedTallTextIsGrabbedFromItsFirstToItsLastLine() throws {
+        let words = String(repeating: "Grace is not a reward for the finished and the faithful. ", count: 45)
+        let (model, window, map) = textPage(words, y: 869)
+        let before = try rect("C-092 CanvasTextObject", in: map).height
+        resizeWhileOpen(model, window) { $0.objectSizes = [32] }
+        let height = try rect("C-092 CanvasTextObject", in: map).height
+        XCTAssertGreaterThan(height, before * 1.8)
+        model.state.objectYs = [107 + Double(height) / 2]
+        model.state.textContentExtent = 107...(107 + height)
+        settle(window)
+        let scroll = try XCTUnwrap(descendant(UIScrollView.self, of: window))
+
+        scroll.contentOffset.y = -scroll.adjustedContentInset.top
+        settle(window)
+        let first = try rect("C-092 CanvasTextObject", in: map).minY + 60
+        XCTAssertTrue(try grabs(CGPoint(x: 220, y: first), in: window), "the first lines, at \(first)")
+
+        scroll.contentOffset.y = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
+        settle(window)
+        let last = try rect("C-092 CanvasTextObject", in: map).maxY - 60
+        XCTAssertTrue(try grabs(CGPoint(x: 220, y: last), in: window), "the last lines, at \(last)")
+    }
+
+    /// I9, same cause: a text narrowed while open snaps by the glyphs it shows once closed.
+    func testANarrowedTextSnapsByItsOwnGlyphs() throws {
+        let (model, window, map) = textPage("Read it twice", y: 400)
+        resizeWhileOpen(model, window) { $0.objectWidths = [160] }
+        model.state.objectXs = [150]
+        settle(window)
+        let text = try rect("C-092 CanvasTextObject", in: map)
+        XCTAssertTrue(try grabs(CGPoint(x: text.midX, y: text.midY), in: window))
+        let touches = try manipulation(in: window)
+        touches.onUpdate(.init(phase: .began, kind: .move))
+        touches.onUpdate(.init(phase: .changed, kind: .move, translation: CGSize(width: 67, height: 0)))
+        settle(window, seconds: 0.2)
+        try manipulation(in: window).onUpdate(.init(phase: .ended, kind: .move, translation: CGSize(width: 67, height: 0)))
+        settle(window, seconds: 0.2)
+        let x = try XCTUnwrap(model.edits.last?.transform?.x)
+        XCTAssertEqual(x, 220, accuracy: 0.5, "dropped 3 wu from the page's centre, it did not snap to it")
+    }
+
+    /// A text page in Edit with one text on it.
+    private func textPage(_ text: String, y: Double) -> (model: Model, window: UIWindow, map: UI2ElementMap) {
+        var state = Screen.State.idleEmpty
+        state.canvasContent = "activity"
+        state.pageMode = "edit"
+        state.objectTexts = [text]
+        state.objectSizes = [20]
+        state.objectYs = [y]
+        let model = Model(state)
+        let (window, map) = show(model)
+        settle(window)
+        return (model, window, map)
+    }
+
+    /// Opens the only text, changes it, and closes it as Done does.
+    private func resizeWhileOpen(_ model: Model, _ window: UIWindow, _ change: (inout Screen.State) -> Void) {
+        let idle = model.state.editorMode
+        model.state.editorMode = "editing"
+        model.state.editingIndex = 0
+        settle(window, seconds: 0.8)
+        change(&model.state)
+        settle(window, seconds: 0.8)
+        model.state.editorMode = idle
+        settle(window, seconds: 0.8)
+    }
+
+    private func manipulation(in window: UIWindow) throws -> CanvasManipulation {
+        try XCTUnwrap(descendant(CanvasManipulation.HostView.self, of: window)?.coordinator?.source)
+    }
+
+    /// Whether a finger put down at `point` (the element map's, which starts below the safe area) can move an object.
+    private func grabs(_ point: CGPoint, in window: UIWindow) throws -> Bool {
+        let touches = try manipulation(in: window)
+        let point = CGPoint(x: point.x, y: point.y + window.safeAreaInsets.top)
+        XCTAssertTrue(touches.accepts(point), "\(point) is not on the canvas")
+        touches.onTouchDown(point)
+        settle(window, seconds: 0.2)
+        return try manipulation(in: window).canBegin(.move)
     }
 
     /// I9: a text taller than one render layer can hold (8,192 px here) is drawn, at its top and at its end.
