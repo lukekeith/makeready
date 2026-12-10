@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/activity-preview-edit
-head: 4cf40b4b
+head: da6553c7
 ticket: none
-branch: main
+branch: builder/activity-preview-edit
 pr: none
 apps: server+iphone
 contract: open
@@ -14,4 +14,5 @@ target: main
 walk: none
 verify: none
 ui2: none (d2m handover — the editor view's Preview state, control bar and Bible block stack are requested from d2m per §iphone)
-auto: off
+auto: on 2026-12-09
+agent-walk: on 2026-12-09
