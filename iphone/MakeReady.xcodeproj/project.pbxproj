@@ -767,6 +767,7 @@
 		866E7A3E3B93D4F90B74597A /* CourierPrime-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 594AAEA8871E3A2E3F08F3FB /* CourierPrime-BoldItalic.ttf */; };
 		8698E5EBC231B22415ED1915 /* Inter-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BC0AB9099E9E2C6B5AD95C82 /* Inter-Regular.ttf */; };
 		86A697FE73A72577B778A6E8 /* BibleStackLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AE2BE081E76A99341FC7AE9 /* BibleStackLayoutTests.swift */; };
+		BFE000100000000000000T1 /* BibleFlowEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE000200000000000000T1 /* BibleFlowEditingTests.swift */; };
 		86B7F09F2EF9F9C81287E88E /* EnrollmentSelectScheduleScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDE2917CCA2C5196A802AAF6 /* EnrollmentSelectScheduleScreen.swift */; };
 		86E2B9A7853F8B3D1703C079 /* Inter-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5EF6DF2BD6F526321E6BD092 /* Inter-BoldItalic.ttf */; };
 		876E1773F01683E591387D6B /* FormatStripButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C1EBED9A1326DF63AC65CE5 /* FormatStripButton.swift */; };
@@ -1129,6 +1130,8 @@
 		BPM0001000000000000002 /* BiblePassageMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = BPM0002000000000000001 /* BiblePassageMenu.swift */; };
 		BSC0001000000000000001 /* BibleScripture.swift in Sources */ = {isa = PBXBuildFile; fileRef = BSC0002000000000000001 /* BibleScripture.swift */; };
 		BSC0001000000000000002 /* BibleScripture.swift in Sources */ = {isa = PBXBuildFile; fileRef = BSC0002000000000000001 /* BibleScripture.swift */; };
+		BFE000100000000000000S1 /* BibleFlowEditing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE000200000000000000S1 /* BibleFlowEditing.swift */; };
+		BFE000100000000000000S2 /* BibleFlowEditing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE000200000000000000S1 /* BibleFlowEditing.swift */; };
 		BSC0003000000000000001 /* BibleScriptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BSC0004000000000000001 /* BibleScriptureTests.swift */; };
 		BSRV0001000000000000001 /* BibleSearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BSRV0002000000000000001 /* BibleSearchService.swift */; };
 		BSV0001000000000000001 /* BibleSave.swift in Sources */ = {isa = PBXBuildFile; fileRef = BSV0002000000000000001 /* BibleSave.swift */; };
@@ -1793,6 +1796,7 @@
 		38E14CE4E15C37FB21E78616 /* ValuePair.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ValuePair.swift; sourceTree = "<group>"; };
 		39FB18AF6FD64AC584625A64 /* PollEditorContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PollEditorContainer.swift; sourceTree = "<group>"; };
 		3AE2BE081E76A99341FC7AE9 /* BibleStackLayoutTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibleStackLayoutTests.swift; sourceTree = "<group>"; };
+		BFE000200000000000000T1 /* BibleFlowEditingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibleFlowEditingTests.swift; sourceTree = "<group>"; };
 		3AFA88CF9737A3691F25B967 /* EnrollmentSelectProgramScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EnrollmentSelectProgramScreen.swift; path = Screens/Groups/EnrollmentSelectProgramScreen.swift; sourceTree = "<group>"; };
 		3B52EC30DAB12213461B48A4 /* CaptureRunner.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CaptureRunner.swift; sourceTree = "<group>"; };
 		3B6430FFED63399B7F40EBFD /* TopNavInset.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TopNavInset.swift; sourceTree = "<group>"; };
@@ -2218,6 +2222,7 @@
 		BPK800000000000000000001 /* BibleReaderMapperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibleReaderMapperTests.swift; sourceTree = "<group>"; };
 		BPM0002000000000000001 /* BiblePassageMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiblePassageMenu.swift; sourceTree = "<group>"; };
 		BSC0002000000000000001 /* BibleScripture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibleScripture.swift; sourceTree = "<group>"; };
+		BFE000200000000000000S1 /* BibleFlowEditing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibleFlowEditing.swift; sourceTree = "<group>"; };
 		BSC0004000000000000001 /* BibleScriptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibleScriptureTests.swift; sourceTree = "<group>"; };
 		BSM0002000000000000001 /* BackgroundSourceMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundSourceMenu.swift; sourceTree = "<group>"; };
 		BSRV0002000000000000001 /* BibleSearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibleSearchService.swift; sourceTree = "<group>"; };
@@ -3343,6 +3348,7 @@
 				9119858DFE125D9BEDEA6047 /* CalendarLessonMenuTests.swift */,
 				15F26627F3126142D473886B /* FlowContentTests.swift */,
 				3AE2BE081E76A99341FC7AE9 /* BibleStackLayoutTests.swift */,
+				BFE000200000000000000T1 /* BibleFlowEditingTests.swift */,
 			);
 			path = MakeReadyCaptureTests;
 			sourceTree = SOURCE_ROOT;
@@ -3404,6 +3410,7 @@
 			children = (
 				BPF0002000000000000001 /* BiblePickFlow.swift */,
 				BSC0002000000000000001 /* BibleScripture.swift */,
+				BFE000200000000000000S1 /* BibleFlowEditing.swift */,
 				BSV0002000000000000001 /* BibleSave.swift */,
 				BPM0002000000000000001 /* BiblePassageMenu.swift */,
 				BPK100000000000000000001 /* BiblePickerMapper.swift */,
@@ -4813,6 +4820,7 @@
 				BAC969C12A746DDAF324D5D3 /* CalendarLessonMenuTests.swift in Sources */,
 				F8F9895DD5B9FE826472EE56 /* FlowContentTests.swift in Sources */,
 				86A697FE73A72577B778A6E8 /* BibleStackLayoutTests.swift in Sources */,
+				BFE000100000000000000T1 /* BibleFlowEditingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4879,6 +4887,7 @@
 				BACT0001000000000000001 /* BibleActions.swift in Sources */,
 				BPF0001000000000000001 /* BiblePickFlow.swift in Sources */,
 				BSC0001000000000000001 /* BibleScripture.swift in Sources */,
+				BFE000100000000000000S1 /* BibleFlowEditing.swift in Sources */,
 				BSV0001000000000000001 /* BibleSave.swift in Sources */,
 				BPM0001000000000000001 /* BiblePassageMenu.swift in Sources */,
 				BPK100000000000000000002 /* BiblePickerMapper.swift in Sources */,
@@ -5626,6 +5635,7 @@
 				BACT0001000000000000002 /* BibleActions.swift in Sources */,
 				BPF0001000000000000002 /* BiblePickFlow.swift in Sources */,
 				BSC0001000000000000002 /* BibleScripture.swift in Sources */,
+				BFE000100000000000000S2 /* BibleFlowEditing.swift in Sources */,
 				BSV0001000000000000002 /* BibleSave.swift in Sources */,
 				BPM0001000000000000002 /* BiblePassageMenu.swift in Sources */,
 				BPK100000000000000000003 /* BiblePickerMapper.swift in Sources */,

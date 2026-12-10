@@ -111,6 +111,97 @@ enum BibleScripture {
         return document
     }
 
+    // MARK: Flow page (D21, D22)
+
+    /// What a text or scripture block of a flow page is styled with.
+    struct FlowStyle: Equatable {
+        var font: String
+        var weight: Int
+        var size: Double
+        var lineHeight: Double?
+        var color: String
+        var alignment: String
+
+        init(font: String, weight: Int, size: Double, lineHeight: Double?, color: String, alignment: String) {
+            self.font = font; self.weight = weight; self.size = size
+            self.lineHeight = lineHeight; self.color = color; self.alignment = alignment
+        }
+
+        init(_ block: FlowBlock) {
+            self.init(font: block.font, weight: block.weight, size: block.size, lineHeight: block.lineHeight,
+                      color: block.color, alignment: block.alignment)
+        }
+    }
+
+    /// D21: the starting styles for a pick of `verseCount` verses — today's face, weight and colour, line height 1.4.
+    static func startingFlowStyles(verseCount: Int) -> (citation: FlowStyle, scripture: FlowStyle) {
+        let sizes = startingSizes(verseCount: verseCount)
+        func style(_ size: Double) -> FlowStyle {
+            FlowStyle(font: defaultFace, weight: 400, size: size, lineHeight: lineHeight, color: defaultTextColor, alignment: "left")
+        }
+        return (style(sizes.citation), style(sizes.scripture))
+    }
+
+    /// D6: a `citation` text block holding the pick's reference, then the `scripture` block holding its verses. The
+    /// numbers are a gutter for several verses and hidden for one (D21, D27).
+    static func flowBlocks(for pick: BiblePick, citation: FlowStyle, scripture: FlowStyle) -> [JSONValue] {
+        let passage = pick.passage
+        let verses = selected(pick)
+        func common(_ style: FlowStyle) -> [String: JSONValue] {
+            var object: [String: JSONValue] = [
+                "id": .string(UUID().uuidString.lowercased()),
+                "font": .string(style.font), "weight": .number(Double(style.weight)), "size": .number(style.size),
+                "color": .string(style.color), "alignment": .string(style.alignment),
+                "marks": .array([]), "highlights": .array([])
+            ]
+            if let lineHeight = style.lineHeight { object["lineHeight"] = .number(lineHeight) }
+            return object
+        }
+        var citationBlock = common(citation)
+        citationBlock["kind"] = .string("text")
+        citationBlock["role"] = .string("citation")
+        citationBlock["text"] = .string(title(for: passage, bookName: pick.bookName))
+        var scriptureBlock = common(scripture)
+        scriptureBlock["kind"] = .string("scripture")
+        scriptureBlock["text"] = .string(scriptureText(of: pick))
+        scriptureBlock["startNumber"] = .number(Double(passage.verseStart))
+        scriptureBlock["verseNumbers"] = .string(verses.count > 1 ? "gutter" : "hidden")
+        if let reference = referenceJSON(for: passage) { scriptureBlock["reference"] = reference }
+        return [.object(citationBlock), .object(scriptureBlock)]
+    }
+
+    /// D21: a new Bible page — the reference over its scripture, `padding` 32, `top`, on `background` (white when none).
+    /// Task 12 makes this the one `document(for:background:)`.
+    static func flowDocument(for pick: BiblePick, background: ActivityBackground?) -> ActivityDocument {
+        let styles = startingFlowStyles(verseCount: selected(pick).count)
+        let backgroundJSON = background.flatMap(json) ?? .object(["color": .string(defaultPageColor)])
+        var document = ActivityDocument(raw: .object([
+            "schemaVersion": .number(1),
+            "kind": .string("bible"),
+            "background": backgroundJSON,
+            "content": .object([
+                "type": .string("flow"),
+                "verticalAlignment": .string("top"),
+                "padding": .number(sideInset),
+                "blocks": .array(flowBlocks(for: pick, citation: styles.citation, scripture: styles.scripture)),
+                "passages": .array([])
+            ]),
+            "actions": .array([]),
+            "chrome": .object(["topAction": .string("share")]),
+            "fallback": .object([
+                "title": .string(title(for: pick.passage, bookName: pick.bookName)),
+                "body": .string(ActivityDocument.fallbackBody)
+            ])
+        ]))
+        document.passages = [pick.passage]
+        return document
+    }
+
+    /// The text a scripture block holds for `pick`: its selected verses, one per line (D8 trims applied).
+    static func scriptureText(of pick: BiblePick) -> String {
+        selected(pick).map(\.text).joined(separator: "\n")
+    }
+
     /// bible-activity-defaults D1–D3: what a new Bible activity starts with.
     static let defaultFace = "classic"
     static let defaultTextColor = "#000000"
@@ -137,7 +228,7 @@ enum BibleScripture {
     }
 
     /// SC2: written only with a translation — a reference without one would fail the server's pairing rule.
-    private static func referenceJSON(for passage: BiblePassage) -> JSONValue? {
+    static func referenceJSON(for passage: BiblePassage) -> JSONValue? {
         guard let translation = passage.translation, !translation.isEmpty else { return nil }
         func point(chapter: Int, verse: Int, offset: Int?) -> JSONValue {
             var object: [String: JSONValue] = [

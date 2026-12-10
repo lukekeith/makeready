@@ -579,7 +579,7 @@ enum ActivitiesEditorMapper {
     }
 
     /// Whether a `#RRGGBB` page colour is light (relative luminance over one half).
-    private static func isLight(_ hex: String) -> Bool {
+    static func isLight(_ hex: String) -> Bool {
         let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
         guard digits.count == 6, let rgb = UInt32(digits, radix: 16) else { return false }
         let red = Double((rgb >> 16) & 0xFF) / 255, green = Double((rgb >> 8) & 0xFF) / 255, blue = Double(rgb & 0xFF) / 255
