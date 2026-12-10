@@ -198,7 +198,9 @@ struct ActivitiesEditorContainer: View {
 
     /// The pictures the page on screen needs in the image cache: its background image and a video page's still.
     static func pageImageURLs(of state: ActivitiesEditorScreen.State) -> [String] {
-        [state.pageImageURL, state.readOnlyPosterURL].filter { !$0.isEmpty }
+        // Screen §47.6: the neighbours' backgrounds too, so a Preview swipe slides them in already drawn.
+        let neighbours = (state.previousPage + state.nextPage).map(\.pageImageURL)
+        return ([state.pageImageURL, state.readOnlyPosterURL] + neighbours).filter { !$0.isEmpty }
     }
 
     /// poll-activity D18/D7: the poll page — C-162 or C-163 by what the poll holds; a tap pushes `poll-editor`.
