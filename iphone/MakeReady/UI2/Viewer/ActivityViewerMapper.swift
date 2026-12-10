@@ -322,6 +322,11 @@ enum ActivityViewerMapper {
         case .fallback(let title, let body):
             s.pageKinds.append("fallback")
             s.appendPage(title: title, body: body, background: document.background, media: media)
+        case .flow:
+            // Drawn as its stack from Task 8; until then it reads as the page this build can't draw.
+            let text = document.fallbackText
+            s.pageKinds.append("fallback")
+            s.appendPage(title: text.title, body: text.body, background: document.background, media: media)
         }
         for action in document.actions {
             s.actionPages.append(index)

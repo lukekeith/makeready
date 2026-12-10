@@ -422,6 +422,8 @@ struct ActivityDocument: Codable, Hashable {
     /// What a page shows. `fallback` is every document this build can't render (D11).
     enum Renderable: Hashable {
         case canvas(CanvasContent)
+        /// A `bible` page whose content is `type: "flow"` — a stack of blocks (activity-preview-edit).
+        case flow(FlowContent)
         case video(VideoContent)
         case youtube(YouTubeContent)
         case write(WriteContent)
@@ -531,6 +533,18 @@ struct ActivityDocument: Codable, Hashable {
 
     // MARK: Bible passages
 
+    /// The flow page's blocks and settings; nil for any other document.
+    var flow: FlowContent? {
+        guard case .flow(let content) = renderable else { return nil }
+        return content
+    }
+
+    /// The title and body a page this build can't draw shows (D11).
+    var fallbackText: (title: String, body: String) {
+        guard case .fallback(let title, let body) = Self.fallbackPage(from: raw) else { return (Self.fallbackTitle, Self.fallbackBody) }
+        return (title, body)
+    }
+
     /// The canvas's text objects.
     var textObjects: [TextObject] {
         guard case .canvas(let canvas) = renderable else { return [] }
@@ -580,6 +594,8 @@ struct ActivityDocument: Codable, Hashable {
         guard Int(version) <= supportedSchemaVersion else { return fallback }
         let content = raw[path: ["content"]]
         switch kind {
+        case "bible" where isFlow(content):
+            return content.flatMap(FlowContent.init(json:)).map(Renderable.flow) ?? fallback
         case "text", "bible":
             return decoded(CanvasContent.self, content, kind: kind).map(Renderable.canvas) ?? fallback
         case "video":
@@ -593,6 +609,11 @@ struct ActivityDocument: Codable, Hashable {
         default:
             return fallback
         }
+    }
+
+    private static func isFlow(_ content: JSONValue?) -> Bool {
+        if case .string("flow")? = content?[path: ["type"]] { return true }
+        return false
     }
 
     private static func fallbackPage(from raw: JSONValue) -> Renderable {

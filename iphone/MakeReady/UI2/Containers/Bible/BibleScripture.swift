@@ -289,6 +289,8 @@ extension BibleScripture {
     static let defaultInset = 32.0
     private static let gutterGap = 8.0
     private static let gutterNumberScale = 0.7
+    /// C-092 OQ-C-092-6: an inline verse number is drawn at half the object's size.
+    private static let inlineNumberScale = 0.5
 
     /// D26: the page that lays this document out — nil unless it holds a locked scripture object (D11, D23: a
     /// legacy object with no `reference` is ordinary text and keeps its transform).
@@ -330,37 +332,68 @@ extension BibleScripture {
 
     // MARK: Measuring
 
+    /// What the measuring needs of a scripture: the face, the numbers' mode and the verses (one per line of `text`).
+    struct ScriptureStyle {
+        var text: String
+        var font: String
+        var weight: Int
+        var size: Double
+        var lineHeight: Double?
+        var startNumber: Int
+        var verseNumbers: VerseNumbers
+    }
+
     /// The scripture's laid-out height (D27): gutter and inline put each verse on its own line(s), hidden runs them
     /// on as one paragraph; the gutter takes a column from the text's width.
     private static func scriptureHeight(_ scripture: TextObject, width: Double) -> Double {
+        scriptureHeight(ScriptureStyle(
+            text: scripture.text, font: scripture.font, weight: scripture.weight, size: scripture.size,
+            lineHeight: scripture.lineHeight, startNumber: scripture.startNumber ?? 1,
+            verseNumbers: scripture.verseNumbers ?? .inline), width: width)
+    }
+
+    private static func scriptureHeight(_ scripture: ScriptureStyle, width: Double) -> Double {
         let verses = scripture.text.components(separatedBy: "\n")
-        let first = scripture.startNumber ?? 1
-        let lineHeight: Double? = scripture.lineHeight
-        switch scripture.verseNumbers ?? .inline {
+        let first = scripture.startNumber
+        let face = Face(font: scripture.font, weight: scripture.weight, size: scripture.size, lineHeight: scripture.lineHeight)
+        switch scripture.verseNumbers {
         case .hidden:
-            return textHeight(verses.joined(separator: " "), object: scripture, size: scripture.size,
-                              lineHeight: lineHeight, width: width)
+            return textHeight(verses.joined(separator: " "), face: face, width: width)
         case .gutter:
             let numberFont = ActivityViewerMapper.measuringFont(key: scripture.font, weight: scripture.weight,
                                                                 size: scripture.size * gutterNumberScale)
             let widest = (0..<max(verses.count, 1)).reduce(0.0) { widest, offset in
                 max(widest, ceil(Double(("\(first + offset)" as NSString).size(withAttributes: [.font: numberFont]).width)))
             }
-            return rows(verses, object: scripture, lineHeight: lineHeight, width: max(width - widest - gutterGap, 1))
+            return rows(verses, face: face, width: max(width - widest - gutterGap, 1))
         case .inline:
-            // D41: inline runs on as one paragraph, each number inside the text.
-            let numbered = verses.enumerated().map { "\(first + $0.offset) \($0.element)" }
-            return textHeight(numbered.joined(separator: " "), object: scripture, size: scripture.size,
-                              lineHeight: lineHeight, width: width)
+            // D41: inline runs on as one paragraph; each number is drawn inside the text at half the size.
+            let body = ActivityViewerMapper.measuringFont(key: scripture.font, weight: scripture.weight, size: scripture.size)
+            let number = ActivityViewerMapper.measuringFont(key: scripture.font, weight: scripture.weight,
+                                                            size: scripture.size * inlineNumberScale)
+            let paragraph = NSMutableAttributedString()
+            for (offset, verse) in verses.enumerated() {
+                paragraph.append(NSAttributedString(string: offset > 0 ? " " : "", attributes: [.font: body]))
+                paragraph.append(NSAttributedString(string: "\(first + offset)", attributes: [.font: number]))
+                paragraph.append(NSAttributedString(string: " " + verse, attributes: [.font: body]))
+            }
+            return paragraphHeight(paragraph, face: face, width: width)
         }
     }
 
+    /// A block's face and leading: everything the measuring reads of its style.
+    private struct Face {
+        var font: String
+        var weight: Int
+        var size: Double
+        var lineHeight: Double?
+    }
+
     /// C-092 stacks the rows with the line-height gap between them, so every line of the block keeps one pitch.
-    private static func rows(_ rows: [String], object: TextObject, lineHeight: Double?, width: Double) -> Double {
-        let size = object.size
-        let font = ActivityViewerMapper.measuringFont(key: object.font, weight: object.weight, size: size)
+    private static func rows(_ rows: [String], face: Face, width: Double) -> Double {
+        let font = ActivityViewerMapper.measuringFont(key: face.font, weight: face.weight, size: face.size)
         let natural = Double(font.lineHeight)
-        let pitch = max((lineHeight ?? 0) * size, natural)
+        let pitch = max((face.lineHeight ?? 0) * face.size, natural)
         let lines = rows.reduce(0) { total, row in
             total + max(1, Int((boundingHeight(row, font: font, width: width) / natural).rounded()))
         }
@@ -368,18 +401,101 @@ extension BibleScripture {
     }
 
     /// A paragraph's height at one line pitch.
-    private static func textHeight(_ text: String, object: TextObject, size: Double, lineHeight: Double?, width: Double) -> Double {
-        let font = ActivityViewerMapper.measuringFont(key: object.font, weight: object.weight, size: size)
+    private static func textHeight(_ text: String, face: Face, width: Double) -> Double {
+        let font = ActivityViewerMapper.measuringFont(key: face.font, weight: face.weight, size: face.size)
+        return paragraphHeight(NSAttributedString(string: text.isEmpty ? " " : text, attributes: [.font: font]),
+                               face: face, width: width)
+    }
+
+    /// The paragraph's lines are counted against the face's natural line, then set at the block's pitch.
+    private static func paragraphHeight(_ paragraph: NSAttributedString, face: Face, width: Double) -> Double {
+        let font = ActivityViewerMapper.measuringFont(key: face.font, weight: face.weight, size: face.size)
         let natural = Double(font.lineHeight)
-        let pitch = max((lineHeight ?? 0) * size, natural)
-        let lines = max(1, Int((boundingHeight(text.isEmpty ? " " : text, font: font, width: width) / natural).rounded()))
+        let pitch = max((face.lineHeight ?? 0) * face.size, natural)
+        // No `.usesFontLeading`: a face with a line gap (Poppins) would measure each line taller than its natural line,
+        // and the quotient below would count a line more than the page draws.
+        let box = paragraph.boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                                         options: [.usesLineFragmentOrigin], context: nil)
+        let lines = max(1, Int((Double(box.height) / natural).rounded()))
         return ceil(Double(lines) * pitch - (pitch - natural))
     }
 
     private static func boundingHeight(_ text: String, font: UIFont, width: Double) -> Double {
         let box = (text as NSString).boundingRect(
             with: CGSize(width: width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
+            options: [.usesLineFragmentOrigin], attributes: [.font: font], context: nil)
         return Double(box.height)
+    }
+
+    // MARK: - Block stack (D7, D9, D30)
+
+    /// One block of the stack in the 440-wide reference's units, top-left origin.
+    struct StackFrame: Equatable {
+        var id: String
+        var x: Double
+        var y: Double
+        var width: Double
+        var height: Double
+    }
+
+    /// A flow page as the page lays it out: where each block sits, the bottom of the last block (and its inline
+    /// action rows), and the page's height. One function for the editor, the player and the thumbnails (D30).
+    struct StackLayout: Equatable {
+        var frames: [StackFrame]
+        var contentBottom: Double
+        var height: Double
+    }
+
+    /// D30's gap between blocks.
+    private static let blockGap = 16.0
+    /// D30: an inline action row's first-row lead (48), each row (44) and the pitch between rows (24), in wu.
+    private static let inlineLead = 48.0
+    private static let inlineRow = 44.0
+    private static let inlineGap = 24.0
+    /// D30: extra bottom room under a pinned action.
+    private static let pinnedRoom = 46.0
+
+    /// The stack layout of a flow document; nil for any other document.
+    static func stack(of document: ActivityDocument) -> StackLayout? {
+        guard let flow = document.flow else { return nil }
+        let padding = flow.padding
+        let width = pageWidth - 2 * padding
+        var top = citationTop + padding
+        var frames: [StackFrame] = []
+        for block in flow.blocks {
+            let height = blockHeight(block, width: width)
+            frames.append(StackFrame(id: block.id, x: padding, y: top, width: width, height: height))
+            top += height + blockGap
+        }
+        var content = frames.last.map { $0.y + $0.height } ?? citationTop + padding
+        let inline = document.actions.filter { $0.placement == .inline }.count
+        if inline >= 1 { content += inlineLead + inlineRow * Double(inline) + inlineGap * Double(inline - 1) }
+        let pinned = document.actions.contains { $0.placement == .pinned }
+        let sum = content + bottomInset + padding + (pinned ? pinnedRoom : 0)
+        let height = max(minimumPageHeight, sum)
+        let slack = height - sum
+        let shift: Double
+        switch flow.verticalAlignment {
+        case .top: shift = 0
+        case .center: shift = slack / 2
+        case .bottom: shift = slack
+        }
+        return StackLayout(frames: frames.map { var frame = $0; frame.y += shift; return frame },
+                           contentBottom: content + shift, height: height)
+    }
+
+    /// A block's height at `width`: a spacer's own, a scripture's laid-out verses, a text block at its own leading.
+    private static func blockHeight(_ block: FlowBlock, width: Double) -> Double {
+        switch block.kind {
+        case .spacer:
+            return block.height ?? FlowBlock.defaultSpacerHeight
+        case .scripture:
+            return scriptureHeight(ScriptureStyle(
+                text: block.text, font: block.font, weight: block.weight, size: block.size, lineHeight: block.lineHeight,
+                startNumber: block.startNumber ?? 1, verseNumbers: block.verseNumbers), width: width)
+        case .text:
+            return textHeight(block.text, face: Face(font: block.font, weight: block.weight, size: block.size,
+                                                      lineHeight: block.lineHeight), width: width)
+        }
     }
 }
