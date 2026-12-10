@@ -362,6 +362,7 @@ struct ActivitiesEditorContainer: View {
         }
         state.editingIndex = model.editingIndex
         applyPageMode(model, to: &state)
+        applyNeighbourPages(model, app: app, to: &state)
         state.saving = model.isSaving
         state.saveFailed = model.saveError != nil
         state.loadFailed = model.phase == .failed
@@ -440,6 +441,33 @@ struct ActivitiesEditorContainer: View {
         }
         state.textContentExtent = ActivityViewerMapper.objectExtent(of: model.document)
         state = ActivitiesEditorMapper.withTextObjectPresentation(state, document: model.document)
+    }
+
+    /// Screen §47.6 (owner 2026-12-10): in Preview a sideways swipe slides the neighbouring activity in, so pass the
+    /// previous and next pages as Preview draws them. Only a text or Bible page has one; any other kind stays empty and the
+    /// screen slides in a blank page.
+    @MainActor
+    private static func applyNeighbourPages(_ model: Model, app: AppState, to state: inout ActivitiesEditorScreen.State) {
+        guard model.hasPageModes, model.pageMode == .preview else { return }
+        let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
+        guard let index = slides.firstIndex(where: { $0.id == model.activityId }) else { return }
+        if index > 0 { state.previousPage = neighbourPage(slides[index - 1], slides: slides, app: app) }
+        if index + 1 < slides.count { state.nextPage = neighbourPage(slides[index + 1], slides: slides, app: app) }
+    }
+
+    @MainActor
+    static func neighbourPage(_ activity: ContentActivity, slides: [ContentActivity],
+                              app: AppState) -> [ActivitiesEditorScreen.State] {
+        guard activity.kind == "text" || activity.kind == "bible",
+              ActivitiesEditorMapper.isEditable(activity.document) else { return [] }
+        var page = ActivitiesEditorMapper.state(document: activity.document, media: app.mediaMap, slides: slides,
+                                                activeID: activity.id, kind: activity.kind)
+        page.pageMode = "preview"
+        if activity.kind == "text" {
+            page.textContentExtent = ActivityViewerMapper.objectExtent(of: activity.document)
+            page = ActivitiesEditorMapper.withTextObjectPresentation(page, document: activity.document)
+        }
+        return [page]
     }
 
     /// D33 item 4 (/ios-error-surface): the leader opened this activity, so its load failure is a banner.

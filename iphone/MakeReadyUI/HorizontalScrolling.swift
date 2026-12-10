@@ -105,19 +105,26 @@ struct HorizontalPanValue: Equatable {
     static let flingSeconds: CGFloat = 0.499
 
     /// The direction rule: a pan begins only when it runs more sideways than up/down.
-    static func begins(horizontal: CGFloat, vertical: CGFloat) -> Bool { abs(horizontal) > abs(vertical) }
+    /// `dominance`: how many times more.
+    static func begins(horizontal: CGFloat, vertical: CGFloat, dominance: CGFloat = 1) -> Bool {
+        abs(horizontal) > abs(vertical) * dominance
+    }
 }
 
 extension View {
     /// A sideways drag that leaves vertical drags to the page it sits in. `onEnded` also runs, with
-    /// zero velocity, when the system cancels the pan.
-    func horizontalPan(onChanged: @escaping (HorizontalPanValue) -> Void,
+    /// zero velocity, when the system cancels the pan. `isEnabled` false takes no touch; `dominance`
+    /// is how many times further sideways than up/down the drag must run.
+    func horizontalPan(isEnabled: Bool = true, dominance: CGFloat = 1,
+                       onChanged: @escaping (HorizontalPanValue) -> Void,
                        onEnded: @escaping (HorizontalPanValue) -> Void) -> some View {
-        gesture(HorizontalPan(onChanged: onChanged, onEnded: onEnded))
+        gesture(HorizontalPan(isEnabled: isEnabled, dominance: dominance, onChanged: onChanged, onEnded: onEnded))
     }
 }
 
 private struct HorizontalPan: UIGestureRecognizerRepresentable {
+    var isEnabled: Bool
+    var dominance: CGFloat
     var onChanged: (HorizontalPanValue) -> Void
     var onEnded: (HorizontalPanValue) -> Void
 
@@ -126,7 +133,14 @@ private struct HorizontalPan: UIGestureRecognizerRepresentable {
     func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
         let pan = UIPanGestureRecognizer()
         pan.delegate = context.coordinator
+        context.coordinator.dominance = dominance
+        pan.isEnabled = isEnabled
         return pan
+    }
+
+    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.dominance = dominance
+        if pan.isEnabled != isEnabled { pan.isEnabled = isEnabled }
     }
 
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
@@ -144,10 +158,12 @@ private struct HorizontalPan: UIGestureRecognizerRepresentable {
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var dominance: CGFloat = 1
+
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
             let velocity = pan.velocity(in: pan.view)
-            return HorizontalPanValue.begins(horizontal: velocity.x, vertical: velocity.y)
+            return HorizontalPanValue.begins(horizontal: velocity.x, vertical: velocity.y, dominance: dominance)
         }
     }
 }

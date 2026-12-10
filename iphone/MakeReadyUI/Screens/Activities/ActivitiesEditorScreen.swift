@@ -230,6 +230,12 @@ struct ActivitiesEditorScreen: View {
         var objectLabels: [String] = []
         var objectEffects: [String] = []
         var objectMarks: [[CanvasTextObject.Mark]] = []
+        /// §47.6: the neighbouring activities' own pages, drawn read-only while a Preview swipe shows
+        /// them — zero or one element each, only the first is used; empty = a blank page.
+        var previousPage: [State] = []
+        var nextPage: [State] = []
+        /// §47.7: previews only — a swipe frozen part-way, wu; negative = towards the next page.
+        var previewSwipeOffset: CGFloat = 0
 
         /// §41.1: one block of a Bible page. `frame` is in wu, page coordinates.
         struct Block: Equatable {
@@ -369,6 +375,8 @@ struct ActivitiesEditorScreen: View {
         case size, lineHeight, padding
         /// §41.5 / §41.9: the page control bar's and the scripture edit bar's own rails.
         case verticalAlignment, verseNumbers
+        /// §45: the Bible page control bar's + Add — its panel lists what can be added.
+        case add
     }
 
     /// `actions[]` element (D8; 02 §7).
@@ -598,6 +606,14 @@ struct ActivitiesEditorScreen: View {
     @SwiftUI.State private var liveGuides: [ActivityCanvasGuideSegment] = []
     // §15.2 (round 8): the size before the slider drag in flight; nil while none is.
     @SwiftUI.State private var sizeBeforeDrag: CGFloat?
+    // §47: how far the page is swiped sideways (wu, negative = towards the next), which side's page
+    // is drawn beside it (−1 previous · 1 next · 0 none), and the activity a committed swipe goes to.
+    @SwiftUI.State private var swipeOffset: CGFloat
+    @SwiftUI.State private var swipeSide: Int
+    @SwiftUI.State private var swipeTarget: String?
+    /// §47.6: set on a neighbour drawn beside the page — the screen draws its page alone, below this
+    /// top safe area. nil = the whole screen.
+    private var neighbourSafeTop: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
@@ -711,6 +727,15 @@ struct ActivitiesEditorScreen: View {
         _openTool = SwiftUI.State(initialValue: Tool(rawValue: state.openTool))
         _focusedField = SwiftUI.State(initialValue: state.focusedActionField.isEmpty ? nil : state.focusedActionField)
         _alertPresented = SwiftUI.State(initialValue: state.saveFailed)
+        _swipeOffset = SwiftUI.State(initialValue: state.previewSwipeOffset)
+        _swipeSide = SwiftUI.State(initialValue: Self.swipeSide(of: state.previewSwipeOffset))
+    }
+
+    /// §47.6: a neighbour's page alone. It has no rail to measure, so it takes the chips rail's height.
+    private init(neighbour: State, safeTop: CGFloat) {
+        self.init(state: neighbour)
+        neighbourSafeTop = safeTop
+        _containerHeight = SwiftUI.State(initialValue: Self.chipsRailHeight)
     }
 
     /// §14.1: the editable canvas shows — `typeGrid` and `readOnly` have no edit mode and no
@@ -786,7 +811,9 @@ struct ActivitiesEditorScreen: View {
 
     var body: some View {
         Group {
-            if state.loadFailed {
+            if let neighbourSafeTop {
+                neighbourPage(safeTop: neighbourSafeTop)
+            } else if state.loadFailed {
                 loadFailedPage
             } else {
                 editorPage
@@ -828,10 +855,17 @@ struct ActivitiesEditorScreen: View {
                 // §2: the canvas is the whole screen on any phone — canvas y 0 = screen y 0.
                 if showsActivity {
                     GeometryReader { proxy in
-                        canvas(unit: proxy.size.width / Self.referenceWidth,
+                        let unit = proxy.size.width / Self.referenceWidth
+                        canvas(unit: unit,
                                viewport: proxy.size.height * Self.referenceWidth / proxy.size.width,
                                safeTop: screen.safeAreaInsets.top)
+                            // §47.1: in Preview the page alone follows a sideways swipe.
+                            .offset(x: swipeOffset * unit)
                             .background(manipulationBridge(size: proxy.size, safeTop: screen.safeAreaInsets.top))
+                            .overlay { swipedInPage(unit: unit, safeTop: screen.safeAreaInsets.top) }
+                            .horizontalPan(isEnabled: isPreview && swipeTarget == nil, dominance: Self.swipeDominance,
+                                           onChanged: { swipe($0, width: proxy.size.width) },
+                                           onEnded: { endSwipe($0, width: proxy.size.width) })
                     }
                     .ignoresSafeArea(.container)
                 } else if state.canvasContent == "readOnly" || youtubeFallsBackToReadOnly {
@@ -895,6 +929,10 @@ struct ActivitiesEditorScreen: View {
         // none, closes the rails the previous bar opened.
         .onChange(of: state.pageMode) { _, _ in closePagedRails() }
         .onChange(of: state.selectedBlockID) { _, _ in closePagedRails() }
+        // §47.3: the container took the swipe (or left Preview) — the new page is the screen's own again.
+        .onChange(of: state.activeID) { _, _ in resetSwipe() }
+        .onChange(of: state.pageMode) { _, _ in resetSwipe() }
+        .task(id: swipeTarget) { await returnRefusedSwipe() }
         // §10.3: once the document follows the rail's pick, the derived option rules again.
         .onChange(of: state.backgroundOption) { _, _ in pickedBackgroundOption = nil }
         // §36.4: the attached video's hold menu — Replace, Delete, plus C-066's own Done.
@@ -983,7 +1021,8 @@ struct ActivitiesEditorScreen: View {
             }
             if showsActivity {
                 furniture(unit: unit)
-                    .offset(y: -keyboardOverlap)
+                    // §47.1: the pinned pill is the page's, so it slides with it.
+                    .offset(x: swipeOffset * unit, y: -keyboardOverlap)
                     // §28 (D39): the pinned pill is a page object too — dimmed while editing.
                     .opacity(dimsFurniture ? Self.editDimOpacity : 1)
                     .animation(Self.editTransition, value: dimsFurniture)
@@ -2099,6 +2138,133 @@ struct ActivitiesEditorScreen: View {
         onEnterEdit(point)
     }
 
+    // MARK: §47: swiping between activities in Preview
+
+    /// −1 the previous page, 1 the next, 0 neither.
+    private static func swipeSide(of offset: CGFloat) -> Int { offset < 0 ? 1 : offset > 0 ? -1 : 0 }
+
+    /// The activity before (−1) or after (1) this one in the rail's order; nil at the ends.
+    private func neighbourID(_ side: Int) -> String? {
+        guard side != 0, let index = state.slideIDs.firstIndex(of: state.activeID),
+              state.slideIDs.indices.contains(index + side) else { return nil }
+        return state.slideIDs[index + side]
+    }
+
+    /// §47.1: the chip drawn active — the activity letting go here would land on.
+    private var shownActiveID: String {
+        guard isPreview else { return state.activeID }
+        if let swipeTarget { return swipeTarget }
+        guard abs(swipeOffset) > Self.referenceWidth * Self.swipeCommitFraction else { return state.activeID }
+        return neighbourID(Self.swipeSide(of: swipeOffset)) ?? state.activeID
+    }
+
+    /// §47.1: the page under the finger, 1:1 — with resistance past the first and the last (§47.4).
+    private func swipe(_ pan: HorizontalPanValue, width: CGFloat) {
+        guard isPreview, swipeTarget == nil, width > 0 else { return }
+        let travel = pan.translation * Self.referenceWidth / width
+        let side = Self.swipeSide(of: travel)
+        if side != 0 { swipeSide = side }
+        swipeOffset = neighbourID(side) == nil
+            ? Self.rubberBand(travel)
+            : min(max(travel, -Self.referenceWidth), Self.referenceWidth)
+    }
+
+    /// §47.3: lands on the neighbour and reports it once the page has arrived, or springs back.
+    private func endSwipe(_ pan: HorizontalPanValue, width: CGFloat) {
+        guard swipeTarget == nil else { return }
+        let side = Self.swipeSide(of: pan.translation)
+        guard isPreview, let target = neighbourID(side),
+              Self.swipeCommits(translation: pan.translation, velocity: pan.velocity, width: width) else {
+            return springBack()
+        }
+        swipeTarget = target
+        withAnimation(swipeSettle) {
+            swipeOffset = CGFloat(-side) * Self.referenceWidth
+        } completion: {
+            if swipeTarget == target { onSelectSlide(target) }
+        }
+    }
+
+    private func springBack() {
+        withAnimation(swipeSettle) {
+            swipeOffset = 0
+        } completion: {
+            // A new swipe may already have the page.
+            if swipeOffset == 0 { swipeSide = 0 }
+        }
+    }
+
+    private func resetSwipe() {
+        swipeOffset = 0
+        swipeSide = 0
+        swipeTarget = nil
+    }
+
+    /// The container kept its activity (its save failed): the page comes back rather than staying on
+    /// a neighbour that is not open.
+    private func returnRefusedSwipe() async {
+        guard let target = swipeTarget else { return }
+        try? await Task.sleep(for: Self.swipeRefusedDelay)
+        guard !Task.isCancelled, swipeTarget == target else { return }
+        swipeTarget = nil
+        springBack()
+    }
+
+    /// §47.3: Reduce Motion moves the page without the spring.
+    private var swipeSettle: Animation { reduceMotion ? Token.Motion.sheetPresent : Token.Motion.swipeSettle }
+
+    /// §47.3: fast enough in the swipe's own direction, or far enough.
+    static func swipeCommits(translation: CGFloat, velocity: CGFloat, width: CGFloat) -> Bool {
+        let speed = translation < 0 ? -velocity : velocity
+        return speed >= swipeCommitVelocity || abs(translation) > width * swipeCommitFraction
+    }
+
+    /// §47.4: how far the page follows when there is nothing to swipe to (wu).
+    static func rubberBand(_ travel: CGFloat) -> CGFloat {
+        let pulled = (1 - 1 / (abs(travel) * swipeResistance / referenceWidth + 1)) * referenceWidth
+        return travel < 0 ? -pulled : pulled
+    }
+
+    /// §47.6: the neighbour coming in, one page width beside the page. Nothing past the ends.
+    @ViewBuilder
+    private func swipedInPage(unit: CGFloat, safeTop: CGFloat) -> some View {
+        if isPreview, neighbourID(swipeSide) != nil {
+            let page = (swipeSide > 0 ? state.nextPage : state.previousPage).first
+                .map { ActivitiesEditorScreen(neighbour: $0, safeTop: safeTop) }
+            Group {
+                // A kind the container hosts (poll, write, youtube, a video) is not drawn twice.
+                if let page, page.isPreview {
+                    page
+                } else {
+                    Token.backgroundAlt                     // §2 item 3: an empty page's ground
+                }
+            }
+            .ui2Element(swipeSide > 0 ? "Next page" : "Previous page")
+            .offset(x: (swipeOffset + CGFloat(swipeSide) * Self.referenceWidth) * unit)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    /// §47.6: this state's page alone, as Preview draws it: the canvas and its pinned pill.
+    private func neighbourPage(safeTop: CGFloat) -> some View {
+        GeometryReader { proxy in
+            let unit = proxy.size.width / Self.referenceWidth
+            canvas(unit: unit, viewport: proxy.size.height / unit, safeTop: safeTop)
+                .overlay(alignment: .bottom) {
+                    furniture(unit: unit)
+                        .padding(.bottom, Self.chipsRailHeight)
+                }
+        }
+        // Refreshed under the finger: the display state follows, as `editorPage`'s does.
+        .onChange(of: state) { _, next in
+            shownObjects = Self.committedObjects(next)
+            shownBlocks = next.blocks
+            shownPadding = next.pagePadding
+            actions = Self.pageActions(next)
+        }
+    }
+
     /// §41.8 (D11, D20): a tap that hit no block, at content y (wu). A focused field or an open page
     /// rail closes first (§10.5); highlighting ends like Done; a selection is dropped; otherwise the
     /// gap nearest the tap takes a new block.
@@ -2470,19 +2636,18 @@ struct ActivitiesEditorScreen: View {
         return shownBlocks.first { $0.id == id }
     }
 
-    /// §41.5: the page control bar — text (D3) Background · Actions; Bible (D25) Add verse · Add
-    /// text · Add spacer · Padding · Background · Actions · Vertical alignment; then ✓, fixed at the
-    /// right while the rest scrolls when it does not fit.
+    /// §41.5: the page control bar — text (D3) Background · Actions; Bible (§45.1, order §46) Background ·
+    /// + Add · Padding · Actions · Vertical alignment; then ✓, fixed at the right while the rest scrolls
+    /// when it does not fit.
     private var pageControlBar: some View {
         HStack(spacing: Token.Space.elementGap) {
             fittingBar {
+                barTool(.background)
                 if isBlockPage {
-                    barButton(.bookOpen, "Add verse", disabled: !state.canAddVerse) { pageCommand(.addVerse) }
-                    barButton(.textContent, "Add text", disabled: !state.canAddBlock) { pageCommand(.addText) }
-                    barButton(.arrowUpDown, "Add spacer", disabled: !state.canAddBlock) { pageCommand(.addSpacer) }
+                    // §45.3: disabled only when every row of its panel is.
+                    barTool(.add, disabled: !state.canAddVerse && !state.canAddBlock)
                     barTool(.padding)
                 }
-                barTool(.background)
                 barTool(.actions)
                 if isBlockPage { barTool(.verticalAlignment) }
             }
@@ -2564,8 +2729,9 @@ struct ActivitiesEditorScreen: View {
     }
 
     /// A control that opens its rail (§10.1: tapping it again closes it).
-    private func barTool(_ tool: Tool) -> some View {
-        barButton(Self.glyph(for: tool), Self.toolLabel(tool), selected: openTool == tool) { tap(tool) }
+    private func barTool(_ tool: Tool, disabled: Bool = false) -> some View {
+        barButton(Self.glyph(for: tool), Self.toolLabel(tool), selected: openTool == tool,
+                  disabled: disabled) { tap(tool) }
     }
 
     private func pageCommand(_ command: PageCommand) {
@@ -2582,13 +2748,15 @@ struct ActivitiesEditorScreen: View {
 
     // MARK: §41.5, §41.9: the rails
 
-    /// Nothing selected: today's Background and Actions rails, the padding slider, and the vertical
-    /// alignment's three buttons.
+    /// Nothing selected: today's Background and Actions rails, the Add panel (§45), the padding
+    /// slider, and the vertical alignment's three buttons.
     @ViewBuilder private var pageRails: some View {
         switch openTool {
         case .background, .actions:
             topRail
             middleRail
+        case .add where isBlockPage:
+            addPanel
         case .padding where isBlockPage:
             stackSlider(label: "Padding", value: shownPadding, range: Self.bibleInsetRange, step: Self.bibleInsetStep,
                         format: Self.points, onChange: { shownPadding = $0 },
@@ -2602,6 +2770,62 @@ struct ActivitiesEditorScreen: View {
             }
         default:
             EmptyView()
+        }
+    }
+
+    /// §45.3: what the + adds, one row each, on the rails' floating blur (§15). A row runs its page
+    /// command, which closes the panel.
+    private var addPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            addRow(.bookOpen, "Bible verse", disabled: !state.canAddVerse, command: .addVerse)
+            addRow(.textContent, "Text", disabled: !state.canAddBlock, command: .addText)
+            addRow(.arrowUpDown, "Spacer", disabled: !state.canAddBlock, command: .addSpacer)
+        }
+        // The panel hugs its widest row; every row is tappable across the panel.
+        .fixedSize(horizontal: true, vertical: false)
+        .floatingControlMaterial(cornerRadius: Token.Radius.card)
+        .ui2Element("Add panel")
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, Token.Space.elementGap)
+    }
+
+    /// §45.3: glyph + label, in C-102's paints: `color-nav-text`, or `color-black` on a light page
+    /// (§26.2); disabled dims as C-102 does.
+    private func addRow(_ glyph: GlyphName, _ label: String, disabled: Bool,
+                        command: PageCommand) -> some View {
+        let isDark = state.toolbarTone == .dark
+        let ink = disabled ? (isDark ? Token.black30 : Token.white50) : (toneInk ?? Token.navText)
+        return SwiftUI.Button(action: { pageCommand(command) }) {
+            HStack(spacing: Token.Space.elementGap) {
+                Image(glyph.rawValue, bundle: .ui2Preview)
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    // FLAGGED LITERAL — the 18pt glyph C-102 draws.
+                    .frame(width: Self.addRowGlyph, height: Self.addRowGlyph)
+                    .accessibilityHidden(true)
+                SwiftUI.Text(verbatim: label)
+                    .designTextStyle(Token.TypeStyle.buttonLabelLg)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(ink)
+            .padding(.horizontal, Token.Space.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: Self.addRowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(AddRowStyle())
+        .disabled(disabled)
+        .accessibilityLabel(label)
+        .ui2Element("Add row \(label)")
+    }
+
+    /// §45.3: a disabled row draws exactly its dimmed paint — the plain style would dim it a second
+    /// time (C-102's own rule).
+    private struct AddRowStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            // FLAGGED LITERAL — C-105 §2's 0.6 pressed opacity.
+            configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
         }
     }
 
@@ -2742,7 +2966,7 @@ struct ActivitiesEditorScreen: View {
     }
 
     private var chipsRail: some View {
-        ActivityNavBar(slides: slides, activeID: state.activeID, bottomInset: Token.Space.pageMargin,
+        ActivityNavBar(slides: slides, activeID: shownActiveID, bottomInset: Token.Space.pageMargin,
                        onSelectSlide: onSelectSlide,
                        addEnabled: state.canvasContent != "typeGrid", onAdd: onAdd)
             .ui2Element("C-081 ActivityNavBar")
@@ -3260,7 +3484,7 @@ struct ActivitiesEditorScreen: View {
             case .animation: return state.showsEffectsTool
             // §41.7 (D3): both are on the page control bar instead.
             case .background, .actions: return !isPaged
-            case .size, .lineHeight, .padding, .verticalAlignment, .verseNumbers: return false
+            case .size, .lineHeight, .padding, .verticalAlignment, .verseNumbers, .add: return false
             default: return true
             }
         }
@@ -3927,6 +4151,8 @@ struct ActivitiesEditorScreen: View {
         // §41.5 / §41.9.
         case .verticalAlignment: return .alignVerticalCenter
         case .verseNumbers: return .listOrdered
+        // §45.2.
+        case .add: return .plus
         }
     }
 
@@ -3966,6 +4192,7 @@ struct ActivitiesEditorScreen: View {
         case .padding: return "Padding"
         case .verticalAlignment: return "Vertical alignment"
         case .verseNumbers: return "Verse numbers"
+        case .add: return "Add"
         }
     }
 
@@ -4166,6 +4393,9 @@ struct ActivitiesEditorScreen: View {
     private static let bibleInsetStep: CGFloat = 4
     /// FLAGGED LITERAL — activities-editor §21.3: a slider row's 44pt height (undrawn default).
     private static let bibleSliderRowHeight: CGFloat = 44
+    /// FLAGGED LITERAL — §45.3 (undrawn defaults): an Add panel row is 44pt tall, its glyph 18pt.
+    private static let addRowHeight: CGFloat = 44
+    private static let addRowGlyph: CGFloat = 18
     /// §41.9 (D9): a spacer's height, 8–240 wu (undrawn default: step 4).
     private static let spacerRange: ClosedRange<CGFloat> = 8...240
     private static let spacerStep: CGFloat = 4
@@ -4184,6 +4414,15 @@ struct ActivitiesEditorScreen: View {
     private static let chipsRailHeight: CGFloat = 120
     /// FLAGGED LITERAL — §41.9 (undrawn default): the typed line stays 16 pt clear of the bar.
     private static let typingClearance: CGFloat = 16
+    /// FLAGGED LITERAL — §47.2–4 (undrawn defaults): a swipe runs at least 1.5× as far sideways as
+    /// up or down (its 10 pt of travel is UIKit's own pan slop); it commits at 500 pt/s or past a
+    /// third of the page; past the ends the page follows with the system's 0.55 resistance.
+    private static let swipeDominance: CGFloat = 1.5
+    private static let swipeCommitVelocity: CGFloat = 500
+    private static let swipeCommitFraction: CGFloat = 1 / 3
+    private static let swipeResistance: CGFloat = 0.55
+    /// GAP — §47.3: no time stated for a container that does not change the activity.
+    private static let swipeRefusedDelay: Duration = .seconds(2)
     /// §21.3: the verse-number options, in order.
     private static let verseNumberItems: [ChipStrip.Item] = [
         .init(id: "gutter", label: "Gutter"),
@@ -4603,6 +4842,30 @@ extension ActivitiesEditorScreen.State {
         ]
         return s
     }()
+    /// preview-swipe-mid — half-way to the next activity: its page entering from the right, the
+    /// header and the rail in place, the next chip active (§47).
+    static let previewSwipeMid: Self = {
+        var s = textPreviewTall
+        s.slideIDs = swipeSlideIDs
+        s.slideLabels = swipeSlideLabels
+        s.activeID = "activity-2"
+        var next = biblePreview
+        next.pageColorHex = "#0D3B1F"
+        s.nextPage = [next]
+        s.previewSwipeOffset = -220
+        return s
+    }()
+    /// preview-swipe-edge — the last activity pulled past the end: the page follows with resistance.
+    static let previewSwipeEdge: Self = {
+        var s = biblePreview
+        s.slideIDs = swipeSlideIDs
+        s.slideLabels = swipeSlideLabels
+        s.activeID = "activity-3"
+        s.previewSwipeOffset = -80
+        return s
+    }()
+    private static let swipeSlideIDs = ["activity-1", "activity-2", "activity-3"]
+    private static let swipeSlideLabels = ["Activity 1", "Activity 2", "Activity 3"]
     /// bible-edit-empty — the same page in Edit, nothing selected: the page control bar.
     static let bibleEditEmpty: Self = {
         var s = biblePreview
@@ -4612,6 +4875,12 @@ extension ActivitiesEditorScreen.State {
     static let bibleEditScriptureSelected = bibleEdit(selecting: "scripture-1")
     static let bibleEditTextSelected = bibleEdit(selecting: "note")
     static let bibleEditSpacerSelected = bibleEdit(selecting: "spacer")
+    /// bible-edit-add-panel — + Add open on the page control bar, its three rows showing (§45).
+    static let bibleEditAddPanel: Self = {
+        var s = bibleEditEmpty
+        s.openTool = "add"
+        return s
+    }()
     /// bible-edit-padding — Padding open on the page control bar.
     static let bibleEditPadding: Self = {
         var s = bibleEditEmpty
@@ -4855,6 +5124,24 @@ extension ActivitiesEditorScreen.State {
 
 #Preview("Bible center short") {
     ActivitiesEditorScreen(state: .bibleCenterShort)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Bible edit add panel") {
+    ActivitiesEditorScreen(state: .bibleEditAddPanel)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Preview swipe mid") {
+    ActivitiesEditorScreen(state: .previewSwipeMid)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Preview swipe edge") {
+    ActivitiesEditorScreen(state: .previewSwipeEdge)
         .safeAreaPadding(.top, 59)
         .frame(width: 440, height: 956, alignment: .top)
 }

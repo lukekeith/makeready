@@ -5718,6 +5718,32 @@ func editorBlock(_ payload: CaptureEditorBlock) throws -> MakeReadyUI.Activities
     return block
 }
 
+/// activities-editor §47.6: one neighbour page; a missing field takes `idleEmpty`'s, in Preview.
+@MainActor
+private func editorPage(_ payload: CaptureEditorPage) throws -> MakeReadyUI.ActivitiesEditorScreen.State {
+    var page = MakeReadyUI.ActivitiesEditorScreen.State.idleEmpty
+    page.canvasContent = payload.canvasContent ?? page.canvasContent
+    page.pageMode = payload.pageMode ?? "preview"
+    page.blockPage = payload.blockPage ?? page.blockPage
+    page.blocks = try (payload.blocks ?? []).map(editorBlock)
+    page.pageColorHex = payload.pageColorHex ?? page.pageColorHex
+    page.pageHeight = payload.pageHeight.map { CGFloat($0) } ?? page.pageHeight
+    if let ends = payload.textContentExtent, ends.count == 2, ends[0] <= ends[1] {
+        page.textContentExtent = CGFloat(ends[0])...CGFloat(ends[1])
+    }
+    page.objectTexts = payload.objectTexts ?? page.objectTexts
+    page.objectFonts = payload.objectFonts ?? page.objectFonts
+    page.objectColors = payload.objectColors ?? page.objectColors
+    page.objectWeights = payload.objectWeights ?? page.objectWeights
+    page.objectSizes = payload.objectSizes ?? page.objectSizes
+    page.objectAlignments = payload.objectAlignments ?? page.objectAlignments
+    page.objectXs = payload.objectXs ?? page.objectXs
+    page.objectYs = payload.objectYs ?? page.objectYs
+    page.objectWidths = payload.objectWidths ?? page.objectWidths
+    page.objectHeights = payload.objectHeights ?? page.objectHeights
+    return page
+}
+
 /// `screen.2.0.activities-editor` — the Activity Editor screen preview. See the case in
 /// `buildCaptureView`.
 @MainActor @inline(never)
@@ -5783,6 +5809,9 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
     let screenHeight = device.size?.height ?? 956
     // §41.1: the Bible page's stack and the text page's extent.
     let blocks = try c.blocks?.map(editorBlock)
+    // §47.6: the neighbours a frozen swipe shows.
+    let previousPage = try c.previousPage?.map(editorPage)
+    let nextPage = try c.nextPage?.map(editorPage)
     let textContentExtent = c.textContentExtent.flatMap { ends -> ClosedRange<CGFloat>? in
         guard ends.count == 2, ends[0] <= ends[1] else { return nil }
         return CGFloat(ends[0])...CGFloat(ends[1])
@@ -5881,7 +5910,10 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             canAddBlock: c.canAddBlock ?? sample.canAddBlock,
             textContentExtent: textContentExtent ?? sample.textContentExtent,
             objectLabels: c.objectLabels ?? sample.objectLabels,
-            objectEffects: c.objectEffects ?? sample.objectEffects
+            objectEffects: c.objectEffects ?? sample.objectEffects,
+            previousPage: previousPage ?? sample.previousPage,
+            nextPage: nextPage ?? sample.nextPage,
+            previewSwipeOffset: c.previewSwipeOffset.map { CGFloat($0) } ?? sample.previewSwipeOffset
         ),
         // §35.5 `video-recorder-inline`: a stand-in in the slot — the real recorder is the
         // container's (the `video-recorder` screen), which this screen never draws.

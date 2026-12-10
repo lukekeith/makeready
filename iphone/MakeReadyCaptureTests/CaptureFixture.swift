@@ -1198,6 +1198,10 @@ struct CaptureComponent: Codable {
     let canAddVerse: Bool?
     let canAddBlock: Bool?
     let textContentExtent: [Double]?           // [top, bottom] wu
+    // activities-editor §47 (chat change 2026-12-10, preview swipe). Additive:
+    let previousPage: [CaptureEditorPage]?     // zero or one neighbour page
+    let nextPage: [CaptureEditorPage]?
+    let previewSwipeOffset: Double?            // wu, negative = towards the next page
     let showsEffectsTool: Bool?
     let showsEyedropper: Bool?
     let showsWell: Bool?                       // C-094 TextColorPalette
@@ -1931,6 +1935,28 @@ struct CaptureEditorBlock: Codable {
     let marks: [CaptureUI2TextMark]?           // UTF-16 offsets into `text`
     let highlights: [CaptureHighlight]?        // UTF-16 offsets into `text`
     let frame: Frame
+}
+
+/// activities-editor §47.6 `previousPage` / `nextPage` element — the fields a neighbour's Preview page
+/// is drawn from, under the screen's own names.
+struct CaptureEditorPage: Codable {
+    let canvasContent: String?
+    let pageMode: String?
+    let blockPage: Bool?
+    let blocks: [CaptureEditorBlock]?
+    let pageColorHex: String?
+    let pageHeight: Double?
+    let textContentExtent: [Double]?
+    let objectTexts: [String]?
+    let objectFonts: [String]?
+    let objectColors: [String]?
+    let objectWeights: [String]?
+    let objectSizes: [Double]?
+    let objectAlignments: [String]?
+    let objectXs: [Double]?
+    let objectYs: [Double]?
+    let objectWidths: [Double]?
+    let objectHeights: [Double]?
 }
 
 /// activities-editor §10.8 `libraryImages` element.
