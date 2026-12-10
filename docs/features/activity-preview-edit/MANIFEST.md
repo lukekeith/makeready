@@ -1,7 +1,7 @@
 size: lg
 state: spec
 next: /builder:resume --path docs/features/activity-preview-edit
-head: none
+head: 4cf40b4b
 ticket: none
 branch: main
 pr: none
