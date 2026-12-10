@@ -1523,6 +1523,7 @@ struct CaptureComponent: Codable {
     let sheetBodyText: String?
     let sheetPrompt: String?
     let pageHeights: [Double]?                 // activities-player §3 Tall pages, per page, wu
+    let pageContentBottoms: [Double?]?         // activities-player — where the inline rows start, per page, wu
     // ── preview props ──
     // C-140 BibleVerseReader build 2026-11-11. `selection` exists above (RETYPED to decode C-140's
     // object as well); the rest are additive, under the contract's own names and types.

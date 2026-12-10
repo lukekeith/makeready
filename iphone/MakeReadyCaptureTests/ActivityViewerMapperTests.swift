@@ -231,6 +231,34 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(s.actionPages, [0])
     }
 
+    /// D1, D30: a closing spacer pushes the inline action down in the player, and the page grows to hold it.
+    func testAClosingSpacerPushesTheInlineActionDown() throws {
+        let action = JSONValue.object(["id": .string("x1"), "kind": .string("write"), "label": .string("Reflect"),
+                                       "placement": .string("inline"), "payload": .object([:])])
+        let spacers = ["g1", "g2"].map {
+            JSONValue.object(["id": .string($0), "kind": .string("spacer"), "height": .number(240)])
+        }
+        let document = Self.flowDocument([Self.textBlock("n1", "A thought", role: "body")] + spacers, actions: [action])
+        let stack = try XCTUnwrap(BibleScripture.stack(of: document))
+        XCTAssertEqual(stack.height, 956, "a short stack, placed like a canvas page")
+        let last = try XCTUnwrap(stack.frames.last)
+        let bottom = last.y + last.height
+
+        let s = state(for: document)
+        XCTAssertEqual(s.pageContentBottoms.count, 2)
+        XCTAssertEqual(Double(try XCTUnwrap(s.pageContentBottoms.first ?? nil)), bottom, accuracy: 0.01)
+        XCTAssertNil(try XCTUnwrap(s.pageContentBottoms.last), "only a flow page states its bottom")
+
+        // A 375 × 667 screen cannot hold the stack and its row: first block at 107 wu, the row 58 wu (less the
+        // glyph's 10 pt) under the spacer and 44 pt tall, then 85 wu.
+        let unit = 375.0 / 440
+        let rowBottom = bottom + 58 + (44 - 10) / unit
+        let height = (107 + rowBottom - stack.frames[0].y + 85) * unit
+        XCTAssertGreaterThan(height, 667)
+        let heights = ActivityViewerMapper.pageHeights(payload(document), size: CGSize(width: 375, height: 667))
+        XCTAssertEqual(heights[0], height, accuracy: 0.01)
+    }
+
     func testALongFlowPageIsAsTallAsItsStack() {   // tallFlowDoc's stack is over 956
         let height = BibleScripture.stack(of: Self.tallFlowDoc)!.height
         XCTAssertGreaterThan(height, 956)

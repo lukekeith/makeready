@@ -5228,6 +5228,7 @@ private func buildScreenActivitiesPlayer(_ fixture: CaptureFixture) throws -> An
             pageKinds: c.pageKinds ?? [],
             inner: c.inner ?? [],
             pageHeights: c.pageHeights ?? [],                // §3 Tall pages; missing = 956
+            pageContentBottoms: (c.pageContentBottoms ?? []).map { $0.map { CGFloat($0) } },
             pageColorHexes: c.pageColorHexes ?? [],
             pageImageURLs: c.pageImageURLs ?? [],
             pageImageFocalXs: c.pageImageFocalXs ?? [],

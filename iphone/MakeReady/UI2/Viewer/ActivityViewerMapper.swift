@@ -195,12 +195,12 @@ enum ActivityViewerMapper {
             }
             if let stack = BibleScripture.stack(of: document) {
                 // D5/D30: a flow page is as tall as its stack above 956; otherwise it is placed as a canvas page, the
-                // stack's drawn blocks (spacers draw nothing) and inline rows its content. The anchor stays `center`.
+                // stack from its first drawn block to its last block, a closing spacer included, and the
+                // inline rows its content. The anchor stays `center`.
                 if stack.height > Double(referenceHeight) { return max(stack.height * Double(unit), Double(size.height)) }
-                let drawn = Set(BibleScripture.stackObjects(of: document).map(\.block.id))
-                let frames = stack.frames.filter { drawn.contains($0.id) }
-                let flowExtent = frames.first.map { first in
-                    extentAddingInlineRows(top: CGFloat(first.y), bottom: CGFloat(frames.last.map { $0.y + $0.height } ?? first.y),
+                let firstDrawn = BibleScripture.stackObjects(of: document).first?.block.id
+                let flowExtent = stack.frames.first { $0.id == firstDrawn }.map { first in
+                    extentAddingInlineRows(top: CGFloat(first.y), bottom: blocksBottom(stack) ?? CGFloat(first.y),
                                            inlineRows: inline, unit: unit)
                 }
                 let placed = ActivityCanvas<AnyView>.placement(viewportHeight: size.height, contentExtent: flowExtent,
@@ -237,6 +237,11 @@ enum ActivityViewerMapper {
         }
         guard top <= bottom else { return nil }
         return extentAddingInlineRows(top: top, bottom: bottom, inlineRows: inlineRows, unit: unit)
+    }
+
+    /// D30: the bottom of a flow page's last block, a spacer included, in wu — where its inline rows start. nil when empty.
+    private static func blocksBottom(_ stack: BibleScripture.StackLayout) -> CGFloat? {
+        stack.frames.last.map { CGFloat($0.y + $0.height) }
     }
 
     /// A content extent in wu, grown by the inline action rows that follow it.
@@ -346,8 +351,9 @@ enum ActivityViewerMapper {
         case .flow:
             // D5/D30: the stack's text and scripture blocks, each placed by the page; the anchor stays `center`.
             s.pageKinds.append("bible")
+            let stack = BibleScripture.stack(of: document)
             s.appendPage(background: document.background, media: media, verticalAnchor: "center",
-                         height: BibleScripture.stack(of: document)?.height ?? referenceHeight)
+                         height: stack?.height ?? referenceHeight, contentBottom: stack.flatMap(blocksBottom))
             for drawn in BibleScripture.stackObjects(of: document) {
                 s.appendObject(drawn.object, raw: .null, page: index, pageLaidOut: true, block: drawn.block)
             }
@@ -420,8 +426,9 @@ enum ActivityViewerMapper {
 private extension ActivitiesPlayerScreen.State {
     mutating func appendPage(title: String = "", body: String = "", background: ActivityBackground,
                              media: [String: MediaMapEntry], verticalAnchor: String = "center", placeholder: String = "",
-                             height: Double = ActivityViewerMapper.referenceHeight) {
+                             height: Double = ActivityViewerMapper.referenceHeight, contentBottom: CGFloat? = nil) {
         pageHeights.append(height)
+        pageContentBottoms.append(contentBottom)
         pageColorHexes.append(background.color)
         pageGradients.append(ActivityThumbnail.canvasGradient(background.gradient))
         pageImageURLs.append(background.image.flatMap { media[$0.mediaId]?.url } ?? "")
