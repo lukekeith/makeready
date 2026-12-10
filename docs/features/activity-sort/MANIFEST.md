@@ -1,7 +1,7 @@
 size: md
-state: planned
+state: building
 next: /builder:resume --path docs/features/activity-sort
-head: f619b149
+head: 003968a6
 ticket: none
 branch: builder/activity-sort
 pr: none
@@ -15,4 +15,5 @@ ui2: none (d2m handover new:activity-sort)
 auto: on 2026-12-10
 tests: walk=risk review=slice
 target: main
+ready: pending "dev env (fleet walk lane)"
 agent-walk: on 2026-12-10
