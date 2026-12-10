@@ -39,7 +39,7 @@ struct StudyProgramHomeContainer: View {
     @State private var lessonMenuOpen = false
     /// True from the menu's dismissal until `onHidden` — taps reach the page during the slide-out.
     @State private var lessonMenuHiding = false
-    @State private var lessonMenuRows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2)
+    @State private var lessonMenuRows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, activityCount: 0)
     @State private var pendingLessonChoice: LessonMenuChoice?
     @State private var deleteConfirmOpen = false
     // activity-slide-menu: the held slide, its menu, the chosen row and the delete confirmation.
@@ -136,7 +136,9 @@ struct StudyProgramHomeContainer: View {
                             guard !lessonMenuOpen, !lessonMenuHiding, pendingLessonChoice == nil, !deleteConfirmOpen else { return }
                             guard let lessonId = Self.lessonID(at: index, in: AppState.shared.lessonsFor(programId: programId)) else { return }
                             heldLessonId = lessonId
-                            lessonMenuRows = Self.lessonMenuRows(lessonCount: state.lessonCount)
+                            // activity-sort D3: the tapped lesson's activity count, read as the menu opens.
+                            lessonMenuRows = Self.lessonMenuRows(lessonCount: state.lessonCount,
+                                                                 activityCount: AppState.shared.lessons[lessonId]?.activities.count ?? 0)
                             lessonMenuOpen = true
                         },
                         // activity-slide-menu: touch-and-hold a slide → Edit · Duplicate · Delete.
@@ -455,6 +457,9 @@ struct StudyProgramHomeContainer: View {
         case .addActivity:
             if let lessonId = heldLessonId { navigator.push(.activityNew(programId: programId, lessonId: lessonId)) }
             heldLessonId = nil
+        case .sortActivities:
+            if let lessonId = heldLessonId { navigator.push(.activitySort(programId: programId, lessonId: lessonId)) }
+            heldLessonId = nil
         case .deleteLesson:
             deleteConfirmOpen = true
         }
@@ -509,12 +514,17 @@ struct StudyProgramHomeContainer: View {
     /// D4/D16: the chevron menu's choices, by row label.
     enum LessonMenuChoice: String {
         case addActivity = "Add activity"
+        case sortActivities = "Sort activities"
         case deleteLesson = "Delete lesson"
     }
 
-    /// D4/D5/D16: Add activity, then Delete lesson unless it is the only lesson.
-    static func lessonMenuRows(lessonCount: Int) -> [ActionMenuOverlay.ActionItem] {
+    /// D4/D5/D16, activity-sort D1-D3: Add activity, Sort activities with 2 or more activities,
+    /// then Delete lesson unless it is the only lesson.
+    static func lessonMenuRows(lessonCount: Int, activityCount: Int) -> [ActionMenuOverlay.ActionItem] {
         var rows = [ActionMenuOverlay.ActionItem(glyph: "add-large-carbon", label: LessonMenuChoice.addActivity.rawValue)]
+        if activityCount > 1 {
+            rows.append(.init(glyph: "arrow-up-down", label: LessonMenuChoice.sortActivities.rawValue))
+        }
         if lessonCount > 1 {
             rows.append(.init(glyph: "trash-2", label: LessonMenuChoice.deleteLesson.rawValue, tone: .destructive))
         }
