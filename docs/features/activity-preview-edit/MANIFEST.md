@@ -1,7 +1,7 @@
 size: lg
-state: planned
+state: building
 next: /builder:resume --path docs/features/activity-preview-edit
-head: 026875d3
+head: 02e2aab2
 ticket: none
 branch: builder/activity-preview-edit
 pr: none
@@ -13,6 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
+ready: pending "dev env (fleet walk lane)"
 ui2: none (d2m handover — the editor view's Preview state, control bar and Bible block stack are requested from d2m per §iphone)
 auto: on 2026-12-09
 agent-walk: on 2026-12-09
