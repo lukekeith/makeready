@@ -193,12 +193,12 @@ No write has an optimistic version check; last write wins under the row lock, as
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | EDIT | `bible` content schema: accepts `type:"flow"` (§Contract) beside today's `canvas`; with the D17 switch on, a valid canvas input is converted to flow | activity create/replace, templates, program import (400 VALIDATION) | D5–D10, D17, D20 | open |
+| SC1 | EDIT | `bible` content schema: accepts `type:"flow"` (§Contract) beside today's `canvas`; with the D17 switch on, a valid canvas input is converted to flow | activity create/replace, templates, program import (400 VALIDATION) | D5–D10, D17, D20 | landed d7eed0d2 |
 | SC2 | ADD | `ActivityDocumentBackup` (id, sourceTable string, sourceId string, kind string, document Json, reason string, createdAt), unique (sourceTable, sourceId), no foreign key (it spans two tables) | `activity_document_backups` — not exposed by any endpoint | D19 | open |
 | SC3 | ADD | npm script `convert:bible-flow` → `src/scripts/convert-bible-flow.ts` | ops only | D14, D18, D19 | open |
-| SC4 | EDIT | `documentText` · `estimateDocumentSeconds` read `content.blocks` for flow documents (`documentPassages` already works); program export's `readBlocks` counts `text` and `scripture` blocks | derived fields (share text, AI prompt text, reading time, export preview) | D5 | open |
-| SC5 | EDIT | `content_activities_search_idx` (GIN), `LESSON_SEARCH_TEXT_SQL`, lesson-search `documentTexts`: add `jsonb_path_query_array("document", '$.content.blocks[*].text')` | lesson search results and snippets | flow Bible pages stay findable | open |
-| SC6 | ADD | server env `BIBLE_FLOW_CONVERT_ON_WRITE` (default off) | not exposed | D17 | open |
+| SC4 | EDIT | `documentText` · `estimateDocumentSeconds` read `content.blocks` for flow documents (`documentPassages` already works); program export's `readBlocks` counts `text` and `scripture` blocks | derived fields (share text, AI prompt text, reading time, export preview) | D5 | landed 45ff0c33 |
+| SC5 | EDIT | `content_activities_search_idx` (GIN), `LESSON_SEARCH_TEXT_SQL`, lesson-search `documentTexts`: add `jsonb_path_query_array("document", '$.content.blocks[*].text')` | lesson search results and snippets | flow Bible pages stay findable | landed 20261209210000_bible_flow_search_index |
+| SC6 | ADD | server env `BIBLE_FLOW_CONVERT_ON_WRITE` (default off) | not exposed | D17 | landed d7eed0d2 |
 
 **Data plan:** SC2 is an additive table (model in `schema/schema.yaml` beside ContentActivity, Prisma and
 the Atlas migration generated from it); undone by dropping it. SC5 is a second, hand-managed migration in
