@@ -34,7 +34,6 @@ interface Seeded {
   /** The five canvas Bible rows: published, draft, group-owned, soft-deleted lesson, template. */
   rowIds: { published: string; draft: string; groupOwned: string; deleted: string; template: string }
   versionIds: { published: string; draft: string; groupOwned: string; deleted: string }
-  lessonVersionOf: Record<string, string>
 }
 
 const activity = (versionId: string, position: number, kind: string, document: unknown) =>
@@ -103,7 +102,6 @@ async function seed(): Promise<Seeded> {
     scope: { programIds: [w.programId], templateIds: [templateId] },
     rowIds: { published: publishedRow.id, draft: draftBibleId, groupOwned: groupRow.id, deleted: deletedRow.id, template: templateRow.id },
     versionIds: { published, draft: draft.id, groupOwned: group.id, deleted: deletedVersion.id },
-    lessonVersionOf: {},
   }
 }
 
@@ -183,6 +181,7 @@ describe('convertBibleFlow', () => {
     edited.content.blocks[0].text = 'Edited since'
     await prisma.contentActivity.update({ where: { id: rowIds.groupOwned }, data: { document: edited } })
     await prisma.contentActivity.delete({ where: { id: rowIds.deleted } })
+    const groupHashBefore = await hashOf(versionIds.groupOwned)
 
     const r = await convertBibleFlow({ mode: 'restore', ...scope })
     expect(r.restored).toBe(3)
@@ -191,6 +190,9 @@ describe('convertBibleFlow', () => {
     expect(await documentOf(rowIds.published)).toEqual(CASE.input)
     expect(await documentOf(rowIds.template)).toEqual(CASE.input)
     expect(await hashOf(versionIds.published)).toBe(await recomputed(versionIds.published))
+    // The group-owned page was skipped, so its version is untouched; a draft never carries a hash.
+    expect(await hashOf(versionIds.groupOwned)).toBe(groupHashBefore)
+    expect(await hashOf(versionIds.draft)).toBe('')
     // A restored row loses its backup; the two it skipped keep theirs.
     expect(await backupCount()).toBe(2)
   })
