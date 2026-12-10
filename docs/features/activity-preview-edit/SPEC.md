@@ -323,3 +323,23 @@ is the owner's call at release time.
 | F9 | build-time risk: d2m holds `activities-editor` as a draft with an open stop, an unrecorded change about the YouTube page's header (`cmxbitnlh000qv09vaaln9bq3`, unrelated to this feature) and OQ-activities-editor-040 open | the first iphone handover task settles these through the d2m channel before requesting the new states |
 | F10 | build-time risk: d2m's recent edits landed uncommitted in the main checkout, not a worktree | the handover task names this branch in the request and confirms the edits are in this worktree before its commit |
 | F11 | build-time risk: the scripture block edit bar holds about 11 controls on a 440 wu page | the handover asks for a sideways-scrolling bar; the walk checks every control is reachable |
+
+## Plan
+
+The plan, task by task: `docs/features/activity-preview-edit/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · the `flow` Bible content shape validates
+- Phase 1 · Task 2 · one pure conversion from canvas to flow, behind the write switch
+- Phase 1 · Task 3 · share text, reading time, lesson search and export counts read blocks
+- Phase 2 · Task 4 · template writes and the content import store the parsed document
+- Phase 2 · Task 5 · the undoable conversion script and its backups
+- Phase 2 · Task 6 · fixtures write flow Bible pages; freeze the contract
+- Phase 3 · Task 7 · the app decodes flow pages, converts canvas ones and lays out the stack
+- Phase 3 · Task 8 · the player and thumbnails draw flow pages
+- Phase 3 · Task 9 · pure block commands on a flow document
+- Phase 4 · Task 10 · d2m builds Preview, Edit, the control bar and the block stack
+- Phase 4 · Task 11 · text pages open in Preview and edit in place
+- Phase 5 · Task 12 · every Bible page is a flow page, edited as blocks
+- Phase 5 · Task 13 · add a passage, change one passage, and titles that follow
+- Phase 5 · Task 14 · retire the freeform Bible layout from the app
+- Phase 5 · Task 15 · d2m retires the old Bible inputs of the editor view

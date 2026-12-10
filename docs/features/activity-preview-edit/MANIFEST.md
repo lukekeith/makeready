@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/activity-preview-edit
-head: da6553c7
+head: ea260d35
 ticket: none
 branch: builder/activity-preview-edit
 pr: none
