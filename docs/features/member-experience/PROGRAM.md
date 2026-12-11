@@ -29,9 +29,9 @@ child closes, `08` is motion, `09` is the build. Brainstorm record:
 
 | # | Feature (folder) | Size | Apps | One line | Depends on |
 |---|---|---|---|---|---|
-| 1 | member-preview | lg | server+member+iphone | A leader taps Preview lesson (eye) in a lesson's chevron menu and plays any lesson they manage, drafts included, exactly as members will see it in a browser: the stack, rail, chrome, text, Bible, video, YouTube, poll and write pages, with nothing saved | — |
-| 2 | member-lesson | lg | server+member | A signed-in member opening a lesson's address takes the lesson for real: their progress is kept, their poll and write answers are saved, and they finish on a completion page showing their streak and the next lesson | 1 |
-| 3 | lesson-richness | lg | server+member+iphone | A leader gives a lesson one backdrop behind all its pages, picks how text arrives, and writes article-style text pages with images, lists, rules and buttons; the viewer plays all of it | 1 |
+| 1 | member-preview | lg | server+web+iphone | A leader taps Preview lesson (eye) in a lesson's chevron menu and plays any lesson they manage, drafts included, exactly as members will see it in a browser: the stack, rail, chrome, text, Bible, video, YouTube, poll and write pages, with nothing saved | — |
+| 2 | member-lesson | lg | server+web | A signed-in member opening a lesson's address takes the lesson for real: their progress is kept, their poll and write answers are saved, and they finish on a completion page showing their streak and the next lesson | 1 |
+| 3 | lesson-richness | lg | server+web+iphone | A leader gives a lesson one backdrop behind all its pages, picks how text arrives, and writes article-style text pages with images, lists, rules and buttons; the viewer plays all of it | 1 |
 
 Order: member-preview first, because it produces the lesson payload both later children read and the
 viewer they draw in. member-lesson and lesson-richness both build on it and don't depend on each other.
@@ -46,8 +46,8 @@ R-numbers are the owner's rulings in `docs/features/activity-viewer/README.md`.
 
 | # | Decision | Ruling | Who / date |
 |---|---|---|---|
-| P1 | Scope (R9, re-ruled) | The lesson experience only, built fresh as a new app that will be the core of the new member experience. The existing member app is not touched: no link, no hand-off, no sign-in screen, no change to `client/`. Rejected: the whole member area now (it isn't designed); a hand-off from the Vue app; a minimal sign-in screen in the new app | Luke 2026-12-11 (supersedes "whole member area, lesson first" of the same day) |
-| P2 | Hosting (R3) | The member app's home stays `app.makeready.org` and `staging.app.makeready.org` on Railway. React runs as its own Railway service on a temporary `*.makeready.org` host and takes those hosts over when the whole member experience has been rebuilt, which is outside this program. It calls the API directly with the existing member session cookie; the API's CORS list gains the temporary host. Rejected: React inside the Laravel container; Laravel serving and proxying; a static Cloudflare host; token sign-in | Luke 2026-12-11 |
+| P1 | Scope (R9, re-ruled) | The lesson experience only, built fresh as a new app that will be the core of the new member experience. The existing web app leaves the repo altogether (`repo-reorg`: `client/` moves to `~/www/makeready-legacy/` for reference) and the deployed `app.makeready.org` stays up, frozen. No link, no hand-off and no sign-in screen bridge to it. Rejected: the whole member area now (it isn't designed); a hand-off from the Vue app; a minimal sign-in screen in the new app | Luke 2026-12-12, 2026-12-11 (supersedes "whole member area, lesson first" of the same day) |
+| P2 | Hosting (R3, re-ruled) | The member app is **not deployed anywhere** during this program. It runs locally until the whole member experience is done, and then replaces what `app.makeready.org` and `staging.app.makeready.org` serve. No temporary host, no new Railway service, no production CORS change. Locally it calls the API directly with the member session cookie. Rejected: its own Railway service on a temporary host; React inside the Laravel container; Laravel serving and proxying; a static Cloudflare host; token sign-in | Luke 2026-12-12 (supersedes "new service, switch at end" of 2026-12-11) |
 | P3 | Leader preview (R7) | "Preview lesson" shows the member web viewer in a `WKWebView` through a short-lived, read-only preview token. The native viewer is frozen: its Swift engine and the shared vectors stay maintained, its pages aren't extended. Rejected: removing it; keeping both renderers in step | Luke 2026-12-11 |
 | P16 | Where Preview lives on the iPhone | The lesson's chevron action menu on the program home gains **Preview lesson** with the eye glyph, first in the menu (Preview lesson · Add activity · Edit lesson · Delete lesson); it previews that lesson's current draft. The calendar's lesson menu keeps its existing "Preview lesson" eye row, now opening the same web viewer. No other entry points. Rejected: a Preview entry on every editing screen | Luke 2026-12-11 ("on the chevron action menu for the lesson with an eye icon"); position in the menu and the calendar row assumed at spec |
 | P4 | One payload | The preview and the member read return the same shape (`07` S1); preview adds `preview: true` and the server refuses every write on a preview token. Frozen when child 1's server phase verifies | (assumed at spec) 2026-12-11 |
@@ -59,7 +59,7 @@ R-numbers are the owner's rulings in `docs/features/activity-viewer/README.md`.
 | P10 | Text flow (R10) | `text` pages may be flow or canvas; flow gains image, divider, quote, action and badge blocks and lists (`02` §3a). Child 3 | Luke 2026-12-11 |
 | P11 | Lesson backdrop (R11) | `LessonVersion.presentation` carries one background for the lesson; activities opt in with `background.inherit` (`05` §8). Child 3. Narration is out | Luke 2026-12-11 |
 | P12 | Stack | React + MobX (owner ruling 2026-11-06), TypeScript, Vite, DOM-rendered. The document's Zod schema moves to a package shared by the server and the member app | (assumed at spec) 2026-12-11 |
-| P13 | A fifth app | The React app lives at `member/` with shared code under `packages/`. `.claude/builder.md` gains an `apps:` row for it with its gate commands in child 1, before its first phase is gated | (assumed at spec) 2026-12-11 |
+| P13 | The web app's home | The React app lives at `packages/web`, beside `packages/server` and `packages/iphone`, with shared code (the viewer engine, the document schema) as further folders under `packages/`. `.claude/builder.md` gains an `apps:` row for it with its gate commands in child 1, before its first phase is gated. Depends on `repo-reorg` | Luke 2026-12-12 (supersedes `member/`, assumed at spec 2026-12-11) |
 | P14 | Walks never play audio | No agent walk, test or capture plays sound; the preview page takes a muted flag for them, and video with sound is owed to the owner's phone | owner 2026-11-24 |
 | P15 | Browsers | iOS Safari and Android Chrome, the last two major versions; a mid-range Android phone is the performance floor. Wider screens centre a 440-wide stage | (assumed at spec) 2026-12-11 |
 
@@ -67,7 +67,7 @@ R-numbers are the owner's rulings in `docs/features/activity-viewer/README.md`.
 
 - **The rest of the member experience**: sign-in, home, groups, studies, join, SMS links, lesson
   history. Not designed yet.
-- Any change to `client/` (Laravel + Vue), including links or hand-offs into the new app.
+- Anything in the legacy web app (moved out of the repo by `repo-reorg`), including links or hand-offs into the new app.
 - Switching `app.makeready.org` to the new service.
 - Members in the native iPhone app.
 - Narration audio and text that follows it.

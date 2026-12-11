@@ -4,7 +4,7 @@ head: d00155d8
 ticket: none
 branch: main
 pr: none
-apps: server+member+iphone
+apps: server+web+iphone
 contract: open
 hold: none
 go-ahead: Luke 2026-12-11

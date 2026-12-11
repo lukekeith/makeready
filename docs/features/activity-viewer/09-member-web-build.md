@@ -87,15 +87,13 @@ makeready/
 - **Static, not server-rendered.** A lesson is behind sign-in, so there is nothing to index, and link
   previews are already served by the API's `/join` routes. A static build on a CDN is the fastest first
   load from an SMS link and has no server to run.
-- **Hosting** *(R3, R9)*: the member app's home stays `app.makeready.org` and
-  `staging.app.makeready.org` on Railway. The React app runs as **its own Railway service** on a
-  temporary `*.makeready.org` host and takes over those two hosts when every member screen has been
-  rebuilt; until then the Laravel service keeps them.
-  - The temporary host must be under `makeready.org`, or the member session cookie won't be sent; the
-    API's CORS list gains it.
-  - React calls the API directly with the session cookie. The Laravel proxy isn't in its path.
-  - Until then only the leader preview and a direct address reach the new service. Nothing in the
-    existing member app links or hands off to it, and SMS links are not repointed.
+- **Hosting** *(R3, re-ruled 2026-12-12)*: the member app is **not deployed anywhere** while it is
+  being built. It runs locally, and when the whole member experience is done it replaces what
+  `app.makeready.org` and `staging.app.makeready.org` serve on Railway.
+  - No temporary host, no new Railway service, and no production CORS change until then.
+  - Locally it calls the API directly with the member session cookie; outside production the API
+    already allows any origin.
+  - Nothing in the existing member app links or hands off to it, and SMS links are not repointed.
   - Scope *(R9, re-ruled)*: the lesson experience only, as the core of the new member experience. The
     rest of the member experience isn't designed yet; the Laravel + Vue member app is not touched.
 
@@ -168,7 +166,7 @@ the shared vectors first, then to both engines. No page ever holds the member ba
 
 | Use | Choice | Why, and what was passed over |
 |---|---|---|
-| Build | Vite, React, TypeScript | Static output served by a small container on Railway (R3). A server-rendering framework adds a server process for no gain here |
+| Build | Vite, React, TypeScript | Static output; run by Vite's dev server locally until it is deployed (R3). A server-rendering framework adds a server process for no gain here |
 | State | MobX with `mobx-react-lite` | Owner ruling 2. Keep frame values out of it |
 | Schema | Zod, shared | Already the server's validator |
 | Data | A small typed fetch client in the stores | One lesson payload and one progress write don't need a query library. Add one if the member area grows |
