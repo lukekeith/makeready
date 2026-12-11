@@ -1,7 +1,7 @@
 size: md
 state: spec
 next: /builder:resume --path docs/features/lesson-polish
-head: none
+head: a547b35e
 ticket: none
 branch: main
 pr: none
