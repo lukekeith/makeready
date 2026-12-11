@@ -1,12 +1,12 @@
 size: md
-state: planned
+state: building
 next: /builder:resume --path docs/features/lesson-sort
-head: e2b609e7
+head: d4cf8e3c
 ticket: none
 branch: builder/lesson-sort
 pr: none
 apps: server+iphone
-contract: none
+contract: frozen 2026-12-10
 hold: none
 go-ahead: auto (recommended) 2026-12-10
 walk: none
