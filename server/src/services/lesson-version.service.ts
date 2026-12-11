@@ -215,6 +215,11 @@ export async function withDraftLock<T>(
   }
 }
 
+/** D12: what a build that cannot draw a cover shows in its place; `title` is the version title, "Cover" when null or blank. */
+export function coverFallback(title: string | null | undefined) {
+  return { title: title?.trim() ? title : 'Cover', body: 'Update the app to see this.' }
+}
+
 /**
  * Validates a document for `kind` and the media it names; returns it with its reading/playing seconds.
  * On an enrollment-owned version the media and videos its stored activities already name pass (the group's
@@ -240,7 +245,9 @@ async function checkedDocument(tx: Tx, userId: string, version: VersionAccess, k
     const media = await tx.media.findFirst({ where: { videoId: refs.videoIds[0], duration: { not: null } }, select: { duration: true } })
     estimatedSeconds = media?.duration ?? null
   }
-  return { document: parsed.document as Prisma.InputJsonValue, estimatedSeconds }
+  // D12: a cover's fallback is server-owned; whatever the client sent is overwritten.
+  const stored = kind === 'cover' ? { ...parsed.document, fallback: coverFallback(version.title) } : parsed.document
+  return { document: stored as Prisma.InputJsonValue, estimatedSeconds }
 }
 
 /** What a draft write reads inside its transaction; `finishActivity` serializes it once the lock is released. */
@@ -279,7 +286,7 @@ async function assignPositions(tx: Tx, versionId: string, orderedIds: string[]) 
   }
 }
 
-/** Appends a new activity (new `activityKey`) to a draft version. */
+/** Appends a new activity (new `activityKey`) to a draft version; a cover (D3) is refused when one exists and is inserted first. */
 export async function createActivity(
   userId: string,
   versionId: string,
@@ -287,21 +294,32 @@ export async function createActivity(
 ) {
   const written = await withDraftLock(versionId, userId, async (tx, version) => {
     const { document, estimatedSeconds } = await checkedDocument(tx, userId, version, input.kind, input.document)
+    const isCover = input.kind === 'cover'
+    if (isCover && (await tx.contentActivity.count({ where: { lessonVersionId: versionId, kind: 'cover' } })) > 0) {
+      throw new ContentError(409, 'COVER_EXISTS', 'This lesson already has a cover sheet')
+    }
     const last = await tx.contentActivity.aggregate({ where: { lessonVersionId: versionId }, _max: { position: true } })
     const row = await tx.contentActivity.create({
       data: {
         lessonVersionId: versionId,
         activityKey: randomUUID(),
-        position: (last._max.position ?? -1) + 1,
+        // A cover is parked past the end, then `assignPositions` below puts it first.
+        position: isCover ? POSITION_OFFSET * 2 : (last._max.position ?? -1) + 1,
         kind: input.kind,
         title: input.title,
         document,
         estimatedSeconds,
       },
     })
+    if (isCover) {
+      const rest = await tx.contentActivity.findMany({
+        where: { lessonVersionId: versionId, id: { not: row.id } }, orderBy: { position: 'asc' }, select: { id: true },
+      })
+      await assignPositions(tx, versionId, [row.id, ...rest.map((r) => r.id)])
+    }
     await syncActivityMediaUsage(tx, row.activityKey)
     await refreshOwnedVersion(tx, version)
-    return activityResult(tx, row, version)
+    return activityResult(tx, (await tx.contentActivity.findUnique({ where: { id: row.id } }))!, version)
   })
   return finishActivity(written)
 }
@@ -361,10 +379,12 @@ export async function deleteActivity(userId: string, activityId: string): Promis
 /** Reorders a draft's activities; `activityIds` must be exactly the version's set. Resolves to the serialized activities. */
 export async function reorderActivities(userId: string, versionId: string, activityIds: string[]) {
   const { rows, counts } = await withDraftLock(versionId, userId, async (tx, version) => {
-    const existing = await tx.contentActivity.findMany({ where: { lessonVersionId: versionId }, select: { id: true } })
+    const existing = await tx.contentActivity.findMany({ where: { lessonVersionId: versionId }, select: { id: true, kind: true } })
     const wanted = new Set(activityIds)
     const exact = wanted.size === activityIds.length && activityIds.length === existing.length && existing.every((r) => wanted.has(r.id))
     if (!exact) throw new ContentError(400, 'VALIDATION', 'activityIds must be exactly the version\'s activities')
+    const cover = existing.find((r) => r.kind === 'cover')
+    if (cover && activityIds[0] !== cover.id) throw new ContentError(400, 'COVER_NOT_FIRST', 'The cover sheet must stay first')
     await assignPositions(tx, versionId, activityIds)
     await refreshOwnedVersion(tx, version)
     const rows = await tx.contentActivity.findMany({ where: { lessonVersionId: versionId }, orderBy: { position: 'asc' } })
