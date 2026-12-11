@@ -242,27 +242,35 @@ struct LessonPreviewScreen: View {
     /// LP-D2: the system's scroll, momentum and bounce, always settling with a page centred. The side
     /// margins are half the spare width, so the first and the last page centre too.
     private func pages(in width: CGFloat) -> some View {
-        // Not `HorizontalRail`: it halts a glide at touch-down, so a touch that lifts without dragging
-        // would leave the carousel between two pages. There is no vertical scroll view here to yield to.
-        // swiftlint:disable:next raw_horizontal_scrollview
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: Token.Space.step4) {
-                ForEach(state.pageImages.indices, id: \.self) { index in
-                    page(at: index)
+        ScrollViewReader { proxy in
+            // Not `HorizontalRail`: it halts a glide at touch-down, so a touch that lifts without dragging
+            // would leave the carousel between two pages. There is no vertical scroll view here to yield to.
+            // swiftlint:disable:next raw_horizontal_scrollview
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: Token.Space.step4) {
+                    ForEach(state.pageImages.indices, id: \.self) { index in
+                        page(at: index)
+                    }
                 }
+                .scrollTargetLayout()
+                .offset(x: posedTravel(along: .horizontal))
             }
-            .scrollTargetLayout()
-            .offset(x: posedTravel(along: .horizontal))
+            .contentMargins(.horizontal, max(width - Self.pageWidth, 0) / 2, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
+            // Opens on the caller's page from the first layout; `scrollPosition` alone gets there a pass later.
+            .defaultScrollAnchor(openingAnchor, for: .initialOffset)
+            .scrollPosition(id: centredPage, anchor: .center)
+            // The scroll view has its own pan, which would follow a diagonal drag along with the lesson.
+            .scrollDisabled(sliding || movingLesson)
+            // Disabling cancels that pan wherever it had got to, and a cancelled pan need not settle on a page.
+            .onChange(of: movingLesson) { _, isMoving in
+                guard isMoving else { return }
+                withAnimation(Token.Motion.swipeSettle) { proxy.scrollTo(currentPage, anchor: .center) }
+            }
+            // A new lesson gets a new scroll view: it starts at its own page, and a glide still running
+            // on the old one ends with it.
+            .id(arrivals)
         }
-        .contentMargins(.horizontal, max(width - Self.pageWidth, 0) / 2, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
-        // Opens on the caller's page from the first layout; `scrollPosition` alone gets there a pass later.
-        .defaultScrollAnchor(openingAnchor, for: .initialOffset)
-        .scrollPosition(id: centredPage, anchor: .center)
-        .scrollDisabled(sliding)
-        // A new lesson gets a new scroll view: it starts at its own page, and a glide still running
-        // on the old one ends with it.
-        .id(arrivals)
     }
 
     /// Page n of the scrollable run from the first page (0) to the last (1).
@@ -313,6 +321,11 @@ struct LessonPreviewScreen: View {
         let upDown = verticalTravel
         let free = upDown < 0 ? state.hasNext : state.hasPrevious
         return slideOffset + (free ? upDown : Self.resisted(upDown, over: height))
+    }
+
+    /// True while a drag moves the lesson up or down.
+    private var movingLesson: Bool {
+        (posed?.axis ?? drag?.axis) == .vertical
     }
 
     private var verticalTravel: CGFloat {
