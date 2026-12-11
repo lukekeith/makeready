@@ -1,12 +1,12 @@
 size: md
 state: planned
 next: /builder:resume --path docs/features/lesson-cover
-head: e3ff6cd0
+head: 93d5a300
 ticket: none
 branch: builder/lesson-cover
 pr: none
 apps: server+iphone
-contract: open
+contract: frozen 2026-12-11
 hold: none
 go-ahead: auto (recommended) 2026-12-11
 tests: walk=risk review=slice
