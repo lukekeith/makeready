@@ -73,7 +73,7 @@ enum UI2Destination: Hashable {
     /// page's "+" card or lesson menu. Reached only from there — no deep link or notification target.
     case activityNew(programId: String, lessonId: String)
     /// activity-sort D14: the Sort activities page, over one lesson. Reached only from the program page's
-    /// lesson menu — no deep link or notification target.
+    /// lesson sort icon — no deep link or notification target.
     case activitySort(programId: String, lessonId: String)
     /// lesson-polish D7: the Edit lesson page, over one lesson. Pushed from the program page's lesson menu and a
     /// tap on a lesson's title — no deep link or notification target. Not full screen: the TabBar stays (D12).

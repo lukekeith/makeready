@@ -39,7 +39,7 @@ struct StudyProgramHomeContainer: View {
     @State private var lessonMenuOpen = false
     /// True from the menu's dismissal until `onHidden` — taps reach the page during the slide-out.
     @State private var lessonMenuHiding = false
-    @State private var lessonMenuRows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, activityCount: 0)
+    @State private var lessonMenuRows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2)
     @State private var pendingLessonChoice: LessonMenuChoice?
     @State private var deleteConfirmOpen = false
     // activity-slide-menu: the held slide, its menu, the chosen row and the delete confirmation.
@@ -65,6 +65,11 @@ struct StudyProgramHomeContainer: View {
     /// cover reports its global frame on every scroll frame, and an observed @State re-rendered the whole page
     /// each frame (laggy on a long program). The viewer reads it when it opens, which re-renders the page anyway.
     @State private var coverFrame = CoverFrameBox()
+
+    /// False while the ▾ menu is open or sliding out, or a choice or confirmation is pending (D7).
+    private var lessonTapsAllowed: Bool {
+        !lessonMenuOpen && !lessonMenuHiding && pendingLessonChoice == nil && !deleteConfirmOpen
+    }
 
     var body: some View {
         let app = AppState.shared
@@ -115,6 +120,12 @@ struct StudyProgramHomeContainer: View {
                             activeDay = day
                             withAnimation { proxy.scrollTo(StudyProgramHomeScreen.lessonScrollID(day), anchor: .top) }
                         },
+                        // lesson-polish D7: a tap on a lesson's title block opens its Edit lesson page.
+                        onOpenLesson: { index in
+                            guard lessonTapsAllowed,
+                                  let lessonId = Self.lessonID(at: index, in: AppState.shared.lessonsFor(programId: programId)) else { return }
+                            navigator.push(.editLessonTitle(programId: programId, lessonId: lessonId))
+                        },
                         // text-activity D39: a slide of a kind the editor opens pushes it; any other kind says it can't be edited yet.
                         onOpenActivity: { lessonIndex, slideIndex in
                             let lessons = AppState.shared.lessonsFor(programId: programId)
@@ -135,12 +146,10 @@ struct StudyProgramHomeContainer: View {
                         onOpenLessonMenu: { index in
                             // One lesson at a time: ignore a tap while a menu is open or sliding out,
                             // or a choice or confirmation is pending, so the held id can't be retargeted.
-                            guard !lessonMenuOpen, !lessonMenuHiding, pendingLessonChoice == nil, !deleteConfirmOpen else { return }
+                            guard lessonTapsAllowed else { return }
                             guard let lessonId = Self.lessonID(at: index, in: AppState.shared.lessonsFor(programId: programId)) else { return }
                             heldLessonId = lessonId
-                            // activity-sort D3: the tapped lesson's activity count, read as the menu opens.
-                            lessonMenuRows = Self.lessonMenuRows(lessonCount: state.lessonCount,
-                                                                 activityCount: AppState.shared.lessons[lessonId]?.activities.count ?? 0)
+                            lessonMenuRows = Self.lessonMenuRows(lessonCount: state.lessonCount)
                             lessonMenuOpen = true
                         },
                         // activity-slide-menu: touch-and-hold a slide → Edit · Duplicate · Delete.
@@ -153,6 +162,12 @@ struct StudyProgramHomeContainer: View {
                             heldActivity = activity
                             heldActivityLessonId = lessonId
                             activityMenuOpen = true
+                        },
+                        // lesson-polish D5: a lesson's sort icon opens Sort activities for it.
+                        onSortLesson: { index in
+                            guard lessonTapsAllowed,
+                                  let lessonId = Self.lessonID(at: index, in: AppState.shared.lessonsFor(programId: programId)) else { return }
+                            navigator.push(.activitySort(programId: programId, lessonId: lessonId))
                         }
                     )
                 }
@@ -182,6 +197,7 @@ struct StudyProgramHomeContainer: View {
                 actions: lessonMenuRows,
                 onSelect: { item in
                     pendingLessonChoice = LessonMenuChoice(rawValue: item.label)
+                    WatchLog.note("menu: lesson menu → \(item.label)")
                     closeLessonMenu()
                 },
                 onDone: { closeLessonMenu() },
@@ -459,8 +475,8 @@ struct StudyProgramHomeContainer: View {
         case .addActivity:
             if let lessonId = heldLessonId { navigator.push(.activityNew(programId: programId, lessonId: lessonId)) }
             heldLessonId = nil
-        case .sortActivities:
-            if let lessonId = heldLessonId { navigator.push(.activitySort(programId: programId, lessonId: lessonId)) }
+        case .editLesson:
+            if let lessonId = heldLessonId { navigator.push(.editLessonTitle(programId: programId, lessonId: lessonId)) }
             heldLessonId = nil
         case .deleteLesson:
             deleteConfirmOpen = true
@@ -516,17 +532,14 @@ struct StudyProgramHomeContainer: View {
     /// D4/D16: the chevron menu's choices, by row label.
     enum LessonMenuChoice: String {
         case addActivity = "Add activity"
-        case sortActivities = "Sort activities"
+        case editLesson = "Edit lesson"
         case deleteLesson = "Delete lesson"
     }
 
-    /// D4/D5/D16, activity-sort D1-D3: Add activity, Sort activities with 2 or more activities,
-    /// then Delete lesson unless it is the only lesson.
-    static func lessonMenuRows(lessonCount: Int, activityCount: Int) -> [ActionMenuOverlay.ActionItem] {
-        var rows = [ActionMenuOverlay.ActionItem(glyph: "add-large-carbon", label: LessonMenuChoice.addActivity.rawValue)]
-        if activityCount > 1 {
-            rows.append(.init(glyph: "arrow-up-down", label: LessonMenuChoice.sortActivities.rawValue))
-        }
+    /// D4/D16, lesson-polish D6: Add activity, Edit lesson, then Delete lesson unless it is the only lesson.
+    static func lessonMenuRows(lessonCount: Int) -> [ActionMenuOverlay.ActionItem] {
+        var rows = [ActionMenuOverlay.ActionItem(glyph: "add-large-carbon", label: LessonMenuChoice.addActivity.rawValue),
+                    ActionMenuOverlay.ActionItem(glyph: "edit", label: LessonMenuChoice.editLesson.rawValue)]
         if lessonCount > 1 {
             rows.append(.init(glyph: "trash-2", label: LessonMenuChoice.deleteLesson.rawValue, tone: .destructive))
         }
