@@ -55,8 +55,10 @@ enum StudyProgramHomeMapper {
             // D5: skeletons only with nothing cached; a failure over a cache keeps the page.
             loading: p == nil && !input.failed,
             failed: p == nil && input.failed,
-            // lesson-sort D5: the sort button needs a loaded program with 2 or more lessons.
-            showsSortLessons: p != nil && lessons.count >= 2
+            // lesson-sort D5, lesson-polish D4: the header sort button is enabled with a loaded program of 2 or more lessons.
+            showsSortLessons: p != nil && lessons.count >= 2,
+            // lesson-polish D5: a lesson's sort icon is enabled from 2 activities.
+            lessonSortEnabled: lessons.map { $0.activities.count >= 2 }
         )
     }
 

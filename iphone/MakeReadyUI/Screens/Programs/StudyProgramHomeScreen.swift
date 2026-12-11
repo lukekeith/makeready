@@ -79,9 +79,12 @@ struct StudyProgramHomeScreen: View {
         var loading: Bool = false
         /// §3 `Error`: the load failed — header kept, the content column is the failure line.
         var failed: Bool = false
-        /// lesson-sort D5/D16: the Lessons header's `arrow-up-down` button; the container sets it
-        /// at 2+ lessons. False (the default) draws the header as before.
+        /// lesson-sort D5/D16, lesson-polish D4: whether the Lessons header's `arrow-up-down` button
+        /// is enabled; the container sets it at 2+ lessons. False (the default) draws it muted.
         var showsSortLessons: Bool = false
+        /// lesson-polish D5: per lesson, whether its card's sort glyph is enabled; the container
+        /// sets it at 2+ activities. Missing = muted.
+        var lessonSortEnabled: [Bool] = []
     }
 
     let state: State
@@ -107,6 +110,8 @@ struct StudyProgramHomeScreen: View {
     var onOpenLessonMenu: (Int) -> Void = { _ in }      // C-063 actions → the host's lesson menu
     // §3 (2026-11-09): (lesson index, slide index) — a slide's touch-and-hold → the host's activity menu.
     var onActivityMenu: (Int, Int) -> Void = { _, _ in } // C-063 slide long-press → activity action menu
+    // lesson-polish D5: the lesson's index, as above.
+    var onSortLesson: (Int) -> Void = { _ in }          // C-063 sort → the host's sort surface for that lesson
 
     init(
         state: State,
@@ -125,7 +130,8 @@ struct StudyProgramHomeScreen: View {
         onCoverFrameChange: @escaping (CGRect) -> Void = { _ in },
         onAddActivity: @escaping (Int) -> Void = { _ in },
         onOpenLessonMenu: @escaping (Int) -> Void = { _ in },
-        onActivityMenu: @escaping (Int, Int) -> Void = { _, _ in }
+        onActivityMenu: @escaping (Int, Int) -> Void = { _, _ in },
+        onSortLesson: @escaping (Int) -> Void = { _ in }
     ) {
         self.state = state
         self.showsHeader = showsHeader
@@ -144,6 +150,7 @@ struct StudyProgramHomeScreen: View {
         self.onAddActivity = onAddActivity
         self.onOpenLessonMenu = onOpenLessonMenu
         self.onActivityMenu = onActivityMenu
+        self.onSortLesson = onSortLesson
     }
 
     // §3 has no UI-only rule on this screen: the day selection is reported through `onSelectDay`
@@ -373,12 +380,13 @@ struct StudyProgramHomeScreen: View {
     private var lessonsSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             // §2.7: "C-020 SectionHeader `size=section` (title "Lessons"; accessory
-            // `meta-button` = C-022 "31"+"days" + C-021 `add`)".
+            // `meta-button` = C-022 "31"+"days", then the sort button, then C-021 `add`)". The sort
+            // button is always drawn; `showsSortLessons` enables it (lesson-polish D4).
             SectionHeader(
                 title: Self.lessonsLabel,
                 accessory: .meta(
                     value: value("\(state.dayCount)"), label: Self.daysLabel, glyph: .add,
-                    secondaryGlyph: state.showsSortLessons ? .arrowUpDown : nil
+                    secondaryGlyph: .arrowUpDown, secondaryEnabled: state.showsSortLessons
                 ),
                 onAccessoryTap: onAddLesson,
                 onSecondaryAccessoryTap: onSortLessons
@@ -472,7 +480,10 @@ struct StudyProgramHomeScreen: View {
                         onActions: { onOpenLessonMenu(index) },
                         metaUnit: meta.unit,
                         showsDayLabel: true,
-                        onLongPressSlide: { slide in onActivityMenu(index, slide) }
+                        onLongPressSlide: { slide in onActivityMenu(index, slide) },
+                        // lesson-polish D5: every card draws its sort glyph, muted when disabled.
+                        onSort: { onSortLesson(index) },
+                        sortEnabled: state.lessonSortEnabled[safe: index] ?? false
                     )
                     .ui2Element(Self.partName("C-063 LessonCard", ordinal: index + 1))
                 }
@@ -602,13 +613,20 @@ extension StudyProgramHomeScreen.State {
         ]
     )
 
+    /// `populated` as the previews show it: three lessons of 2+ activities, so the header's and
+    /// every card's sort glyph is enabled (lesson-polish D4/D5). `populated` keeps the defaults.
+    static let populatedSortable = populated.with {
+        $0.showsSortLessons = true
+        $0.lessonSortEnabled = [true, true, true]
+    }
+
     /// §3 `No cover image` — "C-087 keeps its 408×180 box … with the
     /// `color-screenshot-placeholder` fill; nothing collapses". Everything else is `populated`'s.
-    static let noCoverImage = populated.with { $0.coverURL = "" }
+    static let noCoverImage = populatedSortable.with { $0.coverURL = "" }
 
     /// §3 `Empty (no enrollments)` — "the Active-enrollments list is omitted and its header's
     /// MetaPair reads "0 groups"; the section and its hairlines stay".
-    static let emptyNoEnrollments = populated.with {
+    static let emptyNoEnrollments = populatedSortable.with {
         $0.enrollmentNames = []
         $0.enrollmentPhotoURLs = []
         $0.enrollmentLeaders = []
@@ -648,6 +666,8 @@ extension StudyProgramHomeScreen.State {
         $0.lessonDurations = []
         $0.lessonSlideImages = []
         $0.lessonSlideLabels = []
+        $0.showsSortLessons = false
+        $0.lessonSortEnabled = []
         $0.loading = true
     }
 
@@ -666,7 +686,7 @@ extension StudyProgramHomeScreen.State {
 }
 
 #Preview("Populated") {
-    StudyProgramHomeScreen(state: .populated)
+    StudyProgramHomeScreen(state: .populatedSortable)
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)
         .frame(minHeight: 956, alignment: .top)

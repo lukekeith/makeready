@@ -84,26 +84,31 @@ final class StudyProgramHomeContainerTests: XCTestCase {
         XCTAssertLessThanOrEqual(host.sizeThatFits(in: CGSize(width: 390, height: 700)).height, 700)
     }
 
-    /// program-lesson-add-activity D4/D16: the chevron menu's rows, in order.
+    /// program-lesson-add-activity D4/D16, lesson-polish D6: the chevron menu's rows, in order.
     func testLessonMenuRowsInOrderWithGlyphsAndTones() {
-        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, activityCount: 3)
-        XCTAssertEqual(rows.map(\.label), ["Add activity", "Sort activities", "Delete lesson"])
-        XCTAssertEqual(rows.map(\.glyph), ["add-large-carbon", "arrow-up-down", "trash-2"])
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2)
+        XCTAssertEqual(rows.map(\.label), ["Add activity", "Edit lesson", "Delete lesson"])
+        XCTAssertEqual(rows.map(\.glyph), ["add-large-carbon", "edit", "trash-2"])
         // A glyph the library lacks draws the dashed error stub, so every row must resolve.
         for row in rows { XCTAssertNotNil(GlyphName(rawValue: row.glyph), row.glyph) }
         XCTAssertEqual(rows.map(\.tone), [.standard, .standard, .destructive])
-        XCTAssertEqual(StudyProgramHomeContainer.LessonMenuChoice(rawValue: rows[1].label), .sortActivities)
+        XCTAssertEqual(StudyProgramHomeContainer.LessonMenuChoice(rawValue: rows[1].label), .editLesson)
     }
 
-    /// activity-sort D2/D3: Sort needs 2 activities, Delete needs 2 lessons.
-    func testSortNeedsTwoActivitiesAndDeleteTwoLessons() {
-        func labels(_ lessons: Int, _ activities: Int) -> [String] {
-            StudyProgramHomeContainer.lessonMenuRows(lessonCount: lessons, activityCount: activities).map(\.label)
+    /// lesson-polish D5: a lesson's sort icon is enabled from 2 activities, per lesson in position order.
+    func testALessonSortsFromTwoActivities() {
+        func lesson(_ position: Int, _ activities: Int) -> Lesson {
+            let rows = (0..<activities).map { n in
+                #"{"id":"a\#(position)-\#(n)","activityKey":"k\#(n)","position":\#(n),"kind":"text","title":"T","document":{"schemaVersion":1,"kind":"text"}}"#
+            }
+            return Lesson(id: "l\(position)", position: position, title: "T", activities: rows.map {
+                try! JSONDecoder.apiDecoder.decode(ActivitySummary.self, from: Data($0.utf8))
+            })
         }
-        XCTAssertEqual(labels(2, 0), ["Add activity", "Delete lesson"])
-        XCTAssertEqual(labels(2, 1), ["Add activity", "Delete lesson"])
-        XCTAssertEqual(labels(1, 2), ["Add activity", "Sort activities"])
-        XCTAssertEqual(labels(1, 1), ["Add activity"])
+        let state = StudyProgramHomeMapper.state(.init(name: "", program: StudyProgram(id: "p1", name: "Walk"),
+                                                       lessons: [lesson(3, 2), lesson(1, 0), lesson(2, 1), lesson(4, 3)],
+                                                       enrollments: [], failed: false, activeDay: 1), timeZone: .current)
+        XCTAssertEqual(state.lessonSortEnabled, [false, false, true, true])
     }
 
     /// D5: the only lesson can't be deleted.
@@ -118,7 +123,7 @@ final class StudyProgramHomeContainerTests: XCTestCase {
     }
 
     func testLessonMenuOmitsDeleteForTheOnlyLesson() {
-        XCTAssertEqual(StudyProgramHomeContainer.lessonMenuRows(lessonCount: 1, activityCount: 0).map(\.label), ["Add activity"])
+        XCTAssertEqual(StudyProgramHomeContainer.lessonMenuRows(lessonCount: 1).map(\.label), ["Add activity", "Edit lesson"])
     }
 
     /// D8/D9: the confirmation copy and the failure banner.

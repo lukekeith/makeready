@@ -65,9 +65,7 @@ struct LessonSortContainer: View {
                      saving: model.isSaving,
                      saveEnabled: model.saveEnabled,
                      dragEnabled: model.dragEnabled,
-                     title: Self.title,
-                     itemCaptions: model.lessons.map { $0.title ?? "" },
-                     slotCaptions: model.lessons.indices.map { "Day \($0 + 1)" })
+                     title: Self.title)
     }
 
     /// D7-D9: the overlay's state, nil when closed. A page shows its 220 pt render when cached, else the rail's

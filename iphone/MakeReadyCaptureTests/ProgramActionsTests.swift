@@ -233,6 +233,47 @@ final class ProgramActionsTests: XCTestCase {
         XCTAssertEqual(state.lessonsFor(programId: "p1").map(\.id), ["l1", "l2"])
     }
 
+    // MARK: - Rename lesson (lesson-polish D8)
+
+    private func renamedLessonJSON(_ title: String) -> String {
+        lessonJSON("l1", day: 1).replacingOccurrences(of: #""title":"Day 1""#, with: #""title":"\#(title)""#)
+    }
+
+    func testUpdateLessonTitleStoresTheReturnedLesson() async throws {
+        seedTwoLessons()
+        api.stub("PATCH", "/api/programs/p1/lessons/l1", json: #"{"success":true,"lesson":"# + renamedLessonJSON("Grace") + #","media":{}}"#)
+        try await actions.updateLessonTitle(programId: "p1", lessonId: "l1", title: "Grace")
+        XCTAssertEqual(api.recordedStatusCalls.last?.body?["title"] as? String, "Grace")
+        XCTAssertEqual(state.lessonsFor(programId: "p1").map(\.title), ["Grace", "Day 2"])
+    }
+
+    func testARenameSurvivesTheNextActivitySave() async throws {
+        seedTwoLessons()
+        state.lessonVersions.upsert(LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft,
+                                                  title: "Day 1", estimatedSeconds: nil, publishedAt: nil))
+        api.stub("PATCH", "/api/programs/p1/lessons/l1", json: #"{"success":true,"lesson":"# + renamedLessonJSON("Grace") + #","media":{}}"#)
+        try await actions.updateLessonTitle(programId: "p1", lessonId: "l1", title: "Grace")
+        state.refreshLessonSummary(versionId: "v1")
+        XCTAssertEqual(state.lessons["l1"]?.title, "Grace")
+        XCTAssertNotNil(state.activities["a1"])
+    }
+
+    func testUpdateLessonTitleKeepsA404sStatusAndTheStores() async {
+        seedTwoLessons()
+        api.errorFor = { _, _ in APIHTTPError(status: 404, message: nil) }
+        var caught: Error?
+        do { try await actions.updateLessonTitle(programId: "p1", lessonId: "l1", title: "Grace") } catch { caught = error }
+        XCTAssertEqual((caught as? APIHTTPError)?.status, 404)
+        XCTAssertEqual(state.lessonsFor(programId: "p1").map(\.title), ["Day 1", "Day 2"])
+    }
+
+    func testForgetLessonDropsItAndItsVersions() {
+        seedTwoLessons()
+        actions.forgetLesson(programId: "p1", lessonId: "l1")
+        XCTAssertEqual(state.lessonsFor(programId: "p1").map(\.id), ["l2"])
+        XCTAssertNil(state.lessonVersions["v1"])
+    }
+
     // MARK: - List (D15)
 
     func testTheListKeepsTheNewFields() async throws {

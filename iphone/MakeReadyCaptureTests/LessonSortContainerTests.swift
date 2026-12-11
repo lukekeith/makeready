@@ -27,8 +27,7 @@ final class LessonSortContainerTests: XCTestCase {
         let s = LessonSortContainer.screenState(m, media: [:], isCached: { _ in true })
         XCTAssertEqual(s.title, "Sort lessons")
         XCTAssertEqual(s.itemIDs, ["l3", "l1", "l2"])
-        XCTAssertEqual(s.slotCaptions, ["Day 1", "Day 2", "Day 3"])
-        XCTAssertEqual(s.itemCaptions, ["T-l3", "T-l1", ""])
+        XCTAssertEqual([s.slotCaptions, s.itemCaptions], [[], []])
         XCTAssertEqual(s.itemLabels, ["T-l3", "T-l1", "Day 3"])
         let first = m.lessons.map { LessonSortModel.pages(of: $0).first }
         XCTAssertEqual(s.itemImages, first.map { $0.map { StudyProgramHomeMapper.slideImage($0, media: [:]) } ?? "" })
