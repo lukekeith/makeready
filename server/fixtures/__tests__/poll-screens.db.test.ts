@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { parseActivityDocument } from '../../src/services/activity-document.js'
+import { POLL_ACTIVITY_IDS } from '../ids.js'
 import { type FixturesDb, TEST_DB_URL, openFixturesDb } from './db-harness.js'
 
 describe.skipIf(!TEST_DB_URL)('poll screens (poll-activity Task 6)', () => {
@@ -21,7 +22,7 @@ describe.skipIf(!TEST_DB_URL)('poll screens (poll-activity Task 6)', () => {
 
   it('full seeds three polls, one answered by 14 members', async () => {
     await runScenario('poll-activity', 'full')
-    const polls = await db.prisma.contentActivity.findMany({ where: { kind: 'poll', lessonVersion: { status: 'DRAFT' } } })
+    const polls = await db.prisma.contentActivity.findMany({ where: { kind: 'poll', lessonVersion: { status: 'DRAFT', lesson: { programId: POLL_ACTIVITY_IDS.programId } } } })
     const counts = await Promise.all(polls.map((p) => db.prisma.pollResponse.count({ where: { activityKey: p.activityKey } })))
     expect(counts.sort((a, b) => a - b)).toEqual([0, 0, 14])
     expect(polls.some((p) => (p.document as any).content.options.length === 0)).toBe(true)
