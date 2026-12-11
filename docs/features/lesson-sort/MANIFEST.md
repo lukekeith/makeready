@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/lesson-sort
-head: 3a054101
+head: c5f0622a
 ticket: none
 branch: builder/lesson-sort
 pr: none
