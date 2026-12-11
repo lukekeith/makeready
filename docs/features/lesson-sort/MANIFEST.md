@@ -1,7 +1,7 @@
 size: md
 state: spec
 next: /builder:resume --path docs/features/lesson-sort
-head: none
+head: bf355818
 ticket: none
 branch: main
 pr: none
