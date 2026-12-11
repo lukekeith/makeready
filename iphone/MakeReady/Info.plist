@@ -44,7 +44,7 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.1.0</string>
+	<string>2.2.0</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -59,7 +59,7 @@
 		</dict>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>2240</string>
+	<string>2466</string>
 	<key>DEV_MODE</key>
 	<string>$(DEV_MODE)</string>
 	<key>FIXTURE_ACCESS_KEY</key>
