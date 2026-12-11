@@ -14,19 +14,39 @@ extension ProgramActions {
 
     // MARK: - Update Lesson Title
 
-    /// Update a lesson's title
+    /// Update a lesson's title (lesson-polish D8). Sent through the status-keeping request so a 404 reaches
+    /// the caller as `APIHTTPError` and a 401 as `APIError.unauthorized`. On success the returned lesson and
+    /// media are stored and the program's draft version carries the new title in the same call, so the next
+    /// `refreshLessonSummary` keeps it. A failure changes no store.
     @MainActor
     func updateLessonTitle(programId: String, lessonId: String, title: String) async throws {
-        let body: [String: Any] = ["title": title]
-        let response: APISuccessResponse = try await api.patch(
-            "/api/programs/\(programId)/lessons/\(lessonId)",
-            body: body,
-            responseType: APISuccessResponse.self
+        struct Response: Decodable {
+            let success: Bool
+            let lesson: Lesson?
+            let media: [String: MediaMapEntry]?
+            let error: String?
+        }
+
+        let data = try await api.requestWithStatus(
+            endpoint: "/api/programs/\(programId)/lessons/\(lessonId)", method: "PATCH", body: ["title": title]
         )
-        guard response.success else {
+        let response = try JSONDecoder.apiDecoder.decode(Response.self, from: data)
+        guard response.success, let lesson = response.lesson else {
             throw APIError.serverError(response.error ?? "Failed to update lesson title")
         }
-        NSLog("📚 ProgramActions: Updated lesson title for \(lessonId)")
+
+        state.lessons.upsert(lesson)
+        state.mergeMedia(response.media ?? [:])
+        if let draft = state.lessonVersions.all.first(where: {
+            $0.lessonId == lessonId && $0.status == .draft && $0.enrollmentId == nil
+        }) {
+            state.lessonVersions.upsert(LessonVersion(
+                id: draft.id, lessonId: draft.lessonId, enrollmentId: nil, number: draft.number, status: .draft,
+                title: lesson.title, estimatedSeconds: draft.estimatedSeconds, publishedAt: draft.publishedAt
+            ))
+        }
+        state.persist()
+        Log.state.info("renamed a lesson")
     }
 
     // MARK: - Lesson Operations
@@ -43,7 +63,12 @@ extension ProgramActions {
             throw APIError.serverError(response.error ?? "Failed to delete lesson")
         }
 
-        // Remove from state
+        forgetLesson(programId: programId, lessonId: lessonId)
+    }
+
+    /// Drop a lesson, its versions and its index entry from the stores and persist (the lesson is gone).
+    @MainActor
+    func forgetLesson(programId: String, lessonId: String) {
         forgetLessonVersions(lessonId: lessonId)
         state.lessons.remove(lessonId)
         state.programLessonIndex.remove(parentId: programId, childId: lessonId)
