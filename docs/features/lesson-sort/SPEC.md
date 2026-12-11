@@ -1,4 +1,5 @@
 # lesson-sort — spec
+> 🤖 AGENT SIGNED OFF 2026-12-10 — 31de457e · agent walk round 1 · not human-tested · evidence: .builder/lesson-sort/agent-walk/round-1/
 > md · no ticket
 
 ## Idea
@@ -181,16 +182,3 @@ No schema change (established 2026-12-10).
 | F9 | build-time risk: one overlay takes sideways and vertical swipes, and a card takes a tap, a long-press drag and the grid's scroll. Captures cannot show any of it. A drag gesture there needs the repo's `HorizontalRail`/`horizontalPan` or a `// pan-ok:` reason (SwiftLint) | settled by the container wiring task's checks in the agent walk, then the owner's phone |
 | F10 | build-time risk: the two screens, C-020, C-021 and the cache change come from d2m; the container cannot compile until they land | settled by the d2m task, which comes before the container task |
 | F11 | found at plan: D8 fixed the overlay's gestures but not their distances, which the screen needs and tests pin | plan ruling: the axis is decided after 10 pt of travel; a page turns past 112 pt (half a page and its gap) or 224 predicted; a lesson steps past 80 pt or 160 predicted, the distances the app's action menu already dismisses at. The owner's phone is the final judge |
-
-## Plan
-
-The plan, task by task: `docs/features/lesson-sort/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · the "Lesson Sort Samples" fixture
-- Phase 2 · Task 2 · d2m extends the sort grid, the Lessons header and the image cache
-- Phase 2 · Task 3 · d2m builds the lesson preview overlay
-- Phase 2 · Task 4 · the reorder action stores the new order
-- Phase 2 · Task 5 · full-size page images, kept only for nearby lessons
-- Phase 3 · Task 6 · the lesson sort model — order, load, save, overlay
-- Phase 3 · Task 7 · the Sort lessons page and its overlay
-- Phase 3 · Task 8 · the sort button on the program page
