@@ -1763,6 +1763,16 @@ struct CaptureComponent: Codable {
     let slotCaptions: [String]?
     // lesson-sort D5/D16, screen study-program-home: the Lessons header's sort button
     let showsSortLessons: Bool?
+    // ── screen lesson-preview ── (`title` is reused above)
+    let dayLabel: String?
+    let pageImages: [String]?                  // catalog image URLs; "" = none
+    let pageGlyphs: [String]?                  // GlyphName raw values; "" = none
+    let pageLabels: [String]?
+    let pageIndex: Int?
+    let hasPrevious: Bool?
+    let hasNext: Bool?
+    let dragAxis: String?                      // capture pose: horizontal | vertical, with dragTranslation
+    let dragTranslation: Double?
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.

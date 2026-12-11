@@ -1,0 +1,511 @@
+//
+//  LessonPreviewScreen.swift
+//  MakeReadyUI — the UI 2.0 module
+//
+//  Built from screen lesson-preview in d2m (§2 layout, §3 states, §4 components).
+//  §5 endpoints: none — the container supplies the inputs and handles the callbacks.
+//  PREVIEW ONLY: referenced by no app screen, route, tab, flag or navigation case.
+//
+
+import SwiftUI
+
+/// Lesson preview — a full-screen overlay for looking through one lesson's activity pages sideways
+/// and the lessons around it up and down (§2, §3). The caller owns which lesson and which page
+/// show (R-01); the screen holds only the live drag and the slide in progress (R-02).
+struct LessonPreviewScreen: View {
+
+    /// One §3 state's inputs. The three page arrays are parallel, in lesson order; "" = none.
+    struct State: Equatable {
+        var title: String
+        /// Drawn exactly as passed ("DAY 1").
+        var dayLabel: String
+        /// `Ui2ImageCache` URLs.
+        var pageImages: [String]
+        /// `GlyphName` raw values, drawn on a page with no picture.
+        var pageGlyphs: [String]
+        /// Activity titles for VoiceOver, never rendered.
+        var pageLabels: [String]
+        var pageIndex: Int = 0
+        var hasPrevious: Bool = false
+        var hasNext: Bool = false
+    }
+
+    /// The one direction a drag works in, set by its start and held until the finger lifts.
+    enum Axis {
+        case horizontal, vertical
+    }
+
+    /// Capture-only, as `ActivitySortScreen.Pose` is (OQ-activity-sort-004): draws §3 `dragging`
+    /// with no gesture. The app never passes it.
+    struct Pose: Equatable {
+        var axis: Axis
+        /// The finger's travel along `axis`: negative is left or up.
+        var translation: CGFloat
+    }
+
+    /// §2: the text on an empty lesson's page.
+    static let emptyLabel = "No activities yet"
+
+    let state: State
+    var onPage: (Int) -> Void = { _ in }
+    var onPreviousLesson: () -> Void = {}
+    var onNextLesson: () -> Void = {}
+    var onClose: () -> Void = {}
+    private let posed: Pose?
+
+    /// The live drag; nil while no finger is down.
+    @SwiftUI.State private var drag: Drag?
+    /// Where the lesson sits during a slide to another lesson.
+    @SwiftUI.State private var slideOffset: CGFloat = 0
+    /// True from the release that changes lesson until the new one has settled.
+    @SwiftUI.State private var sliding = false
+    /// Counts lesson changes; each one starts the new lesson's slide in.
+    @SwiftUI.State private var arrivals = 0
+    @SwiftUI.State private var height: CGFloat = 0
+    /// Resets on a cancelled gesture too, which `onEnded` never reports.
+    @GestureState private var touching = false
+
+    init(
+        state: State,
+        onPage: @escaping (Int) -> Void = { _ in },
+        onPreviousLesson: @escaping () -> Void = {},
+        onNextLesson: @escaping () -> Void = {},
+        onClose: @escaping () -> Void = {},
+        posed: Pose? = nil
+    ) {
+        self.state = state
+        self.onPage = onPage
+        self.onPreviousLesson = onPreviousLesson
+        self.onNextLesson = onNextLesson
+        self.onClose = onClose
+        self.posed = posed
+    }
+
+    // MARK: - §2 and §3 constants
+
+    /// `GlyphSize.md`, the 24×24 §2 gives the X.
+    private static let closeSize = GlyphSize.md.points
+    // GAP — lesson-preview §2: the X's 44×44 tap area, no hit-target token (as C-021).
+    private static let closeHitTarget: CGFloat = 44
+    // FLAGGED LITERAL — lesson-preview §2: 79 from the X's bottom to the title row (Figma 166 − 87), no token.
+    private static let closeToTitle: CGFloat = 79
+    // GAP — lesson-preview §2: the title row is 20 tall, both texts' line height, no token.
+    private static let titleRowHeight: CGFloat = 20
+    // FLAGGED LITERAL — lesson-preview §2: SF Pro Regular 16/20, no type token (C-047's `large` title, D77).
+    private static let titleStyle = DesignTextStyle(weight: .regular, size: 16, lineHeight: 20, tracking: 0)
+    // FLAGGED LITERAL — lesson-preview §2: SF Pro Bold 12/20, tracking +1.2, no type token.
+    private static let dayStyle = DesignTextStyle(weight: .bold, size: 12, lineHeight: 20, tracking: 1.2)
+    // FLAGGED LITERAL — lesson-preview §2: pages are 220 wide (LS-D9), no token.
+    nonisolated private static let pageWidth: CGFloat = 220
+    nonisolated private static let pageStep: CGFloat = pageWidth + Token.Space.step4
+
+    // FLAGGED LITERALS — lesson-preview §3: how far a drag travels before it counts, no tokens.
+    nonisolated private static let axisTravel: CGFloat = 10
+    nonisolated private static let pageTravel: CGFloat = 112
+    nonisolated private static let pagePredicted: CGFloat = 224
+    nonisolated private static let lessonTravel: CGFloat = 80
+    nonisolated private static let lessonPredicted: CGFloat = 160
+    // FLAGGED LITERAL — lesson-preview §3: C-094's rubber-band damping, no token.
+    private static let rubberBand: CGFloat = 0.55
+
+    // MARK: - Pure helpers (§3)
+
+    /// Nil until the drag has travelled 10 pt, then the axis with the larger part.
+    nonisolated static func axis(for translation: CGSize) -> Axis? {
+        guard hypot(translation.width, translation.height) >= axisTravel else { return nil }
+        return abs(translation.width) > abs(translation.height) ? .horizontal : .vertical
+    }
+
+    /// The page a sideways drag settles on: at most one away, and always in the list.
+    nonisolated static func page(from index: Int, translation: CGFloat, predicted: CGFloat, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        let move = step(translation: translation, predicted: predicted, travel: pageTravel, flick: pagePredicted)
+        return min(max(index + move, 0), count - 1)
+    }
+
+    /// 1 for the next lesson (up), −1 for the previous (down), 0 to stay.
+    nonisolated static func lessonStep(
+        translation: CGFloat, predicted: CGFloat, hasPrevious: Bool, hasNext: Bool
+    ) -> Int {
+        let move = step(translation: translation, predicted: predicted, travel: lessonTravel, flick: lessonPredicted)
+        if move > 0 { return hasNext ? 1 : 0 }
+        if move < 0 { return hasPrevious ? -1 : 0 }
+        return 0
+    }
+
+    /// 1 forwards (left or up), −1 back. A drag flicked back the way it came cancels itself out.
+    nonisolated private static func step(
+        translation: CGFloat, predicted: CGFloat, travel: CGFloat, flick: CGFloat
+    ) -> Int {
+        let forwards = translation < -travel || predicted < -flick
+        let back = translation > travel || predicted > flick
+        return (forwards ? 1 : 0) - (back ? 1 : 0)
+    }
+
+    // MARK: - Body (§2 top → bottom)
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            // §3: the title row and the pages move together as one lesson; the X stays still.
+            lesson
+                .padding(.top, Token.Space.step16 + Self.closeSize + Self.closeToTitle)
+                .offset(y: lessonOffset)
+            closeButton
+                .padding(.top, Token.Space.step16)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Opaque, and under the safe areas too.
+        .background(Token.layoutBackground)
+        .contentShape(Rectangle())
+        .gesture(swipe)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        // A cancelled gesture settles back with no callback. After a normal release `drag` is
+        // already nil.
+        .onChange(of: touching) { _, isTouching in if !isTouching { cancelDrag() } }
+        // Runs after the new lesson has been placed off screen, so it slides from there.
+        .onChange(of: arrivals) { settleLesson() }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, onClose)
+    }
+
+    private var closeButton: some View {
+        SwiftUI.Button(action: onClose) {
+            Glyph(.closeLargeCarbon)
+                .contentShape(Rectangle().inset(by: -(Self.closeHitTarget - Self.closeSize) / 2))
+        }
+        .buttonStyle(.plain)                       // pressed is the system highlight, as on C-021
+        .accessibilityLabel("Close")
+        .accessibilityAddTraits(.isButton)
+        .ui2Element("Close")
+    }
+
+    private var lesson: some View {
+        VStack(spacing: Token.Space.step16) {
+            titleRow
+            carousel
+        }
+    }
+
+    private var titleRow: some View {
+        HStack(spacing: Token.Space.step16) {
+            Text(state.title)
+                .designTextStyle(Self.titleStyle)
+                .foregroundStyle(Token.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .ui2Element("Title")
+            Text(state.dayLabel)
+                .designTextStyle(Self.dayStyle)
+                .foregroundStyle(Token.accent)
+                .fixedSize()
+                .ui2Element("Day label")
+        }
+        .frame(height: Self.titleRowHeight)
+        .padding(.horizontal, Token.Space.pageMargin)
+    }
+
+    // MARK: - Carousel
+
+    /// Every page is centred, then moved by its distance from the current one.
+    private var carousel: some View {
+        ZStack(alignment: .top) {
+            if isEmptyLesson {
+                emptyPage.offset(x: carouselOffset)
+            } else {
+                ForEach(state.pageImages.indices, id: \.self) { index in
+                    page(at: index)
+                        .offset(x: CGFloat(index - currentPage) * Self.pageStep + carouselOffset)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .clipped()
+        // One element for the current page: it keeps VoiceOver's focus as the page changes, and
+        // the neighbours are never reachable.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isEmptyLesson ? Self.emptyLabel : text(state.pageLabels, at: currentPage))
+        .accessibilityValue(isEmptyLesson ? "" : "page \(currentPage + 1) of \(state.pageImages.count)")
+        .accessibilityScrollAction { edge in
+            switch edge {
+            case .leading: changePage(to: currentPage - 1)
+            case .trailing: changePage(to: currentPage + 1)
+            default: break
+            }
+        }
+        .accessibilityActions {
+            if state.hasPrevious {
+                SwiftUI.Button("Previous lesson") { slideLesson(by: -1) }
+            }
+            if state.hasNext {
+                SwiftUI.Button("Next lesson") { slideLesson(by: 1) }
+            }
+        }
+    }
+
+    private func page(at index: Int) -> some View {
+        ActivityScreenshot(image: image(at: index), glyph: GlyphName(rawValue: text(state.pageGlyphs, at: index)))
+            .frame(width: Self.pageWidth)
+            .ui2Element(Self.partName("C-079 ActivityScreenshot", ordinal: index + 1))
+    }
+
+    private var emptyPage: some View {
+        ActivityScreenshot(image: nil)
+            .frame(width: Self.pageWidth)
+            .ui2Element("C-079 ActivityScreenshot")
+            .overlay {
+                Text(Self.emptyLabel)
+                    .designTextStyle(Token.TypeStyle.bodySm)
+                    .foregroundStyle(Token.textSecondary)
+                    .ui2Element("Empty label")
+            }
+    }
+
+    // MARK: - Offsets
+
+    /// How far the pages sit from rest: the finger's travel, resisted past the first or last page.
+    private var carouselOffset: CGFloat {
+        let sideways = travel(along: .horizontal)
+        let toFirst = CGFloat(currentPage) * Self.pageStep
+        let toLast = CGFloat(max(state.pageImages.count - 1, 0) - currentPage) * Self.pageStep
+        if sideways > toFirst { return toFirst + Self.resisted(sideways - toFirst, over: Self.pageStep) }
+        if sideways < -toLast { return -toLast + Self.resisted(sideways + toLast, over: Self.pageStep) }
+        return sideways
+    }
+
+    /// How far the whole lesson sits from rest: a slide in progress, or the finger's travel,
+    /// resisted where there is no lesson that way.
+    private var lessonOffset: CGFloat {
+        let upDown = travel(along: .vertical)
+        let free = upDown < 0 ? state.hasNext : state.hasPrevious
+        return slideOffset + (free ? upDown : Self.resisted(upDown, over: height))
+    }
+
+    private func travel(along axis: Axis) -> CGFloat {
+        if let posed { return posed.axis == axis ? posed.translation : 0 }
+        guard let drag, drag.axis == axis else { return 0 }
+        return drag.translation
+    }
+
+    /// C-094's rubber band: follows the finger with growing resistance, never past `length`.
+    private static func resisted(_ travel: CGFloat, over length: CGFloat) -> CGFloat {
+        guard length > 0 else { return 0 }
+        let damped = (1 - 1 / (abs(travel) * rubberBand / length + 1)) * length
+        return travel < 0 ? -damped : damped
+    }
+
+    // MARK: - Drag
+
+    private var swipe: some Gesture {
+        // pan-ok: one two-way drag (pages, lessons) on a full-screen overlay with no scroll view
+        DragGesture(minimumDistance: Self.axisTravel)
+            .updating($touching) { _, touching, _ in touching = true }
+            .onChanged(follow)
+            .onEnded(release)
+    }
+
+    private func follow(_ value: DragGesture.Value) {
+        // A drag that starts while a lesson is sliding is ignored to its end.
+        var next = drag ?? Drag(ignored: sliding)
+        guard !next.ignored else {
+            drag = next
+            return
+        }
+        next.axis = next.axis ?? Self.axis(for: value.translation)
+        next.translation = next.axis == .horizontal ? value.translation.width : value.translation.height
+        drag = next
+    }
+
+    private func release(_ value: DragGesture.Value) {
+        guard let released = drag, !released.ignored, let axis = released.axis else {
+            drag = nil
+            return
+        }
+        switch axis {
+        case .horizontal:
+            changePage(to: Self.page(
+                from: currentPage,
+                translation: value.translation.width,
+                predicted: value.predictedEndTranslation.width,
+                count: state.pageImages.count
+            ))
+        case .vertical:
+            let step = Self.lessonStep(
+                translation: value.translation.height,
+                predicted: value.predictedEndTranslation.height,
+                hasPrevious: state.hasPrevious,
+                hasNext: state.hasNext
+            )
+            if step == 0 { cancelDrag() } else { slideLesson(by: step) }
+        }
+    }
+
+    private func cancelDrag() {
+        guard drag != nil else { return }
+        withAnimation(Token.Motion.swipeSettle) { drag = nil }
+    }
+
+    /// Settles on `target`; `onPage` fires once, and only when the page changes.
+    private func changePage(to target: Int) {
+        let isPage = state.pageImages.indices.contains(target)
+        withAnimation(Token.Motion.swipeSettle) {
+            drag = nil
+            if isPage, target != currentPage { onPage(target) }
+        }
+    }
+
+    /// The old lesson leaves in the finger's direction, then the new one comes in from the other side.
+    private func slideLesson(by step: Int) {
+        guard !sliding else { return }
+        sliding = true
+        withAnimation(Token.Motion.swipeSettle) {
+            drag = nil
+            slideOffset = -CGFloat(step) * height
+        } completion: {
+            var swap = Transaction()
+            swap.disablesAnimations = true
+            withTransaction(swap) {
+                if step > 0 { onNextLesson() } else { onPreviousLesson() }
+                slideOffset = CGFloat(step) * height
+                arrivals += 1
+            }
+        }
+    }
+
+    private func settleLesson() {
+        withAnimation(Token.Motion.swipeSettle) {
+            slideOffset = 0
+        } completion: {
+            sliding = false
+        }
+    }
+
+    // MARK: - Pages
+
+    private var isEmptyLesson: Bool { state.pageImages.isEmpty }
+
+    private var currentPage: Int {
+        min(max(state.pageIndex, 0), max(state.pageImages.count - 1, 0))
+    }
+
+    /// The caller's resolved image, read from the module's cache; the screen loads nothing (R-19).
+    private func image(at index: Int) -> Image? {
+        guard let url = URL(string: text(state.pageImages, at: index)),
+              let image = Ui2ImageCache.shared.image(for: url) else { return nil }
+        return Image(uiImage: image)
+    }
+
+    private func text(_ values: [String], at index: Int) -> String {
+        values.indices.contains(index) ? values[index] : ""
+    }
+
+    /// `"C-### <Name>"`, with `" N"` from the second instance on.
+    private static func partName(_ base: String, ordinal: Int) -> String {
+        ordinal <= 1 ? base : "\(base) \(ordinal)"
+    }
+
+    /// One live drag. `axis` is nil until it has travelled far enough to have one.
+    private struct Drag {
+        let ignored: Bool
+        var axis: Axis?
+        var translation: CGFloat = 0
+    }
+}
+
+// MARK: - Sample states (the preview props, written as Swift)
+
+extension LessonPreviewScreen.State {
+    /// §3 1 middle page — the Figma frame's title and day, a page on each side.
+    static let middlePage = Self(
+        title: "Name of the lesson",
+        dayLabel: "DAY 1",
+        pageImages: [
+            "http://localhost:5961/api/projects/makeready/images/proverbs-peace-over-plenty",
+            "http://localhost:5961/api/projects/makeready/images/proverbs-iron-sharpens-iron",
+            "http://localhost:5961/api/projects/makeready/images/proverbs-gentle-answer"
+        ],
+        pageGlyphs: ["", "", ""],
+        pageLabels: [
+            "Bible verse: Proverbs 17:1", "Bible verse: Proverbs 27:17", "Bible verse: Proverbs 15:1"
+        ],
+        pageIndex: 1,
+        hasNext: true
+    )
+
+    /// §3 2 first page — with a title long enough to truncate.
+    static let firstPage: Self = {
+        var state = Self.middlePage
+        state.title = "Iron sharpens iron: friendship, mentoring and accountability"
+        state.pageIndex = 0
+        return state
+    }()
+
+    /// §3 3 last page.
+    static let lastPage: Self = {
+        var state = Self.middlePage
+        state.pageIndex = 2
+        return state
+    }()
+
+    /// §3 4 page without a picture — a glyph on the first two, neither on the third.
+    static let withoutPictures: Self = {
+        var state = Self.middlePage
+        state.pageImages = ["", "", ""]
+        state.pageGlyphs = ["text-content", "poll", ""]
+        state.pageLabels = ["Text: Welcome", "Poll: Who sharpens you?", "Text: Untitled"]
+        return state
+    }()
+
+    /// §3 5 empty lesson.
+    static let emptyLesson = Self(
+        title: "Name of the lesson",
+        dayLabel: "DAY 1",
+        pageImages: [],
+        pageGlyphs: [],
+        pageLabels: [],
+        hasNext: true
+    )
+}
+
+#Preview("middle page") {
+    LessonPreviewScreen(state: .middlePage)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("first page") {
+    LessonPreviewScreen(state: .firstPage)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("last page") {
+    LessonPreviewScreen(state: .lastPage)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("page without a picture") {
+    LessonPreviewScreen(state: .withoutPictures)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("empty lesson") {
+    LessonPreviewScreen(state: .emptyLesson)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("dragging") {
+    LessonPreviewScreen(state: .middlePage, posed: .init(axis: .horizontal, translation: -112))
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}

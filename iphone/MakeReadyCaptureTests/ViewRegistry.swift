@@ -4989,6 +4989,9 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
     case "screen.2.0.activity-sort":
         // Out of line for the same stack-frame reason as C-083.
         return try buildScreenActivitySort(fixture)
+    case "screen.2.0.lesson-preview":
+        // Out of line for the same stack-frame reason as C-083.
+        return try buildScreenLessonPreview(fixture)
     default:
         return nil
     }
@@ -8594,6 +8597,50 @@ private func buildScreenActivitySort(_ fixture: CaptureFixture) throws -> AnyVie
             title: c.title ?? sample.title,
             itemCaptions: c.itemCaptions ?? sample.itemCaptions,
             slotCaptions: c.slotCaptions ?? sample.slotCaptions
+        ),
+        posed: posed
+    ))
+}
+
+/// `screen.2.0.lesson-preview` — the Lesson preview screen. See the case in
+/// `buildCaptureViewPart13`.
+@MainActor @inline(never)
+private func buildScreenLessonPreview(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("screen.2.0.lesson-preview: missing state.component")
+    }
+    // A missing field takes this build's `middle page` sample, single-sourced on the screen's State.
+    // The canvas is the harness's (CaptureRunner's `screen.*` branch).
+    let sample = MakeReadyUI.LessonPreviewScreen.State.middlePage
+    let pageImages = c.pageImages ?? sample.pageImages
+    // C-079's pictures: the harness resolves the bytes into the preview module's cache.
+    for raw in pageImages {
+        if let url = URL(string: raw), url.scheme != nil,
+           MakeReadyUI.Ui2ImageCache.shared.image(for: url) == nil,
+           let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
+            MakeReadyUI.Ui2ImageCache.shared.seed(image, for: url)
+        }
+    }
+    let posed: MakeReadyUI.LessonPreviewScreen.Pose?
+    switch (c.dragAxis, c.dragTranslation) {
+    case let ("horizontal"?, travel?): posed = .init(axis: .horizontal, translation: CGFloat(travel))
+    case let ("vertical"?, travel?): posed = .init(axis: .vertical, translation: CGFloat(travel))
+    case (nil, nil): posed = nil
+    default:
+        throw ViewRegistryError.unknownView(
+            "screen.2.0.lesson-preview: props.dragAxis (horizontal | vertical) and props.dragTranslation go together"
+        )
+    }
+    return AnyView(MakeReadyUI.LessonPreviewScreen(
+        state: .init(
+            title: c.title ?? sample.title,
+            dayLabel: c.dayLabel ?? sample.dayLabel,
+            pageImages: pageImages,
+            pageGlyphs: c.pageGlyphs ?? sample.pageGlyphs,
+            pageLabels: c.pageLabels ?? sample.pageLabels,
+            pageIndex: c.pageIndex ?? sample.pageIndex,
+            hasPrevious: c.hasPrevious ?? sample.hasPrevious,
+            hasNext: c.hasNext ?? sample.hasNext
         ),
         posed: posed
     ))
