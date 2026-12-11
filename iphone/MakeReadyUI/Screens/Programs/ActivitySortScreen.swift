@@ -66,8 +66,6 @@ struct ActivitySortScreen: View {
     @SwiftUI.State private var scrollPosition = ScrollPosition(y: 0)
     /// Where the grid is scrolled to. A box, so plain scrolling never re-renders the screen.
     @SwiftUI.State private var scrollOffset = ScrollOffsetBox()
-    /// When the last hold ended, so the touch-up that follows it is not read as a tap.
-    @SwiftUI.State private var holdEnded = HoldEndBox()
 
     init(
         state: State,
@@ -112,8 +110,6 @@ struct ActivitySortScreen: View {
     // FLAGGED LITERAL — activity-sort §3: auto-scroll zone and top speed (D8), no tokens.
     nonisolated private static let autoScrollZone: CGFloat = 64
     nonisolated private static let autoScrollMaxSpeed: CGFloat = 600
-    // FLAGGED LITERAL — lesson-sort D16: how long after a hold ends a touch-up is not a tap.
-    private static let tapQuietPeriod: CFTimeInterval = 0.35
 
     // MARK: - Pure helpers (§3)
 
@@ -214,7 +210,6 @@ struct ActivitySortScreen: View {
         return cell(index: index, slot: slot, metrics: metrics)
             .frame(width: Self.cellWidth)
             .contentShape(Rectangle())
-            .onTapGesture { tap(index) }
             .gesture(LongPressDrag(
                 isEnabled: state.dragEnabled && posed == nil,
                 space: Self.gridSpace,
@@ -227,8 +222,7 @@ struct ActivitySortScreen: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text(state.itemLabels, at: index))
             .accessibilityValue("position \(index + 1) of \(metrics.count)")
-            .accessibilityAddTraits(onTap == nil ? [] : .isButton)
-            .accessibilityAction(.default) { if onTap != nil { tap(index) } }
+            .modifier(TapModifier(onTap: onTap.map { _ in { tap(index) } }))
             .accessibilityActions {
                 if state.dragEnabled, index > 0 {
                     SwiftUI.Button("Move earlier") { move(from: index, to: index - 1) }
@@ -277,11 +271,11 @@ struct ActivitySortScreen: View {
             .frame(width: Self.cellWidth, height: box, alignment: .leading)
     }
 
-    /// A tap on a cell. Not while a card is held, not just after a hold ended (a hold is never
-    /// also a tap), and not while saving.
+    /// A tap on a cell. Not while a card is held and not while saving. A hold is never also a
+    /// tap by construction: the tap is a UIKit recognizer beside the long-press one, and UIKit
+    /// lets only one of two recognizers on a view recognize (no simultaneous recognition).
     private func tap(_ index: Int) {
-        guard let onTap, !state.saving, drag == nil, posed == nil,
-              CFAbsoluteTimeGetCurrent() - holdEnded.at > Self.tapQuietPeriod else { return }
+        guard let onTap, !state.saving, drag == nil, posed == nil else { return }
         onTap(index)
     }
 
@@ -353,7 +347,6 @@ struct ActivitySortScreen: View {
     /// Release: the preview slides into the gap, and `onMove` fires once if it changed place.
     private func drop() {
         guard let dropped = drag else { return }
-        holdEnded.at = CFAbsoluteTimeGetCurrent()
         settle(dropped) {
             if dropped.to != dropped.from { onMove(dropped.from, dropped.to) }
         }
@@ -362,7 +355,6 @@ struct ActivitySortScreen: View {
     /// Cancelled, drags turned off, or the list changed: back to its slot, no `onMove`.
     private func cancelDrag() {
         guard let held = drag else { return }
-        holdEnded.at = CFAbsoluteTimeGetCurrent()
         settle(held) {}
     }
 
@@ -458,12 +450,39 @@ struct ActivitySortScreen: View {
         var value: CGFloat = 0
     }
 
-    private final class HoldEndBox {
-        var at: CFAbsoluteTime = 0
-    }
 }
 
 // MARK: - Gesture
+
+/// The tap and its button trait, installed only when the screen has a tap: with `onTap` nil
+/// the cell carries no extra recognizer and no accessibility action (D6).
+private struct TapModifier: ViewModifier {
+    var onTap: (() -> Void)?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let onTap {
+            content
+                .gesture(TapRecognizer(action: onTap))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, onTap)
+        } else {
+            content
+        }
+    }
+}
+
+/// A single tap as UIKit's recognizer, so it is arbitrated against `LongPressDrag` (and the
+/// ScrollView's pan) by UIKit: a touch that became a hold or a scroll is never also a tap.
+private struct TapRecognizer: UIGestureRecognizerRepresentable {
+    var action: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer { UITapGestureRecognizer() }
+
+    func handleUIGestureRecognizerAction(_ tap: UITapGestureRecognizer, context: Context) {
+        if tap.state == .ended { action() }
+    }
+}
 
 /// A system-length long-press that then follows the finger. UIKit's recognizer, not a SwiftUI
 /// long-press + drag: that pair holds the touch and stops the grid scrolling (risk F7). This one
