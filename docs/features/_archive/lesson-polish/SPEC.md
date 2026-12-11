@@ -1,5 +1,5 @@
 # lesson-polish — spec
-> 🤖 AGENT SIGNED OFF 2026-12-11 — 2379173f · agent walk round 2 · not human-tested · evidence: .builder/lesson-polish/agent-walk/round-2/
+> ✅ SHIPPED 2026-12-11 — merged into main · no ticket · 🤖 agent signed off (walk round 2), not human-tested · quick-checked
 > md · no ticket
 
 ## Idea
