@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/lesson-cover
-head: d00155d8
+head: 248bd3f2
 ticket: none
 branch: builder/lesson-cover
 pr: none
