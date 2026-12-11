@@ -1,4 +1,5 @@
 # lesson-polish — spec
+> 🤖 AGENT SIGNED OFF 2026-12-11 — 2379173f · agent walk round 2 · not human-tested · evidence: .builder/lesson-polish/agent-walk/round-2/
 > md · no ticket
 
 ## Idea
@@ -174,16 +175,6 @@ No schema change (established 2026-12-10).
 | F10 | `StudyProgramHomeContainerTests` (the Sort activities rows) and `LessonSortContainerTests` (captions) assert today's behaviour and change with D6 and D1 | the app tasks |
 | F11 | A loaded draft in `AppState.lessonVersions` keeps the old title, and `refreshLessonSummary` (`AppState.swift:749`) copies it back over the lesson on the next activity save: the rename would appear to undo itself | Plan Task 3: the action also sets the title on the cached draft |
 | F12 | D10 counts on existing `menu:` watch lines, but only the calendar's lesson menu writes them; the program page's ▾ menu writes none | Plan Task 5 adds one line for the chosen row |
-
-## Plan
-
-The plan, task by task: `docs/features/lesson-polish/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · d2m gives the Lessons header and the lesson card their sort icons
-- Phase 1 · Task 2 · d2m makes the lesson preview glide
-- Phase 2 · Task 3 · the title action stores the renamed lesson
-- Phase 2 · Task 4 · the Edit lesson page
-- Phase 2 · Task 5 · the program page opens the rename and the sorts
 
 ## Fixes
 
