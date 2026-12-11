@@ -511,3 +511,41 @@ describe('bible canvas to flow switch (D17)', () => {
     expect(parseActivityDocument(many, 'bible')).toMatchObject({ ok: false, code: 'VALIDATION' })
   })
 })
+
+describe('cover kind', () => {
+  const cover = (content: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
+    schemaVersion: 1, kind: 'cover', background: { color: '#1C1C1E' }, actions: [], chrome: { topAction: 'none' },
+    fallback: { title: 'Day 1', body: 'Update the app to see this.' },
+    content: { type: 'cover', theme: 'middle', eyebrow: { text: null }, title: {}, subtitle: { text: '' }, ...content },
+    ...extra,
+  })
+
+  it('a cover validates for each theme and with a null or typed eyebrow', () => {
+    for (const theme of ['middle', 'top', 'center', 'bottom']) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
+    expect(parseActivityDocument(cover({ eyebrow: { text: 'WEEK ONE', font: 'serif', color: '#FFFFFF' } }), 'cover').ok).toBe(true)
+    expect(parseActivityDocument(cover({ theme: 'left' }), 'cover').ok).toBe(false)
+  })
+
+  it('cover limits and actions are refused', () => {
+    expect(parseActivityDocument(cover({ eyebrow: { text: 'x'.repeat(61) } }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ eyebrow: { text: '' } }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ subtitle: { text: 'x'.repeat(161) } }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ subtitle: { text: 'x'.repeat(160) } }), 'cover').ok).toBe(true)
+    expect(parseActivityDocument(cover({ title: { font: 'comic' } }), 'cover').ok).toBe(false)
+    const withAction = cover({}, { actions: [{ id: 'a', kind: 'openUrl', label: 'Go', placement: 'inline', payload: {} }] })
+    expect(parseActivityDocument(withAction, 'cover')).toMatchObject({ ok: false, code: 'VALIDATION', error: 'actions: a cover has no actions' })
+  })
+
+  it('a cover keeps unknown keys', () => {
+    const r: any = parseActivityDocument(cover({ extra: 1, subtitle: { text: 'S', glow: true } }), 'cover')
+    expect(r.ok && r.document.content.extra).toBe(1)
+    expect(r.ok && r.document.content.subtitle.glow).toBe(true)
+  })
+
+  it('documentText and the estimate read a cover', () => {
+    expect(documentText(cover({ eyebrow: { text: 'WEEK ONE' }, subtitle: { text: 'Grace' } }))).toBe('WEEK ONE\nGrace')
+    expect(documentText(cover({ subtitle: { text: 'Grace' } }))).toBe('Grace')
+    expect(documentText(cover())).toBe('')
+    expect(estimateDocumentSeconds(cover())).toBe(3)
+  })
+})
