@@ -12,7 +12,16 @@ enum ActivityThumbnail {
 
     /// The rail slide's frame, in points: C-079 ActivityScreenshot as LessonCard lays it out — 112 wide,
     /// height from the page's own 440:956 aspect — so the whole page fits exactly, as on the phone.
-    static let size = CGSize(width: 112, height: 112 * referenceHeight / referenceWidth)
+    static let size = size(width: railWidth)
+
+    /// The rail slide's width, and the lesson preview overlay's page width (lesson-sort D9), in points.
+    static let railWidth: CGFloat = 112
+    static let pageWidth: CGFloat = 220
+
+    /// The frame for a render `width` points wide, at the page's own aspect.
+    static func size(width: CGFloat) -> CGSize {
+        CGSize(width: width, height: width * referenceHeight / referenceWidth)
+    }
 
     /// Bumped whenever the render's geometry changes, so slides cached by an earlier render draw again.
     /// 1 = the 33×44 centre crop (C-061); 2 = the whole page at C-079's size; 3 = a `bible` page laid out by D26 (top 956 of a tall one);
@@ -50,8 +59,9 @@ enum ActivityThumbnail {
     }
 
     /// The cache key for a canvas-kind or poll activity's thumbnail; "" for any other kind. It changes with the
-    /// document, so an edited activity renders again.
-    static func key(for activity: ActivitySummary) -> String {
+    /// document, so an edited activity renders again, and with `width` (a `w` query item for any width but the
+    /// rail's), so the overlay's 220 pt render never replaces a rail image (lesson-sort D20).
+    static func key(for activity: ActivitySummary, width: CGFloat = railWidth) -> String {
         switch kind(for: activity) {
         case .canvas, .poll, .write, .youtube: break
         case .other: return ""
@@ -67,6 +77,7 @@ enum ActivityThumbnail {
             items.append(URLQueryItem(name: "cover", value: activity.youtube?.coverUrl ?? ""))
             items.append(URLQueryItem(name: "title", value: activity.youtube?.title ?? ""))
         }
+        if width != railWidth { items.append(URLQueryItem(name: "w", value: String(Int(width)))) }
         components.queryItems = items
         return components.string ?? ""
     }
@@ -74,15 +85,15 @@ enum ActivityThumbnail {
     /// Renders and caches each canvas-kind activity's thumbnail that is not cached yet, loading its background
     /// image first (a load that is cancelled or fails caches nothing, so a later seed retries). Returns whether any landed.
     @MainActor
-    static func seed(_ activities: [ActivitySummary], media: [String: MediaMapEntry],
+    static func seed(_ activities: [ActivitySummary], media: [String: MediaMapEntry], width: CGFloat = railWidth,
                      fetch: UI2ImageLoader.Fetch = UI2ImageLoader.live, cache: Ui2ImageCache? = nil) async -> Bool {
         // nil = the shared cache, resolved here on the main actor (a default argument is evaluated nonisolated).
         let cache = cache ?? .shared
         var seeded = false
         for activity in activities {
-            guard let url = URL(string: key(for: activity)), cache.image(for: url) == nil else { continue }
+            guard let url = URL(string: key(for: activity, width: width)), cache.image(for: url) == nil else { continue }
             if case .poll(let content) = activity.document.renderable {
-                guard let image = renderPoll(content) else { continue }
+                guard let image = renderPoll(content, width: width) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -101,13 +112,13 @@ enum ActivityThumbnail {
                 }
                 let state = YoutubeActivityMapper.state(videoId: content.youtubeVideoId, summary: activity.youtube,
                                                         activityTitle: activity.title)
-                guard let image = renderYouTube(state) else { continue }
+                guard let image = renderYouTube(state, width: width) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
             }
             if case .write(let content) = activity.document.renderable {
-                guard let image = renderWrite(content) else { continue }
+                guard let image = renderWrite(content, width: width) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -115,7 +126,7 @@ enum ActivityThumbnail {
             var backdrop: UIImage?
             if let imageURL = activity.document.background.image.flatMap({ media[$0.mediaId]?.url }).flatMap(URL.init(string:)) {
                 do {
-                    backdrop = try await fetch(imageURL, 600)
+                    backdrop = try await fetch(imageURL, width == railWidth ? 600 : width * 3)
                 } catch {
                     // A colour-only page must never be cached under the document's key: it would stand in for the
                     // image for the session. Cancellation ends the pass; a failed load skips this one for a later seed.
@@ -123,7 +134,7 @@ enum ActivityThumbnail {
                     continue
                 }
             }
-            guard let image = render(activity.document, backgroundImage: backdrop) else { continue }
+            guard let image = render(activity.document, backgroundImage: backdrop, width: width) else { continue }
             cache.seed(image, for: url)
             seeded = true
         }
@@ -133,7 +144,8 @@ enum ActivityThumbnail {
     /// The poll page at the slide's size, as the editor's poll page draws it (`PollActivityMapper`): C-163 with the
     /// poll's question and answers, or C-162 when it is empty — 440 wide at the top of the 440:956 slide.
     @MainActor
-    static func renderPoll(_ content: PollContent) -> UIImage? {
+    static func renderPoll(_ content: PollContent, width: CGFloat = railWidth) -> UIImage? {
+        let size = size(width: width)
         let scale = size.width / referenceWidth
         let page = PollActivityScreen(state: PollActivityMapper.state(content))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
@@ -152,7 +164,8 @@ enum ActivityThumbnail {
     /// The write page at the slide's size, as the editor's write page draws it (`WriteActivityMapper`): C-166 with the
     /// write's title and description, or C-162 when untitled — on one solid ground, as `renderPoll` (D3, D19).
     @MainActor
-    static func renderWrite(_ content: WriteContent) -> UIImage? {
+    static func renderWrite(_ content: WriteContent, width: CGFloat = railWidth) -> UIImage? {
+        let size = size(width: width)
         let scale = size.width / referenceWidth
         let page = WriteActivityScreen(state: WriteActivityMapper.state(content))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
@@ -169,7 +182,8 @@ enum ActivityThumbnail {
     /// The YouTube page at the slide's size, as the lesson editor draws it (`YoutubeActivityMapper`): C-170 with the
     /// cover, title and channel, or its zero state — on one solid ground, as `renderWrite` (D19).
     @MainActor
-    static func renderYouTube(_ state: YoutubeActivityScreen.State) -> UIImage? {
+    static func renderYouTube(_ state: YoutubeActivityScreen.State, width: CGFloat = railWidth) -> UIImage? {
+        let size = size(width: width)
         let scale = size.width / referenceWidth
         let page = YoutubeActivityScreen(state: state)
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
@@ -185,8 +199,9 @@ enum ActivityThumbnail {
 
     /// The document's whole page, scaled to the slide — the slide has the page's aspect, so nothing is cropped.
     @MainActor
-    static func render(_ document: ActivityDocument, backgroundImage: UIImage?) -> UIImage? {
+    static func render(_ document: ActivityDocument, backgroundImage: UIImage?, width: CGFloat = railWidth) -> UIImage? {
         guard drawsAsCanvas(document) else { return nil }
+        let size = size(width: width)
         let scale = size.width / referenceWidth
         // D30: a tall `bible` page is drawn whole and the slide shows its top 440 x 956.
         let height = max(referenceHeight, CGFloat(BibleScripture.stack(of: document)?.height ?? 0))
