@@ -145,12 +145,12 @@ Unknown keys pass through, as in every kind. `actions` on a cover must be empty.
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | EDIT | `ACTIVITY_KINDS` + `CONTENT_BY_KIND`: add `cover` and its zod schema (§Contract) | activity create/replace (400 VALIDATION) | D2, D5–D7 | |
-| SC2 | EDIT | `createActivity` / `reorderActivities`: cover uniqueness and first position | create 409 COVER_EXISTS, reorder 400 COVER_NOT_FIRST | D3 | |
-| SC3 | EDIT | `documentText`, `estimateDocumentSeconds`, lesson search text, export counts read cover content | derived fields | D15 | |
-| SC4 | EDIT | lesson rename refreshes the draft cover's `fallback.title` | none | D12 | |
-| SC5 | EDIT | templates and program import refuse `cover`; export, its preview and `copyLessonActivities` skip it | 400 VALIDATION | D17 | |
-| SC6 | EDIT | `content_activities_search_idx` expression and `LESSON_SEARCH_TEXT_SQL` add `$.content.subtitle.text` and `$.content.eyebrow.text` | none (hand migration, 20261209210000 pattern) | D15 | |
+| SC1 | EDIT | `ACTIVITY_KINDS` + `CONTENT_BY_KIND`: add `cover` and its zod schema (§Contract) | activity create/replace (400 VALIDATION) | D2, D5–D7 | ✅ landed (no migration) |
+| SC2 | EDIT | `createActivity` / `reorderActivities`: cover uniqueness and first position | create 409 COVER_EXISTS, reorder 400 COVER_NOT_FIRST | D3 | ✅ landed (no migration) |
+| SC3 | EDIT | `documentText`, `estimateDocumentSeconds`, lesson search text, export counts read cover content | derived fields | D15 | ✅ landed (no migration) |
+| SC4 | EDIT | lesson rename refreshes the draft cover's `fallback.title` | none | D12 | ✅ landed (no migration) |
+| SC5 | EDIT | templates and program import refuse `cover`; export, its preview and `copyLessonActivities` skip it | 400 VALIDATION | D17 | ✅ landed (no migration) |
+| SC6 | EDIT | `content_activities_search_idx` expression and `LESSON_SEARCH_TEXT_SQL` add `$.content.subtitle.text` and `$.content.eyebrow.text` | none (hand migration, 20261209210000 pattern) | D15 | ✅ 20261211120000_lesson_cover_search_index |
 
 No database schema change: `ContentActivity.kind` is validated text (text-activity SC9) and the document is JSON
 (established 2026-12-11).
