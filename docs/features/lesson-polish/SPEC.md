@@ -141,8 +141,6 @@ No schema change (established 2026-12-10).
 - `LessonSortContainer`: no captions passed (D1). `UI2ShellModelTests`: `.editLessonTitle` routes.
 - d2m captures: lesson-preview mid-scroll showing the fade; C-063 with the sort icon enabled and muted; C-020 muted.
 
-**Cross-app E2E:** none, one app.
-
 **Human walk (the owner's phone):**
 1. "YouTube Samples" (one lesson): the Lessons header ↕ is dimmed and does nothing. "Lesson Sort Samples": it is active.
 2. On a lesson with one activity the lesson ↕ is dimmed and a tap on it does nothing (it does not open Edit lesson); with 2+ it opens Sort activities. ▾ shows Add activity, Edit lesson, Delete lesson.
@@ -150,6 +148,8 @@ No schema change (established 2026-12-10).
 4. Tap a card: flick sideways hard — it glides past several pages and settles centred; side pages dim and brighten as they come in; up/down still changes lesson.
 5. Tap a lesson's title: Edit lesson opens with the title; clear it — Save is off; type "Day 2" on lesson 2 and save: the card shows only "DAY 2".
 6. ▾ → Edit lesson, rename to something else, save: the program page shows it at once.
+
+**Cross-app E2E:** none, one app.
 
 ## Out of scope
 

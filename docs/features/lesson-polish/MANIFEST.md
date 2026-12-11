@@ -1,7 +1,7 @@
 size: md
-state: planned
+state: building
 next: /builder:resume --path docs/features/lesson-polish
-head: 86130467
+head: 1095ad2c
 ticket: none
 branch: builder/lesson-polish
 pr: none
@@ -15,4 +15,5 @@ ui2: none (d2m handover lesson-preview, activity-sort, C-020, C-063, study-progr
 auto: on 2026-12-10
 tests: walk=risk review=slice
 target: main
+ready: pending "dev env (fleet walk lane)"
 agent-walk: on 2026-12-10
