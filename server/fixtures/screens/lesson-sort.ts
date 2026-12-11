@@ -22,7 +22,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
   const text = (title: string, role: string, line: string) =>
     seed('text', title, textDocument([textObject({ id: 'o1', role: role as 'body', text: line, size: 28, weight: 700, y: 470 })]))
 
-  const bible = (citation: string, chapter: number, verse: number, line: string) =>
+  const bible = (citation: string, book: number, chapter: number, verse: number, line: string) =>
     seed(
       'bible',
       citation,
@@ -33,10 +33,10 @@ export async function full(ctx: FixtureContext): Promise<void> {
             id: 'b2',
             text: line,
             startNumber: verse,
-            reference: { start: { book: 43, chapter, verse }, end: { book: 43, chapter, verse }, translation: 'ENGKJV' },
+            reference: { start: { book, chapter, verse }, end: { book, chapter, verse }, translation: 'ENGKJV' },
           }),
         ],
-        [{ bookNumber: 43, chapterStart: chapter, verseStart: verse, chapterEnd: chapter, verseEnd: verse, translation: 'ENGKJV' }]
+        [{ bookNumber: book, chapterStart: chapter, verseStart: verse, chapterEnd: chapter, verseEnd: verse, translation: 'ENGKJV' }]
       )
     )
 
@@ -66,12 +66,12 @@ export async function full(ctx: FixtureContext): Promise<void> {
   const lessons: Array<{ title: string; activities: ActivitySeed[] }> = [
     {
       title: 'Start here',
-      activities: [text('Welcome', 'eyebrow', 'Welcome to the study.'), bible('John 1:1', 1, 1, 'In the beginning was the Word.')],
+      activities: [text('Welcome', 'eyebrow', 'Welcome to the study.'), bible('John 1:1', 43, 1, 1, 'In the beginning was the Word.')],
     },
     {
       title: 'Grace meets us first',
       activities: [
-        bible('John 3:16', 3, 16, 'For God so loved the world, that he gave his only Son.'),
+        bible('John 3:16', 43, 3, 16, 'For God so loved the world, that he gave his only Son.'),
         text('Big idea', 'heading', 'Grace meets us first.'),
         poll('Where grace showed up', 'Where did you notice grace this week?', ['At home', 'At work', 'Not yet']),
       ],
@@ -88,7 +88,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
       activities: [
         text('Forgiveness', 'heading', 'Forgiveness is a path, not a switch.'),
         write('Name it', 'Who do you need to forgive?', 'Write a name and one sentence.'),
-        bible('Ephesians 4:32', 4, 32, 'Be kind to one another, tenderhearted, forgiving one another.'),
+        bible('Ephesians 4:32', 49, 4, 32, 'Be kind to one another, tenderhearted, forgiving one another.'),
         poll('How ready are you', 'How ready are you to forgive?', ['Ready', 'Getting there', 'Not ready']),
       ],
     },
@@ -97,7 +97,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
     {
       title: 'Light in the dark',
       activities: [
-        bible('John 8:12', 8, 12, 'I am the light of the world.'),
+        bible('John 8:12', 43, 8, 12, 'I am the light of the world.'),
         text('Closing prayer', 'prayer', 'Lord, be our light.'),
         write('One step', 'What is one step you will take this week?', 'Be specific.'),
       ],
