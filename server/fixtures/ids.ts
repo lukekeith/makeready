@@ -185,6 +185,15 @@ export const ACTIVITY_SORT_IDS = {
   lessonIds: [fixtureId('lesson', 217_001), fixtureId('lesson', 217_002)],
   draftVersionIds: [fixtureId('lessonVersion', 217_001), fixtureId('lessonVersion', 217_002)],
 }
+/**
+ * lesson-sort Task 1 (D14): "Lesson Sort Samples" (program 218, unpublished) has eight draft lessons in day order, the
+ * sixth with no activities; lessons and versions are 218001-218008, content activities start at 2180001.
+ */
+export const LESSON_SORT_IDS = {
+  programId: fixtureId('program', 218),
+  lessonIds: Array.from({ length: 8 }, (_, i) => fixtureId('lesson', 218_001 + i)),
+  draftVersionIds: Array.from({ length: 8 }, (_, i) => fixtureId('lessonVersion', 218_001 + i)),
+}
 export const YOUTUBE_ACCEPTED_VIDEO_ID = 'GQI72THyO5I'
 export const YOUTUBE_PRIVATE_VIDEO_ID = 'FixPrivate1'
 export const YOUTUBE_LEGACY_VIDEO_ID = 'G-2e9mMf7E8'
@@ -209,4 +218,5 @@ export const FIXTURE_IDS = {
   youtubeActivity: YOUTUBE_ACTIVITY_IDS,
   youtubeEditor: YOUTUBE_EDITOR_IDS,
   activitySort: ACTIVITY_SORT_IDS,
+  lessonSort: LESSON_SORT_IDS,
 }
