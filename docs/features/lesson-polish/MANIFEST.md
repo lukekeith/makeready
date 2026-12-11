@@ -1,14 +1,14 @@
 size: md
 state: planned
 next: /builder:resume --path docs/features/lesson-polish
-head: 2cebf3c3
+head: 86130467
 ticket: none
 branch: builder/lesson-polish
 pr: none
 apps: iphone
 contract: none
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-10
 walk: none
 verify: none
 ui2: none (d2m handover lesson-preview, activity-sort, C-020, C-063, study-program-home)
