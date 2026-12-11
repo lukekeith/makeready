@@ -1,7 +1,7 @@
 size: md
-state: building
-next: /builder:resume --path docs/features/lesson-sort
-head: 996daa1e
+state: built
+next: /builder:agent-walk --path docs/features/lesson-sort
+head: 70140f09
 ticket: none
 branch: builder/lesson-sort
 pr: none
@@ -15,5 +15,5 @@ ui2: none (d2m handover new:lesson-preview + activity-sort, study-program-home)
 auto: on 2026-12-10
 tests: walk=risk review=slice
 target: main
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-10 70140f09
 agent-walk: on 2026-12-10
