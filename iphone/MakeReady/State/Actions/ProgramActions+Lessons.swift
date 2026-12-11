@@ -79,22 +79,28 @@ extension ProgramActions {
         return lesson
     }
 
-    /// Reorder lessons in a program
+    /// Reorder lessons in a program (lesson-sort D10, D12). Sent through the status-keeping request so
+    /// a 400 or 404 reaches the caller as `APIHTTPError`; on success the returned program and each of
+    /// its lessons (their new positions) are stored in the same call, so `lessonsFor(programId:)`
+    /// gives the new order. A failure changes no store.
     @MainActor
+    @discardableResult
     func reorderLessons(programId: String, lessonIds: [String]) async throws -> StudyProgram {
         let body: [String: Any] = ["lessonOrder": lessonIds]
 
-        let response: CreateProgramResponse = try await api.post(
-            "/api/programs/\(programId)/reorder-lessons",
-            body: body,
-            responseType: CreateProgramResponse.self
+        let data = try await api.requestWithStatus(
+            endpoint: "/api/programs/\(programId)/reorder-lessons", method: "POST", body: body
         )
+        let response = try JSONDecoder.apiDecoder.decode(CreateProgramResponse.self, from: data)
 
         guard response.success, let program = response.program else {
             throw APIError.serverError(response.error ?? "Failed to reorder lessons")
         }
 
         state.programs.upsert(program)
+        for lesson in program.lessons ?? [] {
+            state.lessons.upsert(lesson)
+        }
         state.persist()
 
         return program

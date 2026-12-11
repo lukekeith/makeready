@@ -211,6 +211,28 @@ final class ProgramActionsTests: XCTestCase {
         XCTAssertNotNil(state.activities["a1"])
     }
 
+    // MARK: - Reorder lessons (lesson-sort D10, D12)
+
+    func testReorderLessonsStoresTheNewPositions() async throws {
+        seedTwoLessons()
+        api.stub("POST", "/api/programs/p1/reorder-lessons",
+                 json: #"{"success":true,"program":"# + programJSON(#","lessons":["# + lessonJSON("l2", day: 1) + "," + lessonJSON("l1", day: 2) + "]") + "}")
+        _ = try await actions.reorderLessons(programId: "p1", lessonIds: ["l2", "l1"])
+        XCTAssertEqual(api.recordedStatusCalls.last?.body?["lessonOrder"] as? [String], ["l2", "l1"])
+        XCTAssertEqual(state.lessonsFor(programId: "p1").map(\.id), ["l2", "l1"])
+        XCTAssertEqual(state.lessonsFor(programId: "p1").map(\.position), [1, 2])
+        XCTAssertNotNil(state.programs["p1"])
+    }
+
+    func testReorderLessonsKeepsA400sStatusAndTheStores() async {
+        seedTwoLessons()
+        api.errorFor = { _, _ in APIHTTPError(status: 400, message: nil) }
+        var caught: Error?
+        do { _ = try await actions.reorderLessons(programId: "p1", lessonIds: ["l2", "l1"]) } catch { caught = error }
+        XCTAssertEqual((caught as? APIHTTPError)?.status, 400)
+        XCTAssertEqual(state.lessonsFor(programId: "p1").map(\.id), ["l1", "l2"])
+    }
+
     // MARK: - List (D15)
 
     func testTheListKeepsTheNewFields() async throws {
