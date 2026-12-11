@@ -70,6 +70,12 @@ struct LessonCard: View {
     /// `onSelectSlide(i)`; the slide also exposes the "More actions" accessibility action that
     /// calls it. No render effect; no-op default (R-03), so hosts that omit it are unchanged.
     var onLongPressSlide: (Int) -> Void = { _ in }
+    /// lesson-polish D5: `nil` → no sort glyph (today's look). Non-nil → the `arrow-up-down`
+    /// button left of the actions chevron, a sibling of the title-block button.
+    var onSort: (() -> Void)? = nil
+    /// lesson-polish D5: `false` draws the sort glyph at 20% white and makes it inert. It means
+    /// nothing without `onSort`.
+    var sortEnabled: Bool = true
 
     /// The slide under a finger that may still become a touch-and-hold — it draws the 0.6
     /// press dim. Ephemeral gesture state, owned by the card (R-02).
@@ -114,8 +120,15 @@ struct LessonCard: View {
             .accessibilityLabel(titleAccessibilityLabel)
             .accessibilityValue(progressAccessibilityValue)
             .accessibilityAddTraits(.isButton)
-            if let onActions {
-                actionsChevron(onActions)
+            if onSort != nil || onActions != nil {
+                HStack(alignment: .top, spacing: Self.titleGlyphGap) {
+                    if let onSort {
+                        sortButton(onSort)
+                    }
+                    if let onActions {
+                        actionsChevron(onActions)
+                    }
+                }
             }
         }
         .padding(.horizontal, Token.Space.pageMargin)
@@ -129,7 +142,11 @@ struct LessonCard: View {
         SwiftUI.Button(action: action) {
             Glyph(.chevronDownCarbon, size: .md, tint: Token.accent)
                 .frame(height: Self.titleRowHeightWithActions)
-                .contentShape(Rectangle().inset(by: -Self.chevronHitInset))
+                // Beside a sort glyph the two hit areas meet halfway, so they never overlap.
+                .contentShape(GlyphHitArea(
+                    leading: onSort == nil ? Self.glyphHitInset : Self.titleGlyphGap / 2,
+                    trailing: Self.glyphHitInset
+                ))
         }
         .buttonStyle(PressedDim())
         // §2 Accessibility: "its own button, label "Lesson {n} actions", trait `.isButton`".
@@ -139,8 +156,29 @@ struct LessonCard: View {
         .ui2Element("Actions chevron")
     }
 
+    /// lesson-polish D5: "`arrow-up-down` at 24 immediately left of the dropdown glyph …
+    /// top-aligned with the dropdown glyph". Enabled: `color-accent`. Disabled: `color-white-20`
+    /// and inert — `.disabled` also gives VoiceOver its "dimmed". It sits outside the title
+    /// button, so a tap on it never reaches `onOpen`.
+    private func sortButton(_ action: @escaping () -> Void) -> some View {
+        SwiftUI.Button(action: action) {
+            Glyph(.arrowUpDown, size: .md, tint: sortEnabled ? Token.accent : Token.white20)
+                .frame(height: Self.titleRowHeightWithActions)
+                .contentShape(GlyphHitArea(
+                    leading: Self.glyphHitInset,
+                    trailing: onActions == nil ? Self.glyphHitInset : Self.titleGlyphGap / 2
+                ))
+        }
+        .buttonStyle(PressedDim())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(sortAccessibilityLabel)
+        .accessibilityAddTraits(.isButton)
+        .disabled(!sortEnabled)
+        .ui2Element("Sort button")
+    }
+
     /// §2 Title row: "height 20; 24 when `onActions` is set, HStack centre-aligned, gap 10 —
-    /// FLAGGED LITERAL".
+    /// FLAGGED LITERAL". `onSort` draws a 24 glyph too, so it takes the same 24.
     private var titleRow: some View {
         HStack(alignment: .center, spacing: Self.titleRowGap) {
             if case .numbered(let lessonNumber) = header {
@@ -152,13 +190,18 @@ struct LessonCard: View {
                     .ui2Element("Lesson number")
             }
             // §2 ↳ title: `type-title-card`, `color-text-primary`, flex, single line, tail ellipsis.
-            Text(title)
-                .designTextStyle(Token.TypeStyle.titleCard)
-                .foregroundStyle(Token.textPrimary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .ui2Element("Title")
+            // lesson-polish D9: a title that only repeats its day is not drawn; the meta stays trailing.
+            if titleHidden {
+                Spacer(minLength: 0)
+            } else {
+                Text(title)
+                    .designTextStyle(Token.TypeStyle.titleCard)
+                    .foregroundStyle(Token.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .ui2Element("Title")
+            }
             // §2 ↳ meta: `type-page-title`, `color-text-secondary`, intrinsic width, trailing.
             // Two-tone (`metaUnit`): `metaLabel` in `color-text-primary`, the unit in
             // `color-text-secondary`, same type style, separated by one space.
@@ -169,15 +212,29 @@ struct LessonCard: View {
                 .ui2Element("Meta")
         }
         // §2 "height 20" — the row is exactly one `type-title-card` line (Bold 14/20); 24 when
-        // `onActions` is set (Figma Top frame `4789:45916`).
-        .frame(height: onActions == nil ? Token.TypeStyle.titleCard.lineHeight : Self.titleRowHeightWithActions)
+        // `onActions` is set (Figma Top frame `4789:45916`) or `onSort` is.
+        .frame(
+            height: onActions == nil && onSort == nil
+                ? Token.TypeStyle.titleCard.lineHeight : Self.titleRowHeightWithActions
+        )
         .ui2Element("Title row")
     }
 
+    /// lesson-polish D9: true when a `.numbered` card's trimmed title is empty or only repeats its
+    /// own day ("Day n", ignoring case). Always false for `.linked`.
+    static func hidesTitle(_ title: String, header: Header) -> Bool {
+        guard case .numbered(let lessonNumber) = header else { return false }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed.caseInsensitiveCompare("Day \(lessonNumber)") == .orderedSame
+    }
+
+    private var titleHidden: Bool { Self.hidesTitle(title, header: header) }
+
     /// §2 Day label: "uppercase "DAY {n}" instead of "{n}" … tracking 0.1em = 1.4pt at 14pt".
     /// The tracking sits on the `Text` itself so it outranks the type style's own tracking.
+    /// lesson-polish D9: with its title hidden the number always reads "DAY {n}".
     private func lessonNumberText(_ lessonNumber: Int) -> Text {
-        guard showsDayLabel else { return Text(String(lessonNumber)) }
+        guard showsDayLabel || titleHidden else { return Text(String(lessonNumber)) }
         return Text(verbatim: "DAY \(lessonNumber)").tracking(Self.dayLabelTracking)
     }
 
@@ -316,10 +373,12 @@ struct LessonCard: View {
     // MARK: - Accessibility
 
     /// §2 Accessibility: "Lesson {n}, {title}, {metaLabel}" (two-tone: "{metaLabel} {metaUnit}"
-    /// in place of {metaLabel}; `linked`: "{title}, {label}, {metaLabel}").
+    /// in place of {metaLabel}; `linked`: "{title}, {label}, {metaLabel}"). lesson-polish D9: a
+    /// hidden title reads "Day {n}, {meta}".
     private var titleAccessibilityLabel: String {
         let meta = metaUnit.map { "\(metaLabel) \($0)" } ?? metaLabel
         switch header {
+        case .numbered(let lessonNumber) where titleHidden: return "Day \(lessonNumber), \(meta)"
         case .numbered(let lessonNumber): return "Lesson \(lessonNumber), \(title), \(meta)"
         case .linked(let label): return "\(title), \(label), \(meta)"
         }
@@ -330,6 +389,14 @@ struct LessonCard: View {
         switch header {
         case .numbered(let lessonNumber): "Lesson \(lessonNumber) actions"
         case .linked: "\(title) actions"
+        }
+    }
+
+    /// lesson-polish D5: "Sort lesson {n} activities". A `linked` card has no number, so it reads its title.
+    private var sortAccessibilityLabel: String {
+        switch header {
+        case .numbered(let lessonNumber): "Sort lesson \(lessonNumber) activities"
+        case .linked: "Sort \(title) activities"
         }
     }
 
@@ -364,7 +431,26 @@ struct LessonCard: View {
     private static let titleRowHeightWithActions: CGFloat = 24
 
     // GAP — C-063 §2: "hit target ≥ 44 high", no size token. 12 above and below the 24 row.
-    private static let chevronHitInset: CGFloat = 12
+    private static let glyphHitInset: CGFloat = 12
+
+    // GAP — lesson-polish D5: "20 between the two glyphs", no spacing token (as C-020's glyph pair).
+    private static let titleGlyphGap: CGFloat = 20
+
+    /// A title-row glyph's hit area: the 24 glyph grown by `glyphHitInset` above and below (48
+    /// high) and by its own inset on each side.
+    private struct GlyphHitArea: Shape {
+        let leading: CGFloat
+        let trailing: CGFloat
+
+        func path(in rect: CGRect) -> Path {
+            Path(CGRect(
+                x: rect.minX - leading,
+                y: rect.minY - LessonCard.glyphHitInset,
+                width: rect.width + leading + trailing,
+                height: rect.height + 2 * LessonCard.glyphHitInset
+            ))
+        }
+    }
 
     /// §1 deviation 4 / OQ-C-063-6: "0.6 press feedback". Ephemeral, owned by the button (R-02).
     private struct PressedDim: ButtonStyle {

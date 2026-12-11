@@ -845,6 +845,8 @@ struct CaptureComponent: Codable {
     let onActions: Bool?                       // C-063 §4 #9: true = `onActions` set (chevron)
     let metaUnit: String?                      // C-063 §4 #10 — two-tone meta's unit
     let showsDayLabel: Bool?                   // C-063 §4 #11 — "DAY {n}" number
+    let onSort: Bool?                          // C-063 lesson-polish D5: true = `onSort` set (sort glyph)
+    let sortEnabled: Bool?                     // C-063 lesson-polish D5: false = the muted sort glyph
     // ── preview props ──
     // C-081 ActivityNavBar build 2026-09-29. §4 `slides` reuses the field above under the
     // contract's own name (its entries gain `id`, additive, below); `activeID` has no field.
@@ -1763,6 +1765,8 @@ struct CaptureComponent: Codable {
     let slotCaptions: [String]?
     // lesson-sort D5/D16, screen study-program-home: the Lessons header's sort button
     let showsSortLessons: Bool?
+    // lesson-polish D5, screen study-program-home: per lesson, whether its sort glyph is enabled
+    let lessonSortEnabled: [Bool]?
     // ── screen lesson-preview ── (`title` is reused above)
     let dayLabel: String?
     let pageImages: [String]?                  // catalog image URLs; "" = none
@@ -2150,6 +2154,7 @@ struct CaptureUI2SectionAccessory: Codable {
         let glyph: String
         let secondaryGlyph: String?              // §4: defaults to nil — no second button
         let secondaryLabel: String?              // §4: defaults to "Sort"
+        let secondaryEnabled: Bool?              // §4: defaults to true; false = the muted icon
     }
     struct Link: Codable { let label: String; let style: String }
     struct Dropdown: Codable { let label: String }   // §4: a trigger — label only

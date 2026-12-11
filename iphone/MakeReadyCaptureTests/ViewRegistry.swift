@@ -1726,7 +1726,8 @@ private func buildCaptureViewPart7(_ fixture: CaptureFixture, authManager: AuthM
             }
             ui2C020Accessory = .meta(
                 value: a.value, label: a.label, glyph: glyph,
-                secondaryGlyph: secondaryGlyph, secondaryLabel: a.secondaryLabel ?? "Sort"
+                secondaryGlyph: secondaryGlyph, secondaryLabel: a.secondaryLabel ?? "Sort",
+                secondaryEnabled: a.secondaryEnabled ?? true
             )
         } else if let a = c.accessory?.link {
             guard let linkStyle = MakeReadyUI.LinkButton.Style(rawValue: a.style) else {
@@ -2400,7 +2401,9 @@ private func buildCaptureViewPart8(_ fixture: CaptureFixture, authManager: AuthM
                 onAddActivity: c.onAddActivity == true ? {} : nil,
                 onActions: c.onActions == true ? {} : nil,
                 metaUnit: c.metaUnit,
-                showsDayLabel: c.showsDayLabel ?? false // §4 #11: the contract's default
+                showsDayLabel: c.showsDayLabel ?? false, // §4 #11: the contract's default
+                onSort: c.onSort == true ? {} : nil, // lesson-polish D5: true = the host set it
+                sortEnabled: c.sortEnabled ?? true
             ),
             // C-063 §1 dev 3: the card is full-bleed at the host's width — the frame-local
             // source is 440 wide, so the master width is 440 with no horizontal margin (its
@@ -6409,7 +6412,8 @@ private func buildScreenStudyProgramHome(_ fixture: CaptureFixture) throws -> An
             // §3 `Loading` / `Error` — the reused `loading` / `failed` fields.
             loading: c.loading ?? sample.loading,
             failed: c.failed ?? sample.failed,
-            showsSortLessons: c.showsSortLessons ?? sample.showsSortLessons
+            showsSortLessons: c.showsSortLessons ?? sample.showsSortLessons,
+            lessonSortEnabled: c.lessonSortEnabled ?? sample.lessonSortEnabled
         )
     ))
 }

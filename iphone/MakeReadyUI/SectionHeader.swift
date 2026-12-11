@@ -35,10 +35,12 @@ struct SectionHeader: View {
         case none
         /// `secondaryGlyph` (lesson-sort D5/D16) adds a second C-021 button between the MetaPair
         /// and the primary one; nil, the default, renders none. `secondaryLabel` is its VoiceOver
-        /// label.
+        /// label. `secondaryEnabled` (lesson-polish D4) false draws it at 20% white, inert and
+        /// labelled "<secondaryLabel>, dimmed"; it means nothing without a `secondaryGlyph`.
         case meta(
             value: String, label: String, glyph: GlyphButton.Glyph,
-            secondaryGlyph: GlyphButton.Glyph? = nil, secondaryLabel: String = "Sort"
+            secondaryGlyph: GlyphButton.Glyph? = nil, secondaryLabel: String = "Sort",
+            secondaryEnabled: Bool = true
         )
         case link(label: String, style: LinkButton.Style)
         /// §4 owner ruling: "`dropdown` is a trigger, not a chooser" — it carries only the
@@ -60,7 +62,8 @@ struct SectionHeader: View {
     /// removed" — the C-036 the presenter shows owns the choice.
     var onAccessoryTap: () -> Void = {}
     /// §4 `onSecondaryAccessoryTap` — "raised by the `meta` accessory's **secondary** glyph button
-    /// only … No-op default (R-03). Never raised unless `secondaryGlyph` is non-nil".
+    /// only … No-op default (R-03). Never raised unless `secondaryGlyph` is non-nil
+    /// **and `secondaryEnabled` is true**".
     var onSecondaryAccessoryTap: () -> Void = {}
 
     var body: some View {
@@ -119,15 +122,19 @@ struct SectionHeader: View {
             // §2: "nothing; the title spans the whole row".
             EmptyView()
 
-        case let .meta(value, label, glyph, secondaryGlyph, secondaryLabel):
+        case let .meta(value, label, glyph, secondaryGlyph, secondaryLabel, secondaryEnabled):
             // §2: "C-022 MetaPair `layout=inline align=Left` … + 16 + C-021 GlyphButton"; with a
             // secondary glyph, "MetaPair + 16 + secondary + **20** + primary".
             HStack(alignment: .center, spacing: Self.clusterGap) {
                 MetaPair(value: value, label: label, layout: .inline, align: .left)
                 if let secondaryGlyph {
                     HStack(alignment: .center, spacing: Self.glyphButtonGap) {
-                        GlyphButton(glyph: secondaryGlyph, onTap: onSecondaryAccessoryTap)
-                            .accessibilityLabel(secondaryLabel)
+                        if secondaryEnabled {
+                            GlyphButton(glyph: secondaryGlyph, onTap: onSecondaryAccessoryTap)
+                                .accessibilityLabel(secondaryLabel)
+                        } else {
+                            dimmedGlyphButton(glyph: secondaryGlyph, label: secondaryLabel)
+                        }
                         GlyphButton(glyph: glyph, onTap: onAccessoryTap)
                     }
                 } else {
@@ -155,6 +162,21 @@ struct SectionHeader: View {
         case let .caption(label, glyph):
             captionCluster(label: label, glyph: glyph)
         }
+    }
+
+    // §2 Dimmed secondary (lesson-polish D4): "drawn at **20% white** (`color-white-20` …) instead
+    // of its normal tint, takes **no taps** …, and VoiceOver reads **“Sort, dimmed”** (button trait
+    // plus the not-enabled trait)". C-021's own disabled look is `color-accent-50`, so the button
+    // keeps its layout unseen and its glyph masks the token.
+    private func dimmedGlyphButton(glyph: GlyphButton.Glyph, label: String) -> some View {
+        GlyphButton(glyph: glyph, enabled: false)
+            .hidden()
+            .overlay { Token.white20.mask { GlyphButton(glyph: glyph) } }
+            .allowsHitTesting(false)
+            .accessibilityRepresentation {
+                SwiftUI.Button("\(label), dimmed", action: {})
+                    .disabled(true)
+            }
     }
 
     // §2 `caption`: "a caption text run, SF Pro **Regular 12/24** `color-text-secondary`,
