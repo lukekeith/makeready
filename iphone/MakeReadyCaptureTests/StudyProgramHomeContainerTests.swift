@@ -56,6 +56,21 @@ final class StudyProgramHomeContainerTests: XCTestCase {
         XCTAssertEqual(StudyProgramHomeContainer.imageURLs(s), ["https://c", "https://s"])   // rows load list copies
     }
 
+    /// lesson-sort D5: the sort button shows once the program is loaded and has 2 or more lessons.
+    func testSortLessonsNeedsTwoLessons() {
+        func decode<T: Decodable>(_ json: String) -> T { try! JSONDecoder.apiDecoder.decode(T.self, from: Data(json.utf8)) }
+        func lesson(_ id: String, position: Int) -> Lesson {
+            decode(#"{"id":"\#(id)","programId":"p1","position":\#(position),"title":"Day \#(position)","activities":[],"createdAt":"2026-10-28T00:00:00Z","updatedAt":"2026-10-28T00:00:00Z"}"#)
+        }
+        let program: StudyProgram = decode(#"{"id":"p1","title":"Walk","createdAt":"2026-10-28T00:00:00Z","updatedAt":"2026-10-28T00:00:00Z"}"#)
+        func shows(_ program: StudyProgram?, _ lessons: [Lesson]) -> Bool {
+            StudyProgramHomeMapper.state(.init(name: "", program: program, lessons: lessons, enrollments: [], failed: false, activeDay: 1),
+                                         timeZone: .current).showsSortLessons
+        }
+        let two = [lesson("l1", position: 1), lesson("l2", position: 2)]
+        XCTAssertEqual([shows(program, two), shows(program, [two[0]]), shows(program, []), shows(nil, two)], [true, false, false, false])
+    }
+
     /// D12: the closures d2m delivered are the names the container calls.
     func testProgramPageTakesBothLessonClosures() {
         let state = StudyProgramHomeMapper.state(.init(name: "", program: nil, lessons: [], enrollments: [], failed: false, activeDay: 1),
