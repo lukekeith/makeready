@@ -435,6 +435,11 @@ final class UI2ShellModelTests: XCTestCase {
         XCTAssertFalse(UI2Destination.editProgramField(programId: "p1", field: .name).isFullScreen)
     }
 
+    /// lesson-polish D12: Edit lesson keeps the TabBar, as the program's field pages do.
+    func testEditLessonTitleKeepsTheTabBar() {
+        XCTAssertFalse(UI2Destination.editLessonTitle(programId: "p1", lessonId: "l1").isFullScreen)
+    }
+
     /// program-lesson-add-activity D13: the picker takes the whole screen, so no TabBar sits under C-081.
     func testActivityNewIsFullScreen() {
         XCTAssertTrue(UI2Destination.activityNew(programId: "p1", lessonId: "l1").isFullScreen)

@@ -75,6 +75,9 @@ enum UI2Destination: Hashable {
     /// activity-sort D14: the Sort activities page, over one lesson. Reached only from the program page's
     /// lesson menu — no deep link or notification target.
     case activitySort(programId: String, lessonId: String)
+    /// lesson-polish D7: the Edit lesson page, over one lesson. Pushed from the program page's lesson menu and a
+    /// tap on a lesson's title — no deep link or notification target. Not full screen: the TabBar stays (D12).
+    case editLessonTitle(programId: String, lessonId: String)
     /// lesson-sort D15: Sort lessons, pushed from study-program-home only; its preview overlay is not a destination.
     case lessonSort(programId: String)
     /// text-activity D39: the Text editor, over one activity. Reached from the Text tile (swapped in place)

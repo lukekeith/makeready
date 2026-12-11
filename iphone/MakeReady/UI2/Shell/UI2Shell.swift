@@ -338,6 +338,7 @@ struct UI2Shell: View {
         case let .studyProgramHome(id, name): StudyProgramHomeHost(id: id, name: name)          // ui2-programs D1
         case .createStudyProgram: CreateStudyProgramContainer()                               // ui2-programs D1/D8
         case let .editProgramField(programId, field): ProgramFieldEditContainer(programId: programId, field: field)  // ui2-programs D10
+        case let .editLessonTitle(programId, lessonId): LessonTitleEditContainer(programId: programId, lessonId: lessonId)  // lesson-polish D8
         case let .editProgramCover(programId, source): EditProgramCoverContainer(programId: programId, source: source)  // ui2-programs D11
         case let .enrollmentHome(id, name): EnrollmentHomeHost(id: id, name: name)               // ui2-enrollments-browse R2
         case let .enrollChecklist(flowId): EnrollChecklistContainer(flowId: flowId)                 // ui2-enrollment-create D2
