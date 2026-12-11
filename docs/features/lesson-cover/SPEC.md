@@ -54,20 +54,24 @@ placement; a text page with a cover marker — released builds could drag and sa
 
 | App | In scope | What changes | Section |
 |---|---|---|---|
-| server | ✅ | `cover` kind and its validation; at most one cover per lesson version, always position 1, kept first by create and reorder; search text, reading time and the hash read it | §server |
+| server | ✅ | `cover` kind and its validation; at most one cover per lesson version, always first (position 0), kept first by create and reorder; templates and program import refuse it, export omits it; search text, reading time and the hash read it | §server |
 | client | ⬜ | The web renders no activity documents (its member player uses the old step model); nothing changes there | — |
-| iphone | ✅ | Edit lesson gains the toggle and theme picker (d2m); a cover page view (d2m) drawn in the player, editor, rail and sort cards; editor cover tools; Sort activities leaves the cover out | §iphone |
-| capture | ⬜ | No fixture screen names a cover; d2m records its own captures for the new views | — |
+| iphone | ✅ | Edit lesson gains the toggle and theme picker (d2m); a cover page view (d2m) drawn in the player, editor, rail and sort cards; editor cover tools; Sort activities leaves the cover out; the new-activity strip and duplicate never place anything before the cover | §iphone |
 
 **Sequencing:** contract settled → server implements and verifies (contract FREEZES) → iphone (d2m handover for the
 views, then wiring) against the frozen contract → the cross-app walk.
 
 **Backward compatibility:** additive for the server. Released iPhone builds (2.2.0 and older) don't know `cover`:
 they show the cover as "<lesson title> — Update the app to see this." on page one, the rest of the lesson works, and
-they never offer to edit it (D12). The web is unaffected.
+they never offer to edit it (D12; `ActivityEntry.isOpenable` already refuses an unknown kind). Their Sort activities
+lists the cover as an ordinary row: an order that moves it off the top is refused (400 `COVER_NOT_FIRST`) and the old
+build shows its generic reorder error; a new activity they insert before it is created at the end and the follow-up
+reorder is refused the same way; duplicating it is refused (409 `COVER_EXISTS`). Nothing is lost in any of these
+(D19). The web is unaffected.
 
 **Blast radius:** activity documents are read by `documentText` (share text, AI prompts), `estimateDocumentSeconds`,
-`hashLessonContent` (publish, group copies), lesson search SQL, and program export counts.
+`hashLessonContent` (publish, group copies), lesson search SQL, program export/import and its preview counts,
+lesson-template activities (`routes/templates.ts` validates kinds with `ACTIVITY_KINDS`), and `copyLessonActivities`.
 
 ## Decisions
 
@@ -90,7 +94,7 @@ they never offer to edit it (D12). The web is unaffected.
 |---|---|---|---|
 | D1 | Entry | Edit lesson shows, under the title field, a C-164 ToggleField titled "Cover sheet" with the helper text "Adds a cover sheet at the start of this lesson. It always comes first." While the toggle is on, the four themes (D5) show beneath it with the current one outlined. Rejected: a separate Cover page reached from the ▾ menu — a second place to look for one lesson setting. | owner 2026-12-11 |
 | D2 | Model | A cover is a content activity of the new kind `cover` (§Contract), stored like every other activity on the lesson version. Rejected: a lesson-level field — players, rails and the editor already walk activities, so a field would need its own path through each. | owner 2026-12-11 |
-| D3 | Always first | A lesson version holds at most one `cover` activity, and it is at position 1. The server enforces it on create (any position given is ignored for a cover; any other kind created at position 1 lands at 2 when a cover exists) and on reorder (an order that does not start with the cover is refused). Sort activities shows only the non-cover activities. Rejected: a client-only rule — group copies and other clients could break it. | owner 2026-12-11 |
+| D3 | Always first | A lesson version holds at most one `cover` activity, and it is first (stored `position` 0 — positions are 0-based). The server enforces it on create (a cover is inserted at 0 and the rest shift up; every other kind is appended, as today, so it lands after the cover) and on reorder (an order that does not start with the cover is refused). Audit 2026-12-11: the create body is `.strict()` and carries no position, so there is no "position given" to ignore. Sort activities shows only the non-cover activities. Rejected: a client-only rule — group copies and other clients could break it. | owner 2026-12-11 |
 | D4 | Background | A cover's background is the ordinary envelope `background`: colour, blob gradient, image with focal point, and wash overlay, edited with the existing Background tool. Rejected: a cover-only background model — it would duplicate the tool. | owner 2026-12-11 |
 | D5 | Themes | Four themes, ids and layouts from Figma 4938:45185, left to right: `middle` (left-aligned, vertically centred, small line above the title) · `top` (title and subtitle top-left, small line bottom-left) · `center` (title and subtitle centred, small line bottom-centre) · `bottom` (small line top-left, title and subtitle bottom-left). The theme alone sets each text's position, alignment, size and weight; d2m's cover page contract holds the values. Rejected: per-leader layout — breaks consistency. | owner 2026-12-11 |
 | D6 | What the editor changes | On a cover the editor edits: the three texts (title, subtitle, small line), each text's font face and colour, the background (D4), and the theme (D9). It offers no drag, resize, rotate, size, weight, effect, animation or add-object tool on a cover. Rejected: size/weight tweaks; a free canvas — both let covers drift. | owner 2026-12-11 |
@@ -102,8 +106,12 @@ they never offer to edit it (D12). The web is unaffected.
 | D12 | Released builds | No compatibility shim: 2.2.0 and older draw a cover as their fallback page using `fallback.title`/`fallback.body`. The server writes `fallback.title` = the lesson title (or "Cover") and `fallback.body` = "Update the app to see this." whenever it stores a cover, and refreshes `fallback.title` on lesson rename (assumed at spec 2026-12-11). Rejected: a text page with a marker (old builds could break the layout); hiding covers by app version (no version detection exists, text-activity D1). | owner 2026-12-11 |
 | D13 | A new cover's defaults | Theme: the one tapped (the picker preselects `middle`). Background: solid `#1C1C1E` with no image. Texts: eyebrow automatic, subtitle empty; all three in the default face, colour `#FFFFFF` (assumed at spec 2026-12-11). | (assumed at spec) 2026-12-11 |
 | D14 | Group copies and publish | A cover is copied, published and synced exactly like other activities (it is one); it counts in `contentHash`. Lesson templates and program import/export carry no covers in this feature. | (assumed at spec) 2026-12-11 |
-| D15 | Derived fields | `documentText` reads a cover's small-line text (when typed) and subtitle; `estimateDocumentSeconds` gives a cover 3 seconds; lesson search indexes its subtitle; program export counts it as a page. | (assumed at spec) 2026-12-11 |
-| D16 | Apps | server + iphone. The web client renders no documents; capture has no cover fixture. | (assumed at brainstorm) 2026-12-11 |
+| D15 | Derived fields | `documentText` reads a cover's small-line text (when typed) and subtitle; `estimateDocumentSeconds` gives a cover 3 seconds; lesson search indexes its subtitle; program export carries no covers, so its preview does not count them (D17; audit 2026-12-11 — the export at `program-export.ts:111` copies every activity). | (assumed at spec) 2026-12-11 |
+| D16 | Apps | server + iphone. The web client renders no documents (no client file calls `lesson-versions` or `content-activities`, audit 2026-12-11). The capture tool was removed 2026-10-30 and is no longer an app in the config. | (assumed at brainstorm) 2026-12-11 |
+| D17 | Covers outside a lesson version | With `cover` added to `ACTIVITY_KINDS`, every path that takes a kind would accept one. So: lesson-template activity create/update (`routes/templates.ts` `activityKind`) refuses `cover` with 400 VALIDATION; program import refuses a `cover` activity with 400 VALIDATION naming the row; program export and its preview skip `cover` activities; `copyLessonActivities` (no caller today) skips them. Rejected: carrying covers through templates and import — template order and import order would put a cover anywhere, and D14 keeps these out of scope. | auto (recommended) 2026-12-11 |
+| D18 | The cover activity's own title | The `ContentActivity.title` of a cover is the fixed string "Cover sheet" (it satisfies the create body's 1–200 rule and is what rails and logs name); it is never shown on the page, which shows the lesson title (D8). Rejected: copying the lesson title — it would go stale on rename, like the copy D8 rejected. | auto (recommended) 2026-12-11 |
+| D19 | Released builds' Sort and insert | No server shim beyond D3: a 2.2.0 reorder or insert that would move the cover is refused and the build shows its existing error; the server never silently re-orders around it. Rejected: silently pinning the cover first on any reorder — it would hide a bug in a new build too, and D3's 400 is what the tests pin. | auto (recommended) 2026-12-11 |
+| D20 | Where "DAY n" comes from, and the screenshot key | The automatic small line is "DAY " + the lesson's 1-based `Lesson.position` in its program, the same number lesson-polish D9 uses, on every surface (player, editor, rail, sort cards). The cover's screenshot cache key adds the lesson title and that day number beside the document hash, so a rename or a re-sort re-renders it. Rejected: the document hash alone — an automatic Day line changes with no document change and the cached card would show the old day. | auto (recommended) 2026-12-11 |
 
 ## Contract
 
@@ -124,13 +132,14 @@ Unknown keys pass through, as in every kind. `actions` on a cover must be empty.
 
 | Contract | Producer | Consumers | Auth | Request | Response | Errors |
 |---|---|---|---|---|---|---|
-| `POST /api/lesson-versions/:id/activities` (kind `cover`) | server | iphone | leader session | `{kind:'cover', title, document}`; `position` ignored | 201 `{activity, media}` — the cover at position 1, the rest shifted | 400 VALIDATION · 409 COVER_EXISTS · 409 NOT_DRAFT / LOCKED · 404 |
-| `POST /api/lesson-versions/:id/activities` (any other kind) | server | iphone | leader session | unchanged | unchanged, except a position ≤ 1 lands at 2 when a cover exists | unchanged |
+| `POST /api/lesson-versions/:id/activities` (kind `cover`) | server | iphone | leader session | `{kind:'cover', title:'Cover sheet', document}` (body stays `.strict()`) | 201 `{activity, media}` — the cover at position 0, the rest shifted up | 400 VALIDATION · 409 COVER_EXISTS · 409 NOT_DRAFT / LOCKED · 404 |
+| `POST /api/lesson-versions/:id/activities` (any other kind) | server | iphone | leader session | unchanged | unchanged — appended last, so always after a cover | 409 COVER_EXISTS for a second `cover` (duplicate) |
 | `PUT /api/content-activities/:id` (cover) | server | iphone | leader session | `{title?, document}` | 200 `{activity, media}` | 400 VALIDATION (incl. changing `kind`) · 409 NOT_DRAFT / LOCKED / CONFLICT · 404 |
-| `PATCH /api/lesson-versions/:id/activities/order` | server | iphone (Sort activities) | leader session | `{activityIds}` — exact set, cover first | 200 `{activities}` | 400 COVER_NOT_FIRST · existing errors |
+| `PATCH /api/lesson-versions/:id/activities/order` | server | iphone (Sort activities, new-activity insert, slide-menu duplicate) | leader session | `{activityIds}` — exact set, cover first | 200 `{activities}` | 400 COVER_NOT_FIRST · existing errors |
 | `DELETE /api/content-activities/:id` (cover) | server | iphone | leader session | — | unchanged (positions close up) | unchanged |
 | `PATCH /api/programs/:id/lessons/:lessonId` | server | iphone (Edit lesson, cover title) | leader session | `{title}` unchanged | unchanged; the draft's cover `fallback.title` follows (D12) | unchanged |
-| document reads (`GET /api/lesson-versions/:id`, `GET /api/lessons/:id/draft`, program, enrollment, schedule reads) | server | iphone (player, editor, rail, sort) | leader / member session | unchanged | a `cover` activity may appear, always position 1 | unchanged |
+| document reads (`GET /api/lesson-versions/:id`, `GET /api/lessons/:id/draft`, program, enrollment, schedule reads) | server | iphone (player, editor, rail, sort) | leader / member session | unchanged | a `cover` activity may appear, always position 0 | unchanged |
+| lesson-template activity create/update, program import | server | iphone (templates), web admin (import) | leader session | unchanged | unchanged | 400 VALIDATION for kind `cover` (D17) |
 
 ## Schema & API changes
 
@@ -140,6 +149,8 @@ Unknown keys pass through, as in every kind. `actions` on a cover must be empty.
 | SC2 | EDIT | `createActivity` / `reorderActivities`: cover uniqueness and first position | create 409 COVER_EXISTS, reorder 400 COVER_NOT_FIRST | D3 | |
 | SC3 | EDIT | `documentText`, `estimateDocumentSeconds`, lesson search text, export counts read cover content | derived fields | D15 | |
 | SC4 | EDIT | lesson rename refreshes the draft cover's `fallback.title` | none | D12 | |
+| SC5 | EDIT | templates and program import refuse `cover`; export, its preview and `copyLessonActivities` skip it | 400 VALIDATION | D17 | |
+| SC6 | EDIT | `content_activities_search_idx` expression and `LESSON_SEARCH_TEXT_SQL` add `$.content.subtitle.text` and `$.content.eyebrow.text` | none (hand migration, 20261209210000 pattern) | D15 | |
 
 No database schema change: `ContentActivity.kind` is validated text (text-activity SC9) and the document is JSON
 (established 2026-12-11).
@@ -151,13 +162,18 @@ No database schema change: `ContentActivity.kind` is validated text (text-activi
 - `activity-document.ts`: `cover` joins `ACTIVITY_KINDS`; `coverContent` zod schema per §Contract (eyebrow text
   null or 1–60 chars, subtitle 0–160, font from `fontKey`, colour `hex`); `actions` must be `[]`. `documentText` and
   `estimateDocumentSeconds` handle `type: 'cover'` (D15).
-- `lesson-version.service.ts`: `createActivity` for `cover` refuses a second (`COVER_EXISTS`), inserts at 1 and
-  shifts the rest inside the existing transaction; for other kinds, a target position ≤ 1 becomes 2 when the version
-  has a cover. `reorderActivities` refuses an order whose first id is not the cover (`COVER_NOT_FIRST`). Both write
-  `fallback` per D12.
-- Lesson rename (`programs.ts:1375` path) updates the draft cover's `fallback.title` in the same transaction (SC4).
-- Search SQL and its GIN index already read `$.content` text paths per kind; add the cover's subtitle/eyebrow path
-  (hand migration if the index expression changes — follow the 20261209210000 pattern).
+- `lesson-version.service.ts`: `createActivity` for `cover` refuses a second (`COVER_EXISTS`), inserts at 0 and
+  shifts the rest inside `withDraftLock` (it holds `FOR UPDATE` on the version row, so two concurrent cover creates
+  serialize and the second gets 409); other kinds append as today. `reorderActivities` refuses an order whose first
+  id is not the cover (`COVER_NOT_FIRST`). Create and replace write `fallback` per D12 (server-owned: whatever the
+  client sends in `fallback` on a cover is overwritten).
+- Lesson rename (`updateLesson`, `program-lessons.service.ts:289`, behind `PATCH /api/programs/:id/lessons/:lessonId`)
+  updates the draft cover's `fallback.title` inside the same `withDraftLock` (SC4); a null title writes "Cover".
+- `routes/templates.ts`, `program-export.ts` (import, export, preview), `lesson-copy.ts`: D17 (SC5).
+- Search: `master-search-text.ts` `LESSON_SEARCH_TEXT_SQL` and `content_activities_search_idx` read
+  `$.content.objects[*].text`, `$.content.blocks[*].text` and `$.content.prompt.text` — none reach a cover. Add
+  `$.content.subtitle.text` and `$.content.eyebrow.text` to both, in one hand migration that drops and recreates the
+  index exactly as 20261209210000 does (SC6).
 
 ## iphone
 
@@ -172,19 +188,24 @@ No database schema change: `ContentActivity.kind` is validated text (text-activi
   `renderVersion`); `ActivityEntry.isOpenable` includes `cover`.
 - **Containers** — `LessonTitleEditContainer` becomes the Edit lesson container: draft state for title + toggle +
   theme, the D10 confirm, the D11 save order. The editor opens a cover in cover mode; deleting it asks per D10.
-  `ActivitySortContainer` hides the cover and sends it first in the order. `+` add-activity inserts after the cover.
+  `ActivitySortContainer` hides the cover and sends it first in the order. The new-activity strip
+  (`ActivityNewContainer`, create then reorder) never offers a slot before the cover, and its reorder keeps the cover
+  first. `ActivitySlideMenu` offers no Duplicate on a cover and its move/duplicate reorders keep the cover first.
+  `ActivityThumbnail` gains `.cover` and its key adds the lesson title and day (D20).
   The player draws page 1 as the cover; LessonCard and Sort lessons use its screenshot as the lesson's first.
 - Approving this spec approves building the two **(new)** components and the Edit lesson screen change in d2m.
 
 ## Testing
 
 - **server** — cover validation (each theme, null/typed eyebrow, limits, non-empty actions refused); create puts it
-  at 1 and shifts; second cover → 409; other kind at position 1 lands at 2; reorder without cover first → 400;
+  at 0 and shifts; second cover → 409; another kind appends after it; reorder without cover first → 400;
+  template create/update and program import with a cover → 400; export and preview skip it;
   delete closes positions; rename refreshes `fallback.title`; publish and group copy carry the cover and the hash
   changes with it; `documentText`/estimate/search read it.
 - **iphone** — Edit lesson model: Save enablement over title/toggle/theme, the confirm rule (D10), the save order and
   partial-failure retry (D11); `ActivityDocument` decodes a cover; thumbnail kind/key; Sort activities excludes the
-  cover and sends it first; `+` inserts after it.
+  cover and sends it first; the new-activity strip and duplicate never place anything before it; the cover's
+  thumbnail key changes with the lesson title and day.
 - **Cross-app walk** — Edit lesson → Cover sheet on → pick `bottom` → Save → program page shows the cover as the
   lesson's first card → open the editor: change subtitle, background image + overlay, switch to `center` → back:
   the card updates → Sort activities: the cover is absent and stays first after saving a new order → rename the lesson:
@@ -197,3 +218,21 @@ No database schema change: `ContentActivity.kind` is validated text (text-activi
 - Covers for a whole program (a program-level title page).
 - More than four themes, or leader-made themes.
 - An automatic cover for every lesson in a program (bulk on/off).
+
+## Findings & risks
+
+| # | Finding | Resolution |
+|---|---|---|
+| F1 | stale-spec: positions are 0-based (`assignPositions` writes 0..n-1, `lesson-version.service.ts:274`); the spec said "position 1" | corrected in place to position 0 (D3, §Contract) |
+| F2 | contract: the create body is `.strict()` with no `position` (`routes/lesson-versions.ts:10`) and create always appends (`lesson-version.service.ts:290`), so "a position ≤ 1 lands at 2" could never happen; the iPhone inserts by create + reorder (`ActivityNewContainer.swift:164`, `ActivitySlideMenu.swift:56`) | contract rows corrected; the reorder rule is the guard; §iphone names the strip and slide menu (D3, D19) |
+| F3 | contract: `routes/templates.ts:127` validates template kinds with `ACTIVITY_KINDS`, and program import (`program-export.ts:50`) does too — adding `cover` would let a cover into a template (placed by `orderNumber`, any count) and into an import at any position | D17, SC5 |
+| F4 | stale-spec: program export copies every activity (`program-export.ts:111`) and its preview counts every activity (`:149`), contradicting D14 "export carries no covers" and D15 "export counts it as a page" | D15 corrected; D17 makes export and preview skip covers |
+| F5 | `copyLessonActivities` (`lesson-copy.ts:18`) appends a source lesson's activities to a target — a cover would land last, or be a second cover; it has no caller today | D17: it skips covers |
+| F6 | stale-spec: the search index does not "already read" a cover path — it reads objects/blocks/prompt only (`master-search-text.ts:16`, migration 20261209210000) | SC6 hand migration |
+| F7 | released 2.2.0's Sort activities, new-activity insert and duplicate can each try to move or copy the cover; the server's D3 refusals are the only guard | §Apps Backward compatibility now states each, D19 |
+| F8 | the screenshot cache key is the document hash (`ActivityThumbnail.swift:72`); an automatic "DAY n" and the lesson title are not in the document, so a cached cover card would go stale on re-sort or rename | D20 |
+| F9 | stale-spec: §Apps carried a `capture` row; the config's apps are server, client, iphone (capture removed 2026-10-30) | row removed, D16 corrected |
+| F10 | client ⬜ re-derived: no file under `client/resources`, `client/app` or `client/routes` calls the activity endpoints | holds |
+| F11 | build-time risk: the player is fed a `LessonVersionPayload`; whether it carries the lesson's program position for D20's "DAY n" on member (enrollment) reads is unchecked | settled by the iphone task that wires the cover into the player (ActivityViewerMapper) — read the lesson position from AppState's lesson, else add it to the payload via `/builder:revise` |
+| F12 | build-time risk: the three d2m handovers (Edit lesson, CoverThemePicker, CoverPage) are unbuilt — their states have never been rendered | settled by the iphone d2m-request task; the walk checks every theme |
+

@@ -1,9 +1,9 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/lesson-cover
-head: 50eec178
+head: d00155d8
 ticket: none
-branch: main
+branch: builder/lesson-cover
 pr: none
 apps: server+iphone
 contract: open
@@ -13,4 +13,5 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-auto: off
+auto: on 2026-12-11
+agent-walk: on 2026-12-11
