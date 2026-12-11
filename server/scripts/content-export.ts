@@ -79,7 +79,7 @@ function oldFromRow(a: any): OldActivity {
   return {
     id: a.id, activityType: a.activityType, orderNumber: a.orderNumber, title: a.title, helpTitle: a.helpTitle,
     helpDescription: a.helpDescription, placeholder: a.placeholder, referenceTitle: a.referenceTitle,
-    readContent: a.readContent, videoId: a.videoId, youtubeUrl: a.youtubeUrl, youtubeVideoId: a.youtubeVideoId,
+    readContent: a.readContent, videoId: a.videoId, videoUrl: a.videoUrl, youtubeUrl: a.youtubeUrl, youtubeVideoId: a.youtubeVideoId,
     youtubeStartSeconds: a.youtubeStartSeconds, youtubeEndSeconds: a.youtubeEndSeconds, themeId: a.themeId,
     sourceReferences: a.sourceReferences.map((r: any) => ({ ...r })),
     readBlocks: a.readBlocks.map((b: any): OldBlock => ({
@@ -155,6 +155,10 @@ export async function runExport(
     const existing = await prisma.media.findMany({ where: { url: { in: [...urls] } }, select: { id: true, url: true } })
     const mediaByUrl = new Map(existing.map((m) => [m.url, m.id]))
     const videoIds = new Set<string>()
+    // content-cutover: a VIDEO activity may name its video only by Stream URL, or by the id of a since-deleted row.
+    const library = await prisma.video.findMany({ select: { id: true, cloudflareUid: true } })
+    const videoByUid = new Map(library.map((v) => [v.cloudflareUid, v.id]))
+    const libraryIds = new Set(library.map((v) => v.id))
     const bundleMedia = new Map<string, BundleMedia>()
     const reports: ProgramReport[] = []
 
@@ -162,6 +166,8 @@ export async function runExport(
     for (const program of programs) {
       const report: ProgramReport = { name: program.name, id: program.id, oldTypes: [], newKinds: [], losses: [], unresolved: [], note: [] }
       const ctx = {
+        videoIdForUid: (uid: string) => videoByUid.get(uid),
+        videoExists: (id: string) => libraryIds.has(id),
         mediaIdForUrl: (url: string) => {
           const found = mediaByUrl.get(url)
           if (found) return found

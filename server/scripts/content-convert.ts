@@ -53,6 +53,8 @@ export interface OldActivity {
   referenceTitle?: string | null
   readContent?: string | null
   videoId?: string | null
+  /** 1.0 VIDEO activities sometimes name their video only by its Cloudflare Stream URL (content-cutover). */
+  videoUrl?: string | null
   youtubeUrl?: string | null
   youtubeVideoId?: string | null
   youtubeStartSeconds?: number | null
@@ -77,6 +79,20 @@ export interface ConvertResult {
 export interface ConvertContext {
   /** The `Media` id for a background image URL; `undefined` leaves the image out (unresolved). */
   mediaIdForUrl?: (url: string) => string | undefined
+  /** The library `Video` id for a Cloudflare Stream uid; `undefined` when the library has none (content-cutover). */
+  videoIdForUid?: (uid: string) => string | undefined
+  /** Whether a `Video` row with this id exists; absent means every `videoId` is trusted. */
+  videoExists?: (id: string) => boolean
+}
+
+const STREAM_UID = /(?:cloudflarestream\.com|videodelivery\.net)\/([0-9a-f]{32})/
+
+/** The activity's own `videoId` when its row exists, else the library video its Stream URL names, else its `videoId`. */
+function videoIdFor(old: OldActivity, ctx: ConvertContext): string | null {
+  const own = old.videoId ?? null
+  if (own && (!ctx.videoExists || ctx.videoExists(own))) return own
+  const uid = old.videoUrl?.match(STREAM_UID)?.[1]
+  return (uid && ctx.videoIdForUid?.(uid)) || own
 }
 
 // ---- production guard -------------------------------------------------------------------------------------------
@@ -449,15 +465,17 @@ export function convertActivity(old: OldActivity, ctx: ConvertContext = {}): Con
 
   let activities: ConvertedActivity[]
   switch (old.activityType) {
-    case 'VIDEO':
-      if (old.videoId) {
-        const content = { type: 'video', videoId: old.videoId, posterMediaId: null }
+    case 'VIDEO': {
+      const videoId = videoIdFor(old, ctx)
+      if (videoId) {
+        const content = { type: 'video', videoId, posterMediaId: null }
         activities = [{ activityKey: old.id, kind: 'video', title: old.title, document: envelope('video', content, { color: '#000000' }, old.title, old.title) }]
       } else {
         losses.push(`activity ${old.id}: VIDEO activity names no video; imported as an empty text page`)
         activities = [textActivity(old.id, old.title, [], paintFor(null, ctx, losses, `activity ${old.id}`))]
       }
       break
+    }
     case 'YOUTUBE': {
       const id = youtubeId(old)
       if (id) {

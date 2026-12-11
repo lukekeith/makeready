@@ -157,6 +157,46 @@ async function importLesson(
   return { publishedVersionId }
 }
 
+/**
+ * content-cutover (owner 2026-12-11): lessons made in the new model before the import share Day numbers with the
+ * imported ones. The imported lessons take Day 1 on in their 1.0 order; a non-imported lesson that was never
+ * published, has no activity in any version and no schedule is deleted; the rest follow in their own order.
+ * Re-running leaves the order as it is.
+ */
+async function placeOtherLessons(tx: Tx, program: BundleProgram, result: ImportResult): Promise<void> {
+  const imported = new Set(program.lessons.map((l) => l.id))
+  const lessons = await tx.lesson.findMany({
+    where: { programId: program.id, deletedAt: null },
+    select: {
+      id: true, position: true,
+      versions: { select: { status: true, _count: { select: { activities: true } } } },
+      _count: { select: { scheduledLessons: true } },
+    },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+  })
+  const others = lessons.filter((l) => !imported.has(l.id))
+  if (!others.length) return
+  const empty = others.filter((l) =>
+    l._count.scheduledLessons === 0 && l.versions.every((v) => v.status !== 'PUBLISHED' && v._count.activities === 0))
+  if (empty.length) await tx.lesson.deleteMany({ where: { id: { in: empty.map((l) => l.id) } } })
+  const gone = new Set(empty.map((l) => l.id))
+  const order = [
+    ...[...program.lessons].sort((a, b) => a.position - b.position).map((l) => l.id),
+    ...others.filter((l) => !gone.has(l.id)).map((l) => l.id),
+  ]
+  const at = new Map(lessons.map((l) => [l.id, l.position]))
+  let moved = 0
+  for (const [i, id] of order.entries()) {
+    if (!at.has(id) || at.get(id) === i + 1) continue
+    await tx.lesson.update({ where: { id }, data: { position: i + 1 } })
+    if (!imported.has(id)) moved++
+  }
+  const kept = others.length - empty.length
+  const n = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
+  result.warnings.push(`program ${program.id} ("${program.name}"): deleted ${n(empty.length, 'empty lesson')} made since 2.0; ` +
+    `moved ${n(moved, 'lesson')} after the imported ones (${kept} kept after them)`)
+}
+
 async function importProgram(tx: Tx, program: BundleProgram, ledger: Ledger, result: ImportResult): Promise<void> {
   const row = await tx.studyProgram.findUnique({ where: { id: program.id }, select: { id: true, currentVersionId: true } })
   if (!row) {
@@ -173,6 +213,7 @@ async function importProgram(tx: Tx, program: BundleProgram, ledger: Ledger, res
     const { publishedVersionId } = await importLesson(tx, program, lesson, ledger, result)
     if (publishedVersionId) published.push({ lessonId: lesson.id, lessonVersionId: publishedVersionId, position: lesson.position })
   }
+  await placeOtherLessons(tx, program, result)
   if (!published.length) return
   const version = (await tx.programVersion.findUnique({ where: { programId_number: { programId: program.id, number: 1 } } })) ??
     await tx.programVersion.create({

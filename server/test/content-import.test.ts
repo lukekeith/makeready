@@ -228,6 +228,34 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('content export and import', () 
     await prisma.lessonTemplate.delete({ where: { id: tpl.id } })
   })
 
+  it('content-cutover: imported lessons take Day 1 on; empty 2.0 drafts are deleted and the rest follow', async () => {
+    const dump = await seedOldModelDump()
+    const made = async (position: number, activities: number) => {
+      const lesson = await prisma.lesson.create({ data: { programId: dump.programId, position } })
+      const version = await prisma.lessonVersion.create({ data: { lessonId: lesson.id, number: 1, status: 'DRAFT', title: 'Read Only' } })
+      for (let i = 0; i < activities; i++) {
+        await prisma.contentActivity.create({
+          data: { lessonVersionId: version.id, activityKey: `${lesson.id}:${i}`, position: i + 1, kind: 'text', title: 'Page', document: EDITED },
+        })
+      }
+      return lesson.id
+    }
+    const empty = await made(2, 0)
+    const kept = await made(1, 1)
+
+    const r = await runImport(url, await exportFrom(dump), {})
+
+    expect(await prisma.lesson.findUnique({ where: { id: empty } })).toBeNull()
+    const order = await prisma.lesson.findMany({ where: { programId: dump.programId }, orderBy: { position: 'asc' }, select: { id: true, position: true } })
+    expect(order).toEqual([{ id: dump.lessonId, position: 1 }, { id: kept, position: 2 }])
+    expect(r.warnings.join('\n')).toMatch(/deleted 1 empty lesson.*moved 1 lesson after the imported ones/s)
+
+    // A re-run changes nothing.
+    await runImport(url, await exportFrom(dump), {})
+    expect(await prisma.lesson.findMany({ where: { programId: dump.programId }, orderBy: { position: 'asc' }, select: { id: true, position: true } }))
+      .toEqual(order)
+  })
+
   it('a production URL is refused without the flag', async () => {
     await expect(runImport('postgresql://u:p@db.railway.internal:5432/railway', 'b.json', {})).rejects.toThrow(/--confirm-production/)
     await expect(runExport('postgresql://u:p@db.railway.internal:5432/railway', 'out', {})).rejects.toThrow(/--confirm-production/)
