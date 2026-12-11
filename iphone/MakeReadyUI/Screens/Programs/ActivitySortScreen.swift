@@ -88,11 +88,17 @@ struct ActivitySortScreen: View {
     private static let saveLabel = "Save"
     private static let gridSpace = "activity-sort-grid"
 
-    // FLAGGED LITERAL — activity-sort §2: cells are 112 wide (D5), no token.
-    nonisolated private static let cellWidth: CGFloat = 112
+    // Owner 2026-12-11 (supersedes the fixed 112-wide cell, D5): always three columns, each cell as wide as
+    // the screen allows between the page margins, `space-step-4` gaps unchanged.
+    nonisolated static let columnCount = 3
+    /// One cell's width for a grid `width` wide: the room between the margins, less the two gaps, in thirds.
+    nonisolated static func cellWidth(width: CGFloat) -> CGFloat {
+        let room = width - Token.Space.pageMargin * 2 - Token.Space.step4 * CGFloat(columnCount - 1)
+        return max(1, room / CGFloat(columnCount))
+    }
     /// §2: C-079's intrinsic height, `width × 956 / 440`.
-    nonisolated private static let cellHeight: CGFloat = cellWidth * 956 / 440
-    nonisolated private static let columnPitch: CGFloat = cellWidth + Token.Space.step4
+    nonisolated static func cellHeight(width: CGFloat) -> CGFloat { cellWidth(width: width) * 956 / 440 }
+    nonisolated static func columnPitch(width: CGFloat) -> CGFloat { cellWidth(width: width) + Token.Space.step4 }
     // FLAGGED LITERAL — lesson-sort D3: the caption's two line boxes (Token.TypeStyle.caption
     // 14, stepTitle 18) under an 8 gap; no tokens for the boxes.
     nonisolated private static let captionGap: CGFloat = Token.Space.step8
@@ -104,8 +110,8 @@ struct ActivitySortScreen: View {
     nonisolated static let captionHeight: CGFloat = captionGap + dayLineBox + titleLineBox + captionBottomGap
 
     /// Row top to the next row's top.
-    nonisolated static func rowPitch(hasCaptions: Bool) -> CGFloat {
-        cellHeight + Token.Space.step4 + (hasCaptions ? captionHeight : 0)
+    nonisolated static func rowPitch(width: CGFloat, hasCaptions: Bool) -> CGFloat {
+        cellHeight(width: width) + Token.Space.step4 + (hasCaptions ? captionHeight : 0)
     }
     // FLAGGED LITERAL — activity-sort §2: the lifted preview's scale (OQ-activity-sort-003), no token.
     private static let liftedScale: CGFloat = 1.05
@@ -115,19 +121,16 @@ struct ActivitySortScreen: View {
 
     // MARK: - Pure helpers (§3)
 
-    /// How many previews fit per row between the page margins; never fewer than one.
-    nonisolated static func columns(width: CGFloat) -> Int {
-        let room = width - Token.Space.pageMargin * 2 + Token.Space.step4
-        return max(1, Int((room / columnPitch).rounded(.down)))
-    }
+    /// Previews per row: always three (owner 2026-12-11); the cells take the width instead.
+    nonisolated static func columns(width: CGFloat) -> Int { columnCount }
 
     /// The slot holding `point`, measured from the first cell's top-left in scrolled content. The
     /// column is clamped to the row and the index to the first and last item.
-    nonisolated static func slot(at point: CGPoint, count: Int, columns: Int, hasCaptions: Bool = false) -> Int {
+    nonisolated static func slot(at point: CGPoint, count: Int, columns: Int, width: CGFloat, hasCaptions: Bool = false) -> Int {
         guard count > 0 else { return 0 }
         let perRow = max(1, columns)
-        let column = min(max(Int((point.x / columnPitch).rounded(.down)), 0), perRow - 1)
-        let row = max(Int((point.y / rowPitch(hasCaptions: hasCaptions)).rounded(.down)), 0)
+        let column = min(max(Int((point.x / columnPitch(width: width)).rounded(.down)), 0), perRow - 1)
+        let row = max(Int((point.y / rowPitch(width: width, hasCaptions: hasCaptions)).rounded(.down)), 0)
         return min(row * perRow + column, count - 1)
     }
 
@@ -210,7 +213,7 @@ struct ActivitySortScreen: View {
         let heldOrigin = drag.flatMap { $0.id == id ? $0.origin : nil }
         let origin = heldOrigin ?? metrics.origin(ofSlot: slot)
         return cell(index: index, slot: slot, metrics: metrics)
-            .frame(width: Self.cellWidth)
+            .frame(width: metrics.cellWidth)
             .contentShape(Rectangle())
             .gesture(LongPressDrag(
                 isEnabled: state.dragEnabled && posed == nil,
@@ -254,9 +257,9 @@ struct ActivitySortScreen: View {
                 picture
                 VStack(alignment: .leading, spacing: 0) {
                     captionLine(text(state.slotCaptions, at: slot), style: Token.TypeStyle.caption,
-                                color: Token.textSecondary, box: Self.dayLineBox)
+                                color: Token.textSecondary, box: Self.dayLineBox, width: metrics.cellWidth)
                     captionLine(text(state.itemCaptions, at: index), style: Token.TypeStyle.stepTitle,
-                                color: Token.textPrimary, box: Self.titleLineBox)
+                                color: Token.textPrimary, box: Self.titleLineBox, width: metrics.cellWidth)
                 }
                 .padding(.top, Self.captionGap)
             }
@@ -266,13 +269,13 @@ struct ActivitySortScreen: View {
     }
 
     /// One caption line: leading, one line, tail ellipsis; blank keeps its box.
-    private func captionLine(_ value: String, style: DesignTextStyle, color: Color, box: CGFloat) -> some View {
+    private func captionLine(_ value: String, style: DesignTextStyle, color: Color, box: CGFloat, width: CGFloat) -> some View {
         Text(value)
             .designTextStyle(style)
             .foregroundColor(color)
             .lineLimit(1)
             .truncationMode(.tail)
-            .frame(width: Self.cellWidth, height: box, alignment: .leading)
+            .frame(width: width, height: box, alignment: .leading)
     }
 
     /// A tap on a cell. Not while a card is held and not while saving. A hold is never also a
@@ -423,7 +426,8 @@ struct ActivitySortScreen: View {
         let count: Int
         var hasCaptions: Bool = false
 
-        var rowPitch: CGFloat { ActivitySortScreen.rowPitch(hasCaptions: hasCaptions) }
+        var rowPitch: CGFloat { ActivitySortScreen.rowPitch(width: size.width, hasCaptions: hasCaptions) }
+        var cellWidth: CGFloat { ActivitySortScreen.cellWidth(width: size.width) }
 
         var columns: Int { ActivitySortScreen.columns(width: size.width) }
 
@@ -436,7 +440,7 @@ struct ActivitySortScreen: View {
 
         func origin(ofSlot slot: Int) -> CGPoint {
             CGPoint(
-                x: Token.Space.pageMargin + CGFloat(slot % columns) * columnPitch,
+                x: Token.Space.pageMargin + CGFloat(slot % columns) * ActivitySortScreen.columnPitch(width: size.width),
                 y: Token.Space.sectionGap + CGFloat(slot / columns) * rowPitch
             )
         }
@@ -446,7 +450,7 @@ struct ActivitySortScreen: View {
                 x: drag.finger.x - Token.Space.pageMargin,
                 y: drag.finger.y + drag.scroll - Token.Space.sectionGap
             )
-            return ActivitySortScreen.slot(at: point, count: count, columns: columns, hasCaptions: hasCaptions)
+            return ActivitySortScreen.slot(at: point, count: count, columns: columns, width: size.width, hasCaptions: hasCaptions)
         }
     }
 
