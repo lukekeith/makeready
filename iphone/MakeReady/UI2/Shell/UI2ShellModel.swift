@@ -75,6 +75,8 @@ enum UI2Destination: Hashable {
     /// activity-sort D14: the Sort activities page, over one lesson. Reached only from the program page's
     /// lesson menu — no deep link or notification target.
     case activitySort(programId: String, lessonId: String)
+    /// lesson-sort D15: Sort lessons, pushed from study-program-home only; its preview overlay is not a destination.
+    case lessonSort(programId: String)
     /// text-activity D39: the Text editor, over one activity. Reached from the Text tile (swapped in place)
     /// and from a canvas or video slide tap; the Background and Actions sheets are drawn in-screen.
     /// calendar-lesson-edit D16: `pinnedVersionId` pins the editor to one version (the calendar's, a group's own
@@ -133,6 +135,7 @@ extension UI2Destination {
         case .activityNew: return true
         // activity-sort D14: C-040's Save is the page's only chrome, so no TabBar.
         case .activitySort: return true
+        case .lessonSort: return true
         // text-activity D39: the viewer takes the whole screen, and the background pick is a full-screen
         // picker. Owner 2026-11-08: the editor is full screen too — its own bars are drawn in-screen,
         // so no TabBar sits under it.
