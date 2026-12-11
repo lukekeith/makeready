@@ -35,8 +35,8 @@ struct SectionHeader: View {
         case none
         /// `secondaryGlyph` (lesson-sort D5/D16) adds a second C-021 button between the MetaPair
         /// and the primary one; nil, the default, renders none. `secondaryLabel` is its VoiceOver
-        /// label. `secondaryEnabled` (lesson-polish D4) false draws it at 20% white, inert and
-        /// labelled "<secondaryLabel>, dimmed"; it means nothing without a `secondaryGlyph`.
+        /// label. `secondaryEnabled` (lesson-polish D4) false draws it at 20% white and
+        /// inert, the label unchanged; it means nothing without a `secondaryGlyph`.
         case meta(
             value: String, label: String, glyph: GlyphButton.Glyph,
             secondaryGlyph: GlyphButton.Glyph? = nil, secondaryLabel: String = "Sort",
@@ -165,16 +165,17 @@ struct SectionHeader: View {
     }
 
     // §2 Dimmed secondary (lesson-polish D4): "drawn at **20% white** (`color-white-20` …) instead
-    // of its normal tint, takes **no taps** …, and VoiceOver reads **“Sort, dimmed”** (button trait
-    // plus the not-enabled trait)". C-021's own disabled look is `color-accent-50`, so the button
-    // keeps its layout unseen and its glyph masks the token.
+    // of its normal tint, takes **no taps** …, and VoiceOver reads **“Sort, dimmed”**: the label
+    // stays the plain `secondaryLabel` (“Sort”) and VoiceOver's own not-enabled trait supplies
+    // “dimmed”". C-021's own disabled look is `color-accent-50`, so the button keeps its layout
+    // unseen and its glyph masks the token.
     private func dimmedGlyphButton(glyph: GlyphButton.Glyph, label: String) -> some View {
         GlyphButton(glyph: glyph, enabled: false)
             .hidden()
             .overlay { Token.white20.mask { GlyphButton(glyph: glyph) } }
             .allowsHitTesting(false)
             .accessibilityRepresentation {
-                SwiftUI.Button("\(label), dimmed", action: {})
+                SwiftUI.Button(label, action: {})
                     .disabled(true)
             }
     }

@@ -7,7 +7,7 @@ Source: docs/features/lesson-polish/SPEC.md. Every added input defaults to today
 
 ## C-020 SectionHeader (D4)
 - `SectionHeader.Accessory.meta` gains `secondaryEnabled` (Bool, last argument, default true).
-- With `secondaryEnabled` false the secondary glyph draws at 20% white (`Color.white.opacity(0.2)`), takes no tap, and VoiceOver reads "Sort, dimmed". True leaves every other `meta` header unchanged.
+- With `secondaryEnabled` false the secondary glyph draws at 20% white (`Color.white.opacity(0.2)`), takes no tap, and VoiceOver reads "Sort, dimmed": the label is the plain "Sort" and the not-enabled trait supplies "dimmed" (the label never contains the word). True leaves every other `meta` header unchanged.
 - Keep lesson-sort's `showsSortLessons`, `onSortLessons`, captions and `compositingGroup` (build-time risk F9).
 
 ## C-063 LessonCard (D5, D9, D13)
