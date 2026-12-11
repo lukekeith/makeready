@@ -79,6 +79,9 @@ struct StudyProgramHomeScreen: View {
         var loading: Bool = false
         /// §3 `Error`: the load failed — header kept, the content column is the failure line.
         var failed: Bool = false
+        /// lesson-sort D5/D16: the Lessons header's `arrow-up-down` button; the container sets it
+        /// at 2+ lessons. False (the default) draws the header as before.
+        var showsSortLessons: Bool = false
     }
 
     let state: State
@@ -92,6 +95,7 @@ struct StudyProgramHomeScreen: View {
     var onAddEnrollment: () -> Void = {}                // enrollments `add` → OQ-10
     var onOpenEnrollment: (Int) -> Void = { _ in }      // C-037 tap → enrollment-home
     var onAddLesson: () -> Void = {}                    // lessons `add` → OQ-1
+    var onSortLessons: () -> Void = {}                  // lessons `arrow-up-down` → lesson-sort (D5)
     var onSelectDay: (Int) -> Void = { _ in }           // C-052 tap → select day (OQ-11)
     var onOpenLesson: (Int) -> Void = { _ in }          // C-063 title block tap
     var onOpenActivity: (Int, Int) -> Void = { _, _ in } // C-061 tap → activities-editor
@@ -112,6 +116,7 @@ struct StudyProgramHomeScreen: View {
         onAddEnrollment: @escaping () -> Void = {},
         onOpenEnrollment: @escaping (Int) -> Void = { _ in },
         onAddLesson: @escaping () -> Void = {},
+        onSortLessons: @escaping () -> Void = {},
         onSelectDay: @escaping (Int) -> Void = { _ in },
         onOpenLesson: @escaping (Int) -> Void = { _ in },
         onOpenActivity: @escaping (Int, Int) -> Void = { _, _ in },
@@ -129,6 +134,7 @@ struct StudyProgramHomeScreen: View {
         self.onAddEnrollment = onAddEnrollment
         self.onOpenEnrollment = onOpenEnrollment
         self.onAddLesson = onAddLesson
+        self.onSortLessons = onSortLessons
         self.onSelectDay = onSelectDay
         self.onOpenLesson = onOpenLesson
         self.onOpenActivity = onOpenActivity
@@ -370,8 +376,12 @@ struct StudyProgramHomeScreen: View {
             // `meta-button` = C-022 "31"+"days" + C-021 `add`)".
             SectionHeader(
                 title: Self.lessonsLabel,
-                accessory: .meta(value: value("\(state.dayCount)"), label: Self.daysLabel, glyph: .add),
-                onAccessoryTap: onAddLesson
+                accessory: .meta(
+                    value: value("\(state.dayCount)"), label: Self.daysLabel, glyph: .add,
+                    secondaryGlyph: state.showsSortLessons ? .arrowUpDown : nil
+                ),
+                onAccessoryTap: onAddLesson,
+                onSecondaryAccessoryTap: onSortLessons
             )
             .padding(.horizontal, Token.Space.pageMargin)
             .ui2Element("C-020 SectionHeader 2")

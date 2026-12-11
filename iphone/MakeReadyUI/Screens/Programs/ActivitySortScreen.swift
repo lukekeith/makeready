@@ -31,6 +31,13 @@ struct ActivitySortScreen: View {
         var saveEnabled: Bool = false
         /// §3 3: false lifts nothing; scrolling still works and nothing is dimmed.
         var dragEnabled: Bool = true
+        /// lesson-sort D16: the page title. The default keeps Sort activities as it was.
+        var title: String = "Sort activities"
+        /// lesson-sort D3: line 2 under each item (its title), one per item. [] = none.
+        var itemCaptions: [String] = []
+        /// lesson-sort D3: line 1 under each place ("Day n"), one per place. Non-empty turns the
+        /// captions on, and every cell gains `captionHeight`. [] = none.
+        var slotCaptions: [String] = []
     }
 
     /// Capture-only (OQ-activity-sort-004): draws §3 `lifted` with no gesture. The app never
@@ -46,6 +53,8 @@ struct ActivitySortScreen: View {
     var onMove: (Int, Int) -> Void = { _, _ in }   // a drop: index before, index in the list after
     var onBack: () -> Void = {}                    // C-040 back → pop to study-program-home
     var onSave: () -> Void = {}                    // C-040 Save → the container saves, then pops
+    /// lesson-sort D6/D16: a tap on a cell, by index. nil (the default) = no tap, no button trait.
+    var onTap: ((Int) -> Void)?
     let posed: Pose?
 
     /// The live drag; nil at rest. Ephemeral (R-02).
@@ -57,24 +66,27 @@ struct ActivitySortScreen: View {
     @SwiftUI.State private var scrollPosition = ScrollPosition(y: 0)
     /// Where the grid is scrolled to. A box, so plain scrolling never re-renders the screen.
     @SwiftUI.State private var scrollOffset = ScrollOffsetBox()
+    /// When the last hold ended, so the touch-up that follows it is not read as a tap.
+    @SwiftUI.State private var holdEnded = HoldEndBox()
 
     init(
         state: State,
         onMove: @escaping (Int, Int) -> Void = { _, _ in },
         onBack: @escaping () -> Void = {},
         onSave: @escaping () -> Void = {},
+        onTap: ((Int) -> Void)? = nil,
         posed: Pose? = nil
     ) {
         self.state = state
         self.onMove = onMove
         self.onBack = onBack
         self.onSave = onSave
+        self.onTap = onTap
         self.posed = posed
     }
 
     // MARK: - §2 constants
 
-    private static let title = "Sort activities"
     private static let saveLabel = "Save"
     private static let gridSpace = "activity-sort-grid"
 
@@ -83,12 +95,25 @@ struct ActivitySortScreen: View {
     /// §2: C-079's intrinsic height, `width × 956 / 440`.
     nonisolated private static let cellHeight: CGFloat = cellWidth * 956 / 440
     nonisolated private static let columnPitch: CGFloat = cellWidth + Token.Space.step4
-    nonisolated private static let rowPitch: CGFloat = cellHeight + Token.Space.step4
+    // FLAGGED LITERAL — lesson-sort D3: the caption's two line boxes (Token.TypeStyle.caption
+    // 14, stepTitle 18) under an 8 gap; no tokens for the boxes.
+    nonisolated private static let captionGap: CGFloat = Token.Space.step8
+    nonisolated private static let dayLineBox: CGFloat = 14
+    nonisolated private static let titleLineBox: CGFloat = 18
+    /// The height one cell gains with captions, its gap under the picture included.
+    nonisolated static let captionHeight: CGFloat = captionGap + dayLineBox + titleLineBox
+
+    /// Row top to the next row's top.
+    nonisolated static func rowPitch(hasCaptions: Bool) -> CGFloat {
+        cellHeight + Token.Space.step4 + (hasCaptions ? captionHeight : 0)
+    }
     // FLAGGED LITERAL — activity-sort §2: the lifted preview's scale (OQ-activity-sort-003), no token.
     private static let liftedScale: CGFloat = 1.05
     // FLAGGED LITERAL — activity-sort §3: auto-scroll zone and top speed (D8), no tokens.
     nonisolated private static let autoScrollZone: CGFloat = 64
     nonisolated private static let autoScrollMaxSpeed: CGFloat = 600
+    // FLAGGED LITERAL — lesson-sort D16: how long after a hold ends a touch-up is not a tap.
+    private static let tapQuietPeriod: CFTimeInterval = 0.35
 
     // MARK: - Pure helpers (§3)
 
@@ -100,11 +125,11 @@ struct ActivitySortScreen: View {
 
     /// The slot holding `point`, measured from the first cell's top-left in scrolled content. The
     /// column is clamped to the row and the index to the first and last item.
-    nonisolated static func slot(at point: CGPoint, count: Int, columns: Int) -> Int {
+    nonisolated static func slot(at point: CGPoint, count: Int, columns: Int, hasCaptions: Bool = false) -> Int {
         guard count > 0 else { return 0 }
         let perRow = max(1, columns)
         let column = min(max(Int((point.x / columnPitch).rounded(.down)), 0), perRow - 1)
-        let row = max(Int((point.y / rowPitch).rounded(.down)), 0)
+        let row = max(Int((point.y / rowPitch(hasCaptions: hasCaptions)).rounded(.down)), 0)
         return min(row * perRow + column, count - 1)
     }
 
@@ -131,7 +156,7 @@ struct ActivitySortScreen: View {
                 Spacer(minLength: 0)
             } else {
                 GeometryReader { proxy in
-                    grid(Metrics(size: proxy.size, count: state.itemIDs.count))
+                    grid(Metrics(size: proxy.size, count: state.itemIDs.count, hasCaptions: !state.slotCaptions.isEmpty))
                 }
             }
         }
@@ -146,7 +171,7 @@ struct ActivitySortScreen: View {
     private var pageHeader: some View {
         PageHeader(
             style: .backAndLink,
-            title: Self.title,
+            title: state.title,
             showTitle: true,
             leadingGlyph: .back,
             rightButtons: [],
@@ -186,9 +211,10 @@ struct ActivitySortScreen: View {
         let isLifted = liftedMove?.from == index
         let heldOrigin = drag.flatMap { $0.id == id ? $0.origin : nil }
         let origin = heldOrigin ?? metrics.origin(ofSlot: slot)
-        return ActivityScreenshot(image: image(at: index), glyph: glyph(at: index))
+        return cell(index: index, slot: slot, metrics: metrics)
             .frame(width: Self.cellWidth)
             .contentShape(Rectangle())
+            .onTapGesture { tap(index) }
             .gesture(LongPressDrag(
                 isEnabled: state.dragEnabled && posed == nil,
                 space: Self.gridSpace,
@@ -201,6 +227,8 @@ struct ActivitySortScreen: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text(state.itemLabels, at: index))
             .accessibilityValue("position \(index + 1) of \(metrics.count)")
+            .accessibilityAddTraits(onTap == nil ? [] : .isButton)
+            .accessibilityAction(.default) { if onTap != nil { tap(index) } }
             .accessibilityActions {
                 if state.dragEnabled, index > 0 {
                     SwiftUI.Button("Move earlier") { move(from: index, to: index - 1) }
@@ -216,6 +244,45 @@ struct ActivitySortScreen: View {
             // The neighbours slide as the gap moves; the held preview tracks the finger exactly.
             .animation(heldOrigin == nil ? Token.Motion.sheetSnap : nil, value: slot)
             .zIndex(isLifted || settlingID == id ? 1 : 0)
+    }
+
+    /// The picture, with its two caption lines under it when the captions are on. Line 1 is the
+    /// place the cell shows in (it renumbers while a card is held); line 2 is the item's own.
+    @ViewBuilder
+    private func cell(index: Int, slot: Int, metrics: Metrics) -> some View {
+        let picture = ActivityScreenshot(image: image(at: index), glyph: glyph(at: index))
+        if metrics.hasCaptions {
+            VStack(alignment: .leading, spacing: 0) {
+                picture
+                VStack(alignment: .leading, spacing: 0) {
+                    captionLine(text(state.slotCaptions, at: slot), style: Token.TypeStyle.caption,
+                                color: Token.textSecondary, box: Self.dayLineBox)
+                    captionLine(text(state.itemCaptions, at: index), style: Token.TypeStyle.stepTitle,
+                                color: Token.textPrimary, box: Self.titleLineBox)
+                }
+                .padding(.top, Self.captionGap)
+            }
+        } else {
+            picture
+        }
+    }
+
+    /// One caption line: leading, one line, tail ellipsis; blank keeps its box.
+    private func captionLine(_ value: String, style: DesignTextStyle, color: Color, box: CGFloat) -> some View {
+        Text(value)
+            .designTextStyle(style)
+            .foregroundColor(color)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(width: Self.cellWidth, height: box, alignment: .leading)
+    }
+
+    /// A tap on a cell. Not while a card is held, not just after a hold ended (a hold is never
+    /// also a tap), and not while saving.
+    private func tap(_ index: Int) {
+        guard let onTap, !state.saving, drag == nil, posed == nil,
+              CFAbsoluteTimeGetCurrent() - holdEnded.at > Self.tapQuietPeriod else { return }
+        onTap(index)
     }
 
     /// The lifted row's shadow, fully transparent: the view tree is the same lifted or not.
@@ -286,6 +353,7 @@ struct ActivitySortScreen: View {
     /// Release: the preview slides into the gap, and `onMove` fires once if it changed place.
     private func drop() {
         guard let dropped = drag else { return }
+        holdEnded.at = CFAbsoluteTimeGetCurrent()
         settle(dropped) {
             if dropped.to != dropped.from { onMove(dropped.from, dropped.to) }
         }
@@ -294,6 +362,7 @@ struct ActivitySortScreen: View {
     /// Cancelled, drags turned off, or the list changed: back to its slot, no `onMove`.
     private func cancelDrag() {
         guard let held = drag else { return }
+        holdEnded.at = CFAbsoluteTimeGetCurrent()
         settle(held) {}
     }
 
@@ -356,6 +425,9 @@ struct ActivitySortScreen: View {
     private struct Metrics {
         let size: CGSize
         let count: Int
+        var hasCaptions: Bool = false
+
+        var rowPitch: CGFloat { ActivitySortScreen.rowPitch(hasCaptions: hasCaptions) }
 
         var columns: Int { ActivitySortScreen.columns(width: size.width) }
 
@@ -378,12 +450,16 @@ struct ActivitySortScreen: View {
                 x: drag.finger.x - Token.Space.pageMargin,
                 y: drag.finger.y + drag.scroll - Token.Space.sectionGap
             )
-            return ActivitySortScreen.slot(at: point, count: count, columns: columns)
+            return ActivitySortScreen.slot(at: point, count: count, columns: columns, hasCaptions: hasCaptions)
         }
     }
 
     private final class ScrollOffsetBox {
         var value: CGFloat = 0
+    }
+
+    private final class HoldEndBox {
+        var at: CFAbsoluteTime = 0
     }
 }
 

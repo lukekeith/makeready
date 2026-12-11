@@ -35,5 +35,29 @@ final class ActivitySortScreenContractTests: XCTestCase {
     func testDefaultsAreARestingGrid() {
         let s = ActivitySortScreen.State(itemIDs: ["a"], itemImages: [""], itemGlyphs: [""], itemLabels: ["A"])
         XCTAssertEqual([s.saving, s.saveEnabled, s.dragEnabled], [false, false, true])
+        XCTAssertEqual(s.title, "Sort activities")
+        XCTAssertEqual([s.itemCaptions, s.slotCaptions], [[], []])
+        XCTAssertNil(ActivitySortScreen(state: s).onTap)
+        XCTAssertFalse(StudyProgramHomeScreen.State.populated.showsSortLessons)
+    }
+
+    /// D16: the drag's slot maths follows the taller cells.
+    func testCaptionsMakeTheRowsTaller() {
+        let plain = ActivitySortScreen.rowPitch(hasCaptions: false), tall = ActivitySortScreen.rowPitch(hasCaptions: true)
+        XCTAssertGreaterThan(ActivitySortScreen.captionHeight, 0)
+        XCTAssertEqual(tall, plain + ActivitySortScreen.captionHeight, accuracy: 0.01)
+        func slot(_ y: CGFloat, _ captions: Bool) -> Int {
+            ActivitySortScreen.slot(at: CGPoint(x: 10, y: y), count: 8, columns: 3, hasCaptions: captions)
+        }
+        XCTAssertEqual([slot(tall - 1, true), slot(tall + 1, true)], [0, 3])
+        XCTAssertEqual(slot(tall - 1, false), 3)
+    }
+
+    /// D20: the image cache forgets an image.
+    func testTheImageCacheForgetsAnImage() {
+        let url = URL(string: "test://\(UUID().uuidString)")!
+        Ui2ImageCache.shared.seed(UIImage(), for: url)
+        Ui2ImageCache.shared.remove(for: url)
+        XCTAssertNil(Ui2ImageCache.shared.image(for: url))
     }
 }

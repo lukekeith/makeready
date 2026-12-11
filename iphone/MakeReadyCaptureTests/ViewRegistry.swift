@@ -1717,7 +1717,17 @@ private func buildCaptureViewPart7(_ fixture: CaptureFixture, authManager: AuthM
             guard let glyph = MakeReadyUI.GlyphButton.Glyph(rawValue: a.glyph) else {
                 throw ViewRegistryError.unknownView("component.ui2.C-020: accessory.meta.glyph is not a C-021 glyph")
             }
-            ui2C020Accessory = .meta(value: a.value, label: a.label, glyph: glyph)
+            var secondaryGlyph: MakeReadyUI.GlyphButton.Glyph?
+            if let raw = a.secondaryGlyph {
+                guard let parsed = MakeReadyUI.GlyphButton.Glyph(rawValue: raw) else {
+                    throw ViewRegistryError.unknownView("component.ui2.C-020: accessory.meta.secondaryGlyph is not a C-021 glyph")
+                }
+                secondaryGlyph = parsed
+            }
+            ui2C020Accessory = .meta(
+                value: a.value, label: a.label, glyph: glyph,
+                secondaryGlyph: secondaryGlyph, secondaryLabel: a.secondaryLabel ?? "Sort"
+            )
         } else if let a = c.accessory?.link {
             guard let linkStyle = MakeReadyUI.LinkButton.Style(rawValue: a.style) else {
                 throw ViewRegistryError.unknownView("component.ui2.C-020: accessory.link.style must be default|muted")
@@ -6395,7 +6405,8 @@ private func buildScreenStudyProgramHome(_ fixture: CaptureFixture) throws -> An
             lessonSlideEnabled: c.lessonSlideEnabled ?? sample.lessonSlideEnabled,
             // §3 `Loading` / `Error` — the reused `loading` / `failed` fields.
             loading: c.loading ?? sample.loading,
-            failed: c.failed ?? sample.failed
+            failed: c.failed ?? sample.failed,
+            showsSortLessons: c.showsSortLessons ?? sample.showsSortLessons
         )
     ))
 }
@@ -8579,7 +8590,10 @@ private func buildScreenActivitySort(_ fixture: CaptureFixture) throws -> AnyVie
             itemLabels: c.itemLabels ?? sample.itemLabels,
             saving: c.saving ?? sample.saving,
             saveEnabled: c.saveEnabled ?? sample.saveEnabled,
-            dragEnabled: c.dragEnabled ?? sample.dragEnabled
+            dragEnabled: c.dragEnabled ?? sample.dragEnabled,
+            title: c.title ?? sample.title,
+            itemCaptions: c.itemCaptions ?? sample.itemCaptions,
+            slotCaptions: c.slotCaptions ?? sample.slotCaptions
         ),
         posed: posed
     ))

@@ -1758,6 +1758,11 @@ struct CaptureComponent: Codable {
     let dragEnabled: Bool?
     let liftedIndex: Int?                      // capture pose (OQ-activity-sort-004), with hoverSlot
     let hoverSlot: Int?
+    // lesson-sort D3/D16 (`title` is reused above): the caption lines, absent = none
+    let itemCaptions: [String]?
+    let slotCaptions: [String]?
+    // lesson-sort D5/D16, screen study-program-home: the Lessons header's sort button
+    let showsSortLessons: Bool?
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.
@@ -2129,7 +2134,13 @@ struct CaptureUI2LessonSlide: Codable {
 /// C-020 §4 `accessory` — exactly one key is present, named for the case; each payload's field
 /// names are §4's own (`glyph` takes C-021's set, `.link`'s `style` takes C-049's).
 struct CaptureUI2SectionAccessory: Codable {
-    struct Meta: Codable { let value: String; let label: String; let glyph: String }
+    struct Meta: Codable {
+        let value: String
+        let label: String
+        let glyph: String
+        let secondaryGlyph: String?              // §4: defaults to nil — no second button
+        let secondaryLabel: String?              // §4: defaults to "Sort"
+    }
     struct Link: Codable { let label: String; let style: String }
     struct Dropdown: Codable { let label: String }   // §4: a trigger — label only
     struct Caption: Codable { let label: String; let glyph: String }
