@@ -1,5 +1,8 @@
 # 02 — The activity document
 
+**Amended 2026-12-11** to the built validator (`server/src/services/activity-document.ts`) and the
+owner's rulings R1–R11 (`README.md`). Parts ruled but not yet built are marked **(planned)**.
+
 One JSON document describes every activity on every platform. The viewer never branches on the
 device, and adding a platform means writing a renderer, not changing content.
 
@@ -23,18 +26,20 @@ Every activity, of every kind:
 ```jsonc
 {
   "schemaVersion": 1,
-  "kind": "text",                      // text | bible | video | youtube | write | poll | future kinds
+  "kind": "text",                      // text | bible | video | youtube | write | poll · cover (planned, lesson-cover spec)
   "background": { /* §5 */ },
   "content":    { /* §3 for canvas kinds, §8 for the rest */ },
   "actions":    [ /* §7 */ ],
-  "chrome":     { "topAction": "share" },   // share | menu | none
+  "chrome":     { "topAction": "share" },   // share | menu | none. The first member release draws only menu (R8)
   "fallback":   { "title": "A new activity", "body": "Update the app to see this." }
 }
 ```
 
-## 3. Canvas content: `text` and `bible`
+## 3. Canvas content
 
-Per ruling D55, a Bible passage is text objects like any other. Both kinds use this content type.
+A designed page: text objects at authored positions. `text` uses it today. `bible` pages written
+before flow existed may still be stored as canvas; the server and the iPhone convert them to flow
+(§3a), so a renderer only needs canvas for `text`.
 
 ```jsonc
 "content": {
@@ -87,6 +92,69 @@ is top to bottom by `y`, then array order.
 **Long text** is one object whose text runs past the screen. There's no size limit other than the
 document's (§10).
 
+## 3a. Flow content
+
+An ordered column of blocks. The page grows with its text, which is why Bible pages use it and why
+text pages may *(R10)*. Built for `bible`; **(planned)** for `text`.
+
+```jsonc
+"content": {
+  "type": "flow",
+  "verticalAlignment": "top",          // top | center | bottom; only matters when the stack is shorter than the page
+  "padding": 32,                       // 16–64, width units, all four edges
+  "blocks": [                          // max 40 (planned: 80 for text)
+    { "id": "b1", "kind": "text", "role": "eyebrow",   // eyebrow | heading | body | citation | prayer
+      "text": "SCRIPTURE", "font": "sans", "weight": 700, "size": 11, "color": "#FFFFFF",
+      "alignment": "left", "lineHeight": 1.2, "tracking": 0.12, "marks": [], "highlights": [] },
+    { "id": "b2", "kind": "scripture",
+      "text": "…", "font": "classic", "weight": 400, "size": 22, "color": "#FFFFFF", "alignment": "left",
+      "lineHeight": 1.4,               // 1–2
+      "startNumber": 6,                // must equal the paired passage's verseStart
+      "reference": { "start": { "book": 23, "chapter": 9, "verse": 6 }, "end": { "book": 23, "chapter": 9, "verse": 6 }, "translation": "NIV" },
+      "verseNumbers": "gutter" },      // gutter | inline | hidden
+    { "id": "b3", "kind": "spacer", "height": 48 }     // 8–240; draws nothing
+  ],
+  "passages": [ /* bible only, max 40; each scripture block claims the first unclaimed match; max 10 scripture blocks */ ]
+}
+```
+
+**Layout**, in width units (activity-preview-edit D30), then ×`u`:
+
+```
+width        = 440 − 2 × padding
+first block  = T + padding                         T = 107
+gap          = 16 between blocks
+required     = T + padding + stack + inline actions + padding + B      B = 85, +46 with a pinned action
+pageHeight   = max(viewportHeight, required)       (R2: the viewport, not the 956 reference)
+slack        = pageHeight − required → shifts the stack by 0, slack/2 or slack for top, center, bottom
+```
+
+Inline actions add `48 + 44n + 24(n − 1)` for `n` actions. A flow page never scales; a short one
+fills the viewport and a long one scrolls.
+
+**Verse numbers.** `gutter`: one row per verse, the number at 0.7 × size and 60 % opacity,
+right-aligned in a column as wide as the widest number, 8 units from the text. `inline`: one
+paragraph, each number at 0.5 × size raised 0.4 × size. `hidden`: verses joined by a space.
+
+**Blocks ruled for `text` flow (planned, R10):**
+
+| Block | Fields | For |
+|---|---|---|
+| `image` | `mediaId`, `aspect`, `cornerRadius`, `focal`, `caption?` | An image card inside the text |
+| `divider` | `width` (`short` or `full`), `color` | A rule between sections |
+| `quote` | A `text` or `scripture` block with `rule: true`: a vertical rule as tall as the block | Quote blocks |
+| `action` | `actionId`, `style` (`row` or `pill`), `alignment` | A button between paragraphs, not only after the last block |
+| `badge` | `kind` (`check`), `entrance` | A drawn mark such as the closing checkmark |
+
+and `listStyle` (`bullet`, `numbered`) with a hanging indent on `text` blocks. An unknown block kind
+is skipped and preserved on save. Installed iPhone builds that predate flow for `text` show the
+fallback page for it, as they did for flow Bible pages.
+
+**Entrances (planned, `08` §3).** Canvas objects and flow blocks take
+`"entrance": { "kind": "fade | rise | slide | scale | typewriter | grow", "step": 1 }`. Steps run in
+order once the page is active. This replaces the open-ended `animation.kind`; the iPhone's existing
+per-glyph animations and effects stay canvas-only until each has a formula both platforms can follow.
+
 ## 4. The coordinate space: why it works on every phone
 
 The author composes on a reference canvas **440 units wide and 956 tall**. One unit at render time:
@@ -122,6 +190,22 @@ pinned action's height if the page has one).
 
 The nudge moves all objects together, so a composition keeps its internal spacing.
 
+**Scale to fit** *(R2)*. A phone browser shows less height than the app: about 760–800 units against
+the 956 a leader composes on. A canvas composition that fits the reference band but not the viewport
+is **scaled down as a whole**, never scrolled:
+
+```
+fitsReference = contentBottom − contentTop ≤ 956u − T − B
+if fitsReference and not fits:
+    s  = (viewportHeight − T − B) / (956u − T − B)        // (default) exact form
+    y' = T + (y·u − T) × s       x' = W/2 + (x·u − W/2) × s       sizes × s
+    pageHeight = viewportHeight
+```
+
+The background still fills the screen. Only a composition taller than the reference band scrolls
+(step 4, unscaled). Flow pages never scale (§3a). The editor's fold guide and the leader preview show
+the browser's height (`09` §2).
+
 **Cross-platform tolerance.** CoreText and browsers can wrap one word differently even with the same
 font file. Page height is measured from the laid-out text on each client, so this can't clip
 content. Authors separate stacked objects with at least one line of space, and the editor warns when
@@ -140,7 +224,8 @@ served by a reader view reachable from the top-right menu, later *(default)*.
     "focal": { "x": 0.5, "y": 0.4 }    // the point kept visible when cropped, 0–1
   },
   "wash": { "color": "#3B1E8F", "opacity": 0.6 },   // optional; drawn over the image
-  "motion": { "mode": "scroll", "rate": 1 },
+  "motion": { "mode": "scroll", "rate": 1 },   // validated and stored; no renderer draws it yet (07 S10)
+  "inherit": false,                    // (planned, R11) true = draw nothing and show the lesson's backdrop
   "gradient": {                        // optional (text-activity-v2); a generated "blob" gradient
     "style": "blobs",                  // the only style today
     "base": "#1B1F4A",                 // the palette's darkest colour; `color` equals it while the gradient shows
@@ -182,8 +267,12 @@ separate layer. On a page that doesn't scroll, the three modes look the same.
 **Between pages**, in every mode, the background travels rigidly with its page and keeps the hard
 edge recorded in `01` §2. Reduce Motion treats `parallax` as `scroll`.
 
-A background shared across a whole lesson (seen in the earlier recordings) would be a lesson-level
-field. It isn't part of this document *(default: later)*.
+**Lesson backdrop** *(R11, planned)*. A lesson may carry one background for all its pages, in
+`LessonVersion.presentation.background` (`05` §8), in this section's shape. It is fixed to the
+viewport: it doesn't move with pages, with `inner`, or during the pull past the last page, and it
+leaves with the stack on exit (`06` M1). An activity with `background.inherit: true` draws no
+background of its own, so there is no hard edge between such pages, and the top scrim becomes a mask
+on the content (`01` §9). Ambient motion for backgrounds is in `08` §3.
 
 ## 6. Fonts
 
@@ -196,9 +285,10 @@ same everywhere.
 | `sans` | Inter | SF Pro | SF Pro's licence limits it to Apple platforms |
 | `serif` | Source Serif 4 | Georgia | Georgia isn't on Android, and web would need a commercial licence |
 | `mono` | Courier Prime | American Typewriter | American Typewriter is Apple-only |
+| `classic` | Playfair Display | — | Added by bible-activity-defaults D3; the default for new Bible pages |
 
-All four are open-licensed. The owner has said the exact faces don't matter (OQ-activities-editor-016),
-so the swap keeps the same four roles. *(default)*
+All five are open-licensed. The owner has said the exact faces don't matter (OQ-activities-editor-016),
+so the swap keeps the same roles. *(default)*
 
 An unknown key falls back to `sans`. A file is only added here if it's licensed for every platform.
 
@@ -224,7 +314,12 @@ An unknown key falls back to `sans`. A file is only added here if it's licensed 
 | `nextLesson` | Starts `payload.lessonId`, or the next scheduled one | Nothing |
 
 Actions are authored and rendered by every kind, so a video can carry "Write your thoughts". Inline
-actions draw after the last object, centered, 24u below it *(default)*. At most one pinned action
+actions draw after the last object or block, centered, 48u below it (the built flow layout; the
+recording shows 65 pt). In a `text` flow an `action` block may place one between paragraphs (§3a).
+
+**Storage isn't built for two kinds.** There is no `Prayer` table, and `WriteResponse` is unique per
+activity, so a `write` action would overwrite a write page's own answer (`07` S6). The member viewer
+doesn't draw `addToPrayerList` or `write` actions until that storage exists. At most one pinned action
 per page *(default)*. Member data is keyed by `activityKey` and the action's `id`, so a new version of
 the document doesn't lose it.
 
@@ -234,12 +329,13 @@ These fix only the shape the viewer needs. Each kind's editor is specced later o
 
 | Kind | `content` | Page height | Notes |
 |---|---|---|---|
-| `text` | `canvas` (§3) | Per §4 | |
-| `bible` | `canvas` (§3), plus `passages` (`05` §4) | Per §4 | Text objects carry verse numbers via `listStyle: bibleVerse` |
+| `text` | `canvas` (§3), or `flow` (§3a) **(planned, R10)** | Per §4 or §3a | |
+| `bible` | `flow` (§3a) with `passages` | Per §3a | Legacy canvas pages are converted on read and on write |
+| `cover` **(planned)** | `{ type: "cover", theme, eyebrow, subtitle }`; the title is the lesson version's | Viewport | Always position 1 (`docs/features/lesson-cover/SPEC.md`). The web viewer must render it |
 | `video` | `{ type: "video", videoId, posterMediaId, captionsTrack, presenter: { name, avatarMediaId, subtitle } }` | Viewport | Playback per `01` §9 |
 | `youtube` | `{ type: "youtube", youtubeVideoId, startSeconds, endSeconds }` | Viewport | Same page layout as `video`, in YouTube's required player. Its controls and caption styling are YouTube's, so it can't fully match §9 |
-| `poll` | `{ type: "poll", prompt: TextObject, options: [{ id, label }], multiple: false }` | Per §4 | Results go through a dedicated endpoint, later |
-| `write` | `{ type: "write", prompt: TextObject, placeholder }` | Per §4 | Inline field; the keyboard pauses the pager |
+| `poll` | `{ type: "poll", prompt: { text ≤ 300 }, description?: { text ≤ 1000 }, options: [{ id, label ≤ 120 }] (max 6), multiple?, responseRequired?, showResults? }` | Viewport | `PUT /api/polls/:activityKey/response`; members see counts only, and only when `showResults` |
+| `write` | `{ type: "write", prompt: { text ≤ 500 }, description?: { text ≤ 1000 }, responseRequired?, placeholder? }` | Viewport | Inline field; the keyboard pauses the pager. `PUT /api/writes/:activityKey/response`, Markdown, ≤ 20,000 characters |
 
 ## 9. Forward compatibility
 
@@ -256,7 +352,7 @@ Server writes validate strictly; client reads are lenient.
 
 ## 10. Storage
 
-A document is one `Activity.document` value, saved whole on Done, validated by the server against this
+A document is one `ContentActivity.document` value, saved whole on Done, validated by the server against this
 schema, with a 256 KB limit *(default)*. Everything about versions, groups and progress is in `05`.
 
 Text objects aren't normalized into tables, since nothing queries inside them. Full-text search, if

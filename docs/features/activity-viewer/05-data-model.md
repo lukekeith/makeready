@@ -4,6 +4,26 @@ The storage for the new app, designed as if 1.0 didn't exist (owner ruling 2026-
 legacy support, production content moves once by export). `02` defines what's inside a document; this
 file defines where documents live and how they change.
 
+**Amended 2026-12-11.** §2–§5 below are the design as ruled on 2026-11-06. What was built differs in
+names and scope; §0 maps one to the other, and §8 holds the rulings made for the member rebuild
+(R4, R5, R11). Where §0 and §2 differ, §0 and the code win.
+
+## 0. As built
+
+| This document | Built (`server/prisma/schema.prisma`) |
+|---|---|
+| `Activity` | `ContentActivity` |
+| `LessonVersion.lessonId` nullable | Never null; a lesson with published versions is soft-deleted (`Lesson.deletedAt`) |
+| `ActivityResponse` | `PollResponse` and `WriteResponse`, one table per kind. No `actionId` |
+| `Prayer` | Not built |
+| `GET /api/scheduled-lessons/:id`, `PUT …/progress/:activityKey`, `POST …/responses` | Not built. Members have `PUT /api/polls/:activityKey/response` and `PUT /api/writes/:activityKey/response` only |
+| `GET /api/scheduled-lessons/:id/version` | Built: the leader's edit entry for a group's lesson |
+| `LessonProgress`, `ActivityProgress` | Tables exist; nothing writes them, and `state` has no defined shape |
+| `pinnedVersionId` | Column exists; nothing reads or sets it |
+| — | `ActivityDocumentBackup` (undo for the Bible flow conversion), `ScheduledLesson.smsSentAt` and `templateId` |
+
+The member read path, progress write and preview token are specified in `07` S1, S2 and `09` §2.
+
 **Status:** ruled by the owner, 2026-11-06, including group edits going live on Done, the Vue cutover in §7 and the export scope in §6. The build in `docs/features/text-activity/SPEC.md` narrows it: `Prayer`, `ActivityResponse`, member endpoints and group forking wait for the member rebuild.
 
 ## 1. What the product has to do
@@ -277,3 +297,40 @@ need is keeping the leader app working during development.
 
 **What stops working at step 4:** the Vue client's member lesson screens and leader pages, which read
 the old endpoints, until the React member app replaces them. The owner has accepted this.
+
+## 8. Rulings for the member rebuild, 2026-12-11
+
+**Lesson presentation (R11).** `LessonVersion` gains `presentation Json?`, validated, saved with the
+version and included in `contentHash`:
+
+```jsonc
+{
+  "background": { /* 02 §5 */ },     // the lesson backdrop; activities opt in with background.inherit
+  "completion": "streak"             // streak | none
+}
+```
+
+Narration audio is not part of it yet; it gets its own design.
+
+**What completes an activity (R4).**
+
+| Kind | `ActivityProgress.state` | Completes when |
+|---|---|---|
+| text, bible, cover | `{}` | A settle lands on it; for a page that scrolls, its end has also been reached |
+| video | `{ watchedSeconds, totalSeconds }` | 90 % watched |
+| youtube | `{}` | A settle lands on it |
+| write, poll | `{}` | A response exists; when `responseRequired` is false, a settle is enough |
+
+**What completes a lesson.** The completion page settles (or the last page, when
+`completion: none`) and every `responseRequired` page has a response. That sets
+`LessonProgress.completedAt` and `pinnedVersionId`. `responseRequired` never blocks the pager (R5): a
+member can reach the end with a required page unanswered, and the lesson stays incomplete until they
+answer.
+
+**Streak (R4).** For one member in one enrollment: order the scheduled lessons due on or before today
+by date, and count back from the latest while each has `completedAt`. Lateness doesn't matter, so
+finishing a missed lesson repairs the streak. The server returns the count before and after a
+completion, so the completion page can flip from one to the other.
+
+**Merging progress.** Writes are idempotent and may arrive late or out of order: `completedAt` is set
+once and never cleared, and `watchedSeconds` keeps its maximum.
