@@ -184,3 +184,7 @@ The plan, task by task: `docs/features/lesson-polish/PLAN.md` (§PLAN.md).
 - Phase 2 · Task 3 · the title action stores the renamed lesson
 - Phase 2 · Task 4 · the Edit lesson page
 - Phase 2 · Task 5 · the program page opens the rename and the sorts
+
+## Fixes
+
+- [ ] iphone: walk item 4, the lesson preview's diagonal drag — expected a drag that starts mostly vertical to move only the lesson up or down, the pages staying centred until release (D2: one axis per drag, decided after 10 pt), saw the pages slide sideways with it (110 pt right / 130 pt down moved the lesson about 120 pt and the pages about 90 pt); the end state after release is right, and mostly sideways drags are clean (agent walk round 1). Where: `iphone/MakeReadyUI/Screens/Programs/LessonPreviewScreen.swift:262` — `.scrollDisabled(sliding)` only applies after release; the final review suggested `.scrollDisabled(sliding || drag?.axis == .vertical)`, not yet tried. A d2m-built view: call `check_project_change` first. Keep what passed: hard flicks glide, a touched glide ends centred, a lesson step during a glide opens on page 0.

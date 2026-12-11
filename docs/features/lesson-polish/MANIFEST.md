@@ -1,7 +1,7 @@
 size: md
 state: built
-next: /builder:agent-walk --path docs/features/lesson-polish
-head: ab34eced
+next: /builder:resume --path docs/features/lesson-polish
+head: 82e152cc
 ticket: none
 branch: builder/lesson-polish
 pr: none
