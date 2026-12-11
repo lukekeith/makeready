@@ -33,7 +33,13 @@ struct SectionHeader: View {
     /// takes C-049's (§4 "Delegations").
     enum Accessory {
         case none
-        case meta(value: String, label: String, glyph: GlyphButton.Glyph)
+        /// `secondaryGlyph` (lesson-sort D5/D16) adds a second C-021 button between the MetaPair
+        /// and the primary one; nil, the default, renders none. `secondaryLabel` is its VoiceOver
+        /// label.
+        case meta(
+            value: String, label: String, glyph: GlyphButton.Glyph,
+            secondaryGlyph: GlyphButton.Glyph? = nil, secondaryLabel: String = "Sort"
+        )
         case link(label: String, style: LinkButton.Style)
         /// §4 owner ruling: "`dropdown` is a trigger, not a chooser" — it carries only the
         /// `label` the caller sets from its own current selection; no option list, no selection.
@@ -53,6 +59,9 @@ struct SectionHeader: View {
     /// No-op default (R-03)". §4: "The prior `options`, `selected` and `onSelect` props are
     /// removed" — the C-036 the presenter shows owns the choice.
     var onAccessoryTap: () -> Void = {}
+    /// §4 `onSecondaryAccessoryTap` — "raised by the `meta` accessory's **secondary** glyph button
+    /// only … No-op default (R-03). Never raised unless `secondaryGlyph` is non-nil".
+    var onSecondaryAccessoryTap: () -> Void = {}
 
     var body: some View {
         // §2 Row: "horizontal, `items: center`, gap **8** = `space-element-gap`". Height falls
@@ -110,11 +119,20 @@ struct SectionHeader: View {
             // §2: "nothing; the title spans the whole row".
             EmptyView()
 
-        case let .meta(value, label, glyph):
-            // §2: "C-022 MetaPair `layout=inline align=Left` … + 16 + C-021 GlyphButton".
+        case let .meta(value, label, glyph, secondaryGlyph, secondaryLabel):
+            // §2: "C-022 MetaPair `layout=inline align=Left` … + 16 + C-021 GlyphButton"; with a
+            // secondary glyph, "MetaPair + 16 + secondary + **20** + primary".
             HStack(alignment: .center, spacing: Self.clusterGap) {
                 MetaPair(value: value, label: label, layout: .inline, align: .left)
-                GlyphButton(glyph: glyph, onTap: onAccessoryTap)
+                if let secondaryGlyph {
+                    HStack(alignment: .center, spacing: Self.glyphButtonGap) {
+                        GlyphButton(glyph: secondaryGlyph, onTap: onSecondaryAccessoryTap)
+                            .accessibilityLabel(secondaryLabel)
+                        GlyphButton(glyph: glyph, onTap: onAccessoryTap)
+                    }
+                } else {
+                    GlyphButton(glyph: glyph, onTap: onAccessoryTap)
+                }
             }
             .ui2Element("Accessory")
 
@@ -171,6 +189,11 @@ struct SectionHeader: View {
     // glyph button — **flagged literal** (the same 16 C-050 and C-051 carry; no spacing token
     // has that role)."
     private static let clusterGap: CGFloat = 16
+
+    // FLAGGED LITERAL — C-020 §2: "The 20 between the two glyph buttons is a **flagged literal**:
+    // each C-021 hit container is 44 (10pt overhang each side of the 24pt glyph), so 20 is the
+    // least gap at which the two 44pt tap areas **do not overlap**."
+    private static let glyphButtonGap: CGFloat = 20
 
     // FLAGGED LITERAL — C-020 §2: the caption's "SF Pro **Regular 12/24** … (**flagged
     // literal**: the program's unrowed 12/24 face, OQ-C-027-2 cited)".

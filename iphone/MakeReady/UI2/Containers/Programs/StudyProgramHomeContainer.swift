@@ -108,6 +108,8 @@ struct StudyProgramHomeContainer: View {
                             navigator.push(.enrollmentHome(id: enrollments[index].id, name: programName))
                         },
                         onAddLesson: { Task { await addLesson() } },
+                        // lesson-sort D5/D15: the Lessons header's sort glyph pushes the sort page.
+                        onSortLessons: { navigator.push(.lessonSort(programId: programId)) },
                         // D7/OQ-11: select the chip and bring that day's card into view.
                         onSelectDay: { day in
                             activeDay = day

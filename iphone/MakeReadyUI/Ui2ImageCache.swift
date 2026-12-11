@@ -37,6 +37,11 @@ final class Ui2ImageCache {
         images[url] = image
     }
 
+    /// Forgets `url`'s image (lesson-sort D20: the overlay's page images are not kept).
+    func remove(for url: URL) {
+        images[url] = nil
+    }
+
     func image(for url: URL) -> UIImage? {
         images[url]
     }

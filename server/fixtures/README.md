@@ -143,6 +143,16 @@ video, text, Bible, text, text), titled Welcome, Opening prayer, John 3:16, Big 
 week and Closing prayer, each with its own line or verse so the previews are told apart by eye. Day 2 holds one text, so its
 menu has no Sort activities. Content activity ids are 2170001–2170009 and 2170011; sample media starts at 2170000.
 
+### What `full` makes non-empty on the lesson sort page
+
+`screens/lesson-sort.ts` (lesson-sort D14): "Lesson Sort Samples" (program 218, 8 days, unpublished, in the fixture org, created and
+led by the fixture user) has eight draft lessons and nothing published: Start here, Grace meets us first, Who is your neighbour?,
+Learning to forgive the people who have hurt us the most (long enough to truncate), Write it down, Rest day, Light in the dark and
+Looking back. Their activities, in day order, are text+Bible, Bible+text+poll, poll+text, text+write+Bible+poll, write, none
+(Rest day, the empty card), Bible+text+write and text+poll, each with its own title and line, verse or question so every first
+page differs. Lessons and versions are 218001-218008; content activity ids are 2180001-2180017 (keys `fixture-lesson-sort-1`-`17`).
+No media, org, user or group is created.
+
 ### What `full` makes non-empty on the poll screens
 
 `screens/poll-activity.ts` (poll-activity D16; `screens/poll-editor.ts` reads the same world and adds nothing): "Poll Samples"

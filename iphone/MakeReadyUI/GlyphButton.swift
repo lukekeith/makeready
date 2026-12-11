@@ -7,7 +7,8 @@
 //
 //  ARTWORK: the nine designed vectors are the ones exported from the normative Figma set
 //  (C-021 §1); `undo` (Deviation 2) is the library's `rotate-ccw` at the set's 1.5 weight;
-//  `arrow-up` / `arrow-down` (owner, 2026-12-08) are the library's own vectors, used as is.
+//  `arrow-up` / `arrow-down` (owner, 2026-12-08) and `arrow-up-down` (owner, 2026-12-10)
+//  are the library's own vectors, used as is.
 //  All are carried in Resources/Glyphs.xcassets and keyed by the contract's own glyph
 //  names — so the asset name IS the §3 value and there is no mapping table to drift. The
 //  catalog is the only way iOS renders these: a raw .svg in a bundle is not loadable.
@@ -30,8 +31,9 @@ extension Bundle {
 /// glyph and owns its 44pt tap area through an expanded content shape (OQ-C-021-001).
 struct GlyphButton: View {
 
-    /// C-021 §3 — the closed set of twelve glyphs (nine designed, `undo` owner-added by
-    /// Deviation 2, `arrow-up` / `arrow-down` owner-added 2026-12-08). Raw values are the contract's own names, which are also the
+    /// C-021 §3 — the closed set of thirteen glyphs (nine designed, `undo` owner-added by
+    /// Deviation 2, `arrow-up` / `arrow-down` owner-added 2026-12-08, `arrow-up-down` owner-added
+    /// 2026-12-10). Raw values are the contract's own names, which are also the
     /// asset-catalog names and the fixture's prop values.
     enum Glyph: String, CaseIterable {
         case export, settings, back, add, send
@@ -45,6 +47,9 @@ struct GlyphButton: View {
         /// same 24×24 box and `color-accent` ink. The library's `arrow-up` / `arrow-down` vectors.
         case arrowUp = "arrow-up"
         case arrowDown = "arrow-down"
+        /// C-021 §3 (owner, 2026-12-10, lesson-sort D5): an upward and a downward arrow side by
+        /// side — the library vector Sort activities already draws, in `color-accent` ink.
+        case arrowUpDown = "arrow-up-down"
 
         /// R-17: every interactive element carries a label. The contract names no strings,
         /// so each is the glyph's §3 geometry word in plain English.
@@ -62,6 +67,7 @@ struct GlyphButton: View {
             case .undo: "Undo"                          // C-021 §4: labelled "Undo"
             case .arrowUp: "Up"
             case .arrowDown: "Down"
+            case .arrowUpDown: "Sort"                   // C-021 §4: labelled "Sort"
             }
         }
     }

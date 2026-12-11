@@ -31,6 +31,13 @@ struct ActivitySortScreen: View {
         var saveEnabled: Bool = false
         /// §3 3: false lifts nothing; scrolling still works and nothing is dimmed.
         var dragEnabled: Bool = true
+        /// lesson-sort D16: the page title. The default keeps Sort activities as it was.
+        var title: String = "Sort activities"
+        /// lesson-sort D3: line 2 under each item (its title), one per item. [] = none.
+        var itemCaptions: [String] = []
+        /// lesson-sort D3: line 1 under each place ("Day n"), one per place. Non-empty turns the
+        /// captions on, and every cell gains `captionHeight`. [] = none.
+        var slotCaptions: [String] = []
     }
 
     /// Capture-only (OQ-activity-sort-004): draws §3 `lifted` with no gesture. The app never
@@ -46,6 +53,8 @@ struct ActivitySortScreen: View {
     var onMove: (Int, Int) -> Void = { _, _ in }   // a drop: index before, index in the list after
     var onBack: () -> Void = {}                    // C-040 back → pop to study-program-home
     var onSave: () -> Void = {}                    // C-040 Save → the container saves, then pops
+    /// lesson-sort D6/D16: a tap on a cell, by index. nil (the default) = no tap, no button trait.
+    var onTap: ((Int) -> Void)?
     let posed: Pose?
 
     /// The live drag; nil at rest. Ephemeral (R-02).
@@ -63,18 +72,19 @@ struct ActivitySortScreen: View {
         onMove: @escaping (Int, Int) -> Void = { _, _ in },
         onBack: @escaping () -> Void = {},
         onSave: @escaping () -> Void = {},
+        onTap: ((Int) -> Void)? = nil,
         posed: Pose? = nil
     ) {
         self.state = state
         self.onMove = onMove
         self.onBack = onBack
         self.onSave = onSave
+        self.onTap = onTap
         self.posed = posed
     }
 
     // MARK: - §2 constants
 
-    private static let title = "Sort activities"
     private static let saveLabel = "Save"
     private static let gridSpace = "activity-sort-grid"
 
@@ -83,7 +93,20 @@ struct ActivitySortScreen: View {
     /// §2: C-079's intrinsic height, `width × 956 / 440`.
     nonisolated private static let cellHeight: CGFloat = cellWidth * 956 / 440
     nonisolated private static let columnPitch: CGFloat = cellWidth + Token.Space.step4
-    nonisolated private static let rowPitch: CGFloat = cellHeight + Token.Space.step4
+    // FLAGGED LITERAL — lesson-sort D3: the caption's two line boxes (Token.TypeStyle.caption
+    // 14, stepTitle 18) under an 8 gap; no tokens for the boxes.
+    nonisolated private static let captionGap: CGFloat = Token.Space.step8
+    nonisolated private static let dayLineBox: CGFloat = 14
+    nonisolated private static let titleLineBox: CGFloat = 18
+    /// Empty space under the title, wider than `captionGap`, so a caption reads with its own picture and not the next row's.
+    nonisolated private static let captionBottomGap: CGFloat = Token.Space.step16
+    /// The height one cell gains with captions, its gap under the picture and its bottom gap included.
+    nonisolated static let captionHeight: CGFloat = captionGap + dayLineBox + titleLineBox + captionBottomGap
+
+    /// Row top to the next row's top.
+    nonisolated static func rowPitch(hasCaptions: Bool) -> CGFloat {
+        cellHeight + Token.Space.step4 + (hasCaptions ? captionHeight : 0)
+    }
     // FLAGGED LITERAL — activity-sort §2: the lifted preview's scale (OQ-activity-sort-003), no token.
     private static let liftedScale: CGFloat = 1.05
     // FLAGGED LITERAL — activity-sort §3: auto-scroll zone and top speed (D8), no tokens.
@@ -100,11 +123,11 @@ struct ActivitySortScreen: View {
 
     /// The slot holding `point`, measured from the first cell's top-left in scrolled content. The
     /// column is clamped to the row and the index to the first and last item.
-    nonisolated static func slot(at point: CGPoint, count: Int, columns: Int) -> Int {
+    nonisolated static func slot(at point: CGPoint, count: Int, columns: Int, hasCaptions: Bool = false) -> Int {
         guard count > 0 else { return 0 }
         let perRow = max(1, columns)
         let column = min(max(Int((point.x / columnPitch).rounded(.down)), 0), perRow - 1)
-        let row = max(Int((point.y / rowPitch).rounded(.down)), 0)
+        let row = max(Int((point.y / rowPitch(hasCaptions: hasCaptions)).rounded(.down)), 0)
         return min(row * perRow + column, count - 1)
     }
 
@@ -131,7 +154,7 @@ struct ActivitySortScreen: View {
                 Spacer(minLength: 0)
             } else {
                 GeometryReader { proxy in
-                    grid(Metrics(size: proxy.size, count: state.itemIDs.count))
+                    grid(Metrics(size: proxy.size, count: state.itemIDs.count, hasCaptions: !state.slotCaptions.isEmpty))
                 }
             }
         }
@@ -146,7 +169,7 @@ struct ActivitySortScreen: View {
     private var pageHeader: some View {
         PageHeader(
             style: .backAndLink,
-            title: Self.title,
+            title: state.title,
             showTitle: true,
             leadingGlyph: .back,
             rightButtons: [],
@@ -186,7 +209,7 @@ struct ActivitySortScreen: View {
         let isLifted = liftedMove?.from == index
         let heldOrigin = drag.flatMap { $0.id == id ? $0.origin : nil }
         let origin = heldOrigin ?? metrics.origin(ofSlot: slot)
-        return ActivityScreenshot(image: image(at: index), glyph: glyph(at: index))
+        return cell(index: index, slot: slot, metrics: metrics)
             .frame(width: Self.cellWidth)
             .contentShape(Rectangle())
             .gesture(LongPressDrag(
@@ -201,6 +224,7 @@ struct ActivitySortScreen: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text(state.itemLabels, at: index))
             .accessibilityValue("position \(index + 1) of \(metrics.count)")
+            .modifier(TapModifier(onTap: onTap.map { _ in { tap(index) } }))
             .accessibilityActions {
                 if state.dragEnabled, index > 0 {
                     SwiftUI.Button("Move earlier") { move(from: index, to: index - 1) }
@@ -210,12 +234,53 @@ struct ActivitySortScreen: View {
                 }
             }
             .ui2Element(Self.partName("C-079 ActivityScreenshot", ordinal: index + 1))
+            // One layer, so the shadow falls on the cell and not on each caption line (captions only).
+            .modifier(CompositedWhen(metrics.hasCaptions))
             .scaleEffect(isLifted ? Self.liftedScale : 1)
             .designShadow(isLifted ? Token.Elevation.liftedRow : Self.noShadow)
             .offset(x: origin.x, y: origin.y)
             // The neighbours slide as the gap moves; the held preview tracks the finger exactly.
             .animation(heldOrigin == nil ? Token.Motion.sheetSnap : nil, value: slot)
             .zIndex(isLifted || settlingID == id ? 1 : 0)
+    }
+
+    /// The picture, with its two caption lines under it when the captions are on. Line 1 is the
+    /// place the cell shows in (it renumbers while a card is held); line 2 is the item's own.
+    @ViewBuilder
+    private func cell(index: Int, slot: Int, metrics: Metrics) -> some View {
+        let picture = ActivityScreenshot(image: image(at: index), glyph: glyph(at: index))
+        if metrics.hasCaptions {
+            VStack(alignment: .leading, spacing: 0) {
+                picture
+                VStack(alignment: .leading, spacing: 0) {
+                    captionLine(text(state.slotCaptions, at: slot), style: Token.TypeStyle.caption,
+                                color: Token.textSecondary, box: Self.dayLineBox)
+                    captionLine(text(state.itemCaptions, at: index), style: Token.TypeStyle.stepTitle,
+                                color: Token.textPrimary, box: Self.titleLineBox)
+                }
+                .padding(.top, Self.captionGap)
+            }
+        } else {
+            picture
+        }
+    }
+
+    /// One caption line: leading, one line, tail ellipsis; blank keeps its box.
+    private func captionLine(_ value: String, style: DesignTextStyle, color: Color, box: CGFloat) -> some View {
+        Text(value)
+            .designTextStyle(style)
+            .foregroundColor(color)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(width: Self.cellWidth, height: box, alignment: .leading)
+    }
+
+    /// A tap on a cell. Not while a card is held and not while saving. A hold is never also a
+    /// tap by construction: the tap is a UIKit recognizer beside the long-press one, and UIKit
+    /// lets only one of two recognizers on a view recognize (no simultaneous recognition).
+    private func tap(_ index: Int) {
+        guard let onTap, !state.saving, drag == nil, posed == nil else { return }
+        onTap(index)
     }
 
     /// The lifted row's shadow, fully transparent: the view tree is the same lifted or not.
@@ -356,6 +421,9 @@ struct ActivitySortScreen: View {
     private struct Metrics {
         let size: CGSize
         let count: Int
+        var hasCaptions: Bool = false
+
+        var rowPitch: CGFloat { ActivitySortScreen.rowPitch(hasCaptions: hasCaptions) }
 
         var columns: Int { ActivitySortScreen.columns(width: size.width) }
 
@@ -378,16 +446,61 @@ struct ActivitySortScreen: View {
                 x: drag.finger.x - Token.Space.pageMargin,
                 y: drag.finger.y + drag.scroll - Token.Space.sectionGap
             )
-            return ActivitySortScreen.slot(at: point, count: count, columns: columns)
+            return ActivitySortScreen.slot(at: point, count: count, columns: columns, hasCaptions: hasCaptions)
         }
     }
 
     private final class ScrollOffsetBox {
         var value: CGFloat = 0
     }
+
+}
+
+// MARK: - Compositing
+
+/// Flattens a cell with captions into one layer before it is scaled, shadowed and offset, so the
+/// shadow falls on the cell and not on each text line. Without captions the cell is left as it was.
+private struct CompositedWhen: ViewModifier {
+    let on: Bool
+    init(_ on: Bool) { self.on = on }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if on { content.compositingGroup() } else { content }
+    }
 }
 
 // MARK: - Gesture
+
+/// The tap and its button trait, installed only when the screen has a tap: with `onTap` nil
+/// the cell carries no extra recognizer and no accessibility action (D6).
+private struct TapModifier: ViewModifier {
+    var onTap: (() -> Void)?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let onTap {
+            content
+                .gesture(TapRecognizer(action: onTap))
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, onTap)
+        } else {
+            content
+        }
+    }
+}
+
+/// A single tap as UIKit's recognizer, so it is arbitrated against `LongPressDrag` (and the
+/// ScrollView's pan) by UIKit: a touch that became a hold or a scroll is never also a tap.
+private struct TapRecognizer: UIGestureRecognizerRepresentable {
+    var action: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer { UITapGestureRecognizer() }
+
+    func handleUIGestureRecognizerAction(_ tap: UITapGestureRecognizer, context: Context) {
+        if tap.state == .ended { action() }
+    }
+}
 
 /// A system-length long-press that then follows the finger. UIKit's recognizer, not a SwiftUI
 /// long-press + drag: that pair holds the touch and stops the grid scrolling (risk F7). This one

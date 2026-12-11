@@ -54,7 +54,9 @@ enum StudyProgramHomeMapper {
             lessonSlideEnabled: lessons.map { $0.activities.sorted { $0.position < $1.position }.map { ActivityEntry.isOpenable($0.kind) } },
             // D5: skeletons only with nothing cached; a failure over a cache keeps the page.
             loading: p == nil && !input.failed,
-            failed: p == nil && input.failed
+            failed: p == nil && input.failed,
+            // lesson-sort D5: the sort button needs a loaded program with 2 or more lessons.
+            showsSortLessons: p != nil && lessons.count >= 2
         )
     }
 

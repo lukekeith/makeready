@@ -75,6 +75,20 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertFalse(second)
     }
 
+    /// D9, D20: the overlay's 220 pt render has its own key and size, so it never replaces a rail image.
+    func testTheOverlaysRenderHasItsOwnKeyAndSize() async throws {
+        let activity = summary("wide-\(UUID().uuidString)")
+        let rail = ActivityThumbnail.key(for: activity), page = ActivityThumbnail.key(for: activity, width: ActivityThumbnail.pageWidth)
+        XCTAssertEqual(rail, ActivityThumbnail.key(for: activity, width: 112))
+        XCTAssertFalse(rail.contains("w="))
+        XCTAssertNotEqual(rail, page)
+        _ = await ActivityThumbnail.seed([activity], media: [:], width: ActivityThumbnail.pageWidth)
+        XCTAssertNil(Ui2ImageCache.shared.image(for: try XCTUnwrap(URL(string: rail))))
+        let image = try XCTUnwrap(Ui2ImageCache.shared.image(for: try XCTUnwrap(URL(string: page))))
+        XCTAssertEqual(image.size.width, 220, accuracy: 0.5)
+        XCTAssertEqual(image.size.height, 220 * 956 / 440, accuracy: 0.5)
+    }
+
     private struct Offline: Error {}
 
     private static var pixel: UIImage {
