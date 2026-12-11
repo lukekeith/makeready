@@ -40,6 +40,31 @@ final class LessonSortModelTests: XCTestCase {
         XCTAssertEqual(m.previewIndex, 1)   // still l1
     }
 
+    func testALoadUnderAnOpenPreviewClampsItsPage() async {
+        let m = makeModel(load: { _ in [self.lesson("l1", position: 1, activities: 2), self.lesson("l3", position: 2, activities: 1)] })
+        m.openPreview(at: 2)
+        m.showPage(2)
+        XCTAssertEqual(m.previewPage, 2)
+        _ = await m.load()
+        XCTAssertEqual([m.previewIndex, m.previewPage], [1, 0])   // still l3, on its only page
+    }
+
+    func testALoadThatDropsThePreviewedLessonClosesThePreview() async {
+        let m = makeModel(load: { _ in [self.lesson("l1", position: 1, activities: 2), self.lesson("l2", position: 2, activities: 0)] })
+        m.openPreview(at: 2)
+        let outcome = await m.load()
+        XCTAssertEqual(outcome, .loaded)
+        XCTAssertNil(m.previewIndex)
+    }
+
+    func testALoadAfterCloseIsIgnored() async {
+        let m = makeModel()
+        m.close()
+        let outcome = await m.load()
+        XCTAssertEqual(outcome, .ignored)
+        XCTAssertFalse(m.dragEnabled)
+    }
+
     func testAMoveEnablesSaveAndMovingBackDisablesIt() async {
         let m = makeModel(); _ = await m.load()
         XCTAssertTrue(m.move(from: 1, to: 0))

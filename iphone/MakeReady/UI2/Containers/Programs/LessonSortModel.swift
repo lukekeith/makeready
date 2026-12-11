@@ -99,7 +99,8 @@ final class LessonSortModel {
         isLoading = true
         defer { isLoading = false }
         do {
-            let loaded = try await ops.load(programId)
+            let loaded = try await ops.load(programId).sorted { $0.position < $1.position }
+            guard !isClosed else { return .ignored }
             lessons = loaded
             startingIds = loaded.map(\.id)
             isLoaded = true
