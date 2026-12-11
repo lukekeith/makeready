@@ -13,3 +13,5 @@ walk: none
 verify: none
 ui2: none (d2m handover lesson-preview, activity-sort, C-020, C-063, study-program-home)
 auto: off
+tests: walk=risk review=slice
+target: main
