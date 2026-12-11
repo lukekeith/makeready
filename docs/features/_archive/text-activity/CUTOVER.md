@@ -67,3 +67,25 @@ drops the 13 replaced tables and the old columns, and makes `Lesson.programId` a
 
 Restore the step 1 dump into the production database (stop the server first). There is no down migration; the drop
 cannot be reversed any other way.
+
+## Production run, 2026-12-11 (content-cutover)
+
+Steps 1–5 had run in November; steps 6–8 never had. On 2026-12-11, run by Claude with the owner's go at each write:
+
+1. `pg_dump` → `~/cutover/prod-precutover.dump`, restored into `makeready_verify`; row counts matched production
+   (21 programs, 319 lessons, 803 lesson_activities, 791 read blocks, 9 enrollments, 16 users, 110 media).
+2. Rehearsed on a restored copy (`makeready_cutover_dry`) and checked by the owner on the phone against it.
+3. Two script fixes first (86891e6f): VIDEO activities named only by Stream URL resolve to their library video; in a
+   program that already had new-model lessons, the imported ones take Day 1 on, never-published lessons with no
+   activities are deleted and the rest follow (owner 2026-12-11).
+4. Export + import against production: 1010 created, 38 template activities updated, 0 conflicts, 0 skipped; 5 empty
+   2.0 drafts deleted (Daily Inspiration 3, test program 2). Bundle, report and ledger in `~/cutover/prod/`.
+5. `BIBLE_FLOW_CONVERT_ON_WRITE=true` set on the production API, then `convert-bible-flow --apply`: 217 converted,
+   0 left. Originals in `activity_document_backups` (undo: `--restore`).
+
+**Gotcha:** `src/lib/prisma.ts` prefers `DIRECT_URL`, which `server/.env` sets to the dev database. Every script run
+against another database must set `DIRECT_URL` as well as `DATABASE_URL`.
+
+**Not done yet — step 7–8, the drop** (owner 2026-12-11: after checking the programs in the app). It deletes the 9
+old enrollments (all ended Apr–Jul), 35 old progress rows and 34 note links, and drops the 1.0 tables. Known
+losses: 7 video pages whose library video was deleted and 9 that never named one import as empty text pages.
