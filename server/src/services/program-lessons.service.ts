@@ -12,7 +12,7 @@ import { prisma } from '../lib/prisma.js'
 import { documentMediaRefs, estimateDocumentSeconds } from './activity-document.js'
 import { ContentError } from './content-errors.js'
 import { buildMediaMap, syncActivityMediaUsage, type MediaMap } from './content-media.service.js'
-import { getOrCreateDraft, resolveLessonAccess, withDraftLock } from './lesson-version.service.js'
+import { coverFallback, getOrCreateDraft, resolveLessonAccess, withDraftLock } from './lesson-version.service.js'
 import { activityResponseCounts } from './write-responses.js'
 import { sumEstimatedSeconds } from './lesson-estimate.service.js'
 import { canManageOrgContent } from './permission.js'
@@ -291,7 +291,15 @@ export async function updateLesson(userId: string, lessonId: string, body: { tit
   if (!access || (programId && access.programId !== programId)) throw notFound()
   const draft = await getOrCreateDraft(userId, lessonId)
   if (!draft) throw notFound()
-  await withDraftLock(draft.version.id, userId, (tx) => tx.lessonVersion.update({ where: { id: draft.version.id }, data: { title: body.title } }))
+  await withDraftLock(draft.version.id, userId, async (tx) => {
+    await tx.lessonVersion.update({ where: { id: draft.version.id }, data: { title: body.title } })
+    // D12: the draft cover's fallback title follows the lesson title, in the same lock as the rename.
+    const cover = await tx.contentActivity.findFirst({ where: { lessonVersionId: draft.version.id, kind: 'cover' } })
+    if (cover && cover.document && typeof cover.document === 'object' && !Array.isArray(cover.document)) {
+      const document = { ...(cover.document as Record<string, unknown>), fallback: coverFallback(body.title) }
+      await tx.contentActivity.update({ where: { id: cover.id }, data: { document: document as Prisma.InputJsonValue } })
+    }
+  })
   const program = await prisma.studyProgram.findUniqueOrThrow({ where: { id: access.programId! }, select: { id: true, name: true, organizationId: true } })
   return { ...(await oneLesson(prisma, lessonId)), program }
 }

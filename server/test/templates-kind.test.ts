@@ -53,6 +53,22 @@ describe('template activities', () => {
     expect((await createTemplateActivity(w, { type: 'READ', title: 'Old' })).status).toBe(400)
   })
 
+  it('a template activity of kind cover is 400', async () => {
+    const cover = {
+      schemaVersion: 1, kind: 'cover', background: { color: '#1C1C1E' }, actions: [], chrome: { topAction: 'none' },
+      fallback: { title: 'Day 1', body: 'Update the app to see this.' },
+      content: { type: 'cover', theme: 'middle', eyebrow: { text: null }, title: {}, subtitle: { text: '' } },
+    }
+    const r = await createTemplateActivity(w, { kind: 'cover', title: 'Cover sheet', document: cover })
+    expect(r.status).toBe(400)
+    const ok = await createTemplateActivity(w, { kind: 'text', title: 'Starter', document: EXAMPLE_TEXT })
+    const update = await request(app)
+      .patch(`/api/templates/${templateId}/activities/${ok.body.id}`)
+      .set('Authorization', bearer(w.leader.token))
+      .send({ kind: 'cover', document: cover })
+    expect(update.status).toBe(400)
+  })
+
   it('a type field next to a valid kind is refused, not stripped', async () => {
     const r = await createTemplateActivity(w, { kind: 'text', type: 'READ', title: 'Both', document: EXAMPLE_TEXT })
     expect(r.status).toBe(400)

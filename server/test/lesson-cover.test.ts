@@ -8,6 +8,7 @@ import { app } from '../src/index.js'
 import { prisma } from '../src/lib/prisma.js'
 import { bearer } from './helpers/api-auth.js'
 import { createContentWorld, destroyContentWorld, seedPublishedLesson, type ContentWorld } from './helpers/content-world.js'
+import { copyLessonActivities } from '../src/services/lesson-copy.js'
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
 
@@ -108,5 +109,43 @@ describe('a cover is unique, first and owns its fallback', () => {
     })
     expect(after!.contentHash).not.toBe(before)
     expect(after!.activities[0].kind).toBe('cover')
+  })
+})
+
+describe('a cover follows its lesson and stays out of copies', () => {
+  let w: ContentWorld
+  beforeAll(async () => { w = await createContentWorld() })
+  afterAll(async () => { await destroyContentWorld(w) })
+
+  const lessonUrl = (lessonId: string) => `/api/programs/${w.programId}/lessons/${lessonId}`
+  const coverRow = async (lessonId: string) => {
+    const version = await prisma.lessonVersion.findFirstOrThrow({ where: { lessonId, enrollmentId: null, status: 'DRAFT' } })
+    const row = await prisma.contentActivity.findFirstOrThrow({ where: { lessonVersionId: version.id, kind: 'cover' } })
+    return { ...row, document: row.document as any }
+  }
+
+  it('a lesson rename refreshes the draft cover fallback title', async () => {
+    expect((await post(w, w.draftVersionId, { kind: 'cover', title: 'Cover sheet', document: cover() })).status).toBe(201)
+    await request(app).patch(lessonUrl(w.lessonId)).set('Authorization', bearer(w.leader.token)).send({ title: 'Renamed' })
+    expect((await coverRow(w.lessonId)).document.fallback.title).toBe('Renamed')
+    await request(app).patch(lessonUrl(w.lessonId)).set('Authorization', bearer(w.leader.token)).send({ title: null })
+    expect((await coverRow(w.lessonId)).document.fallback.title).toBe('Cover')
+  })
+
+  it('copyLessonActivities skips a cover', async () => {
+    const source = await prisma.lesson.create({ data: { programId: w.programId, position: 2 } })
+    const sourceVersion = await prisma.lessonVersion.create({ data: { lessonId: source.id, number: 1, status: 'DRAFT', title: 'Src' } })
+    const target = await prisma.lesson.create({ data: { programId: w.programId, position: 3 } })
+    const targetVersion = await prisma.lessonVersion.create({ data: { lessonId: target.id, number: 1, status: 'DRAFT', title: 'Dst' } })
+    await prisma.contentActivity.createMany({ data: [
+      { lessonVersionId: sourceVersion.id, activityKey: 'copy-cover', position: 0, kind: 'cover', title: 'Cover sheet', document: cover() },
+      { lessonVersionId: sourceVersion.id, activityKey: 'copy-text', position: 1, kind: 'text', title: 'Text', document: EXAMPLE_TEXT },
+    ] })
+    await prisma.contentActivity.create({ data: { lessonVersionId: targetVersion.id, activityKey: 'copy-existing', position: 0, kind: 'text', title: 'Existing', document: EXAMPLE_TEXT } })
+    const n = await prisma.$transaction((tx) => copyLessonActivities(tx, source.id, targetVersion.id))
+    expect(n).toBe(1)
+    const copied = await rows(targetVersion.id)
+    expect(copied.map((r) => r.kind)).not.toContain('cover')
+    expect(copied.map((r) => r.position)).toEqual([0, 1])
   })
 })

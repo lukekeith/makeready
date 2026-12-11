@@ -108,7 +108,7 @@ export async function exportProgram(programId: string, userId: string): Promise<
     file.lessons.push({
       position: lesson.position ?? file.lessons.length + 1,
       title: version?.title ?? null,
-      activities: (version?.activities ?? []).map((a) => ({ kind: a.kind, title: a.title, document: a.document })),
+      activities: (version?.activities ?? []).filter((a) => a.kind !== 'cover').map((a) => ({ kind: a.kind, title: a.title, document: a.document })),
     })
   }
 
@@ -149,7 +149,7 @@ export async function previewProgramExport(programId: string, userId: string): P
   const activities: { kind: string; document: Prisma.JsonValue }[] = []
   for (const lesson of lessons) {
     const version = await exportedVersion(lesson.id)
-    for (const a of version?.activities ?? []) activities.push({ kind: a.kind, document: a.document })
+    for (const a of version?.activities ?? []) if (a.kind !== 'cover') activities.push({ kind: a.kind, document: a.document })
   }
   const documentOf = (a: { document: Prisma.JsonValue }) => (a.document && typeof a.document === 'object' && !Array.isArray(a.document) ? a.document : {}) as Record<string, any>
   const arrayLength = (value: unknown) => (Array.isArray(value) ? value.length : 0)
@@ -241,6 +241,8 @@ export async function importProgram(zipBuffer: Buffer, userId: string): Promise<
   for (const lesson of lessons) {
     const activities: PreparedLesson['activities'] = []
     for (const [index, activity] of lesson.activities.entries()) {
+      // D17: a cover is never in an export file, so a file that holds one is not ours.
+      if (activity.kind === 'cover') return invalid(`lessons[position ${lesson.position}].activities[${index}]: kind "cover" can't be imported`)
       const checked = parseActivityDocument(activity.document, activity.kind)
       if (!checked.ok) {
         const where = `lessons[position ${lesson.position}].activities[${index}]`

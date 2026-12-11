@@ -28,7 +28,8 @@ export async function copyLessonActivities(
     }))
   if (!source) return 0
 
-  const activities = await tx.contentActivity.findMany({ where: { lessonVersionId: source.id }, orderBy: { position: 'asc' } })
+  // D17: a cover is first in its own version only; copied after another lesson's pages it would not be.
+  const activities = await tx.contentActivity.findMany({ where: { lessonVersionId: source.id, kind: { not: 'cover' } }, orderBy: { position: 'asc' } })
   if (activities.length === 0) return 0
 
   const last = await tx.contentActivity.aggregate({ where: { lessonVersionId: targetVersionId }, _max: { position: true } })
