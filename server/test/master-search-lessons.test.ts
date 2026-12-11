@@ -22,7 +22,7 @@ const normalizeSql = (sql: string) => sql.replace(/\s+/g, ' ').trim()
 
 describe('the lesson search expressions', () => {
   it('the index expression matches the query expression', () => {
-    expect(findMigration('bible_flow_search_index')).toContain(normalizeSql(LESSON_SEARCH_TEXT_SQL))
+    expect(findMigration('lesson_cover_search_index')).toContain(normalizeSql(LESSON_SEARCH_TEXT_SQL))
     expect(findMigration('text_activity_search')).toContain(normalizeSql(SEARCH_TEXT.lesson))
   })
 })
@@ -47,6 +47,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('lesson search over versions and
     const r = await search('quillwort')
     expect(r.results.lessons.some((x: any) => x.id === pub.lessonId)).toBe(true)
     expect(r.results.lessons.find((x: any) => x.id === pub.lessonId)).toMatchObject({ studyProgramId: w.programId })
+  })
+
+  it('search finds a lesson by its cover subtitle and small line', async () => {
+    const cover = (content: Record<string, unknown>) => ({
+      schemaVersion: 1, kind: 'cover', background: { color: '#1C1C1E' }, actions: [], chrome: { topAction: 'none' },
+      fallback: { title: 'Day 1', body: 'Update the app to see this.' },
+      content: { type: 'cover', theme: 'middle', eyebrow: { text: null }, title: {}, subtitle: { text: '' }, ...content },
+    })
+    const res = await request(app).post(`/api/lesson-versions/${w.draftVersionId}/activities`).set('Authorization', bearer(w.leader.token))
+      .send({ kind: 'cover', title: 'Cover sheet', document: cover({ eyebrow: { text: 'Quillfeather' }, subtitle: { text: 'Marrowlight' } }) })
+    expect(res.status, JSON.stringify(res.body)).toBe(201)
+    expect(await foundIds('marrowlight')).toEqual([w.lessonId])
+    expect(await foundIds('quillfeather')).toEqual([w.lessonId])
   })
 
   it('finds a write page by its prompt text', async () => {
