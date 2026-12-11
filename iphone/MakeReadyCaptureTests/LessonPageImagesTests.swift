@@ -41,4 +41,36 @@ final class LessonPageImagesTests: XCTestCase {
         }, onLanded: { XCTFail("landed after closing") })
         XCTAssertFalse(cached(a))
     }
+
+    /// Important 2: a seed that never suspends must not draw every page in one main-actor block.
+    func testPagesDrawOneAtATimeWithTheMainActorFreeBetween() async {
+        let a = summary("y1"), b = summary("y2"), c = summary("y3"), images = LessonPageImages()
+        var ranBetween = [Bool]()
+        var otherWork = false
+        let other = Task { @MainActor in otherWork = true }
+        await images.show([a, b, c], media: [:], seed: { _ in
+            ranBetween.append(otherWork)
+            otherWork = false
+            Task { @MainActor in otherWork = true }
+            return false
+        }, onLanded: {})
+        await other.value
+        XCTAssertEqual(ranBetween, [true, true, true], "other main-actor work runs before every page")
+    }
+
+    /// A cancelled show draws no further page, and what it drew is not left out of `wanted`.
+    func testCancellingStopsTheRemainingPages() async {
+        let a = summary("c1"), b = summary("c2"), c = summary("c3"), images = LessonPageImages()
+        var drawn = [String]()
+        var task: Task<Void, Never>?
+        task = Task { @MainActor in
+            await images.show([a, b, c], media: [:], seed: { activity in
+                drawn.append(activity.id)
+                task?.cancel()
+                return false
+            }, onLanded: {})
+        }
+        await task?.value
+        XCTAssertEqual(drawn, [a.id])
+    }
 }

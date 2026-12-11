@@ -30,6 +30,9 @@ final class LessonPageImages {
             held.remove(url)
         }
         for (activity, url) in zip(activities, urls) {
+            // A render never suspends for a text, poll, write or colour page: yield before each page so the overlay's
+            // animations and a second swipe get the main actor between pages, then stop if the window moved on.
+            await Task.yield()
             if Task.isCancelled { return }
             guard let url, wanted.contains(url) else { continue }
             let landed = await seed(activity)

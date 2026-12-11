@@ -149,6 +149,8 @@ struct LessonPreviewScreen: View {
             // §3: the title row and the pages move together as one lesson; the X stays still.
             lesson
                 .padding(.top, Token.Space.step16 + Self.closeSize + Self.closeToTitle)
+                // One layer, so the slide moves the title row and the carousel as a single lesson.
+                .compositingGroup()
                 .offset(y: lessonOffset)
             closeButton
                 .padding(.top, Token.Space.step16)
@@ -298,6 +300,10 @@ struct LessonPreviewScreen: View {
     // MARK: - Drag
 
     private var swipe: some Gesture {
+        // transition-review C1 exception, recorded: the drag is `@State` (`drag`), not `@GestureState`, because the axis
+        // lock and the ignored drag need state that outlives one change. The hazard C1 guards against is covered: a
+        // cancelled drag clears through `touching` (`@GestureState`), and the gesture sits on the still container, so
+        // the local coordinate space does not move under the finger.
         // pan-ok: one two-way drag (pages, lessons) on a full-screen overlay with no scroll view
         DragGesture(minimumDistance: Self.axisTravel)
             .updating($touching) { _, touching, _ in touching = true }

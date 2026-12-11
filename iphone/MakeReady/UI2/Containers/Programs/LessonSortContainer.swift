@@ -118,6 +118,16 @@ struct LessonSortContainer: View {
         model.lessons.compactMap(firstPage).map { StudyProgramHomeMapper.slideImage($0, media: media) }.filter { !$0.isEmpty }
     }
 
+    /// What the overlay's pages draw from: each page's 220 pt render key (it changes with the document) and its poster
+    /// URL. A load that lands under an open preview with an edited document changes it, so the pages draw again.
+    @MainActor
+    private static func previewImageKeys(_ model: LessonSortModel, media: [String: MediaMapEntry]) -> [String] {
+        windowPages(model).flatMap { page -> [String] in
+            let poster = StudyProgramHomeMapper.slideImage(page, media: media)
+            return [page.id, ActivityThumbnail.key(for: page, width: ActivityThumbnail.pageWidth)] + (poster.hasPrefix("http") ? [poster] : [])
+        }
+    }
+
     /// The pages of the showing lesson and its neighbours, in order (empty when closed).
     @MainActor
     private static func windowPages(_ model: LessonSortModel) -> [ActivitySummary] {
@@ -178,7 +188,7 @@ struct LessonSortContainer: View {
             if seeded { imagesSeeded += 1 }
         }
         // D9, D20: the overlay's pages for the showing lesson and its neighbours; again when the window moves.
-        .task(id: model.previewWindow.map { lesson in lesson.id + ":" + LessonSortModel.pages(of: lesson).map(\.id).joined(separator: ",") }) {
+        .task(id: Self.previewImageKeys(model, media: media)) {
             await showPreviewImages()
         }
     }

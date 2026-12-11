@@ -98,8 +98,10 @@ struct ActivitySortScreen: View {
     nonisolated private static let captionGap: CGFloat = Token.Space.step8
     nonisolated private static let dayLineBox: CGFloat = 14
     nonisolated private static let titleLineBox: CGFloat = 18
-    /// The height one cell gains with captions, its gap under the picture included.
-    nonisolated static let captionHeight: CGFloat = captionGap + dayLineBox + titleLineBox
+    /// Empty space under the title, wider than `captionGap`, so a caption reads with its own picture and not the next row's.
+    nonisolated private static let captionBottomGap: CGFloat = Token.Space.step16
+    /// The height one cell gains with captions, its gap under the picture and its bottom gap included.
+    nonisolated static let captionHeight: CGFloat = captionGap + dayLineBox + titleLineBox + captionBottomGap
 
     /// Row top to the next row's top.
     nonisolated static func rowPitch(hasCaptions: Bool) -> CGFloat {
@@ -232,6 +234,8 @@ struct ActivitySortScreen: View {
                 }
             }
             .ui2Element(Self.partName("C-079 ActivityScreenshot", ordinal: index + 1))
+            // One layer, so the shadow falls on the cell and not on each caption line (captions only).
+            .modifier(CompositedWhen(metrics.hasCaptions))
             .scaleEffect(isLifted ? Self.liftedScale : 1)
             .designShadow(isLifted ? Token.Elevation.liftedRow : Self.noShadow)
             .offset(x: origin.x, y: origin.y)
@@ -450,6 +454,20 @@ struct ActivitySortScreen: View {
         var value: CGFloat = 0
     }
 
+}
+
+// MARK: - Compositing
+
+/// Flattens a cell with captions into one layer before it is scaled, shadowed and offset, so the
+/// shadow falls on the cell and not on each text line. Without captions the cell is left as it was.
+private struct CompositedWhen: ViewModifier {
+    let on: Bool
+    init(_ on: Bool) { self.on = on }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if on { content.compositingGroup() } else { content }
+    }
 }
 
 // MARK: - Gesture
