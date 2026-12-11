@@ -19,14 +19,14 @@ final class LessonPreviewScreenContractTests: XCTestCase {
         XCTAssertEqual([axis(8, -20), axis(8, 20)], [.vertical, .vertical])
     }
 
-    /// D8: one page at most, and none past the first or last.
-    func testASidewaysSwipeMovesOnePageAndStopsAtTheEnds() {
-        func page(_ from: Int, _ t: CGFloat, _ p: CGFloat) -> Int {
-            LessonPreviewScreen.page(from: from, translation: t, predicted: p, count: 3)
-        }
-        XCTAssertEqual([page(1, -120, -130), page(1, 120, 130), page(1, -60, -70)], [2, 0, 1])
-        XCTAssertEqual([page(0, -60, -900), page(0, 300, 900), page(2, -300, -900)], [1, 0, 2])
-        XCTAssertEqual(LessonPreviewScreen.page(from: 0, translation: -300, predicted: -900, count: 0), 0)
+    /// lesson-polish D3: full at the centre, 40% one page step away and beyond, the same both ways.
+    func testPagesFadeWithTheirDistanceFromTheCentre() {
+        func opacity(_ offset: CGFloat) -> Double { Double(LessonPreviewScreen.pageOpacity(offset: offset)) }
+        XCTAssertEqual(opacity(0), 1, accuracy: 0.001)
+        XCTAssertEqual(opacity(112), 0.7, accuracy: 0.001)
+        XCTAssertEqual(opacity(-112), 0.7, accuracy: 0.001)
+        XCTAssertEqual(opacity(224), 0.4, accuracy: 0.001)
+        XCTAssertEqual(opacity(-900), 0.4, accuracy: 0.001)
     }
 
     /// D8: up is the next lesson, down the previous, none past the ends.
