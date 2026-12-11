@@ -105,6 +105,7 @@ enrollment home; group detail's card is `linked` (no day number), so nothing the
 | D11 | Apps | iPhone only; no server or fixture change | (assumed at brainstorm) |
 | D12 | Edit lesson page chrome | `editLessonTitle` is not full screen (`isFullScreen` false), as `editProgramField` is, so the TabBar stays. Rejected: full screen (the program's own field pages are not) | auto (recommended) 2026-12-10 |
 | D13 | The ▾ menu heading and the preview's title row | Unchanged: they keep "Day 2 · Day 2" and "Day 2 … DAY 2" for a title that repeats its day; D9 binds C-063 only. Rejected: extending D9 to both (the owner's ruling names the card) | auto (recommended) 2026-12-10 |
+| D14 | Saving look on Edit lesson | The shared field page's own saving state: Save disabled, the input locked, no spinner (ui2-members-edit D26), as every program field page. This supersedes the word "spinner" in D8. Rejected: adding a spinner to the shared page (changes every field page) | auto (recommended) 2026-12-10 |
 
 ## Contract
 
@@ -171,3 +172,15 @@ No schema change (established 2026-12-10).
 | F8 | build-time risk: `HorizontalRail` stops a glide at touch-down by setting the offset, which can leave the pages off-centre; a raw `ScrollView(.horizontal` needs a lint exception. d2m picks one; either way D2's centring rule holds | the d2m task; agent walk |
 | F9 | build-time risk: d2m's records do not yet carry lesson-sort's `showsSortLessons`, `onSortLessons`, captions and `compositingGroup` (changes cmxiav7aq…, cmxif35xy…, cmxif36az… still open). A d2m rebuild of these screens must keep them; diff its edits against HEAD | the d2m task |
 | F10 | `StudyProgramHomeContainerTests` (the Sort activities rows) and `LessonSortContainerTests` (captions) assert today's behaviour and change with D6 and D1 | the app tasks |
+| F11 | A loaded draft in `AppState.lessonVersions` keeps the old title, and `refreshLessonSummary` (`AppState.swift:749`) copies it back over the lesson on the next activity save: the rename would appear to undo itself | Plan Task 3: the action also sets the title on the cached draft |
+| F12 | D10 counts on existing `menu:` watch lines, but only the calendar's lesson menu writes them; the program page's ▾ menu writes none | Plan Task 5 adds one line for the chosen row |
+
+## Plan
+
+The plan, task by task: `docs/features/lesson-polish/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · d2m gives the Lessons header and the lesson card their sort icons
+- Phase 1 · Task 2 · d2m makes the lesson preview glide
+- Phase 2 · Task 3 · the title action stores the renamed lesson
+- Phase 2 · Task 4 · the Edit lesson page
+- Phase 2 · Task 5 · the program page opens the rename and the sorts

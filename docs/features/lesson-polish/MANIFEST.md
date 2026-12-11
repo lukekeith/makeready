@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/lesson-polish
-head: d313aae4
+head: 2cebf3c3
 ticket: none
 branch: builder/lesson-polish
 pr: none
