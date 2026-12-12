@@ -22,6 +22,8 @@ export interface MakeReadyMediaInput {
   altText?: string | null
   tags?: string[]
   d2mSlug?: string | null
+  /** cover-designs D11: marks a starter photo; stored as exifData.stockId and looked up by findByStockId. */
+  stockId?: string | null
 }
 
 const normalizeTags = (tags: string[] = []) => [...new Set(tags.map((t) => t.toLowerCase().trim()).filter(Boolean))]
@@ -34,7 +36,7 @@ export async function findBySlug(slug: string) {
 }
 
 /** Writes the JPEG ladder (+ WebP) under `makeready/<baseName>` and returns its public URL. */
-async function writeVariants(baseName: string, image: Buffer): Promise<{ url: string; size: number }> {
+export async function writeVariants(baseName: string, image: Buffer): Promise<{ url: string; size: number }> {
   const [original, medium, thumb] = await Promise.all([
     sharp(image).rotate().resize(1200, 1200, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(),
     sharp(image).rotate().resize(400, null, { withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer(),
@@ -49,7 +51,7 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
   if (input.d2mSlug && (await findBySlug(input.d2mSlug))) {
     throw new MakeReadyMediaError(409, `d2m image ${input.d2mSlug} is already imported`)
   }
-  const stem = (input.d2mSlug ?? 'upload').replace(/[^a-z0-9-]/gi, '-').toLowerCase()
+  const stem = (input.d2mSlug ?? input.stockId ?? 'upload').replace(/[^a-z0-9-]/gi, '-').toLowerCase()
   const baseName = `${stem}-${Date.now()}`
   const [{ url, size }, meta] = await Promise.all([writeVariants(baseName, input.image), extractImageMetadata(input.image)])
   const media = await prisma.media.create({
@@ -72,7 +74,7 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
       aspectRatio: meta.aspectRatio,
       dominantColor: meta.dominantColor,
       fileHash: meta.fileHash,
-      exifData: input.d2mSlug ? { d2mSlug: input.d2mSlug } : undefined,
+      exifData: input.d2mSlug ? { d2mSlug: input.d2mSlug } : input.stockId ? { stockId: input.stockId } : undefined,
     },
   })
   const tags = normalizeTags(input.tags)

@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { extractImageMetadata } from '../src/services/media-metadata.js'
 import { importFromCatalog } from '../src/services/makeready-media.js'
+import { importStockPhotos } from '../src/services/stock-photos.js'
 import { getPublicUrl, objectExists, r2BucketName, uploadImageVariants, uploadToR2 } from '../src/services/storage.js'
 import { type FixtureContext, FixtureError } from './context.js'
 import { FIXTURE_GROUP_IDS, FIXTURE_MEMBER_IDS, FIXTURE_ORG_ID, FIXTURE_PROGRAM_IDS, FIXTURE_USER_ID, fixtureId } from './ids.js'
@@ -335,6 +336,10 @@ export async function seedImages(ctx: FixtureContext): Promise<void> {
     const out = await importFromCatalog(items)
     console.log(`fixtures: MakeReady library — ${out.created} created, ${out.repaired} repaired, ${out.skipped} already there`)
   }
+
+  // cover-designs D11: the five starter photos, through the same import `npm run media:stock:import` runs.
+  const stock = await importStockPhotos()
+  console.log(`fixtures: stock photos — ${stock.created} created, ${stock.repaired} repaired, ${stock.skipped} already there`)
 }
 
 /** Clear of base's media (n ≤ ~30) and study-program-home's usage (101). */

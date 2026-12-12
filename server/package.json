@@ -27,6 +27,7 @@
     "fixtures:reset": "tsx fixtures/index.ts reset",
     "fixtures:seed": "tsx fixtures/index.ts seed",
     "fixtures:images:refresh": "tsx fixtures/refresh-images.ts",
+    "media:stock:import": "tsx src/scripts/media-stock-import.ts",
     "media:makeready:import": "tsx scripts/media-makeready-import.ts",
     "postmigrate": "npm run db:ensure-session",
     "docs:validate": "tsx scripts/validate-openapi.ts",

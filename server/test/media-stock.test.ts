@@ -1,0 +1,62 @@
+/** cover-designs D11: five stock photos live in the MakeReady library behind GET /api/media/stock. R2 writes are stubbed. */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import request from 'supertest'
+
+vi.mock('../src/services/storage.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/services/storage.js')>()),
+  uploadImageVariants: vi.fn(async (prefix: string, baseName: string) => ({ url: `https://images.test/${prefix}/${baseName}.jpeg` })),
+  objectExists: vi.fn(async () => true),
+}))
+
+const { app } = await import('../src/index.js')
+const { prisma } = await import('../src/lib/prisma.js')
+const { bearer } = await import('./helpers/api-auth.js')
+const { createContentWorld, destroyContentWorld } = await import('./helpers/content-world.js')
+const { MAKEREADY_ORG_ID } = await import('../src/services/makeready-library.js')
+const { importStockPhotos, findByStockId } = await import('../src/services/stock-photos.js')
+
+const cover = (content: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({
+  schemaVersion: 1, kind: 'cover', background: { color: '#1C1C1E' }, actions: [], chrome: { topAction: 'none' },
+  fallback: { title: 'Day 1', body: 'Update the app to see this.' },
+  content: { type: 'cover', theme: 'middle', eyebrow: { text: null }, title: {}, subtitle: { text: '' }, ...content },
+  ...extra,
+})
+
+describe('stock photos (cover-designs D11)', () => {
+  let w: Awaited<ReturnType<typeof createContentWorld>>
+  const leader = () => w.leader
+  beforeAll(async () => { w = await createContentWorld() })
+  afterAll(async () => { await destroyContentWorld(w) })
+
+  it('the stock import creates five rows once', async () => {
+    // A previous run may have left rows in a shared database: start clean.
+    const stale = await prisma.media.findMany({ where: { organizationId: MAKEREADY_ORG_ID, tags: { some: { tag: 'stock' } } }, select: { id: true } })
+    await prisma.media.deleteMany({ where: { id: { in: stale.map((r) => r.id) } } })
+    expect(await importStockPhotos()).toMatchObject({ created: 5 })
+    expect(await importStockPhotos()).toMatchObject({ created: 0, skipped: 5 })
+    const rows = await prisma.media.findMany({ where: { organizationId: MAKEREADY_ORG_ID, tags: { some: { tag: 'stock' } } } })
+    expect(rows.map((r) => (r.exifData as any).stockId).sort()).toEqual(['lake', 'lake-wide', 'milkyway', 'ridge', 'river'])
+  })
+
+  it('GET /api/media/stock returns the five rows with media ids', async () => {
+    const res = await request(app).get('/api/media/stock').set('Authorization', bearer(leader().token))
+    expect(res.status).toBe(200)
+    expect(res.body.stock.map((s: any) => s.id)).toEqual(['ridge', 'river', 'lake', 'lake-wide', 'milkyway'])
+    for (const s of res.body.stock) expect(s).toMatchObject({ mediaId: expect.any(String), url: expect.any(String), width: expect.any(Number), height: expect.any(Number) })
+  })
+
+  it('a leader of another org saves a cover whose image is a stock media id', async () => {
+    const mediaId = (await findByStockId('river'))!.id
+    const res = await request(app).post(`/api/lesson-versions/${w.draftVersionId}/activities`).set('Authorization', bearer(w.leader.token))
+      .send({ kind: 'cover', title: 'Cover', document: cover({ theme: 'band' }, { background: { color: '#1C1C1E', image: { mediaId, focal: { x: 0.5, y: 0.5 } } } }) })
+    expect(res.status).toBe(201)
+  })
+
+  it('a missing stock row is omitted; unauthenticated is 401', async () => {
+    await prisma.media.delete({ where: { id: (await findByStockId('lake'))!.id } })
+    const res = await request(app).get('/api/media/stock').set('Authorization', bearer(leader().token))
+    expect(res.body.stock.map((s: any) => s.id)).not.toContain('lake')
+    expect((await request(app).get('/api/media/stock')).status).toBe(401)
+    await importStockPhotos() // leave the library whole
+  })
+})
