@@ -6103,6 +6103,7 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             videoDuration: c.videoDuration ?? sample.videoDuration,
             videoScrubberVisible: c.videoScrubberVisible ?? sample.videoScrubberVisible,
             reviewSaving: c.reviewSaving ?? sample.reviewSaving,
+            coverTextEditing: c.coverTextEditing ?? sample.coverTextEditing,
             snapIndex: c.snapIndex ?? sample.snapIndex,
             objectIDs: c.objectIDs ?? sample.objectIDs,
             highlightingObjectID: c.highlightingObjectID ?? sample.highlightingObjectID,

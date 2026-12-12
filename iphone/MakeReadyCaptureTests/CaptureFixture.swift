@@ -1204,6 +1204,8 @@ struct CaptureComponent: Codable {
     let previousPage: [CaptureEditorPage]?     // zero or one neighbour page
     let nextPage: [CaptureEditorPage]?
     let previewSwipeOffset: Double?            // wu, negative = towards the next page
+    // activities-editor §50 (chat change 2026-12-12, cover text header). Additive:
+    let coverTextEditing: Bool?                // the header shows Cancel and the C-159 check
     let showsEffectsTool: Bool?
     let showsEyedropper: Bool?
     let showsWell: Bool?                       // C-094 TextColorPalette

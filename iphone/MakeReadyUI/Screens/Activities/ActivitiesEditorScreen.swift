@@ -183,6 +183,9 @@ struct ActivitiesEditorScreen: View {
         var videoScrubberVisible: Bool = false
         /// §36.6 (D14): Review offers Save — the header's trailing control is the C-159 check.
         var reviewSaving: Bool = false
+        /// §50.1: a cover text is being edited in the cover's slot (the `poll` hosted page, §37) —
+        /// the header shows Cancel and the C-159 check. `false` is the header as before.
+        var coverTextEditing: Bool = false
         /// §35.1 `videoRecorder` (video-recorder P3): the header and the chips fade out while the
         /// inline recorder records; the layout keeps its place.
         var videoRecorderHidesChrome: Bool = false
@@ -1299,13 +1302,17 @@ struct ActivitiesEditorScreen: View {
         // trailing Done enabled by `canSave`; Load-failed is back only (§9.4); Editing /
         // Highlighting is `textButtons` Cancel · Done.
         PageHeader(
-            style: isToolMode ? .textButtons : (state.loadFailed || showsReviewSave ? .default : .backAndLink),
+            // §50.2: while a cover text is edited, Cancel at the left and the C-159 check at the right.
+            style: isToolMode || state.coverTextEditing
+                ? .textButtons : (state.loadFailed || showsReviewSave ? .default : .backAndLink),
             title: Self.title,
             showTitle: true,
             showIcons: false,
-            showsDone: showsReviewSave,
+            showsDone: showsReviewSave || state.coverTextEditing,
             leadingGlyph: .back,
             rightButtons: [],
+            // §50.2: the check is the trailing control — no text action beside it.
+            trailingLabel: state.coverTextEditing ? "" : Self.doneLabel,
             // Owner 2026-12-10: in page Edit mode Done is always live (it leaves the editor), even
             // with nothing to save — the bar's ✓ only returns to Preview.
             trailingEnabled: isToolMode || state.canSave || (isPaged && state.pageMode == "edit"),
@@ -1316,6 +1323,8 @@ struct ActivitiesEditorScreen: View {
         )
         .modifier(ReviewSaveAccessibility(active: showsReviewSave, title: Self.title,
                                           onBack: onBack, onSave: onReviewSave))
+        .modifier(CoverTextAccessibility(active: state.coverTextEditing, title: Self.title,
+                                         onCancel: onCancel, onDone: onDone))
         // OQ-activities-editor-49 (owner, 2026-11-12): the header keeps C-040's `.light`
         // `toolbarTone` default whatever the page tone — its band is opaque, not over the page.
         // §2 deviation 7: the 1px hairline under C-040 is the screen's, not the component's.
@@ -1336,7 +1345,34 @@ struct ActivitiesEditorScreen: View {
     private var endsHighlighting: Bool { highlightingIndex != nil || (isBlockPage && mode == .highlighting) }
 
     /// §36.6: the header's trailing control is C-040's check, in place of the Done text.
-    private var showsReviewSave: Bool { state.reviewSaving && !isToolMode && !state.loadFailed }
+    /// §50.4: `coverTextEditing` wins over `reviewSaving`.
+    private var showsReviewSave: Bool {
+        state.reviewSaving && !isToolMode && !state.loadFailed && !state.coverTextEditing
+    }
+
+    /// §50.2: VoiceOver reads "Cancel", the title and "Done" — the header's empty text action is not read.
+    private struct CoverTextAccessibility: ViewModifier {
+        let active: Bool
+        let title: String
+        let onCancel: () -> Void
+        let onDone: () -> Void
+
+        func body(content: Content) -> some View {
+            if active {
+                content.accessibilityRepresentation {
+                    HStack {
+                        SwiftUI.Button(ActivitiesEditorScreen.cancelLabel, action: onCancel)
+                        SwiftUI.Text(title)
+                            .accessibilityAddTraits(.isHeader)
+                            .frame(maxWidth: .infinity)
+                        SwiftUI.Button(ActivitiesEditorScreen.doneLabel, action: onDone)
+                    }
+                }
+            } else {
+                content
+            }
+        }
+    }
 
     /// §36.6: C-040 reads its check as "Done"; here VoiceOver reads back, title and "Save".
     private struct ReviewSaveAccessibility: ViewModifier {
@@ -4275,6 +4311,7 @@ struct ActivitiesEditorScreen: View {
     private static let uploadingLabel = "Uploading…"
     private static let processingLabel = "Processing…"
     private static let saveLabel = "Save"
+    private static let doneLabel = "Done"
     private static let videoMenuAction = "More actions"
     private static let deleteVideoTitle = "Delete this video?"
     private static let deleteEverywhereLabel = "Delete video everywhere"
