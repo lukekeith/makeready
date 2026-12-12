@@ -410,13 +410,34 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertTrue(nav.pushed.isEmpty)
     }
 
-    func testTheImageButtonReadsChooseChangeOrUploading() {
-        XCTAssertEqual(ActivitiesEditorContainer.imageButton(hasImage: false, uploading: false).label, "Choose image")
-        XCTAssertEqual(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: false).label, "Change image")
-        let busy = ActivitiesEditorContainer.imageButton(hasImage: false, uploading: true)
-        XCTAssertEqual(busy.label, "Uploading…"); XCTAssertFalse(busy.enabled)
-        XCTAssertFalse(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: true).enabled)
-        XCTAssertTrue(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: false).enabled)
+    /// editor-thumb-and-bar: with Image selected and an image set, the cover's Background panel shows the image's
+    /// thumbnail beside the Image option (no Change image button); Colour or Gradient shows none; Image with no image
+    /// keeps D12's Choose image.
+    func testTheImageOptionShowsAThumbnailOnlyWhenImageIsSelectedWithAnImage() {
+        typealias Container = ActivitiesEditorContainer
+        XCTAssertEqual(Container.imageControl(option: "image", hasImage: true, uploading: false), .thumbnail(uploading: false))
+        XCTAssertEqual(Container.imageControl(option: "image", hasImage: true, uploading: true), .thumbnail(uploading: true))
+        XCTAssertEqual(Container.imageControl(option: "colour", hasImage: true, uploading: false), .none)
+        XCTAssertEqual(Container.imageControl(option: "gradient", hasImage: true, uploading: false), .none)
+        XCTAssertEqual(Container.imageControl(option: "colour", hasImage: false, uploading: false), .none)
+        XCTAssertEqual(Container.imageControl(option: "image", hasImage: false, uploading: false),
+                       .choose(label: "Choose image", enabled: true))
+        XCTAssertEqual(Container.imageControl(option: "image", hasImage: false, uploading: true),
+                       .choose(label: "Uploading…", enabled: false))
+    }
+
+    /// editor-thumb-and-bar: tapping the thumbnail opens the chooser (what Change image did); never while uploading.
+    func testTappingTheImageThumbnailOpensTheChooserButNotWhileAPhotoUploads() async {
+        let model = starterModel(ScriptedActivityActions())
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        let mailbox = ActivityBackgroundPick()
+        mailbox.deliver(mediaId: "m1", for: model.activityId)
+        model.takeBackgroundPick(mailbox)
+        model.tapImageThumbnail()
+        XCTAssertEqual(nav.pushed, [.chooseActivityBackground(activityId: "a1")])
+        await model.uploadBackgroundPhoto(loading: { model.tapImageThumbnail(); return Data("not an image".utf8) })
+        XCTAssertEqual(nav.pushed.count, 1)
     }
 
     // MARK: - text-activity-v2 round 5: one editor view (D26, D27, D28)
