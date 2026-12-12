@@ -210,7 +210,7 @@ struct StudyProgramHomeContainer: View {
         .actionMenuPresentation(isPresented: activityMenuOpen, onDismiss: { closeActivityMenu() },
                                 onHidden: { runPendingActivityChoice() }) {
             ActionMenuOverlay(
-                actions: ActivitySlideMenu.rows,
+                actions: heldActivity.map { ActivitySlideMenu.rows(for: $0) } ?? [],
                 onSelect: { item in
                     pendingActivityChoice = ActivitySlideMenu.Choice(rawValue: item.label)
                     closeActivityMenu()

@@ -2034,6 +2034,7 @@ struct ActivitiesEditorContainer: View {
             var order = current.filter { $0 != created }
             guard let at = order.firstIndex(of: anchor) else { return }
             order.insert(created, at: at + 1)
+            order = ActivityOrder.coverFirst(order, coverId: app.activities(forVersion: versionId).first { $0.kind == "cover" }?.id)
             guard order != current else { return }
             do {
                 try await newActivityActions.reorder(versionId, order)

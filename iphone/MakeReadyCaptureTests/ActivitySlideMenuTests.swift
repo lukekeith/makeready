@@ -10,8 +10,25 @@ final class ActivitySlideMenuTests: XCTestCase {
                         title: "T-\(id)", document: ActivityNewContainer.textDocument(title: id), estimatedSeconds: nil)
     }
 
+    private func summary(_ id: String, kind: String) -> ActivitySummary {
+        ActivitySummary(id: id, activityKey: "k\(id)", position: 0, kind: kind, title: "T",
+                        document: kind == "cover" ? ActivityDocument.cover(theme: .middle) : ActivityNewContainer.textDocument(title: id))
+    }
+
+    private func coverSummary() -> ActivitySummary { summary("c", kind: "cover") }
+
+    /// lesson-cover D3: the cover is never duplicated, and the order helper keeps it first.
+    func testACoverOffersNoDuplicate() {
+        XCTAssertEqual(ActivitySlideMenu.rows(for: coverSummary()).map(\.label), ["Edit activity", "Delete activity"])
+    }
+
+    func testCoverFirstMovesTheCoverToTheFront() {
+        XCTAssertEqual(ActivityOrder.coverFirst(["a", "c", "b"], coverId: "c"), ["c", "a", "b"])
+        XCTAssertEqual(ActivityOrder.coverFirst(["a", "b"], coverId: nil), ["a", "b"])
+    }
+
     func testTheMenuOffersEditDuplicateDelete() {
-        XCTAssertEqual(ActivitySlideMenu.rows.map(\.label), ["Edit activity", "Duplicate activity", "Delete activity"])
+        XCTAssertEqual(ActivitySlideMenu.rows(for: summary("t", kind: "text")).map(\.label), ["Edit activity", "Duplicate activity", "Delete activity"])
         XCTAssertEqual(ActivitySlideMenu.deleteConfirmTitle, "Delete activity?")
     }
 
