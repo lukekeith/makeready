@@ -19,4 +19,14 @@ final class CoverPageContractTests: XCTestCase {
         XCTAssertEqual(CoverToolStripFixture.toolIds(), ["design", "background", "elements", "reset", "done"])
         XCTAssertEqual(CoverToolStripFixture.toolIds(editing: true), ["font", "colour", "done"])
     }
+
+    /// cover-designs D17, D11, D5: every design has a recipe; starters are the server's five stock ids.
+    func testEveryDesignHasARecipe() {
+        XCTAssertEqual(CoverTheme.allCases.count, 18)
+        let starters = Set(CoverTheme.allCases.compactMap { CoverDesign.of($0).starterStockId })
+        XCTAssertTrue(starters.isSubset(of: ["ridge", "river", "lake", "lake-wide", "milkyway"]))
+        XCTAssertNil(CoverDesign.of(.frame).starterStockId)
+        XCTAssertEqual(CoverDesign.of(.tint).wash?.opacity, 0.80)
+        XCTAssertEqual(CoverDesign.of(.halo).wash?.opacity, 0.82)
+    }
 }
