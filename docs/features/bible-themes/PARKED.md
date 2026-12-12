@@ -24,3 +24,4 @@ revising
 
 ## History
 - 2026-12-12 parked — revising
+- 2026-12-12 unparked by a person — named to /builder:agent or /builder:fleet
