@@ -23,6 +23,17 @@ struct PageHeader: View {
         case textButtons
         case twoIcons
         case backAndLink
+        /// image-source-picker D8 (owner, 2026-12-12) — the back glyph leading, then the title
+        /// left-aligned beside it with a `chevron-down`; a tap drops a menu of `menuItems` with a
+        /// check on `selectedMenuID`; picking reports the id through `onMenuSelect`. No trailing
+        /// control. Every other style is unchanged.
+        case titleMenu
+    }
+
+    /// `titleMenu`'s dropdown entry (image-source-picker D8).
+    struct MenuItem: Identifiable, Equatable {
+        let id: String
+        let label: String
     }
 
     // GAP — C-040 §2: "The labels' targets are their text box expanded to 44pt tall"; no
@@ -81,6 +92,13 @@ struct PageHeader: View {
     var onRightButton: (GlyphButton.Glyph) -> Void = { _ in }
     var onCancel: () -> Void = {}
     var onDone: () -> Void = {}
+    /// `titleMenu` inputs (image-source-picker D8, D11). Defaults off: every other style ignores
+    /// them, so every existing consumer renders unchanged.
+    var menuItems: [MenuItem] = []
+    var selectedMenuID: String?
+    var onMenuSelect: (String) -> Void = { _ in }
+    /// The title's accessibility label (D11: "Image source, <name>"); nil reads the title.
+    var titleAccessibilityLabel: String?
 
     var body: some View {
         // §2: leading at the start, trailing at the end, title centred on the bar's full
@@ -111,6 +129,12 @@ struct PageHeader: View {
         switch style {
         case .default, .twoIcons, .backAndLink:
             glyphButton(leadingGlyph, action: onLeading)
+        case .titleMenu:
+            // D8: the back glyph, then the title menu left-aligned beside it.
+            HStack(spacing: Token.Space.elementGap) {
+                glyphButton(leadingGlyph, action: onLeading)
+                titleMenu
+            }
         case .textButtons:
             // `.dark`: the leading label is `color-black`, `color-black` at 30% when not enabled.
             label(leadingLabel, color: isDark ? (leadingEnabled ? Token.black : dimmedInk) : Token.white50,
@@ -149,6 +173,8 @@ struct PageHeader: View {
 
     @ViewBuilder private var styleTrailing: some View {
         switch style {
+        case .titleMenu:
+            EmptyView()                                  // D8: no trailing control
         case .default, .twoIcons:
             if showIcons {                               // OQ-C-040-1: gates both glyph styles
                 HStack(spacing: Token.Space.rowGap) {    // §2: gap 24
@@ -210,8 +236,42 @@ struct PageHeader: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// D8: the title with a `chevron-down`; a tap opens the system dropdown anchored under it,
+    /// the current item checked. Picking reports its id.
+    private var titleMenu: some View {
+        Menu {
+            ForEach(menuItems) { item in
+                SwiftUI.Button {
+                    onMenuSelect(item.id)
+                } label: {
+                    if item.id == selectedMenuID {
+                        Label(item.label, systemImage: "checkmark")
+                    } else {
+                        Text(item.label)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: Token.Space.metaGap) {
+                Text(title ?? "")
+                    .designTextStyle(Token.TypeStyle.pageTitle)
+                    .foregroundStyle(isDark ? Token.black : Token.textPrimary)   // §4 toolbarTone
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Glyph(.chevronDown, size: .sm, tint: isDark ? Token.black : Token.textPrimary)
+            }
+            .frame(minHeight: Self.labelHitHeight)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(UndimmedLabelStyle())
+        .accessibilityLabel(titleAccessibilityLabel ?? title ?? "")
+        .accessibilityAddTraits(.isHeader)
+        .ui2Element("Title menu")
+    }
+
     @ViewBuilder private var titleView: some View {
-        if showTitle, let title {
+        if style != .titleMenu, showTitle, let title {
             Text(title)
                 .designTextStyle(Token.TypeStyle.pageTitle)
                 .foregroundStyle(isDark ? Token.black : Token.textPrimary)   // §4 toolbarTone

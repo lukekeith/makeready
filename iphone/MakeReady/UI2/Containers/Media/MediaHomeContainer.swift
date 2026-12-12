@@ -42,6 +42,11 @@ struct MediaHomeContainer: View {
         case .browse, .pushed: return false
         }
     }
+    /// image-source-picker D7: only the activity-background chooser's header is the Photos / Media library dropdown.
+    static func showsSourceMenu(_ mode: Mode) -> Bool {
+        if case .pickActivityBackground = mode { return true }
+        return false
+    }
     /// The modes that sit under their own `PageHeader` (no TopNav above them).
     static func drawsHeader(_ mode: Mode) -> Bool { mode != .browse }
 
@@ -79,6 +84,11 @@ struct MediaHomeContainer: View {
     @State private var uploadPicks: [PhotosPickerItem] = []
     /// media-library D9: a pick whose full image is loading (taps are ignored meanwhile).
     @State private var picking = false
+    /// image-source-picker D4: the chooser's source, kept per phone; and its inline Photos selection (D3).
+    @State private var source = ImageChooserSource.stored(in: .standard)
+    @State private var photoItem: PhotosPickerItem?
+    /// A background pick is handed over once: a second tap or re-emitted selection must not pop the editor too.
+    @State private var delivered = false
 
     private enum ChipMenu { case source, tags, leaders, time, uploadTo }
 
@@ -117,7 +127,19 @@ struct MediaHomeContainer: View {
         let photoTitles = tiles.map(\.title)
         // Only this reader observes `generation`, so a landed image redraws the screen, not the mapper.
         VStack(spacing: 0) {
-          if Self.picksAnImage(mode) {
+          if Self.showsSourceMenu(mode) {
+            // image-source-picker D2, D8, D11: the title is the source, and a tap on it switches source.
+            PageHeader(style: .titleMenu, title: source.title, showIcons: false, rightButtons: [],
+                       onLeading: { navigator.pop() },
+                       menuItems: ImageChooserSource.allCases.map { PageHeader.MenuItem(id: $0.rawValue, label: $0.title) },
+                       selectedMenuID: source.rawValue,
+                       onMenuSelect: { id in
+                           guard let next = ImageChooserSource(rawValue: id) else { return }
+                           source = next
+                           next.store(in: .standard)
+                       },
+                       titleAccessibilityLabel: source.accessibilityLabel)
+          } else if Self.picksAnImage(mode) {
             // media-library D9: the picker page's header — back, and what it is for.
             PageHeader(style: .default, title: "Choose image", showIcons: false, rightButtons: [],
                        onLeading: { navigator.pop() })
@@ -126,6 +148,9 @@ struct MediaHomeContainer: View {
             PageHeader(style: .default, title: "Media", showIcons: false, rightButtons: [],
                        onLeading: { navigator.pop() })
           }
+          if Self.showsSourceMenu(mode), source == .photos {
+            photosPicker
+          } else {
           MediaImageGenerationReader(images: images) { generation in
             MediaHomeScreen(
                 state: .init(
@@ -183,6 +208,7 @@ struct MediaHomeContainer: View {
                 imageGeneration: generation
             )
           }
+          }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
             gridWidth = width
@@ -237,6 +263,18 @@ struct MediaHomeContainer: View {
             loadTask?.cancel()
             imageTask?.cancel()
         }
+    }
+
+    /// image-source-picker D3: the phone's photos, inline in the page body — one tap picks. A view, not a presentation.
+    private var photosPicker: some View {
+        PhotosPicker(selection: $photoItem, matching: .images) { Text("Photos") }
+            .photosPickerStyle(.inline)
+            .photosPickerDisabledCapabilities(.selectionActions)
+            .photosPickerAccessoryVisibility(.hidden, edges: .all)
+            .onChange(of: photoItem) { _, item in
+                guard case .pickActivityBackground(let activityId) = mode, let item else { return }
+                pickPhoto(item, activityId: activityId)
+            }
     }
 
     // MARK: - Decisions (pure, tested)
@@ -504,11 +542,24 @@ struct MediaHomeContainer: View {
     /// text-activity D40: hand the tapped photo's media id to the editor, with the entry the editor
     /// resolves it through (`MediaMap`), then pop back to it.
     private func pickBackground(id: String, activityId: String) {
-        guard let item = AppState.shared.mediaLibrary[id], item.mediaType == .photo else { return }
+        guard !delivered, let item = AppState.shared.mediaLibrary[id], item.mediaType == .photo else { return }
+        delivered = true
         AppState.shared.mergeMedia([item.id: MediaMapEntry(url: item.url, width: nil, height: nil, kind: "image",
                                                            playbackUrl: nil, posterUrl: nil, durationSeconds: nil,
                                                            uploaderName: item.uploader?.name)])
         ActivityBackgroundPick.shared.deliver(mediaId: item.id, for: activityId)
+        navigator.pop()
+    }
+
+    /// image-source-picker D10: hand the editor a loader for the tapped photo and pop at once — the read
+    /// (an iCloud photo may download) happens there, under Uploading…, never here.
+    private func pickPhoto(_ item: PhotosPickerItem, activityId: String) {
+        guard !delivered else { return }
+        delivered = true
+        ActivityBackgroundPick.shared.deliver(photo: {
+            guard let data = try await item.loadTransferable(type: Data.self) else { throw UnreadablePhoto() }
+            return data
+        }, for: activityId)
         navigator.pop()
     }
 
@@ -569,6 +620,9 @@ struct MediaHomeContainer: View {
         return visible.contains(frame) ? frame : nil
     }
 }
+
+/// image-source-picker D10: a Photos pick that yields no bytes.
+private struct UnreadablePhoto: Error {}
 
 /// The grid's last reported prefetch range and its global frame; a class so writing them re-renders nothing.
 private final class MediaGridBox {

@@ -368,10 +368,9 @@ enum ActivitiesEditorMapper {
     // MARK: - text-activity-v2: the Background rail's state (D13, D14, D22)
 
     /// The Background rail's fields on top of `state()`: the selected option, the gradient (hidden
-    /// flag included, so the canvas draws exactly the visible one), the 12 palettes (darkest first),
-    /// and the library's photos newest first.
-    static func withBackgroundRail(_ state: ActivitiesEditorScreen.State, document: ActivityDocument,
-                                   library: [MediaLibraryItem], hasMoreImages: Bool) -> ActivitiesEditorScreen.State {
+    /// flag included, so the canvas draws exactly the visible one), the 12 palettes (darkest first).
+    static func withBackgroundRail(_ state: ActivitiesEditorScreen.State,
+                                   document: ActivityDocument) -> ActivitiesEditorScreen.State {
         var state = state
         switch backgroundOption(of: document) {
         case .gradient: state.backgroundOption = "gradient"
@@ -386,11 +385,6 @@ enum ActivitiesEditorMapper {
             let base = ActivityBackgroundPalettes.darkest(palette)
             return [base] + palette.filter { $0 != base }
         }
-        state.libraryImages = library
-            .filter { $0.type == "photo" }
-            .sorted { $0.createdAt > $1.createdAt }
-            .map { .init(id: $0.id, thumbnailURL: $0.thumbnailUrl ?? $0.url) }
-        state.hasMoreImages = hasMoreImages
         return state
     }
 

@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftUI
 
 /// Where the editor sends the leader: the viewer and the image pick (push), another activity or the
@@ -43,8 +42,12 @@ struct ActivitiesEditorContainer: View {
     /// How far the keyboard reaches up the screen: the screen lifts its slide strip by this (§2 item 6), and the
     /// cover's Text panel rises with it.
     @State private var coverKeyboardOverlap: CGFloat = 0
-    /// Owner walk 2026-12-12: the photo picked from the phone's library for a background, until it is read.
-    @State private var photoPick: PhotosPickerItem?
+    /// D5, D6, D12: the Image option's one button — Choose image with no image, Change image with one, Uploading…
+    /// (disabled) while a picked photo is read and uploaded.
+    static func imageButton(hasImage: Bool, uploading: Bool) -> (label: String, enabled: Bool) {
+        if uploading { return ("Uploading…", false) }
+        return (hasImage ? "Change image" : "Choose image", true)
+    }
 
     /// `pinnedVersionId` is the calendar's: the editor then stays on that one version (calendar-lesson-edit D16).
     /// The route carries it, so Done and Back pop this very page.
@@ -87,23 +90,6 @@ struct ActivitiesEditorContainer: View {
                 onDone: { model.cancelPresentation() }
             )
         }
-        // Owner walk 2026-12-12: the Image option's "Photos" — the phone's library; the pick uploads and becomes the
-        // background (the system picker is a sanctioned hardware/photo presentation).
-        .photosPicker(isPresented: $model.isPhotoPickerOpen, selection: $photoPick, matching: .images)
-        .onChange(of: photoPick) { _, pick in
-            guard let pick else { return }
-            photoPick = nil
-            Task {
-                do {
-                    guard let data = try await pick.loadTransferable(type: Data.self) else { return }
-                    await model.uploadBackgroundPhoto(data)
-                } catch {
-                    if UI2ImageLoader.isCancellation(error) { return }
-                    AppState.shared.recordError(error, context: "ActivitiesEditorContainer.readPhoto", surface: true,
-                                                friendlyMessage: "Couldn't read that photo")
-                }
-            }
-        }
         // cover-editor-polish D12: Reset asks first, as Remove cover does; Reset applies it and saves.
         .actionMenuPresentation(isPresented: model.isResetCoverOpen, onDismiss: { model.cancelPresentation() }) {
             ActionMenuOverlay(
@@ -144,7 +130,6 @@ struct ActivitiesEditorContainer: View {
         }
         .onDisappear { model.closeVideo() }
         .task { await model.load() }
-        .task { await model.loadImages() }
         // Round 6: the chips' screenshots — rendered thumbnails for canvas kinds, posters and stills otherwise.
         .task(id: chipImageKey) {
             let app = AppState.shared
@@ -181,19 +166,6 @@ struct ActivitiesEditorContainer: View {
         .task(id: Self.youtubeCoverURLs(model: model, activityId: model.activityId)) {
             if await UI2ImageLoader.seed(Self.youtubeCoverURLs(model: model, activityId: model.activityId), context: "ActivitiesEditorContainer.youtubeCover") { imagesSeeded += 1 }
         }
-        // D22: the Image rail's library thumbnails, keyed by the same URL the screen reads
-        // (`LibraryImage.thumbnailURL`). One at a time so the rail fills as each lands.
-        .task(id: Self.libraryThumbnailURLs(of: state)) {
-            for url in Self.libraryThumbnailURLs(of: state) {
-                if Task.isCancelled { return }
-                if await UI2ImageLoader.seed([url], context: "ActivitiesEditorContainer.libraryImages") { imagesSeeded += 1 }
-            }
-        }
-    }
-
-    /// The Background rail's Image tab thumbnails the screen looks up in the image cache.
-    static func libraryThumbnailURLs(of state: ActivitiesEditorScreen.State) -> [String] {
-        state.libraryImages.map(\.thumbnailURL).filter { !$0.isEmpty }
     }
 
     /// The screen, with every handler wired to the model.
@@ -562,8 +534,7 @@ struct ActivitiesEditorContainer: View {
                                                  slides: app.activities(forVersion: model.lessonVersionId),
                                                  activeID: model.activityId, kind: model.kind,
                                                  lessonTitle: context.title, day: context.day)
-        state = ActivitiesEditorMapper.withBackgroundRail(state, document: model.document, library: app.mediaLibrary.all,
-                                                          hasMoreImages: app.mediaLibrary.count < app.mediaLibraryTotal)
+        state = ActivitiesEditorMapper.withBackgroundRail(state, document: model.document)
         state.editorMode = model.editingIndex >= 0 ? "editing" : "idle"
         // activity-preview-edit D8: Highlight enters the mode on one scripture block, by its id.
         if let id = model.highlightingObjectID, state.blocks.contains(where: { $0.id == id }) {
@@ -729,7 +700,7 @@ struct ActivitiesEditorContainer: View {
         var page = ActivitiesEditorMapper.state(document: activity.document, media: app.mediaMap, slides: slides,
                                                 activeID: activity.id, kind: activity.kind)
         // The gradient background is set here, not in `state()` — without it the page draws only its base colour.
-        page = ActivitiesEditorMapper.withBackgroundRail(page, document: activity.document, library: [], hasMoreImages: false)
+        page = ActivitiesEditorMapper.withBackgroundRail(page, document: activity.document)
         page.pageMode = "preview"
         if activity.kind == "text" {
             page.textContentExtent = ActivityViewerMapper.objectExtent(of: activity.document)
@@ -1329,8 +1300,8 @@ struct ActivitiesEditorContainer: View {
 
         /// The Background sheet's live changes; saved with the next Done or on leaving.
         /// The Background rail's choices patch the buffer live; they save when the rail closes (D19).
-        /// Gradient/Colour/Shuffle/palette per D13, D14, D17, D18; Image picks inline, More… pushes the
-        /// full picker (D22).
+        /// Gradient/Colour/Shuffle/palette per D13, D14, D17, D18; the Image option pushes the
+        /// chooser (the rail's old commands are no-ops, D13).
         func changeBackground(_ command: ActivitiesEditorScreen.BackgroundCommand, app: AppState? = nil) {
             switch command {
             case .gradient:
@@ -1343,14 +1314,10 @@ struct ActivitiesEditorContainer: View {
             case .palette(let index):
                 guard ActivityBackgroundPalettes.all.indices.contains(index) else { return }
                 document = ActivitiesEditorMapper.choosingPalette(ActivityBackgroundPalettes.all[index], in: document, rng: &random)
-            case .image(let mediaId):
-                pickLibraryImage(mediaId, app: app ?? .shared)
             case .moreImages:
                 pickImage()
-            case .photoLibrary:
-                openPhotoLibrary()
-            case .loadMoreImages:
-                Task { await loadMoreImages() }
+            case .image, .photoLibrary, .loadMoreImages:
+                break // D13: the Image option opens the chooser; the rail's commands are no longer sent
             case .focal(let x, let y):
                 document = ActivitiesEditorMapper.settingFocal(x: x, y: y, in: document)
             case .wash(let color, let opacity):
@@ -1360,31 +1327,6 @@ struct ActivitiesEditorContainer: View {
 
         /// The randomness behind Gradient, Shuffle and a palette chip; tests swap in a seeded one.
         var random = AnyRandomNumberGenerator(SystemRandomNumberGenerator())
-
-        /// D22: a library thumbnail becomes the background image, its URL merged into the media map the
-        /// screen resolves images through (as the Media pick mode does).
-        func pickLibraryImage(_ mediaId: String, app: AppState) {
-            if let item = app.mediaLibrary[mediaId] {
-                app.mergeMedia([item.id: MediaMapEntry(url: item.url, width: nil, height: nil, kind: "image",
-                                                       playbackUrl: nil, posterUrl: nil, durationSeconds: nil,
-                                                       uploaderName: item.uploader?.name)])
-            }
-            document = ActivitiesEditorMapper.settingBackgroundImage(mediaId: mediaId, in: document)
-        }
-
-        /// D22: the Image rail's photos — the library, cache-first (a background refresh is console-only).
-        func loadImages() async {
-            do { try await MediaActions().loadLibrary() } catch {
-                AppState.shared.recordError(error, context: "ActivitiesEditorContainer.loadImages")
-            }
-        }
-
-        /// D22: the Image rail scrolled to its end.
-        func loadMoreImages() async {
-            do { try await MediaActions().loadMoreLibrary() } catch {
-                AppState.shared.recordError(error, context: "ActivitiesEditorContainer.loadMoreImages")
-            }
-        }
 
         /// The Actions rail's live edits patch the buffer; nothing is saved until the rail closes or the
         /// text edit commits (text-activity-v2 D19).
@@ -1418,31 +1360,50 @@ struct ActivitiesEditorContainer: View {
             navigator?.push(.chooseActivityBackground(activityId: activityId))
         }
 
-        /// Owner walk 2026-12-12: the system photo picker is up (the Image option's "Photos").
-        var isPhotoPickerOpen = false
-        /// A picked photo is uploading into the library; "Photos" reads "Uploading…" meanwhile.
+        /// D5: choosing the Image option on a page with no background image opens the chooser; with one set the panel's
+        /// Change image does that instead. While a photo uploads nothing opens, as on the d2m screen.
+        func selectImageOption() {
+            guard document.background.image == nil, !isPhotoUploading else { return }
+            pickImage()
+        }
+
+        /// A picked photo is being read and uploaded; the Image button reads "Uploading…" meanwhile.
         private(set) var isPhotoUploading = false
         /// Uploads a picked photo to the primary org's library; tests swap in their own.
         var uploadPhoto: (_ image: UIImage, _ data: Data) async throws -> MediaActions.UploadedPhoto = { image, data in
             try await MediaActions().uploadPhoto(image: image, sourceData: data)
         }
 
-        /// Owner walk 2026-12-12: "Photos" opens the phone's photo library, unless a pick is still uploading.
-        func openPhotoLibrary() {
-            guard !isPhotoUploading else { return }
-            isPhotoPickerOpen = true
-        }
-
-        /// The picked photo goes into the MakeReady library, then becomes this page's background image, as a library
-        /// pick does. A failed upload leaves the background as it was and says so.
-        func uploadBackgroundPhoto(_ data: Data) async {
-            guard let image = CoverImageRendering.uprightDownsampled(data) else {
-                AppState.shared.recordError(PhotoUnreadable(), context: "ActivitiesEditorContainer.uploadPhoto", surface: true,
-                                            friendlyMessage: "Couldn't read that photo")
-                return
-            }
+        /// D6/D10: a photo picked in the chooser is read, then uploaded, both under Uploading… (`isPhotoUploading` is on
+        /// before the loader runs). A photo that cannot be read leaves the background as it was and says so.
+        func uploadBackgroundPhoto(loading load: @MainActor () async throws -> Data) async {
             isPhotoUploading = true
             defer { isPhotoUploading = false }
+            let data: Data
+            do {
+                data = try await load()
+            } catch {
+                if UI2ImageLoader.isCancellation(error) { return }
+                recordUnreadablePhoto(error)
+                return
+            }
+            await uploadReadPhoto(data)
+        }
+
+        /// Retry for a failed upload: the bytes are still captured, so it runs the upload again.
+        func uploadBackgroundPhoto(_ data: Data) async {
+            isPhotoUploading = true
+            defer { isPhotoUploading = false }
+            await uploadReadPhoto(data)
+        }
+
+        /// The photo goes into the MakeReady library, then becomes this page's background image, as a library pick does.
+        /// A failed upload leaves the background as it was and says so.
+        private func uploadReadPhoto(_ data: Data) async {
+            guard let image = CoverImageRendering.uprightDownsampled(data) else {
+                recordUnreadablePhoto(PhotoUnreadable())
+                return
+            }
             do {
                 let photo = try await uploadPhoto(image, data)
                 AppState.shared.mergeMedia([photo.id: MediaMapEntry(url: photo.url, width: nil, height: nil, kind: "image",
@@ -1457,13 +1418,25 @@ struct ActivitiesEditorContainer: View {
             }
         }
 
+        private func recordUnreadablePhoto(_ error: Error) {
+            AppState.shared.recordError(error, context: "ActivitiesEditorContainer.uploadPhoto", surface: true,
+                                        friendlyMessage: "Couldn't read that photo")
+        }
+
         private struct PhotoUnreadable: Error {}
 
-        /// D40: a pick delivered while the Media page was on top becomes the background image.
+        /// D40/D10: a pick delivered while the chooser was on top becomes the background image, or, for a photo, is
+        /// read and uploaded under Uploading….
         func takeBackgroundPick(_ mailbox: ActivityBackgroundPick? = nil) {
             let mailbox = mailbox ?? .shared
-            guard let mediaId = mailbox.take(for: activityId) else { return }
-            document = ActivitiesEditorMapper.settingBackgroundImage(mediaId: mediaId, in: document)
+            switch mailbox.take(for: activityId) {
+            case .media(let mediaId)?:
+                document = ActivitiesEditorMapper.settingBackgroundImage(mediaId: mediaId, in: document)
+            case .photo(let load)?:
+                Task { await uploadBackgroundPhoto(loading: load) }
+            case nil:
+                return
+            }
         }
 
         // MARK: Saving
@@ -2740,9 +2713,8 @@ private struct CoverToolPanel: View {
     /// The wash a first colour pick lays over the image, until the slider sets it.
     private static let firstWashOpacity = 0.4
     private static let defaultWashHex = "#000000"
-    /// The palette chip's size and the library thumbnail's, as the editor's rail draws them.
+    /// The palette chip's size, as the editor's rail draws it.
     private static let paletteTile = CGSize(width: 33, height: 44)
-    private static let thumbnailSize: CGFloat = 44
     /// The blob layout a palette chip draws, as fractions of the chip's width (the editor rail's own).
     private static let tileBlobs: [(x: Double, y: Double, r: Double)] = [
         (0.15, 0.25, 0.95), (0.9, 0.55, 0.9), (0.25, 1.1, 0.9), (0.85, 1.3, 0.85), (0.5, 0.7, 0.6)
@@ -2802,10 +2774,11 @@ private struct CoverToolPanel: View {
             guard id != currentOption else { return }
             if id == "gradient" { model.changeBackground(.gradient) }
             if id == "colour" { model.changeBackground(.colour(nil)) }
+            if id == "image" { model.selectImageOption() }
         }, chipMaterial: true, toolbarTone: state.toolbarTone)
         switch backgroundOption {
         case "gradient": gradientRail
-        case "image": imageRail
+        case "image": imagePanel
         default:
             swatchRow(selected: model.document.background.image == nil ? model.document.background.color : nil) { hex in
                 model.changeBackground(.colour(hex))
@@ -2871,30 +2844,17 @@ private struct CoverToolPanel: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// Image: the library's photos then More…, and once an image is set its wash colour and opacity. The focal
-    /// point moves by dragging the page (`CoverFocalDragLayer`).
-    private var imageRail: some View {
-        let app = AppState.shared
-        let photos = app.mediaLibrary.all.filter { $0.type == "photo" }.sorted { $0.createdAt > $1.createdAt }
-        let hasMore = app.mediaLibrary.count < app.mediaLibraryTotal
+    /// Image: one button that opens the chooser (Choose image, Change image, or Uploading…), and once an image is set
+    /// its wash colour and opacity. The focal point moves by dragging the page (`CoverFocalDragLayer`).
+    private var imagePanel: some View {
         let wash = model.document.background.wash
+        let hasImage = model.document.background.image != nil
+        let button = ActivitiesEditorContainer.imageButton(hasImage: hasImage, uploading: model.isPhotoUploading)
         return VStack(alignment: .leading, spacing: Token.Space.elementGap) {
-            HorizontalRail(showsIndicators: false) {
-                HStack(spacing: Token.Space.elementGap) {
-                    // Owner walk 2026-12-12: the phone's photo library first, then the library's recent photos, then
-                    // the whole MakeReady media library.
-                    FilterChip(type: .button, active: false, label: model.isPhotoUploading ? "Uploading…" : "Photos",
-                               onSelect: { model.openPhotoLibrary() }, toolbarTone: state.toolbarTone)
-                        .disabled(model.isPhotoUploading)
-                    ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
-                        libraryThumbnail(photo)
-                            .onAppear { if index == photos.count - 1, hasMore { model.changeBackground(.loadMoreImages) } }
-                    }
-                    FilterChip(type: .button, active: false, label: "Media library", onSelect: { model.changeBackground(.moreImages) },
-                               toolbarTone: state.toolbarTone)
-                }
-            }
-            if model.document.background.image != nil {
+            FilterChip(type: .button, active: false, label: button.label,
+                       onSelect: { model.pickImage() }, toolbarTone: state.toolbarTone)
+                .disabled(!button.enabled)
+            if hasImage {
                 swatchRow(selected: wash?.color) { hex in
                     model.changeBackground(.wash(color: hex, opacity: wash?.opacity ?? Self.firstWashOpacity))
                 }
@@ -2904,21 +2864,6 @@ private struct CoverToolPanel: View {
                     .accessibilityLabel("Wash opacity")
             }
         }
-    }
-
-    private func libraryThumbnail(_ photo: MediaLibraryItem) -> some View {
-        SwiftUI.Button(action: { model.changeBackground(.image(photo.id)) }) {
-            ZStack {
-                Token.activitySlidePlaceholder
-                if let url = URL(string: photo.thumbnailUrl ?? photo.url), let picture = Ui2ImageCache.shared.image(for: url) {
-                    SwiftUI.Image(uiImage: picture).resizable().scaledToFill()
-                }
-            }
-            .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
-            .clipShape(RoundedRectangle(cornerRadius: Token.Radius.card))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Library image")
     }
 
     /// cover-editor-polish D3: the text page's own swatches — `ActivitiesEditorScreen.palettePages`, six pages with

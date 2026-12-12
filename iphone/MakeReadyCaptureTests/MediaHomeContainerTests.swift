@@ -181,7 +181,43 @@ final class MediaHomeContainerTests: XCTestCase {
         XCTAssertNil(pick.take(for: "a"))
         pick.deliver(mediaId: "m1", for: "a")
         XCTAssertNil(pick.take(for: "b"))
-        XCTAssertEqual(pick.take(for: "a"), "m1")
+        guard case .media("m1")? = pick.take(for: "a") else { return XCTFail("media pick lost") }
         XCTAssertNil(pick.take(for: "a"))
+    }
+
+    /// D10: a Photos pick is a loader, read by the editor after the chooser has popped; handed over once.
+    func testAPhotoLoaderIsHandedToItsCallerOnce() async throws {
+        let pick = ActivityBackgroundPick()
+        pick.deliver(photo: { Data([1, 2, 3]) }, for: "a")
+        guard case .photo(let load)? = pick.take(for: "a") else { return XCTFail("photo pick lost") }
+        let data = try await load()
+        XCTAssertEqual(data, Data([1, 2, 3]))
+        XCTAssertNil(pick.take(for: "a"))
+    }
+
+    /// image-source-picker D7: only the activity-background chooser gets the source dropdown.
+    func testOnlyTheActivityBackgroundPickShowsTheSourceMenu() {
+        XCTAssertTrue(MediaHomeContainer.showsSourceMenu(.pickActivityBackground(activityId: "a")))
+        XCTAssertFalse(MediaHomeContainer.showsSourceMenu(.browse))
+        XCTAssertFalse(MediaHomeContainer.showsSourceMenu(.pushed))
+        XCTAssertFalse(MediaHomeContainer.showsSourceMenu(.pick(.program("p"))))
+    }
+
+    /// image-source-picker D4: Photos until a change is stored; an unknown stored value is Photos.
+    func testTheChooserSourceDefaultsToPhotosAndRemembersAChange() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "image-chooser-test"))
+        defaults.removePersistentDomain(forName: "image-chooser-test")
+        XCTAssertEqual(ImageChooserSource.stored(in: defaults), .photos)
+        ImageChooserSource.library.store(in: defaults)
+        XCTAssertEqual(defaults.string(forKey: "imageChooser.source"), "library")
+        XCTAssertEqual(ImageChooserSource.stored(in: defaults), .library)
+        defaults.set("nonsense", forKey: "imageChooser.source")
+        XCTAssertEqual(ImageChooserSource.stored(in: defaults), .photos)
+    }
+
+    /// image-source-picker D2, D11: the dropdown's items and the header's accessibility label.
+    func testTheSourceMenuListsPhotosThenMediaLibrary() {
+        XCTAssertEqual(ImageChooserSource.allCases.map(\.title), ["Photos", "Media library"])
+        XCTAssertEqual(ImageChooserSource.library.accessibilityLabel, "Image source, Media library")
     }
 }

@@ -375,15 +375,48 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(actions.savedIds.count, 1)
     }
 
-    func testMoreImagesPushesThePickPageAndAThumbnailSetsTheImage() {
+    func testMoreImagesPushesTheChooserOnceAndTheOldCommandsAreNoOps() {
         let model = starterModel(ScriptedActivityActions())
         let nav = RecordingEditorNavigator()
         model.navigator = nav
         model.changeBackground(.moreImages)
-        XCTAssertEqual(nav.pushed.last, .chooseActivityBackground(activityId: "a1"))
+        XCTAssertEqual(nav.pushed, [.chooseActivityBackground(activityId: "a1")])
+        let before = model.document
         model.changeBackground(.image("m9"), app: AppState())
-        XCTAssertEqual(model.document.background.image?.mediaId, "m9")
-        XCTAssertEqual(ActivitiesEditorMapper.backgroundOption(of: model.document), .image)
+        model.changeBackground(.photoLibrary)
+        model.changeBackground(.loadMoreImages)
+        XCTAssertEqual(model.document, before)
+        XCTAssertEqual(nav.pushed.count, 1)
+    }
+
+    func testImageWithNoImageOpensTheChooserAndWithOneDoesNot() {
+        let model = starterModel(ScriptedActivityActions())
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        model.selectImageOption()
+        XCTAssertEqual(nav.pushed, [.chooseActivityBackground(activityId: "a1")])
+        let mailbox = ActivityBackgroundPick()
+        mailbox.deliver(mediaId: "m1", for: model.activityId)
+        model.takeBackgroundPick(mailbox)
+        model.selectImageOption()
+        XCTAssertEqual(nav.pushed.count, 1)
+    }
+
+    func testImageOptionDoesNotOpenTheChooserWhileAPhotoUploads() async {
+        let model = starterModel(ScriptedActivityActions())
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        await model.uploadBackgroundPhoto(loading: { model.selectImageOption(); return Data("not an image".utf8) })
+        XCTAssertTrue(nav.pushed.isEmpty)
+    }
+
+    func testTheImageButtonReadsChooseChangeOrUploading() {
+        XCTAssertEqual(ActivitiesEditorContainer.imageButton(hasImage: false, uploading: false).label, "Choose image")
+        XCTAssertEqual(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: false).label, "Change image")
+        let busy = ActivitiesEditorContainer.imageButton(hasImage: false, uploading: true)
+        XCTAssertEqual(busy.label, "Uploading…"); XCTAssertFalse(busy.enabled)
+        XCTAssertFalse(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: true).enabled)
+        XCTAssertTrue(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: false).enabled)
     }
 
     // MARK: - text-activity-v2 round 5: one editor view (D26, D27, D28)
@@ -713,23 +746,37 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(model.coverEditingSlot)
     }
 
-    /// Owner walk 2026-12-12: a photo picked from the phone uploads to the library, then becomes the cover's background.
-    func testAPhotoFromThePhoneBecomesTheBackgroundAfterItUploads() async {
+    /// D6/D10: Uploading… is on while the photo is read and while it uploads; the upload sets the background.
+    func testAPhotoPickReadsAndUploadsUnderUploading() async {
         let (model, _) = coverModel()
         model.enterCoverEdit()
         let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
-        var uploadingDuringUpload = false
+        var uploadingWhileReading = false, uploadingDuringUpload = false
         model.uploadPhoto = { _, _ in
             uploadingDuringUpload = model.isPhotoUploading
             return try JSONDecoder().decode(MediaActions.UploadedPhoto.self,
                                             from: Data(#"{"id":"m-up","url":"https://r2/up.jpg","thumbnailUrl":null}"#.utf8))
         }
-        model.openPhotoLibrary()
-        XCTAssertTrue(model.isPhotoPickerOpen)
-        await model.uploadBackgroundPhoto(png)
+        await model.uploadBackgroundPhoto(loading: { uploadingWhileReading = model.isPhotoUploading; return png })
+        XCTAssertTrue(uploadingWhileReading)
         XCTAssertTrue(uploadingDuringUpload)
         XCTAssertFalse(model.isPhotoUploading)
         XCTAssertEqual(model.document.background.image?.mediaId, "m-up")
+    }
+
+    /// D6/D10: a loader that throws, or bytes that are no image, banner the read message and change nothing.
+    func testAPhotoThatCannotBeReadLeavesTheBackground() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        let before = model.document.background
+        AppState.shared.activeSurfacedError = nil
+        await model.uploadBackgroundPhoto(loading: { throw URLError(.cannotDecodeContentData) })
+        XCTAssertEqual(AppState.shared.activeSurfacedError?.message, "Couldn't read that photo")
+        AppState.shared.activeSurfacedError = nil
+        await model.uploadBackgroundPhoto(loading: { Data("not an image".utf8) })
+        XCTAssertEqual(AppState.shared.activeSurfacedError?.message, "Couldn't read that photo")
+        XCTAssertEqual(model.document.background, before)
+        XCTAssertFalse(model.isPhotoUploading)
     }
 
     func testAFailedPhotoUploadLeavesTheBackgroundAsItWas() async {
@@ -738,7 +785,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let before = model.document.background
         let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
         model.uploadPhoto = { _, _ in throw URLError(.notConnectedToInternet) }
-        await model.uploadBackgroundPhoto(png)
+        await model.uploadBackgroundPhoto(loading: { png })
         XCTAssertEqual(model.document.background, before)
         XCTAssertFalse(model.isPhotoUploading)
     }
