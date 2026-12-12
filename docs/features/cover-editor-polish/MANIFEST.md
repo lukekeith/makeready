@@ -1,7 +1,7 @@
 size: lg
 state: spec
 next: /builder:resume --path docs/features/cover-editor-polish
-head: none
+head: e69daf30
 ticket: none
 branch: main
 pr: none
