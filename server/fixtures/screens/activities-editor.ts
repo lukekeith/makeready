@@ -18,6 +18,8 @@ const ACTIVITY_BASE = 2_100_000
 const VIDEO_2_BASE = 2_100_010
 const VIDEO_2_KEY = 'fixture-editor-8'
 const COVER_BASE = 2_100_020
+const PLAIN_COVER_ACTIVITY = 2_100_030
+const LEGACY_COVER_ACTIVITY = 2_100_031
 
 /**
  * A second video in the draft with no poster: its page shows the video's still (D8), and the draft is its only use,
@@ -46,6 +48,41 @@ export function coverSampleActivities(media: { backgroundId: string }, text: Act
     { ...text, id: fixtureId('contentActivity', COVER_BASE + 2), activityKey: 'fixture-editor-cover-2' },
   ]
 }
+
+/**
+ * cover-designs D10, D15: a cover as stored — written raw, never migrated. `content` is the design-specific part;
+ * the background is a solid colour only, as a new cover starts.
+ */
+function rawCover(title: string, content: Record<string, unknown>, activityId: number, activityKey: string): ActivitySeed {
+  const document = {
+    schemaVersion: 1,
+    kind: 'cover',
+    background: { color: '#1C1C1E' },
+    actions: [],
+    chrome: { topAction: 'none' },
+    fallback: { title, body: 'Update the app to see this.' },
+    content: { type: 'cover', title: {}, ...content },
+  }
+  return { id: fixtureId('contentActivity', activityId), activityKey, kind: 'cover', title: 'Cover sheet', document }
+}
+
+/** D15: the plain cover — theme middle, no image, the eyebrow showing the day, the subtitle visible. */
+export const plainCoverActivity = (): ActivitySeed =>
+  rawCover(
+    'Cover Samples — Plain',
+    { theme: 'middle', eyebrow: { visible: true, format: 'day' }, subtitle: { text: 'John 10:1-18', visible: true } },
+    PLAIN_COVER_ACTIVITY,
+    'fixture-editor-cover-plain'
+  )
+
+/** D9, D10: the old-layout cover — `top` and a typed eyebrow, exactly as an old build saved them. */
+export const legacyCoverActivity = (): ActivitySeed =>
+  rawCover(
+    'Cover Samples — Old layout',
+    { theme: 'top', eyebrow: { text: 'WEEK ONE' }, subtitle: { text: 'Psalm 23' } },
+    LEGACY_COVER_ACTIVITY,
+    'fixture-editor-cover-legacy'
+  )
 
 async function seedPosterlessVideo(ctx: FixtureContext): Promise<ActivitySeed> {
   const videoId = fixtureId('video', VIDEO_2_BASE)
@@ -104,6 +141,8 @@ export async function full(ctx: FixtureContext): Promise<void> {
   })
   await prisma.lesson.create({ data: { id: lessonId(210, 1), programId: IDS.programId, position: 1 } })
   await prisma.lesson.create({ data: { id: IDS.coverLessonId, programId: IDS.programId, position: 2 } })
+  await prisma.lesson.create({ data: { id: IDS.coverPlainLessonId, programId: IDS.programId, position: 3 } })
+  await prisma.lesson.create({ data: { id: IDS.coverLegacyLessonId, programId: IDS.programId, position: 4 } })
   const media = await seedSampleMedia(ctx, MEDIA_BASE)
   const video2 = await seedPosterlessVideo(ctx)
   await writeVersions(
@@ -126,6 +165,24 @@ export async function full(ctx: FixtureContext): Promise<void> {
         title: 'The Good Shepherd',
         estimatedSeconds: 60,
         activities: coverSampleActivities(media, sampleActivities(media, ACTIVITY_BASE, 'fixture-editor')[0]),
+      },
+      {
+        id: IDS.coverPlainLessonVersionId,
+        lessonId: IDS.coverPlainLessonId,
+        number: 1,
+        status: 'DRAFT',
+        title: 'Cover Samples — Plain',
+        estimatedSeconds: 60,
+        activities: [plainCoverActivity()],
+      },
+      {
+        id: IDS.coverLegacyLessonVersionId,
+        lessonId: IDS.coverLegacyLessonId,
+        number: 1,
+        status: 'DRAFT',
+        title: 'Cover Samples — Old layout',
+        estimatedSeconds: 60,
+        activities: [legacyCoverActivity()],
       },
     ],
     ctx.daysAgo(1)
