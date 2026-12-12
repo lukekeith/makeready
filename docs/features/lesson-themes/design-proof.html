@@ -237,7 +237,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 .note p { margin: 0; color: var(--muted); font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) { .bg { transition: none; } }
-/* photo slots m1–m5: gradients here; the live proof used the owner's reference photos (never shipped, PROGRAM P6). m1 green ridge · m2 alpine river · m3 night lake · m4 night lake (wide) · m5 milky way · m6 storm peaks & meadow · m7 coastal milky way · m8 red rock · m9 waterfall under stars */
+/* photo slots m1–m5: gradients here; the live proof used the owner's reference photos (never shipped, PROGRAM P6). m1 green ridge · m2 alpine river · m3 night lake · m4 night lake (wide) · m5 milky way · m6 storm peaks & meadow · m7 coastal milky way · m8 red rock · m9 waterfall under stars. The live proof now uses the owner's generated Backgrounds (MakeReady/AI): m1 12-golden-valley · m2 47-mountain-sanctuary · m3 11-moonwater · m4 23-winter-stars · m5 02-midnight-rift · m6 36-rainbow-pass · m7 17-sea-stacks · m8 16-canyon-light · m9 03-fern-falls */
 .bg-m1 { background: linear-gradient(180deg,#9fb7c9,#6f9a6a 55%,#2f5a2c); } /* stand-in photo slot m1 — see PROGRAM P6 */
 .bg-m2 { background: linear-gradient(180deg,#8fb1d8,#cfd8de 40%,#2f4d3a); } /* stand-in photo slot m2 — see PROGRAM P6 */
 .bg-m3 { background: linear-gradient(180deg,#141a3a,#2a3566 60%,#0d1226); } /* stand-in photo slot m3 — see PROGRAM P6 */
@@ -482,7 +482,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <div class="eyebrow-label">cover-presets · design proof · Dec 12, 2026</div>
     <h1>Themes for covers, text and Bible pages</h1>
     <p>Two kept from today (Middle and Center), ten new ones you approved, and six more just added (marked Added), in four families: full photo, photo with a shape, colourised photo and solid colour. Each design comes with its own fonts, colours, sizes, shapes and a starting background. The leader only ever changes the background. The swap buttons change the photo on every photo design; solid designs keep their colour. Every type size below is the app's design unit on a 393-wide phone, scaled to fit.</p>
-    <p><b>The photos are stand-ins:</b> they are your reference images, used here only to judge the look. What ships has to be photos we're licensed to use (see the note at the bottom).</p>
+    <p><b>The photos are yours:</b> every photo here comes from your generated Backgrounds library (the 50 in MakeReady/AI), so what you see is what can ship.</p>
   </header>
 
   <div class="tabs"><nav class="tablinks" aria-label="Sections"><a href="#covers">Covers (34)</a><a href="#line-art">Line art (41)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a><a href="#tags">Search tags</a></nav>
@@ -496,8 +496,8 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <div class="seg" id="bgseg">
       <button type="button" data-bg="default" aria-pressed="true">Each design's own photo</button>
       <button type="button" data-bg="m5" aria-pressed="false">Swap in: Night sky</button>
-      <button type="button" data-bg="m2" aria-pressed="false">Swap in: Alpine river</button>
-      <button type="button" data-bg="m8" aria-pressed="false">Swap in: Red rock</button>
+      <button type="button" data-bg="m2" aria-pressed="false">Swap in: Mountain lake</button>
+      <button type="button" data-bg="m8" aria-pressed="false">Swap in: Canyon</button>
       <button type="button" data-bg="m7" aria-pressed="false">Swap in: Sea stacks</button>
     </div>
     <span>Editor chrome</span>
@@ -583,7 +583,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
   <section class="notes" aria-label="Notes">
     <div class="note"><h3>Where existing covers go</h3><p>Covers saved as <b>top</b> move to <b>Numeral</b>, which keeps the title low with the day up high. Covers saved as <b>bottom</b> move to <b>Band</b>, which also keeps the title in the lower third. That's my reading of "closest"; tell me if you'd pair them differently.</p></div>
     <div class="note"><h3>Picking a design resets the type</h3><p>Fonts, colours and sizes go back to the design's own. The background image and its wash stay. Leaders can still tweak afterwards with Font and Colour.</p></div>
-    <div class="note"><h3>Starter photos must be licensed</h3><p>Your five reference photos come from Freepik, Pinterest, a photographer's site and a stock seller, and we can't ship those in the app. I'd pick similar mountain, lake and night-sky shots from Unsplash or Pexels, whose licences allow free commercial use. They'd be stored once on our servers, so members see the same image in the player.</p></div>
+    <div class="note"><h3>Starter photos come from Backgrounds</h3><p>The photos on this page are from your own generated library, so they can ship. Once theme-backgrounds lands they live once on our servers as the Backgrounds collection, every leader can pick them, and each design's starter photo can be one of them.</p></div>
     <div class="note"><h3>Shapes follow the design</h3><p>The frame, band, numeral, arch, rings and paper panel are part of the design. They aren't separate objects to drag around. Their colours come with the design.</p></div>
   </section>
 </div>
