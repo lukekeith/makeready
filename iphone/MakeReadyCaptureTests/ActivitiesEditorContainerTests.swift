@@ -757,18 +757,28 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(coverContent(model)?.subtitleText, "Grace")
     }
 
-    /// The page lifts only for a text the theme puts at the bottom, by enough to clear the keyboard.
-    func testThePageLiftsOnlyForATextAtTheBottomOfTheCover() {
+    /// The page rises so the text being edited clears the strip on the keyboard: fully for a bottom text, half for a
+    /// centred one, not at all for a text at the top.
+    func testThePageLiftsByWhereTheThemePutsTheTextBeingEdited() {
         let keyboard: CGFloat = 370
-        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .bottom, slot: .title, keyboardOverlap: keyboard),
-                       keyboard - ActivitiesEditorContainer.coverBottomTextInset + ActivitiesEditorContainer.coverLiftGap)
-        XCTAssertGreaterThan(ActivitiesEditorContainer.coverPageLift(theme: .top, slot: .eyebrow, keyboardOverlap: keyboard), 0)
-        XCTAssertGreaterThan(ActivitiesEditorContainer.coverPageLift(theme: .center, slot: .eyebrow, keyboardOverlap: keyboard), 0)
-        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .bottom, slot: .eyebrow, keyboardOverlap: keyboard), 0)
-        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .top, slot: .title, keyboardOverlap: keyboard), 0)
-        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .middle, slot: .subtitle, keyboardOverlap: keyboard), 0)
-        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .bottom, slot: .title, keyboardOverlap: 0), 0)
-        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .bottom, slot: nil, keyboardOverlap: keyboard), 0)
+        let covered = keyboard + ActivitiesEditorContainer.coverStripClearance
+        let lift = ActivitiesEditorContainer.coverPageLift
+        XCTAssertEqual(lift(.bottom, .title, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
+        XCTAssertEqual(lift(.top, .eyebrow, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
+        XCTAssertEqual(lift(.center, .eyebrow, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
+        XCTAssertEqual(lift(.middle, .subtitle, keyboard), covered / 2)
+        XCTAssertEqual(lift(.center, .title, keyboard), covered / 2)
+        XCTAssertEqual(lift(.top, .title, keyboard), 0)
+        XCTAssertEqual(lift(.bottom, .eyebrow, keyboard), 0)
+        XCTAssertEqual(lift(.bottom, .title, 0), 0)
+        XCTAssertEqual(lift(.bottom, nil, keyboard), 0)
+    }
+
+    /// The strip rides the keyboard only while a text is typed, as a text page's tool bar does.
+    func testTheStripSitsOnTheKeyboardOnlyWhileATextIsTyped() {
+        XCTAssertEqual(ActivitiesEditorContainer.coverStripLift(editing: true, keyboardOverlap: 370, safeBottom: 34), 336)
+        XCTAssertEqual(ActivitiesEditorContainer.coverStripLift(editing: false, keyboardOverlap: 370, safeBottom: 34), 0)
+        XCTAssertEqual(ActivitiesEditorContainer.coverStripLift(editing: true, keyboardOverlap: 0, safeBottom: 34), 0)
     }
 
     /// youtube-activity D10/D17: a YouTube activity opens as the YouTube page, and its edit pushes `youtube-editor`.

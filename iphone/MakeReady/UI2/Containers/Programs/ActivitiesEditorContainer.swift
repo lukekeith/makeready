@@ -262,22 +262,28 @@ struct ActivitiesEditorContainer: View {
                     onTheme: { Task { await model.selectCoverTool(.theme) } },
                     onDone: { Task { await model.coverDone() } },
                     onTapText: { slot in Task { await model.tapCoverText(slot) } },
-                    onChangeText: { slot, text in model.changeCoverText(slot, text) })
-                // Owner walk 2026-12-12: the strip stays at the bottom under the keyboard, as a text page's bar
-                // does; the page lifts instead (`pageLift`).
-                .ignoresSafeArea(.keyboard)
-                // A tap off the text being edited keeps what was typed and saves. Taps on a text, a tool or the
-                // field win over this one.
-                .onTapGesture { Task { await model.endCoverTextEdit() } }
+                    onChangeText: { slot, text in model.changeCoverText(slot, text) },
+                    // A tap off the text being edited keeps what was typed and saves.
+                    onTapPage: { Task { await model.endCoverTextEdit() } })
+
                 if model.coverTool == .background, model.document.background.image != nil {
                     CoverFocalDragLayer(model: model)
                         .padding(.bottom, Self.coverPanelBottomInset)
                 }
                 if let tool = model.coverTool {
                     CoverToolPanel(tool: tool, model: model, state: state)
-                        .padding(.bottom, Self.coverPanelBottomPadding(keyboardOverlap: coverKeyboardOverlap))
+                        .padding(.bottom, Self.coverPanelBottomInset + Self.coverStripLift(
+                            editing: model.coverEditingSlot != nil, keyboardOverlap: coverKeyboardOverlap,
+                            safeBottom: Self.windowSafeBottom))
                 }
             }
+            // Owner walk 2026-12-12 (simulator walk): the keyboard never resizes the cover; the container moves the strip
+            // and the page itself (`stripLift`, `pageLift`). Top-aligned, so nothing re-centres when the keyboard comes.
+            .ignoresSafeArea(.keyboard)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // A lifted page slides under the header, never over it, and never takes the header's taps.
+            .clipped()
+            .contentShape(Rectangle())
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                 guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
                 let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
@@ -294,27 +300,45 @@ struct ActivitiesEditorContainer: View {
     static func lifted(_ state: CoverEditorScreen.State, keyboardOverlap: CGFloat) -> CoverEditorScreen.State {
         var state = state
         state.pageLift = coverPageLift(theme: state.theme, slot: state.editingSlot, keyboardOverlap: keyboardOverlap)
+        state.stripLift = coverStripLift(editing: state.editingSlot != nil, keyboardOverlap: keyboardOverlap,
+                                         safeBottom: windowSafeBottom)
         return state
     }
 
-    /// FLAGGED LITERAL — C-173 `Geometry.bottomAnchor`: the cover's bottom texts end this far above the screen's bottom.
-    static let coverBottomTextInset: CGFloat = 85
-    /// The space kept between the lifted text and the keyboard's top.
-    static let coverLiftGap: CGFloat = Token.Space.elementGap
+    /// The window's bottom safe-area inset (the home indicator); 0 when there is no window.
+    @MainActor static var windowSafeBottom: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows).first { $0.isKeyWindow }?.safeAreaInsets.bottom ?? 0
+    }
 
-    /// Owner walk 2026-12-12: how far the cover slides up so the text being edited stays above the keyboard. Only a
-    /// text the theme anchors to the bottom of the page needs it: the title and subtitle in `bottom`, the small line in
-    /// `top` and `center`. A centred block stays clear of the keyboard, so it does not move.
+    /// Owner walk 2026-12-12: while a text is typed the strip sits on the keyboard's top, as a text page's tool bar
+    /// does. At rest it stands `space-page-margin` above the home indicator, so it rises by the keyboard less that.
+    static func coverStripLift(editing: Bool, keyboardOverlap: CGFloat, safeBottom: CGFloat) -> CGFloat {
+        guard editing else { return 0 }
+        return max(0, keyboardOverlap - safeBottom)
+    }
+
+    /// FLAGGED LITERAL — C-173 `Geometry.bottomAnchor`: the cover's bottom texts end this far above the page's bottom.
+    static let coverBottomTextInset: CGFloat = 85
+    /// What the strip takes above the keyboard while a text is typed: its 40 height, the page margin it stands on, and
+    /// the gap kept above it.
+    static let coverStripClearance: CGFloat = 40 + Token.Space.pageMargin + Token.Space.elementGap
+
+    /// Owner walk 2026-12-12: how far the cover slides up so the text being edited stays in sight above the strip and
+    /// the keyboard. A text the theme anchors to the bottom (title and subtitle in `bottom`, the small line in `top` and
+    /// `center`) rises until it clears the strip. A centred block (everything in `middle`, title and subtitle in
+    /// `center`) rises by half as much, so it stays centred in the room left. A text anchored to the top stays put.
     static func coverPageLift(theme: CoverTheme, slot: CoverPage.Slot?, keyboardOverlap: CGFloat) -> CGFloat {
         guard let slot, keyboardOverlap > 0 else { return 0 }
-        let atBottom: Bool
-        switch theme {
-        case .bottom: atBottom = slot == .title || slot == .subtitle
-        case .top, .center: atBottom = slot == .eyebrow
-        case .middle: atBottom = false
+        let covered = keyboardOverlap + coverStripClearance
+        switch (theme, slot) {
+        case (.bottom, .title), (.bottom, .subtitle), (.top, .eyebrow), (.center, .eyebrow):
+            return max(0, covered - coverBottomTextInset)
+        case (.middle, _), (.center, _):
+            return covered / 2
+        default:
+            return 0
         }
-        guard atBottom else { return 0 }
-        return max(0, keyboardOverlap - coverBottomTextInset + coverLiftGap)
     }
 
     /// FLAGGED LITERAL: the strip's 40 height plus the page margin it stands on, and the gap above it.
