@@ -713,6 +713,12 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(model.coverEditingSlot)
     }
 
+    /// Owner walk 2026-12-12: a new YouTube activity (no video, C-162) never scrolls; one with a video (C-167) does.
+    func testOnlyAYouTubePageWithAVideoScrolls() {
+        XCTAssertFalse(ActivitiesEditorContainer.youtubeScrolls(.init(title: "", channel: "", duration: "", coverURL: "")))
+        XCTAssertTrue(ActivitiesEditorContainer.youtubeScrolls(.init(title: "Sermon", channel: "Church", duration: "4:05", coverURL: "")))
+    }
+
     // cover-editor-polish D5: the right-edge size rail for the title and subtitle
 
     func testCoverSizeRailShowsOnlyForTitleAndSubtitleAndWritesOnLift() async {

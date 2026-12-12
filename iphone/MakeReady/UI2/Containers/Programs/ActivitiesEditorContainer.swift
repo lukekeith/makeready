@@ -420,13 +420,25 @@ struct ActivitiesEditorContainer: View {
     /// anywhere opens `youtube-editor`. It draws the screen's own ground, never the document's stored background.
     @ViewBuilder private var youtubePage: some View {
         if model.canvasContent == .youtube {
-            ScrollView {
-                YoutubeActivityScreen(state: Self.youtubeState(activityId: model.activityId, fallback: model.document, app: .shared),
-                                      onEdit: { model.editYouTube() })
+            let state = Self.youtubeState(activityId: model.activityId, fallback: model.document, app: .shared)
+            Group {
+                // Owner walk 2026-12-12: a new YouTube activity (no video yet, C-162) never scrolls; a filled one (C-167)
+                // keeps its scroll for a long summary.
+                if Self.youtubeScrolls(state) {
+                    ScrollView { YoutubeActivityScreen(state: state, onEdit: { model.editYouTube() }) }
+                } else {
+                    YoutubeActivityScreen(state: state, onEdit: { model.editYouTube() })
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
             }
             .contentShape(Rectangle())
             .onTapGesture { model.editYouTube() }
         }
+    }
+
+    /// Owner walk 2026-12-12: only a YouTube page with a video scrolls; the new, empty one (C-162, no title) is fixed.
+    static func youtubeScrolls(_ state: YoutubeActivityScreen.State) -> Bool {
+        !state.title.isEmpty
     }
 
     /// The YouTube page's state for an activity: its stored document and summary, else the buffer.
@@ -767,7 +779,9 @@ struct ActivitiesEditorContainer: View {
         private(set) var savedDocument: ActivityDocument
         private(set) var phase: Phase
         /// The object being edited; −1 = Idle.
-        private(set) var editingIndex = -1
+        private(set) var editingIndex = -1 {
+            didSet { if editingIndex != oldValue { WatchLog.note(editingIndex >= 0 ? "editor: typing text \(editingIndex + 1)" : "editor: text edit ended") } }
+        }
         /// activity-preview-edit D1: how a text or Bible page shows — drawn as the player draws it, or editable.
         enum PageMode: Equatable { case preview, edit }
         /// D26: a page opens in Preview; the image and passage pickers leave the mode alone, a chip resets it.
@@ -1013,8 +1027,17 @@ struct ActivitiesEditorContainer: View {
             if document != savedDocument { _ = await saveIfChanged() }
         }
 
+        /// /phone-watch: the activity on screen, as "editor: activity 2/5 text (activity)".
+        private func noteShownActivity() {
+            guard WatchLog.isOn else { return }
+            let slides = AppState.shared.activities(forVersion: lessonVersionId).sorted { $0.position < $1.position }
+            let index = slides.firstIndex { $0.id == activityId }.map { "\($0 + 1)/\(slides.count)" } ?? "new"
+            WatchLog.note("editor: activity \(index) \(kind) (\(canvasContent))")
+        }
+
         /// Done: commits the edit (a new object left empty is dropped) and saves the whole document.
         func done() async {
+            WatchLog.note("editor: header Done")
             guard !isDeleting else { return }
             if canvasContent == .cover, coverEditingSlot != nil { return await endCoverTextEdit() }
             // activity-preview-edit D31: while a block is typed or highlighted, Done ends that and saves; it doesn't leave.
@@ -1080,7 +1103,9 @@ struct ActivitiesEditorContainer: View {
 
         /// The block the edit bar acts on and the one being typed; "" = none. The typed block is always the selected one.
         private(set) var selectedBlockID = ""
-        private(set) var typingBlockID = ""
+        private(set) var typingBlockID = "" {
+            didSet { if typingBlockID != oldValue { WatchLog.note(typingBlockID.isEmpty ? "editor: block typing ended" : "editor: typing block") } }
+        }
         /// What Cancel puts back: the typed block's words, and the highlights of the page the mode opened on.
         private var typingStartText = ""
         private var highlightingStart: ActivityDocument?
@@ -1808,6 +1833,8 @@ struct ActivitiesEditorContainer: View {
             // D26: a chip resets to Preview, unless this is the text just created.
             pageMode = NewTextActivity.shared.take(target.id) ? .edit : .preview
             screenGeneration += 1
+            // /phone-watch: which activity the editor now shows.
+            noteShownActivity()
         }
 
         /// D37: the activity the grid was opened from — its placeholder chip, and the new activity, follow it.
@@ -2107,9 +2134,13 @@ struct ActivitiesEditorContainer: View {
         private(set) var coverTool: CoverEditorScreen.Tool?
         private(set) var coverSlot: CoverPage.Slot = .title
         /// cover-preview-mode (owner 2026-12-12): the cover opens in Preview, as a text page does; a tap enters Edit.
-        private(set) var coverPageMode: PageMode = .preview
+        private(set) var coverPageMode: PageMode = .preview {
+            didSet { if coverPageMode != oldValue { WatchLog.note("editor: cover \(coverPageMode == .edit ? "edit" : "preview")") } }
+        }
         /// The text being edited in place on the page, or nil when none is.
-        private(set) var coverEditingSlot: CoverPage.Slot?
+        private(set) var coverEditingSlot: CoverPage.Slot? {
+            didSet { if coverEditingSlot != oldValue { WatchLog.note(coverEditingSlot.map { "editor: cover typing \($0)" } ?? "editor: cover typing ended") } }
+        }
         /// What the leader has typed into the text being edited, exactly as typed. The cover model trims as it writes,
         /// so the page shows this instead, or a typed space would vanish under the caret.
         private(set) var coverDraft = ""
