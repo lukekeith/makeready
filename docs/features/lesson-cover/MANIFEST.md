@@ -1,7 +1,7 @@
 size: md
 state: built
-next: /builder:agent-walk --path docs/features/lesson-cover
-head: 1833502e
+next: /builder:resume --path docs/features/lesson-cover
+head: 39f9f251
 ticket: none
 branch: builder/lesson-cover
 pr: none
