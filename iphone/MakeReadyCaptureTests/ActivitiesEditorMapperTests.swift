@@ -247,7 +247,6 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertEqual(rail.gradient?.blobs.count, 4)
         XCTAssertEqual(rail.palettes.count, 12)
         XCTAssertEqual(rail.palettes[0].first, ActivityBackgroundPalettes.darkest(ActivityBackgroundPalettes.all[0]))
-        XCTAssertTrue(rail.hasMoreImages)
         let coloured = ActivitiesEditorMapper.choosingColour("#123456", in: doc)
         let colourRail = ActivitiesEditorMapper.withBackgroundRail(base, document: coloured, library: [], hasMoreImages: false)
         XCTAssertEqual(colourRail.backgroundOption, "colour")

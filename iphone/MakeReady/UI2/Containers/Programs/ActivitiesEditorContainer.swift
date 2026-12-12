@@ -181,19 +181,6 @@ struct ActivitiesEditorContainer: View {
         .task(id: Self.youtubeCoverURLs(model: model, activityId: model.activityId)) {
             if await UI2ImageLoader.seed(Self.youtubeCoverURLs(model: model, activityId: model.activityId), context: "ActivitiesEditorContainer.youtubeCover") { imagesSeeded += 1 }
         }
-        // D22: the Image rail's library thumbnails, keyed by the same URL the screen reads
-        // (`LibraryImage.thumbnailURL`). One at a time so the rail fills as each lands.
-        .task(id: Self.libraryThumbnailURLs(of: state)) {
-            for url in Self.libraryThumbnailURLs(of: state) {
-                if Task.isCancelled { return }
-                if await UI2ImageLoader.seed([url], context: "ActivitiesEditorContainer.libraryImages") { imagesSeeded += 1 }
-            }
-        }
-    }
-
-    /// The Background rail's Image tab thumbnails the screen looks up in the image cache.
-    static func libraryThumbnailURLs(of state: ActivitiesEditorScreen.State) -> [String] {
-        state.libraryImages.map(\.thumbnailURL).filter { !$0.isEmpty }
     }
 
     /// The screen, with every handler wired to the model.

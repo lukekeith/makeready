@@ -132,10 +132,6 @@ struct ActivitiesEditorScreen: View {
         var gradient: Gradient?
         /// §10.3 / D13: the 12 palettes, each a list of `#RRGGBB` (base first, then blob colours).
         var palettes: [[String]] = []
-        /// §10.3 / D22: the library's images, newest first.
-        var libraryImages: [LibraryImage] = []
-        /// §10.3: more library images can load as the Image rail scrolls.
-        var hasMoreImages: Bool = false
         /// §10.9 (OQ-activities-editor-43): the Actions top rail's field drawn focused —
         /// `label` · `value` · `body` · "" (none). A preview seed; live, focus is the field's own.
         var focusedActionField: String = ""
@@ -254,8 +250,8 @@ struct ActivitiesEditorScreen: View {
         /// Owner 2026-12-10: the page control bar's Actions tool shows only when set. The container
         /// clears it where page actions are not supported yet (Bible pages); the feature stays.
         var showsActionsTool: Bool = true
-        /// §54.4: a phone photo is uploading — the Image rail's "Photos" chip reads "Uploading…",
-        /// reports no taps and carries the disabled trait. Media library and the thumbnails are unaffected.
+        /// §55.3 (kept from §54.4): a photo is uploading — the Image option's chip (Choose image or
+        /// Change image) reads "Uploading…", reports no taps and carries the disabled trait.
         var photoUploading: Bool = false
 
         /// §41.1: one block of a Bible page. `frame` is in wu, page coordinates.
@@ -297,12 +293,6 @@ struct ActivitiesEditorScreen: View {
             var hidden: Bool
             var blobs: [Blob]
         }
-
-        /// §10.8 `libraryImages` element: the media id and its thumbnail URL.
-        struct LibraryImage: Equatable {
-            var id: String
-            var thumbnailURL: String
-        }
     }
 
     /// §10.8 `BackgroundCommand` — every choice the Background rail reports; the container owns
@@ -316,14 +306,14 @@ struct ActivitiesEditorScreen: View {
         case shuffle
         /// A palette chip, by its index in `State.palettes` (D13).
         case palette(Int)
-        /// A library thumbnail, by media id.
+        /// §55.4: no longer sent by the Image option — kept in the enum, unsent.
         case image(String)
-        /// "Media library" (§54.2, formerly "More…") — the container pushes the existing media-pick page (D22).
+        /// §55.1 / §55.2: Image chosen with no image, or Choose image / Change image — the container
+        /// pushes the image chooser (sent with `onPickImage()`).
         case moreImages
-        /// §54.1: "Photos" — the container opens the system photo picker, uploads the pick and sets it
-        /// as the background. The screen does not open the picker.
+        /// §55.4: no longer sent by the Image option — kept in the enum, unsent.
         case photoLibrary
-        /// The Image rail scrolled to its end while `hasMoreImages`.
+        /// §55.4: no longer sent by the Image option — kept in the enum, unsent.
         case loadMoreImages
         /// A canvas drag while Image is open — the focal point, 0–1 (proposed payload).
         case focal(x: Double, y: Double)
@@ -448,7 +438,7 @@ struct ActivitiesEditorScreen: View {
     /// §10.6: a Background or Actions rail closed — the container's save moment in Idle (D19).
     var onPageRailsClosed: () -> Void = {}
     /// Superseded by §10 (no sheet, no pick push): kept so the app container compiles until
-    /// text-activity-v2 rewires it. `onPickImage` still fires on "More…" and `onChangeActions`
+    /// text-activity-v2 rewires it. `onPickImage` fires with Choose image / Change image (§55) and `onChangeActions`
     /// when the Actions rail closes, as the sheet's Done did; `onChangeBackground` is not called.
     var onPickImage: () -> Void = {}
     var onChangeBackground: (ActivityCanvas<AnyView>.Background) -> Void = { _ in }
@@ -3307,7 +3297,7 @@ struct ActivitiesEditorScreen: View {
     // MARK: §10.3 Background
 
     /// §10.3: Gradient — ↻ Shuffle then one chip per palette; Colour — C-094 swatches; Image —
-    /// §54.3: "Photos", the library's thumbnails, then "Media library", and once an image is set the wash.
+    /// §55: one Choose image / Change image chip, and once an image is set the wash.
     @ViewBuilder private var backgroundDetails: some View {
         switch backgroundOption {
         case "gradient":
@@ -3328,39 +3318,21 @@ struct ActivitiesEditorScreen: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gradientRailWidth = $0 }
         case "image":
             VStack(alignment: .leading, spacing: 0) {
-                HorizontalRail(showsIndicators: false) {
-                    HStack(spacing: Token.Space.elementGap) {
-                        // §54.1 / §54.4: the phone's photo library first; "Uploading…" and inert while a pick uploads.
-                        FilterChip(type: .button, active: false,
-                                   label: state.photoUploading ? Self.photoUploadingLabel : Self.photoLibraryLabel,
-                                   onSelect: {
-                                       guard !state.photoUploading else { return }
-                                       onBackground(.photoLibrary)
-                                   }, toolbarTone: state.toolbarTone)               // §54.5 / §27.2 (D38)
-                        // §54.5 / §15.1: the same blur as Media library (C-035's `radius-card`).
-                        .floatingControlMaterial(cornerRadius: Token.Radius.card)
-                        // §54.4: `.disabled` carries the disabled accessibility trait ("dimmed").
-                        .disabled(state.photoUploading)
-                        .ui2Element("C-035 FilterChip")
-                        ForEach(Array(state.libraryImages.enumerated()), id: \.element.id) { index, image in
-                            thumbnail(image, index: index)
-                                .onAppear {
-                                    if index == state.libraryImages.count - 1, state.hasMoreImages {
-                                        onBackground(.loadMoreImages)
-                                    }
-                                }
-                        }
-                        FilterChip(type: .button, active: false, label: Self.moreImagesLabel, onSelect: {
-                            onBackground(.moreImages)
-                            onPickImage()
-                        }, toolbarTone: state.toolbarTone)                 // §27.2 (D38)
-                        // §15.1: the blur behind "Media library" (C-035's `radius-card`).
-                        .floatingControlMaterial(cornerRadius: Token.Radius.card)
-                        .ui2Element("C-035 FilterChip")
-                    }
-                    .padding(.horizontal, Token.Space.pageMargin)
-                    .padding(.vertical, Token.Space.elementGap)
-                }
+                // §55.1 / §55.2: one chip — "Choose image" with no image set, "Change image" once one
+                // is; it reports `.moreImages` and asks the container for the chooser. §55.3: it reads
+                // "Uploading…" and is inert while a photo uploads.
+                FilterChip(type: .button, active: false, label: imageChipLabel, onSelect: {
+                    guard !state.photoUploading else { return }
+                    onBackground(.moreImages)
+                    onPickImage()
+                }, toolbarTone: state.toolbarTone)                         // §55.5 / §27.2 (D38)
+                // §55.5 / §15.1: the blur behind the chip (C-035's `radius-card`).
+                .floatingControlMaterial(cornerRadius: Token.Radius.card)
+                // §55.3: `.disabled` carries the disabled accessibility trait.
+                .disabled(state.photoUploading)
+                .ui2Element("C-035 FilterChip")
+                .padding(.horizontal, Token.Space.pageMargin)
+                .padding(.vertical, Token.Space.elementGap)
                 if !state.pageImageURL.isEmpty {
                     // §10.3: the wash colour (C-094, swatches only) and opacity (system Slider).
                     TextColorPalette(currentColor: washColor, swatches: Self.palettePages,
@@ -3454,26 +3426,10 @@ struct ActivitiesEditorScreen: View {
         .ui2Element("Palette chip \(index + 1)")
     }
 
-    /// GAP — OQ-activities-editor-42: the library thumbnail, screen-drawn until a registry row
-    /// exists — 44×44 `radius-card`, read cache-first (R-04 / R-19), never fetched here.
-    private func thumbnail(_ image: State.LibraryImage, index: Int) -> some View {
-        SwiftUI.Button(action: { onBackground(.image(image.id)) }) {
-            ZStack {
-                Token.activitySlidePlaceholder
-                if let url = URL(string: image.thumbnailURL), let picture = Ui2ImageCache.shared.image(for: url) {
-                    SwiftUI.Image(uiImage: picture)
-                        .resizable()
-                        .scaledToFill()
-                }
-            }
-            .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
-            .clipShape(RoundedRectangle(cornerRadius: Token.Radius.card))
-        }
-        .buttonStyle(.plain)
-        // §15.1: the blur behind each thumbnail.
-        .floatingControlMaterial(cornerRadius: Token.Radius.card)
-        .accessibilityLabel("Library image \(index + 1)")
-        .ui2Element("Thumbnail \(index + 1)")
+    /// §55.1–§55.3: the Image option's one chip label.
+    private var imageChipLabel: String {
+        if state.photoUploading { return Self.photoUploadingLabel }
+        return state.pageImageURL.isEmpty ? Self.chooseImageLabel : Self.changeImageLabel
     }
 
     /// §10.3: the option the rail shows — the rail's own pick until the document follows it.
@@ -3490,7 +3446,11 @@ struct ActivitiesEditorScreen: View {
         switch id {
         case "gradient": onBackground(.gradient)
         case "colour": onBackground(.colour(nil))
-        default: break                                       // Image: a thumbnail tap reports it
+        default:
+            // §55.1: Image with no image set opens the chooser at once (no wash, no slider).
+            guard state.pageImageURL.isEmpty, !state.photoUploading else { return }
+            onBackground(.moreImages)
+            onPickImage()
         }
     }
 
@@ -4452,10 +4412,9 @@ struct ActivitiesEditorScreen: View {
     private static let deleteVideoAction = ActionMenuOverlay.ActionItem(
         glyph: GlyphName.trash2.rawValue, label: "Delete", tone: .destructive)
     private static let shuffleLabel = "Shuffle"
-    /// §54.2: formerly "More…".
-    private static let moreImagesLabel = "Media library"
-    /// §54.1 / §54.4.
-    private static let photoLibraryLabel = "Photos"
+    /// §55.6.
+    private static let chooseImageLabel = "Choose image"
+    private static let changeImageLabel = "Change image"
     private static let photoUploadingLabel = "Uploading…"
     // §9.4 Load-failed copy and the banner's 2 s before the pop.
     private static let loadFailedMessage = "Couldn't load this activity."
@@ -4498,7 +4457,6 @@ struct ActivitiesEditorScreen: View {
     private static let paletteTileHeight: CGFloat = 44
     /// FLAGGED LITERAL — activities-editor §19.5: the Shuffle tile's 18pt glyph (C-102's size).
     private static let shuffleGlyph: CGFloat = 18
-    private static let thumbnailSize: CGFloat = 44
     /// FLAGGED LITERAL — activities-editor §10.1: the top rail's pinned height — two C-106 rows
     /// (52 each) and a single-line C-045 (44), whole rows; the rest scrolls inside the rail.
     /// Raised from 148 (#12): the Background rail's Image tab stands ~180pt (the 44pt thumbnail
@@ -4882,12 +4840,6 @@ extension ActivitiesEditorScreen.State {
             .init(x: 0.75, y: 1.55, r: 0.6, color: "#7A2E8E")
         ]
     )
-    /// §10.3 / D22: library thumbnails from the project's image catalog, newest first.
-    private static let sampleLibrary: [LibraryImage] = [
-        "revelation-new-creation-city", "revelation-multitude-worship", "revelation-lampstands-witness",
-        "revelation-lamb-scroll-v02", "jude-mercy-rescue", "jude-kept-standing"
-    ].map { .init(id: $0, thumbnailURL: "http://localhost:5961/api/projects/makeready/images/\($0)") }
-
     /// §10.9 (round 2) — a page rail open in the editing form: the object being edited, the tool
     /// stack covering the chips rail, all five tools enabled.
     private static func pageRail(_ tool: String, option: String) -> Self {
@@ -4900,8 +4852,6 @@ extension ActivitiesEditorScreen.State {
         s.gradient = sampleGradient
         s.pageColorHex = sampleGradient.base
         s.palettes = samplePalettes
-        s.libraryImages = sampleLibrary
-        s.hasMoreImages = true
         return s
     }
 
@@ -4914,7 +4864,7 @@ extension ActivitiesEditorScreen.State {
         s.pageColorHex = "#509CEF"
         return s
     }()
-    /// §10.9 background-image — the thumbnails and More…, then the wash (C-094 + opacity).
+    /// §10.9 background-image — Change image, then the wash (C-094 + opacity) (§55.2).
     static let backgroundImage: Self = {
         var s = pageRail("background", option: "image")
         s.pageImageURL = "http://localhost:5961/api/projects/makeready/images/genesis-abram-stars"

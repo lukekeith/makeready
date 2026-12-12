@@ -1148,8 +1148,6 @@ struct CaptureComponent: Codable {
     let backgroundOption: String?              // gradient · colour · image
     let gradient: CaptureUI2CanvasBackground.GradientPayload?  // the page's blob gradient
     let palettes: [[String]]?                  // 12 palettes of #RRGGBB
-    let libraryImages: [CaptureEditorLibraryImage]?  // id + thumbnail URL, newest first
-    let hasMoreImages: Bool?
     let focusedActionField: String?            // §10.9 — label · value · body · ""
     // activities-editor §14 (chat change 2026-11-09, one view). Additive; `pendingType` and
     // `unavailableTypes` are reused from C-086 as-is:
@@ -1192,7 +1190,7 @@ struct CaptureComponent: Codable {
     // `objectLabels` and `objectEffects`:
     let pageMode: String?                      // "" · preview · edit
     // activities-editor §54 (chat change 2026-12-12). Additive:
-    let photoUploading: Bool?                  // the Image rail's Photos chip reads "Uploading…"
+    let photoUploading: Bool?                  // §55.3: the Image option's chip reads "Uploading…"
     let blockPage: Bool?                       // §43 — the page is a stack of blocks
     let blocks: [CaptureEditorBlock]?          // a Bible page's stack, page order
     let selectedBlockID: String?
@@ -2025,12 +2023,6 @@ struct CaptureEditorPage: Codable {
     let objectYs: [Double]?
     let objectWidths: [Double]?
     let objectHeights: [Double]?
-}
-
-/// activities-editor §10.8 `libraryImages` element.
-struct CaptureEditorLibraryImage: Codable {
-    let id: String
-    let thumbnailURL: String
 }
 
 /// C-091 §4 `widthHandles` — the frame in page-local wu, the rotation in degrees.

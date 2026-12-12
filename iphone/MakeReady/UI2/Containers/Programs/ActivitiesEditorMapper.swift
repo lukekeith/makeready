@@ -386,11 +386,6 @@ enum ActivitiesEditorMapper {
             let base = ActivityBackgroundPalettes.darkest(palette)
             return [base] + palette.filter { $0 != base }
         }
-        state.libraryImages = library
-            .filter { $0.type == "photo" }
-            .sorted { $0.createdAt > $1.createdAt }
-            .map { .init(id: $0.id, thumbnailURL: $0.thumbnailUrl ?? $0.url) }
-        state.hasMoreImages = hasMoreImages
         return state
     }
 

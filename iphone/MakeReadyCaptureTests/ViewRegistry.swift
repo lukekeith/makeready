@@ -5985,17 +5985,6 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
        let data = try? Data(contentsOf: url), let picture = UIImage(data: data) {
         MakeReadyUI.Ui2ImageCache.shared.seed(picture, for: url)
     }
-        // §10.3: the Image rail's thumbnails, seeded the same way (the view reads the cache, never fetches).
-    let libraryImages = (c.libraryImages ?? []).map {
-        MakeReadyUI.ActivitiesEditorScreen.State.LibraryImage(id: $0.id, thumbnailURL: $0.thumbnailURL)
-    }
-    for image in libraryImages {
-        if let url = URL(string: image.thumbnailURL), url.scheme?.hasPrefix("http") == true,
-           MakeReadyUI.Ui2ImageCache.shared.image(for: url) == nil,
-           let data = try? Data(contentsOf: url), let picture = UIImage(data: data) {
-            MakeReadyUI.Ui2ImageCache.shared.seed(picture, for: url)
-        }
-    }
     // §35.1 `videoPending`: the poster frame — seeded the same way.
     let videoPendingPosterURL = c.videoPendingPosterURL.flatMap(URL.init(string:)) ?? sample.videoPendingPosterURL
     if let url = videoPendingPosterURL, url.scheme?.hasPrefix("http") == true,
@@ -6089,8 +6078,6 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             backgroundOption: c.backgroundOption ?? sample.backgroundOption,
             gradient: gradient ?? sample.gradient,
             palettes: c.palettes ?? sample.palettes,
-            libraryImages: c.libraryImages == nil ? sample.libraryImages : libraryImages,
-            hasMoreImages: c.hasMoreImages ?? sample.hasMoreImages,
             focusedActionField: c.focusedActionField ?? sample.focusedActionField,
             canvasContent: c.canvasContent ?? sample.canvasContent,
             unavailableTypes: c.unavailableTypes ?? sample.unavailableTypes,
