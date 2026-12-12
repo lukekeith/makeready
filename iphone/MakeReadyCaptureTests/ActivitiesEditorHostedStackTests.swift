@@ -267,6 +267,52 @@ final class ActivitiesEditorHostedStackTests: XCTestCase {
     }
 }
 
+// MARK: - editor-thumb-and-bar: the chips rail is anchored to the screen bottom for every hosted page
+
+/// Owner video 2026-12-12: the new YouTube page (C-162 zero state, a fixed 775-tall page hosted without a scroll view)
+/// pushed the chips rail ~45 pt below the screen's bottom. A hosted page now takes the page area the column leaves; it
+/// never sizes the column, so the rail sits at the same place for every activity kind, whatever its page asks for.
+/// (An extension of the file's class: the verifier selects tests by the file's class name.)
+extension ActivitiesEditorHostedStackTests {
+
+    private func railRect(_ canvasContent: String, page: some View) throws -> CGRect {
+        var state = ActivitiesEditorScreen.State.idleEmpty
+        state.canvasContent = canvasContent
+        let map = UI2ElementMap()
+        let window = hostedWindow(
+            ActivitiesEditorScreen(state: state, pollPage: { page }, writePage: { page }, youtubePage: { page })
+                .ui2ElementMap(map))
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        return try XCTUnwrap(map.elements.first { $0.name == "C-081 ActivityNavBar" }?.rect,
+                             "no rail in \(map.elements.map(\.name))")
+    }
+
+    /// The reference: a text page (the canvas layer, not the column) never touches the rail.
+    private func textPageRail() throws -> CGRect {
+        try railRect("activity", page: EmptyView())
+    }
+
+    func testATallYouTubePageDoesNotPushTheRailDown() throws {
+        let reference = try textPageRail()
+        let zero = YoutubeActivityScreen(state: .init(title: "", channel: "", duration: "", coverURL: ""))
+        XCTAssertEqual(try railRect("youtube", page: zero).maxY, reference.maxY, accuracy: 0.5)
+        XCTAssertEqual(try railRect("youtube", page: Color.gray.frame(height: 2000)).maxY, reference.maxY, accuracy: 0.5)
+    }
+
+    func testEveryHostedKindKeepsTheRailWhereATextPageHasIt() throws {
+        let reference = try textPageRail()
+        XCTAssertLessThanOrEqual(reference.maxY, 956.5, "the rail runs off the window")
+        for kind in ["poll", "write", "youtube"] {
+            for page in [AnyView(Color.gray.frame(height: 40)), AnyView(Color.gray.frame(height: 2000)),
+                         AnyView(ScrollView { Color.gray.frame(height: 2000) })] {
+                let rail = try railRect(kind, page: page)
+                XCTAssertEqual(rail.maxY, reference.maxY, accuracy: 0.5, kind)
+                XCTAssertEqual(rail.height, reference.height, accuracy: 0.5, kind)
+            }
+        }
+    }
+}
+
 // MARK: - Hosting helpers
 
 @MainActor

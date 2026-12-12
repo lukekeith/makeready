@@ -42,11 +42,22 @@ struct ActivitiesEditorContainer: View {
     /// How far the keyboard reaches up the screen: the screen lifts its slide strip by this (§2 item 6), and the
     /// cover's Text panel rises with it.
     @State private var coverKeyboardOverlap: CGFloat = 0
-    /// D5, D6, D12: the Image option's one button — Choose image with no image, Change image with one, Uploading…
-    /// (disabled) while a picked photo is read and uploaded.
-    static func imageButton(hasImage: Bool, uploading: Bool) -> (label: String, enabled: Bool) {
-        if uploading { return ("Uploading…", false) }
-        return (hasImage ? "Change image" : "Choose image", true)
+    /// What the cover's Background panel shows for the Image option (editor-thumb-and-bar, as activities-editor §56).
+    enum ImageControl: Equatable {
+        /// Colour or Gradient is selected: nothing.
+        case none
+        /// D12: Image is selected with no image yet — one button that opens the chooser (Uploading…, disabled, while
+        /// a picked photo is read and uploaded).
+        case choose(label: String, enabled: Bool)
+        /// Image is selected with an image set: its thumbnail beside the Image option; a tap opens the chooser. While
+        /// a photo uploads it is disabled under a spinner.
+        case thumbnail(uploading: Bool)
+    }
+
+    static func imageControl(option: String, hasImage: Bool, uploading: Bool) -> ImageControl {
+        guard option == "image" else { return .none }
+        if hasImage { return .thumbnail(uploading: uploading) }
+        return uploading ? .choose(label: "Uploading…", enabled: false) : .choose(label: "Choose image", enabled: true)
     }
 
     /// `pinnedVersionId` is the calendar's: the editor then stays on that one version (calendar-lesson-edit D16).
@@ -419,8 +430,11 @@ struct ActivitiesEditorContainer: View {
                 if Self.youtubeScrolls(state) {
                     ScrollView { YoutubeActivityScreen(state: state, onEdit: { model.editYouTube() }) }
                 } else {
-                    YoutubeActivityScreen(state: state, onEdit: { model.editYouTube() })
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // editor-thumb-and-bar: the zero state draws a fixed 775-tall page; laid over the room the screen
+                    // gives (never sizing it), it stays centred there and can never push the chips rail down.
+                    Token.backgroundAlt
+                        .overlay { YoutubeActivityScreen(state: state, onEdit: { model.editYouTube() }) }
+                        .clipped()
                 }
             }
             .contentShape(Rectangle())
@@ -1360,8 +1374,15 @@ struct ActivitiesEditorContainer: View {
             navigator?.push(.chooseActivityBackground(activityId: activityId))
         }
 
-        /// D5: choosing the Image option on a page with no background image opens the chooser; with one set the panel's
-        /// Change image does that instead. While a photo uploads nothing opens, as on the d2m screen.
+        /// editor-thumb-and-bar: the image thumbnail beside the Image option opens the chooser (what Change image did);
+        /// while a photo uploads nothing opens.
+        func tapImageThumbnail() {
+            guard !isPhotoUploading else { return }
+            pickImage()
+        }
+
+        /// D5: choosing the Image option on a page with no background image opens the chooser; with one set the
+        /// thumbnail beside the option does that instead. While a photo uploads nothing opens, as on the d2m screen.
         func selectImageOption() {
             guard document.background.image == nil, !isPhotoUploading else { return }
             pickImage()
@@ -2768,14 +2789,32 @@ private struct CoverToolPanel: View {
         }
     }
 
+    private var imageControl: ActivitiesEditorContainer.ImageControl {
+        ActivitiesEditorContainer.imageControl(option: backgroundOption, hasImage: model.document.background.image != nil,
+                                               uploading: model.isPhotoUploading)
+    }
+
     @ViewBuilder private var backgroundTool: some View {
-        ChipStrip(items: Self.backgroundOptions, selectedID: backgroundOption, onSelect: { id in
+        let strip = ChipStrip(items: Self.backgroundOptions, selectedID: backgroundOption, onSelect: { id in
             pickedOption = id
             guard id != currentOption else { return }
             if id == "gradient" { model.changeBackground(.gradient) }
             if id == "colour" { model.changeBackground(.colour(nil)) }
             if id == "image" { model.selectImageOption() }
         }, chipMaterial: true, toolbarTone: state.toolbarTone)
+        if case .thumbnail(let uploading) = imageControl {
+            // editor-thumb-and-bar, as activities-editor §56.1: the thumbnail sits `space-element-gap` right of the
+            // Image chip. The strip hugs its chips (its 16pt content margins included), so the gap nets those margins
+            // out, and the trailing margin balances the strip's leading one; the row stays centred.
+            HStack(spacing: Token.Space.elementGap - Token.Space.pageMargin) {
+                strip.fixedSize(horizontal: true, vertical: false)
+                imageThumbnail(uploading: uploading)
+            }
+            .padding(.trailing, Token.Space.pageMargin)
+            .frame(maxWidth: .infinity)
+        } else {
+            strip
+        }
         switch backgroundOption {
         case "gradient": gradientRail
         case "image": imagePanel
@@ -2844,16 +2883,18 @@ private struct CoverToolPanel: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// Image: one button that opens the chooser (Choose image, Change image, or Uploading…), and once an image is set
-    /// its wash colour and opacity. The focal point moves by dragging the page (`CoverFocalDragLayer`).
+    /// Image: with no image yet, one button that opens the chooser (Choose image, or Uploading…); once an image is set,
+    /// its wash colour and opacity (the thumbnail beside the Image option opens the chooser). The focal point moves by
+    /// dragging the page (`CoverFocalDragLayer`).
     private var imagePanel: some View {
         let wash = model.document.background.wash
         let hasImage = model.document.background.image != nil
-        let button = ActivitiesEditorContainer.imageButton(hasImage: hasImage, uploading: model.isPhotoUploading)
         return VStack(alignment: .leading, spacing: Token.Space.elementGap) {
-            FilterChip(type: .button, active: false, label: button.label,
-                       onSelect: { model.pickImage() }, toolbarTone: state.toolbarTone)
-                .disabled(!button.enabled)
+            if case .choose(let label, let enabled) = imageControl {
+                FilterChip(type: .button, active: false, label: label,
+                           onSelect: { model.pickImage() }, toolbarTone: state.toolbarTone)
+                    .disabled(!enabled)
+            }
             if hasImage {
                 swatchRow(selected: wash?.color) { hex in
                     model.changeBackground(.wash(color: hex, opacity: wash?.opacity ?? Self.firstWashOpacity))
@@ -2865,6 +2906,42 @@ private struct CoverToolPanel: View {
             }
         }
     }
+
+    /// editor-thumb-and-bar, as activities-editor §56: a square thumbnail of the set image, the option chips' height,
+    /// `radius-card` corners and a 2pt white border (black on a light page). A tap opens the chooser; while a photo
+    /// uploads it is disabled and dimmed under a spinner.
+    private func imageThumbnail(uploading: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Token.Radius.card)
+        let ink = state.toolbarTone == .dark ? Token.black : Token.white100
+        return SwiftUI.Button(action: { model.tapImageThumbnail() }) {
+            ZStack {
+                Token.activitySlidePlaceholder
+                if let url = state.background.image?.imageURL, let picture = Ui2ImageCache.shared.image(for: url) {
+                    Image(uiImage: picture)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
+                }
+                if uploading {
+                    (state.toolbarTone == .dark ? Token.white50 : Token.black50)
+                    ActivitySpinner(size: Self.thumbnailSpinnerSize, color: ink)
+                }
+            }
+            .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(ink, lineWidth: Self.thumbnailBorder) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .disabled(uploading)
+        .accessibilityLabel("Change image")
+        .ui2Element("Image thumbnail")
+    }
+
+    /// The option chips' height (C-035 `Font`: 8 + 18 + 8), as the text page's thumbnail (activities-editor §56).
+    private static let thumbnailSide: CGFloat = 34
+    private static let thumbnailBorder: CGFloat = 2
+    private static let thumbnailSpinnerSize: CGFloat = 16
 
     /// cover-editor-polish D3: the text page's own swatches — `ActivitiesEditorScreen.palettePages`, six pages with
     /// their dots — for a cover text, the background colour and the wash. `selected` nil or on no page outlines none.

@@ -1070,8 +1070,7 @@ struct ActivitiesEditorScreen: View {
             } else if state.canvasContent == "poll" {
                 // §37.2: the container's poll page fills the page area between the header and the
                 // chips rail, which both stay (§37.3); its taps and scrolling are its own (§37.4).
-                pollPage
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                hostedPageArea(pollPage)
                     .ui2Element("Poll page")
                     // §51.1: the hosted cover follows a sideways swipe as §47 moves the canvas page;
                     // its taps still reach it and a vertical drag never swipes (§47.2).
@@ -1082,15 +1081,13 @@ struct ActivitiesEditorScreen: View {
             } else if state.canvasContent == "write" {
                 // §38.2: the container's write page fills the page area between the header and the
                 // chips rail, which both stay; its taps and scrolling are its own (§38.3).
-                writePage
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                hostedPageArea(writePage)
                     .ui2Element("Write page")
             } else if showsYoutubePage {
                 // §39.2–3: the container's YouTube page fills the page area between the header and
                 // the chips rail, which both stay (as for poll §37.3 and write §38.2); its Done
                 // check and focus handling are its own; this screen reports nothing.
-                youtubePage
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                hostedPageArea(youtubePage)
                     .ui2Element("YouTube page")
                     // §53.1 / §53.3: the hosted YouTube page follows a sideways swipe as §47 moves the
                     // canvas page; its taps still reach it and a vertical drag never swipes (§47.2).
@@ -1141,6 +1138,20 @@ struct ActivitiesEditorScreen: View {
         // §2 item 6: the container's resting bottom is this column's bottom. Measured here, outside the
         // container's keyboard offset — measured inside it, the offset fed back and cancelled itself.
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { containerBottom = $0 }
+    }
+
+    /// editor-thumb-and-bar (owner video 2026-12-12): the page area between the header and the chips rail. It is
+    /// sized by the column — whatever room the header and the rail leave — never by the hosted page: a page taller
+    /// than the area (the YouTube zero state's fixed 775 page, hosted without a scroll view) is laid out in that
+    /// room, top-aligned and clipped, so it can never push the chips rail below the screen. The page is still
+    /// offered exactly the area's size, as before.
+    private func hostedPageArea(_ page: some View) -> some View {
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) {
+                page.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .clipped()
     }
 
     /// §51: the cover is in Edit — nothing typed (`coverEditing`) or a text typed (`coverTextEditing`).
@@ -3454,7 +3465,7 @@ struct ActivitiesEditorScreen: View {
         }
     }
 
-    /// §56.1–§56.4: a square thumbnail of the set image, the Image chip's height, 1pt
+    /// §56.1–§56.4: a square thumbnail of the set image, the Image chip's height, 2pt
     /// `color-white-100` border (`color-black` in `.dark`, §56.5). Tap = what Change image did
     /// (§56.2). While a photo uploads it is disabled, dimmed, with a C-076 spinner over it (§56.4).
     private var imageThumbnail: some View {
@@ -3481,7 +3492,7 @@ struct ActivitiesEditorScreen: View {
             }
             .frame(width: Self.imageThumbnailSide, height: Self.imageThumbnailSide)
             .clipShape(shape)
-            .overlay { shape.strokeBorder(toneInk ?? Token.white100, lineWidth: Self.hairline) }
+            .overlay { shape.strokeBorder(toneInk ?? Token.white100, lineWidth: Self.imageThumbnailBorder) }
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -4468,6 +4479,9 @@ struct ActivitiesEditorScreen: View {
     // FLAGGED LITERAL — §56.1: the thumbnail is the Image chip's height — C-035 `Font`'s
     // 8 + 18 + 8 = 34 (C-035 keeps its geometry private).
     private static let imageThumbnailSide: CGFloat = 34
+    // FLAGGED LITERAL — §56.1 (owner ruling 2026-12-12, editor-thumb-and-bar): the thumbnail's white
+    // border is ~2pt, so it reads as a framed swatch beside the chips' 1pt outlines.
+    private static let imageThumbnailBorder: CGFloat = 2
     // FLAGGED LITERAL — §56.4: no size is drawn for the thumbnail's spinner; C-076 at 16 fits
     // inside the 34pt square.
     private static let imageThumbnailSpinnerSize: CGFloat = 16
