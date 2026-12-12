@@ -71,6 +71,7 @@ untouched.
 | D4 | Reference placement | Per theme: `top` (above, small caps, accent) · `bottom` (below) · `badge` (an accent pill above) · `band` (inside a coloured band across the top). The reference text is the citation block's | Luke 2026-12-12 |
 | D5 | Applying, Blank slate, controls, decorations, saved styles | As text-themes D5–D9, applied to flow blocks: block font/weight/size/colour/alignment reset to the theme's; `padding` and `verticalAlignment` from the theme and tier; spacers kept; Blank slate restores serif 18 `#111111`, citation sans 14 bold, white, padding 32, top | Luke 2026-12-12 (P2–P5) |
 | D6 | Old builds and new verse styles | The scripture block stores the theme's style in `verseNumbers` only when it is an old mode (`super`→`inline`, `margin`→`gutter`, `none`→`hidden`); `lines` and `pill` store `inline` there and the theme supplies the real style. So the wire enum does not grow | (assumed at spec) 2026-12-12 |
+| D7 | An open theme catalogue | As text-themes D10: no server list; the app's Bible catalogue is the list; adding a theme is app-only; a build that doesn't know an id draws the page from its saved styles without decorations, keeps the id, and selects no card | Luke 2026-12-12 |
 
 ## Contract
 
