@@ -1,9 +1,9 @@
 size: md
 state: spec
 next: /builder:resume --path docs/features/bible-themes
-head: e4f430c6
+head: 7c73ad82
 ticket: none
-branch: main
+branch: builder/bible-themes
 pr: none
 apps: server+iphone
 contract: open

@@ -76,19 +76,19 @@ untouched.
 
 | Contract | Producer | Consumers | Auth | Request | Response | Errors |
 |---|---|---|---|---|---|---|
-| Activity document envelope `theme` (kind `bible`) | server | iphone, member viewer (member-experience) | existing activity save | `theme?: {id}` with `id` ∈ D1's list | stored as sent | 400 unknown id |
+| Activity document envelope `theme` (kind `bible`) | server | iphone, member viewer (member-experience) | existing activity save | `theme?: {id}`, `id` well-formed (text-themes D10) — the app owns the catalogue | stored as sent | 400 malformed id |
 
 ## Schema & API changes
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | EDIT | activity document `theme.id` list for kind `bible` | additive (text-themes SC1 adds the key) | D1 | ⬜ |
+| SC1 | — | none of its own: text-themes SC1 accepts any well-formed `theme.id` on `bible` | — | D7 | ⬜ |
 
 **Data plan:** additive; existing Bible pages stay unthemed.
 
 ## server
 
-- `activity-document.ts`: the Bible id list in the envelope `theme` validation.
+- No server change: text-themes' open `theme` (any well-formed id) already covers `bible` (D7).
 
 ## iphone
 
@@ -98,7 +98,7 @@ untouched.
 
 ## Testing
 
-**server (vitest):** bible `theme.id` accepted from the list; unknown 400.
+**server (vitest):** none new — text-themes covers `bible` `theme` validation.
 
 **iphone (XCTest):** tier boundaries at 1/2, 5/6, 8/9 verses; passage tier size = long − 1, min 14;
 each verse style's resolved output; reference placement; D6 mapping.
