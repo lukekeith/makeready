@@ -1082,20 +1082,25 @@ struct ActivitiesEditorScreen: View {
                 // Reads over any picture ("fully visible", owner walk 2026-11-25).
                 .background(Token.black50)
             }
-            // §50 (cover-preview-mode, owner walk 2026-12-12): while a cover text is typed the chips
-            // rail hides, as it does while a text page's text is typed; the cover's strip rides the
-            // keyboard instead.
-            if mode != .manipulating && !state.coverTextEditing {
+            // §50 / §51 (cover-editor-polish, owner walk 2026-12-12): for the whole of cover Edit the
+            // chips rail is off screen — it slides down as Edit opens and back up from below as the
+            // cover returns to Preview, as a text page's chips trade places with its Edit bar (§41.4).
+            // It never comes back while a cover text's keyboard is up, so it never shows above it.
+            if mode != .manipulating && !hidesRailForCover {
                 railStack
-                    .transition(.opacity)
+                    .transition(.move(edge: .bottom))
             }
         }
+        .animation(reduceMotion ? nil : Token.Motion.sheetPresent, value: hidesRailForCover)
         // §2 item 5: the stack runs to the bottom; C-081's 16pt inset clears the corners (§10.1).
         .ignoresSafeArea(.container, edges: .bottom)
         // §2 item 6: the container's resting bottom is this column's bottom. Measured here, outside the
         // container's keyboard offset — measured inside it, the offset fed back and cancelled itself.
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { containerBottom = $0 }
     }
+
+    /// §51: the cover is in Edit — nothing typed (`coverEditing`) or a text typed (`coverTextEditing`).
+    private var hidesRailForCover: Bool { state.coverEditing || state.coverTextEditing }
 
     /// §28 (D39): the pinned pill dims with the page while a text is edited or a block typed.
     private var dimsFurniture: Bool { editedIndex != nil || (isBlockPage && isToolMode) }
