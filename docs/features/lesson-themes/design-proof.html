@@ -1,0 +1,802 @@
+<title>MakeReady Cover Designs</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,800;1,500;1,600&family=Poppins:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
+<style>
+/* Layout: a dark studio wall of phone-sized cover proofs, two kept then four new, with a backdrop switcher that proves each design survives any image. */
+:root {
+  --wall: #0d101a;          /* the app's own ground */
+  --panel: #161a27;
+  --line: #262b3d;
+  --ink: #eef0f7;
+  --muted: #9097ad;
+  --brand: #6c47ff;
+  --keep: #3fbf8a;
+  --u: calc(240px / 393);   /* one design unit of a 393-wide phone, at proof size */
+  --f-ui: "Inter", system-ui, -apple-system, sans-serif;
+  --f-display: "Poppins", "Inter", system-ui, sans-serif;
+  --f-classic: "Playfair Display", Georgia, serif;
+  --f-serif: "Source Serif 4", Georgia, serif;
+  --f-mono: "Courier Prime", "Courier New", monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--wall); color: var(--ink); font-family: var(--f-ui); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+}
+.wrap { max-width: 1180px; margin-inline: auto; display: flex; flex-direction: column; gap: 32px; }
+header.intro { display: flex; flex-direction: column; gap: 10px; max-width: 70ch; }
+.eyebrow-label { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(26px, 4vw, 38px); line-height: 1.1; margin: 0; text-wrap: balance; }
+.intro p { margin: 0; color: var(--muted); }
+
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.controls span { color: var(--muted); font-size: 13px; }
+.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { font: 500 13px var(--f-ui); color: var(--muted); background: transparent; border: 0; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+.seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 36px 24px; }
+.card { display: flex; flex-direction: column; gap: 12px; min-width: 0; align-items: center; }
+.meta { width: 240px; display: flex; flex-direction: column; gap: 4px; }
+.meta-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.meta h2 { margin: 0; font: 600 16px var(--f-ui); }
+.tag { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.tag.keep { color: var(--keep); border: 1px solid color-mix(in srgb, var(--keep) 50%, transparent); }
+.tag.new { color: #c9bcff; border: 1px solid color-mix(in srgb, var(--brand) 70%, transparent); }
+.meta p { margin: 0; font-size: 13px; color: var(--muted); }
+.meta .sets { font-size: 12px; color: #6f7690; }
+
+/* ---------- the phone proof ---------- */
+.phone {
+  position: relative; width: 240px; aspect-ratio: 393 / 852; max-width: 100%;
+  border-radius: 26px; overflow: hidden; isolation: isolate;
+  box-shadow: 0 0 0 1px var(--line), 0 18px 40px -18px rgba(0,0,0,.8);
+  container-type: inline-size;
+}
+.bg { position: absolute; inset: 0; z-index: -2; transition: opacity .4s; }
+.wash { position: absolute; inset: 0; z-index: -1; }
+
+/* backdrops — photo stand-ins drawn in CSS */
+.bg-sunrise {
+  background:
+    radial-gradient(circle at 62% 58%, #ffe7a8 0 6%, #ffbf6b 9%, transparent 26%),
+    linear-gradient(170deg, transparent 62%, #2b2433 62.2% 70%, transparent 70.2%),
+    linear-gradient(185deg, transparent 66%, #1c1824 66.2%),
+    linear-gradient(180deg, #3b4a7a 0%, #b9718b 38%, #f2a66b 58%, #f7c58a 64%);
+}
+.bg-forest {
+  background:
+    radial-gradient(ellipse at 30% 10%, rgba(230,245,210,.55), transparent 45%),
+    repeating-linear-gradient(95deg, rgba(10,30,18,.0) 0 18px, rgba(10,30,18,.55) 18px 24px, rgba(10,30,18,0) 24px 46px),
+    linear-gradient(180deg, #8fb18a 0%, #4d7a55 35%, #24452f 70%, #13261a 100%);
+}
+.bg-gradient {
+  background:
+    radial-gradient(circle at 30% 62%, #f04e23 0%, rgba(240,78,35,.0) 45%),
+    radial-gradient(circle at 80% 15%, #5b3bd6 0%, rgba(91,59,214,0) 55%),
+    linear-gradient(180deg, #c2185b 0%, #6a1b9a 45%, #2a1036 100%);
+}
+.bg-paper { background: linear-gradient(180deg, #e9e4da, #d8d1c3); }
+/* solid-colour designs */
+.bg-pine { background: #1f3b2f; }
+.bg-ink { background: #221d4f; }
+.solid .wash { background: none; }
+.frame.solid .rect, .frame.solid .rect::before, .frame.solid .rect::after { border-color: #e9dcc0; }
+.frame.solid .rect::before, .frame.solid .rect::after { background: #e9dcc0; }
+.frame.solid .c { color: #f3ead6; }
+.frame.solid .eb::before, .frame.solid .eb::after, .frame.solid .rule { background: #c9a96a; }
+.frame.solid .eb { color: #c9a96a; }
+.numeral.solid .num { -webkit-text-stroke-color: #ff9f7a; }
+.numeral.solid .bar { background: #ff9f7a; }
+.numeral.solid .eb { color: #ff9f7a; }
+.solid-tag { color: #f3ead6; border: 1px solid #5c6a62; }
+.bg-sand { background: #e9b949; }
+.bg-cream { background: #efe7da; }
+
+/* families */
+.family { display: flex; flex-direction: column; gap: 18px; }
+.family-head { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 18px; }
+.family-head h2 { margin: 0; font: 600 20px var(--f-display); }
+.family-head p { margin: 0; color: var(--muted); font-size: 14px; max-width: 70ch; }
+
+/* 7 — Poster: full photo, magazine bottom */
+.poster .wash { background: linear-gradient(180deg, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,.8) 85%); }
+.poster .top { position: absolute; top: calc(var(--u)*112); left: calc(var(--u)*24); right: calc(var(--u)*24); display: flex; align-items: center; gap: calc(var(--u)*10); font: 700 calc(var(--u)*12) var(--f-mono); letter-spacing: .12em; }
+.poster .top::after { content: ""; flex: 1; height: calc(var(--u)*1); background: rgba(255,255,255,.8); }
+.poster .block { position: absolute; left: calc(var(--u)*24); right: calc(var(--u)*24); bottom: calc(var(--u)*118); display: flex; flex-direction: column; gap: calc(var(--u)*12); }
+.poster .t { font: 800 calc(var(--u)*54)/.95 var(--f-display); letter-spacing: -.02em; }
+.poster .s { font: 400 calc(var(--u)*14)/1.4 var(--f-mono); letter-spacing: .04em; opacity: .9; }
+
+/* 8 — Arch: cream page, photo through an arched window */
+.arch .window { position: absolute; left: calc(var(--u)*52); right: calc(var(--u)*52); top: calc(var(--u)*120); height: calc(var(--u)*380); border-radius: calc(var(--u)*150) calc(var(--u)*150) calc(var(--u)*6) calc(var(--u)*6); overflow: hidden; }
+.arch .window .bg { z-index: 0; }
+.arch .c { color: #2a2620; }
+.arch .block { position: absolute; left: calc(var(--u)*30); right: calc(var(--u)*30); top: calc(var(--u)*522); display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u)*8); }
+.arch .eb { font: 700 calc(var(--u)*11) var(--f-ui); letter-spacing: .3em; color: #8a6d3b; }
+.arch .t { font: 600 calc(var(--u)*34)/1.05 var(--f-classic); }
+.arch .s { font: italic 400 calc(var(--u)*15)/1.4 var(--f-serif); color: #6b6357; }
+
+/* 9 — Tint: colourised photo, violet */
+.tint .wash { background: rgba(52, 34, 140, .8); }
+.tint .lines { position: absolute; left: calc(var(--u)*24); right: calc(var(--u)*24); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u)*16); padding-block: calc(var(--u)*26); border-block: calc(var(--u)*1.5) solid rgba(255,255,255,.7); }
+.tint .eb { font: 600 calc(var(--u)*11) var(--f-ui); letter-spacing: .28em; padding: calc(var(--u)*5) calc(var(--u)*12); border: calc(var(--u)*1.5) solid rgba(255,255,255,.8); border-radius: 999px; }
+.tint .t { font: 800 calc(var(--u)*42)/1 var(--f-display); text-transform: uppercase; letter-spacing: .01em; }
+.tint .s { font: 500 calc(var(--u)*15) var(--f-ui); color: #d9d2ff; }
+
+/* 10 — Horizon: colourised photo, teal, with a sun ring */
+.horizon .wash { background: rgba(10, 70, 84, .8); }
+.horizon .sun { position: absolute; left: 50%; top: calc(var(--u)*240); width: calc(var(--u)*230); height: calc(var(--u)*230); transform: translateX(-50%); border-radius: 50%; border: calc(var(--u)*2) solid #ffcf8b; }
+.horizon .sun::after { content: ""; position: absolute; left: calc(var(--u)*-60); right: calc(var(--u)*-60); top: 62%; height: calc(var(--u)*2); background: #ffcf8b; }
+.horizon .eb { position: absolute; left: 0; right: 0; top: calc(var(--u)*190); text-align: center; font: 700 calc(var(--u)*12) var(--f-ui); letter-spacing: .3em; color: #ffcf8b; }
+.horizon .block { position: absolute; left: calc(var(--u)*28); right: calc(var(--u)*28); top: calc(var(--u)*520); display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u)*10); }
+.horizon .t { font: 700 calc(var(--u)*36)/1.05 var(--f-serif); }
+.horizon .s { font: italic 400 calc(var(--u)*16) var(--f-serif); color: #cfe7e6; }
+
+/* 11 — Halo: colourised photo, wine, with a gold ring off the edge */
+.halo .wash { background: rgba(92, 22, 44, .82); }
+.halo .ring { position: absolute; right: calc(var(--u)*-120); top: calc(var(--u)*90); width: calc(var(--u)*330); height: calc(var(--u)*330); border-radius: 50%; border: calc(var(--u)*2) solid #d9b26f; }
+.halo .ring::before { content: ""; position: absolute; inset: calc(var(--u)*24); border-radius: 50%; border: calc(var(--u)*1) solid rgba(217,178,111,.5); }
+.halo .block { position: absolute; left: calc(var(--u)*28); right: calc(var(--u)*60); top: calc(var(--u)*420); display: flex; flex-direction: column; gap: calc(var(--u)*12); }
+.halo .eb { font: 700 calc(var(--u)*12) var(--f-ui); letter-spacing: .24em; color: #d9b26f; }
+.halo .t { font: italic 600 calc(var(--u)*46)/1 var(--f-classic); }
+.halo .s { font: 500 calc(var(--u)*15)/1.4 var(--f-ui); color: #efd9df; }
+
+/* 12 — Stack: solid mustard, oversized stacked words */
+.stack .c { color: #1a1712; }
+.stack .eb { position: absolute; top: calc(var(--u)*112); left: calc(var(--u)*24); font: 700 calc(var(--u)*13) var(--f-mono); letter-spacing: .08em; display: flex; align-items: center; gap: calc(var(--u)*10); }
+.stack .eb::before { content: ""; width: calc(var(--u)*14); height: calc(var(--u)*14); background: #1a1712; border-radius: 50%; }
+.stack .t { position: absolute; left: calc(var(--u)*20); right: calc(var(--u)*16); bottom: calc(var(--u)*160); font: 800 calc(var(--u)*64)/.9 var(--f-display); letter-spacing: -.035em; text-transform: lowercase; }
+.stack .s { position: absolute; left: calc(var(--u)*24); bottom: calc(var(--u)*118); font: 400 calc(var(--u)*15) var(--f-mono); border-top: calc(var(--u)*2) solid #1a1712; padding-top: calc(var(--u)*8); }
+
+/* shared cover type, in design units */
+.c { position: absolute; inset: 0; color: #fff; }
+.u { font-size: calc(var(--u) * 13); }
+
+/* 1 — Middle (kept): left block, vertically centred */
+.middle .wash { background: rgba(0,0,0,.25); }
+.middle .block { position: absolute; left: calc(var(--u)*24); right: calc(var(--u)*24); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: calc(var(--u)*8); }
+.middle .eb { font: 600 calc(var(--u)*13) var(--f-ui); letter-spacing: .12em; opacity: .9; }
+.middle .t { font: 700 calc(var(--u)*40)/1.05 var(--f-display); }
+.middle .s { font: 400 calc(var(--u)*18)/1.3 var(--f-ui); opacity: .92; }
+
+/* 2 — Center (kept): centred block, small line at the foot */
+.center .wash { background: rgba(0,0,0,.3); }
+.center .block { position: absolute; inset: 0 calc(var(--u)*24); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: calc(var(--u)*8); }
+.center .t { font: 700 calc(var(--u)*40)/1.05 var(--f-display); }
+.center .s { font: 400 calc(var(--u)*18)/1.3 var(--f-ui); opacity: .92; }
+.center .eb { position: absolute; bottom: calc(var(--u)*85); left: 0; right: 0; text-align: center; font: 600 calc(var(--u)*13) var(--f-ui); letter-spacing: .14em; }
+
+/* 3 — Frame: hairline inset frame, classic italic title */
+.frame .wash { background: linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,.45)); }
+.frame .rect { position: absolute; inset: calc(var(--u)*110) calc(var(--u)*22) calc(var(--u)*110); border: calc(var(--u)*1.5) solid rgba(255,255,255,.85); }
+.frame .block { position: absolute; inset: calc(var(--u)*110) calc(var(--u)*44); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: calc(var(--u)*14); }
+.frame .eb { position: absolute; top: calc(var(--u)*110); left: 50%; transform: translate(-50%, -50%); padding: 0 calc(var(--u)*10); font: 700 calc(var(--u)*12) var(--f-ui); letter-spacing: .3em; background: transparent; display: flex; align-items: center; gap: calc(var(--u)*8); white-space: nowrap; }
+.frame .eb::before, .frame .eb::after { content: ""; width: calc(var(--u)*18); height: calc(var(--u)*1.5); background: rgba(255,255,255,.85); }
+.frame .t { font: italic 600 calc(var(--u)*44)/1.02 var(--f-classic); }
+.frame .rule { width: calc(var(--u)*36); height: calc(var(--u)*1.5); background: #fff; opacity: .8; }
+.frame .s { font: 500 calc(var(--u)*13)/1.4 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; }
+/* the frame breaks around the small line: no top border, two top segments either side of it */
+.frame .rect { border-top: 0; }
+.frame .rect::before, .frame .rect::after { content: ""; position: absolute; top: 0; height: calc(var(--u)*1.5); width: calc(50% - var(--u)*80); background: rgba(255,255,255,.85); }
+.frame .rect::before { left: 0; }
+.frame .rect::after { right: 0; }
+
+/* 4 — Band: a solid colour band across the lower third */
+.band .wash { background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.25)); }
+.band .pill { position: absolute; top: calc(var(--u)*110); left: calc(var(--u)*24); font: 700 calc(var(--u)*12) var(--f-ui); letter-spacing: .14em; color: #10131f; background: #ffd23f; padding: calc(var(--u)*6) calc(var(--u)*12); border-radius: 999px; }
+.band .slab { position: absolute; left: 0; right: 0; bottom: calc(var(--u)*120); background: #1d2a6b; padding: calc(var(--u)*24) calc(var(--u)*24) calc(var(--u)*26); display: flex; flex-direction: column; gap: calc(var(--u)*10); }
+.band .slab::before { content: ""; position: absolute; left: calc(var(--u)*24); top: 0; width: calc(var(--u)*48); height: calc(var(--u)*5); background: #ffd23f; transform: translateY(-50%); }
+.band .t { font: 800 calc(var(--u)*36)/1.02 var(--f-display); text-transform: uppercase; letter-spacing: -.01em; }
+.band .s { font: 500 calc(var(--u)*16)/1.35 var(--f-ui); color: #c8d0ff; }
+
+/* 5 — Numeral: the day number as a giant outline */
+.numeral .wash { background: linear-gradient(180deg, rgba(0,0,0,.05) 0%, rgba(0,0,0,.55) 75%); }
+.numeral .num { position: absolute; top: calc(var(--u)*70); left: calc(var(--u)*14); font: 800 calc(var(--u)*250)/0.9 var(--f-display); color: transparent; -webkit-text-stroke: calc(var(--u)*2) rgba(255,255,255,.9); letter-spacing: -.04em; }
+.numeral .eb { position: absolute; top: calc(var(--u)*118); right: calc(var(--u)*24); font: 700 calc(var(--u)*12) var(--f-mono); letter-spacing: .1em; writing-mode: vertical-rl; }
+.numeral .block { position: absolute; left: calc(var(--u)*24); right: calc(var(--u)*24); bottom: calc(var(--u)*120); display: flex; flex-direction: column; gap: calc(var(--u)*10); }
+.numeral .t { font: 700 calc(var(--u)*34)/1.05 var(--f-display); }
+.numeral .s { font: 400 calc(var(--u)*15)/1.35 var(--f-mono); opacity: .9; }
+.numeral .bar { width: calc(var(--u)*40); height: calc(var(--u)*4); background: #fff; }
+
+/* 6 — Split: photo above, paper panel below with a serif title */
+.split .photo { position: absolute; left: 0; right: 0; top: 0; height: 56%; overflow: hidden; }
+.split .photo .bg { z-index: 0; }
+.split .paper { position: absolute; left: 0; right: 0; bottom: 0; height: 44%; background: #f3eee4; color: #1b1a17; padding: calc(var(--u)*30) calc(var(--u)*28) 0; display: flex; flex-direction: column; gap: calc(var(--u)*10); }
+.split .circle { position: absolute; top: 56%; right: calc(var(--u)*28); transform: translateY(-50%); width: calc(var(--u)*64); height: calc(var(--u)*64); border-radius: 50%; background: #b5442c; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 700 calc(var(--u)*11)/1 var(--f-ui); letter-spacing: .12em; gap: calc(var(--u)*2); }
+.split .circle b { font: 600 calc(var(--u)*24)/1 var(--f-serif); letter-spacing: 0; }
+.split .t { font: 700 calc(var(--u)*34)/1.05 var(--f-serif); max-width: 80%; }
+.split .s { font: italic 400 calc(var(--u)*16)/1.4 var(--f-serif); color: #5b554a; }
+
+/* the shell the cover sits under: header and chip strip, faint, to show safe space */
+.chrome-top, .chrome-bot { position: absolute; left: 0; right: 0; pointer-events: none; }
+.chrome-top { top: 0; height: calc(var(--u)*96); background: linear-gradient(180deg, rgba(0,0,0,.45), rgba(0,0,0,0)); }
+.chrome-top i { position: absolute; left: 50%; top: calc(var(--u)*66); transform: translateX(-50%); font: 600 calc(var(--u)*14) var(--f-ui); font-style: normal; color: rgba(255,255,255,.9); }
+.chrome-bot { bottom: 0; height: calc(var(--u)*92); background: rgba(13,16,26,.92); display: flex; align-items: center; gap: calc(var(--u)*8); padding-inline: calc(var(--u)*14); }
+.chrome-bot span { width: calc(var(--u)*30); height: calc(var(--u)*56); border-radius: calc(var(--u)*5); background: rgba(255,255,255,.18); }
+.chrome-bot span:first-child { outline: calc(var(--u)*2) solid #fff; }
+body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
+
+/* picker strip preview */
+.picker { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.picker h3 { margin: 0; font: 600 15px var(--f-ui); }
+.picker p { margin: 0; color: var(--muted); font-size: 13px; }
+.strip { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+.strip .mini { flex: 0 0 auto; width: 72px; display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
+.strip .mini .phone { width: 72px; border-radius: 10px; --u: calc(72px / 393); box-shadow: 0 0 0 1px var(--line); }
+.strip .mini.sel .phone { box-shadow: 0 0 0 2px #fff; }
+.strip .mini.sel { color: var(--ink); }
+.strip .chrome-top, .strip .chrome-bot { display: none; }
+
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.note { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.note h3 { margin: 0; font: 600 14px var(--f-ui); }
+.note p { margin: 0; color: var(--muted); font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) { .bg { transition: none; } }
+/* photo slots m1–m5: gradients here; the live proof used the owner's reference photos (never shipped, PROGRAM P6). m1 green ridge · m2 alpine river · m3 night lake · m4 night lake (wide) · m5 milky way */
+.bg-m1 { background: linear-gradient(180deg,#9fb7c9,#6f9a6a 55%,#2f5a2c); } /* stand-in photo slot m1 — see PROGRAM P6 */
+.bg-m2 { background: linear-gradient(180deg,#8fb1d8,#cfd8de 40%,#2f4d3a); } /* stand-in photo slot m2 — see PROGRAM P6 */
+.bg-m3 { background: linear-gradient(180deg,#141a3a,#2a3566 60%,#0d1226); } /* stand-in photo slot m3 — see PROGRAM P6 */
+.bg-m4 { background: linear-gradient(180deg,#1a2147,#33406f 55%,#121733); } /* stand-in photo slot m4 — see PROGRAM P6 */
+.bg-m5 { background: linear-gradient(180deg,#0f1226,#3a2a4f 60%,#1a1424); } /* stand-in photo slot m5 — see PROGRAM P6 */
+
+
+/* ---- added set (v4) ---- */
+.badge-added { color: #ffcf8b; border: 1px solid #7a5b2c; }
+.bg-forestink { background: #163126; }
+.bg-notebook { background: #f4efe3; }
+
+/* Viewfinder: full photo, corner brackets */
+.viewfinder .wash { background: rgba(0,0,0,.28); }
+.viewfinder .vf { position: absolute; inset: calc(var(--u)*108) calc(var(--u)*22) calc(var(--u)*110); }
+.viewfinder .vf i { position: absolute; width: calc(var(--u)*26); height: calc(var(--u)*26); border: 0 solid #fff; }
+.viewfinder .vf i:nth-child(1) { left: 0; top: 0; border-left-width: calc(var(--u)*2); border-top-width: calc(var(--u)*2); }
+.viewfinder .vf i:nth-child(2) { right: 0; top: 0; border-right-width: calc(var(--u)*2); border-top-width: calc(var(--u)*2); }
+.viewfinder .vf i:nth-child(3) { left: 0; bottom: 0; border-left-width: calc(var(--u)*2); border-bottom-width: calc(var(--u)*2); }
+.viewfinder .vf i:nth-child(4) { right: 0; bottom: 0; border-right-width: calc(var(--u)*2); border-bottom-width: calc(var(--u)*2); }
+.viewfinder .eb { position: absolute; top: calc(var(--u)*126); right: calc(var(--u)*44); font: 700 calc(var(--u)*12) var(--f-mono); letter-spacing: .1em; display: flex; align-items: center; gap: calc(var(--u)*6); }
+.viewfinder .eb::before { content: ""; width: calc(var(--u)*8); height: calc(var(--u)*8); border-radius: 50%; background: #ff5a4e; }
+.viewfinder .block { position: absolute; right: calc(var(--u)*44); left: calc(var(--u)*44); bottom: calc(var(--u)*134); display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: calc(var(--u)*8); }
+.viewfinder .t { font: 700 calc(var(--u)*38)/1.02 var(--f-display); }
+.viewfinder .s { font: 400 calc(var(--u)*14) var(--f-mono); }
+
+/* Whisper: full photo, quiet serif top, a long thread down */
+.whisper .wash { background: linear-gradient(180deg, rgba(0,0,0,.45), rgba(0,0,0,0) 40%, rgba(0,0,0,.35)); }
+.whisper .block { position: absolute; left: calc(var(--u)*40); right: calc(var(--u)*40); top: calc(var(--u)*130); display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u)*10); }
+.whisper .eb { font: 600 calc(var(--u)*11) var(--f-ui); letter-spacing: .4em; opacity: .85; }
+.whisper .t { font: 400 calc(var(--u)*30)/1.15 var(--f-serif); }
+.whisper .thread { position: absolute; left: 50%; top: calc(var(--u)*290); bottom: calc(var(--u)*170); width: calc(var(--u)*1); background: rgba(255,255,255,.7); }
+.whisper .s { position: absolute; left: 0; right: 0; bottom: calc(var(--u)*130); text-align: center; font: italic 400 calc(var(--u)*15) var(--f-serif); }
+
+/* Polaroid: cream page, a tilted print */
+.polaroid .print { position: absolute; left: calc(var(--u)*46); right: calc(var(--u)*46); top: calc(var(--u)*130); background: #fff; padding: calc(var(--u)*12) calc(var(--u)*12) calc(var(--u)*46); transform: rotate(-3deg); box-shadow: 0 calc(var(--u)*10) calc(var(--u)*26) rgba(60,40,20,.25); }
+.polaroid .print .pic { position: relative; height: calc(var(--u)*300); overflow: hidden; }
+.polaroid .print .pic .bg { z-index: 0; }
+.polaroid .print .cap { position: absolute; left: 0; right: 0; bottom: calc(var(--u)*14); text-align: center; font: italic 500 calc(var(--u)*14) var(--f-classic); color: #6b5f50; }
+.polaroid .c { color: #2a2620; }
+.polaroid .block { position: absolute; left: calc(var(--u)*30); right: calc(var(--u)*30); top: calc(var(--u)*560); display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u)*8); }
+.polaroid .t { font: 700 calc(var(--u)*32)/1.05 var(--f-display); }
+.polaroid .s { font: 400 calc(var(--u)*15) var(--f-mono); color: #6b6357; }
+
+/* Porthole: deep green page, photo in a circle */
+.porthole .hole { position: absolute; left: 50%; top: calc(var(--u)*150); width: calc(var(--u)*270); height: calc(var(--u)*270); transform: translateX(-50%); border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 calc(var(--u)*8) #163126, 0 0 0 calc(var(--u)*9.5) #c9a96a; }
+.porthole .hole .bg { z-index: 0; }
+.porthole .block { position: absolute; left: calc(var(--u)*30); right: calc(var(--u)*30); top: calc(var(--u)*470); display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u)*10); }
+.porthole .eb { font: 700 calc(var(--u)*11) var(--f-ui); letter-spacing: .3em; color: #c9a96a; }
+.porthole .t { font: 600 calc(var(--u)*36)/1.05 var(--f-classic); color: #f3ead6; }
+.porthole .s { font: 500 calc(var(--u)*14) var(--f-ui); color: #a9bfb2; letter-spacing: .06em; }
+
+/* Evergreen: colourised photo, green, a thin cross mark */
+.evergreen .wash { background: rgba(22, 64, 44, .8); }
+.evergreen .mark { position: absolute; left: 50%; top: calc(var(--u)*230); width: calc(var(--u)*40); height: calc(var(--u)*60); transform: translateX(-50%); }
+.evergreen .mark::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: calc(var(--u)*2); background: #e8d9a8; transform: translateX(-50%); }
+.evergreen .mark::after { content: ""; position: absolute; left: 0; right: 0; top: 32%; height: calc(var(--u)*2); background: #e8d9a8; }
+.evergreen .block { position: absolute; left: calc(var(--u)*30); right: calc(var(--u)*30); top: calc(var(--u)*320); display: flex; flex-direction: column; align-items: center; text-align: center; gap: calc(var(--u)*12); }
+.evergreen .eb { font: 700 calc(var(--u)*11) var(--f-ui); letter-spacing: .32em; color: #e8d9a8; }
+.evergreen .t { font: 600 calc(var(--u)*44)/1.02 var(--f-serif); }
+.evergreen .s { font: italic 400 calc(var(--u)*16) var(--f-serif); color: #cfe0d4; }
+
+/* Notebook: solid paper, ruled lines, red margin */
+.notebook .c { color: #1f2a44; }
+.notebook .ruled { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, transparent 0 calc(var(--u)*31), rgba(70,110,170,.28) calc(var(--u)*31) calc(var(--u)*32)); }
+.notebook .margin { position: absolute; top: 0; bottom: 0; left: calc(var(--u)*56); width: calc(var(--u)*1.5); background: rgba(210,60,60,.55); }
+.notebook .eb { position: absolute; top: calc(var(--u)*128); left: calc(var(--u)*72); font: 700 calc(var(--u)*14) var(--f-mono); color: #c0392b; }
+.notebook .block { position: absolute; left: calc(var(--u)*72); right: calc(var(--u)*28); top: calc(var(--u)*320); display: flex; flex-direction: column; gap: calc(var(--u)*14); }
+.notebook .t { font: 700 calc(var(--u)*38)/1.1 var(--f-mono); }
+.notebook .s { font: 400 calc(var(--u)*16) var(--f-mono); color: #4a5878; }
+.notebook .s::before { content: "— "; }
+/* ---------- text + Bible themes (v5) ---------- */
+.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--wall); padding-block: 10px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.tabs a { font: 600 14px var(--f-ui); color: var(--muted); text-decoration: none; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); }
+.tabs a:hover, .tabs a:focus-visible { color: var(--ink); border-color: var(--muted); }
+.section { display: flex; flex-direction: column; gap: 20px; scroll-margin-top: 70px; }
+.section > h2 { margin: 0; font: 700 26px var(--f-display); }
+.section > p { margin: 0; color: var(--muted); max-width: 75ch; }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 28px 18px; }
+.tcard { display: flex; flex-direction: column; gap: 8px; align-items: center; min-width: 0; }
+.tcard .phone { width: 190px; --u: calc(190px / 393); border-radius: 22px; }
+.tcard .tmeta { width: 190px; display: flex; flex-direction: column; gap: 2px; }
+.tcard .tmeta b { font: 600 14px var(--f-ui); }
+.tcard .tmeta span { font-size: 12px; color: var(--muted); }
+.tcard .tmeta code { font: 11px var(--f-mono); color: #6f7690; }
+
+/* copy-to-clipboard affordance */
+[data-ref] { cursor: pointer; position: relative; }
+[data-ref] .phone { transition: box-shadow .15s, transform .15s; }
+[data-ref]:hover .phone, [data-ref]:focus-visible .phone { box-shadow: 0 0 0 3px var(--brand), 0 18px 40px -18px rgba(0,0,0,.8); transform: translateY(-2px); }
+[data-ref]::after { content: "Click to copy reference"; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font: 600 11px var(--f-ui); color: #fff; background: var(--brand); padding: 4px 10px; border-radius: 999px; opacity: 0; pointer-events: none; transition: opacity .15s; white-space: nowrap; z-index: 5; }
+[data-ref]:hover::after, [data-ref]:focus-visible::after { opacity: 1; }
+[data-ref]:focus-visible { outline: none; }
+.toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--wall); font: 600 13px var(--f-ui); padding: 10px 16px; border-radius: 999px; opacity: 0; transition: opacity .2s, transform .2s; z-index: 50; max-width: calc(100vw - 32px); }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast-fallback { position: fixed; left: 16px; right: 16px; bottom: 70px; z-index: 51; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.toast-fallback textarea { width: 100%; font: 12px var(--f-mono); background: var(--wall); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+
+/* theme page internals */
+.tp .zone { position: absolute; left: calc(var(--u)*28); right: calc(var(--u)*28); top: calc(var(--u)*118); bottom: calc(var(--u)*112); display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.tp .zone.top { justify-content: flex-start; }
+.tp .content { display: flex; flex-direction: column; gap: calc(var(--u)*12); }
+.tp .content p { margin: 0; }
+.tp .content ul, .tp .content ol { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: .3em; }
+.tp .cite { font-size: calc(var(--u)*13); letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+.tp .cite.badge { align-self: flex-start; padding: calc(var(--u)*5) calc(var(--u)*12); border-radius: 999px; letter-spacing: .08em; }
+.tp .content.center .cite.badge { align-self: center; }
+.tp .vn { font-weight: 700; }
+.tp .vn.super { font-size: .6em; vertical-align: super; line-height: 0; margin-right: .2em; }
+.tp .verses.lines { display: flex; flex-direction: column; gap: .45em; }
+.tp .verses.lines .vn { margin-right: .45em; font-size: .78em; }
+.tp .verses.margin { display: flex; flex-direction: column; gap: .4em; }
+.tp .verses.margin .v { position: relative; padding-left: 1.6em; }
+.tp .verses.margin .vn { position: absolute; left: 0; top: .2em; font-size: .62em; }
+.tp .verses.pill .vn { display: inline-block; font-size: .6em; padding: 0 .45em; border-radius: 999px; margin-right: .3em; vertical-align: .2em; line-height: 1.6; }
+.tp .dropcap::first-letter { float: left; font-size: 3.2em; line-height: .85; padding-right: .08em; font-weight: 700; }
+.tp .panel { padding: calc(var(--u)*22); border-radius: calc(var(--u)*14); }
+/* decorations */
+.d { position: absolute; pointer-events: none; }
+.d-rule { width: calc(var(--u)*40); height: calc(var(--u)*4); }
+.d-side { width: calc(var(--u)*4); }
+.d-frame { inset: calc(var(--u)*100) calc(var(--u)*16) calc(var(--u)*100); border-style: solid; border-width: calc(var(--u)*1.5); }
+.d-quote { font: 800 calc(var(--u)*200)/1 var(--f-classic); left: calc(var(--u)*18); top: calc(var(--u)*70); opacity: .22; }
+.d-ring { border-radius: 50%; border-style: solid; border-width: calc(var(--u)*2); }
+.d-dots { inset: 0; background-image: radial-gradient(currentColor calc(var(--u)*1.4), transparent calc(var(--u)*1.6)); background-size: calc(var(--u)*22) calc(var(--u)*22); opacity: .18; }
+.d-ruled { inset: 0; background: repeating-linear-gradient(180deg, transparent 0 calc(var(--u)*29), rgba(70,110,170,.25) calc(var(--u)*29) calc(var(--u)*30)); }
+.d-margin { top: 0; bottom: 0; left: calc(var(--u)*20); width: calc(var(--u)*1.5); background: rgba(210,60,60,.5); }
+.d-corners i { position: absolute; width: calc(var(--u)*24); height: calc(var(--u)*24); border: 0 solid currentColor; }
+.d-corners { inset: calc(var(--u)*100) calc(var(--u)*16) calc(var(--u)*100); }
+.d-corners i:nth-child(1) { left: 0; top: 0; border-left-width: calc(var(--u)*2); border-top-width: calc(var(--u)*2); }
+.d-corners i:nth-child(2) { right: 0; top: 0; border-right-width: calc(var(--u)*2); border-top-width: calc(var(--u)*2); }
+.d-corners i:nth-child(3) { left: 0; bottom: 0; border-left-width: calc(var(--u)*2); border-bottom-width: calc(var(--u)*2); }
+.d-corners i:nth-child(4) { right: 0; bottom: 0; border-right-width: calc(var(--u)*2); border-bottom-width: calc(var(--u)*2); }
+.d-cross { width: calc(var(--u)*28); height: calc(var(--u)*42); left: 50%; transform: translateX(-50%); top: calc(var(--u)*104); }
+.d-cross::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: calc(var(--u)*2); background: currentColor; transform: translateX(-50%); }
+.d-cross::after { content: ""; position: absolute; left: 0; right: 0; top: 30%; height: calc(var(--u)*2); background: currentColor; }
+.d-numeral { left: calc(var(--u)*10); top: calc(var(--u)*80); font: 800 calc(var(--u)*220)/.9 var(--f-display); color: transparent; letter-spacing: -.04em; }
+.d-band { left: 0; right: 0; top: 0; }
+.d-tab { width: calc(var(--u)*56); height: calc(var(--u)*6); }
+
+/* picker modal mock */
+.pickerwrap { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.pickerwrap .explain { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px; color: var(--muted); font-size: 14px; }
+.pickerwrap .explain b { color: var(--ink); }
+.pmodal { width: 300px; max-width: 100%; aspect-ratio: 393 / 852; border-radius: 34px; overflow: hidden; position: relative; background: #0d101a; box-shadow: 0 0 0 1px var(--line); --u: calc(300px / 393); }
+.pmodal .under { position: absolute; inset: 0; background: linear-gradient(180deg, #7c5cff, #2a1036); filter: brightness(.5); }
+.pmodal .sheet { position: absolute; left: 0; right: 0; top: calc(var(--u)*70); bottom: 0; background: #161a27; border-radius: calc(var(--u)*22) calc(var(--u)*22) 0 0; display: flex; flex-direction: column; }
+.pmodal .grab { width: calc(var(--u)*40); height: calc(var(--u)*5); border-radius: 9px; background: #3a4058; margin: calc(var(--u)*8) auto 0; }
+.pmodal .shead { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--u)*12) calc(var(--u)*18); font: 600 calc(var(--u)*17) var(--f-ui); }
+.pmodal .shead span { font: 500 calc(var(--u)*15) var(--f-ui); color: #9b84ff; }
+.pmodal .sgrid { flex: 1; overflow-y: auto; padding: calc(var(--u)*4) calc(var(--u)*16) calc(var(--u)*30); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: calc(var(--u)*12); align-content: start; }
+.pmodal .sgrid .cell { display: flex; flex-direction: column; gap: calc(var(--u)*5); align-items: center; font: 500 calc(var(--u)*11) var(--f-ui); color: #c6cbe0; }
+.pmodal .sgrid .phone { width: 100%; --u: calc(((300px - 300px/393*56) / 3) / 393); border-radius: calc(var(--u)*30); box-shadow: 0 0 0 1px #2b3046; }
+.pmodal .sgrid .cell.sel .phone { box-shadow: 0 0 0 2px #fff; }
+.pmodal .chrome-top, .pmodal .chrome-bot { display: none; }
+
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <div class="eyebrow-label">cover-presets · design proof · Dec 12, 2026</div>
+    <h1>Themes for covers, text and Bible pages</h1>
+    <p>Two kept from today (Middle and Center), ten new ones you approved, and six more just added (marked Added), in four families: full photo, photo with a shape, colourised photo and solid colour. Each design comes with its own fonts, colours, sizes, shapes and a starting background. The leader only ever changes the background. The swap buttons change the photo on every photo design; solid designs keep their colour. Every type size below is the app's design unit on a 393-wide phone, scaled to fit.</p>
+    <p><b>The photos are stand-ins:</b> they are your reference images, used here only to judge the look. What ships has to be photos we're licensed to use (see the note at the bottom).</p>
+  </header>
+
+  <nav class="tabs" aria-label="Sections"><a href="#covers">Covers (18)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a></nav>
+  <section class="section" id="covers"><h2>Covers</h2><p>Hover any design and click it to copy a reference you can paste into Claude, to change it or remove it.</p>
+  <div class="controls" role="group" aria-label="Preview options">
+    <span>Background</span>
+    <div class="seg" id="bgseg">
+      <button type="button" data-bg="default" aria-pressed="true">Each design's own photo</button>
+      <button type="button" data-bg="m5" aria-pressed="false">Swap in: Night sky</button>
+      <button type="button" data-bg="m2" aria-pressed="false">Swap in: Alpine river</button>
+    </div>
+    <span>Editor chrome</span>
+    <div class="seg" id="chromeseg">
+      <button type="button" data-chrome="on" aria-pressed="true">Shown</button>
+      <button type="button" data-chrome="off" aria-pressed="false">Hidden</button>
+    </div>
+  </div>
+
+  <section id="grid" class="families" aria-label="Cover designs" style="display:flex;flex-direction:column;gap:40px"></section>
+
+</section>
+
+  <section class="section" id="text-themes">
+    <h2>Text themes</h2>
+    <p>For text pages. A theme sets the background, the font, size, colour and alignment, and its own shapes. It is applied to whatever is already on the page. In production a text page holds one text box, from a single question to about 770 characters with line breaks and lists. So every theme has three sizes and picks one from the amount of text: a large display size for a short line, a mid size for a paragraph, and a reading size, anchored to the top, for long text. Switch the sample to see each theme adapt. Blank slate removes all styling.</p>
+    <div class="controls"><span>Sample text</span><div class="seg" id="text-tier">
+      <button type="button" data-v="short" aria-pressed="false">Short · a question</button>
+      <button type="button" data-v="medium" aria-pressed="true">Medium · a paragraph</button>
+      <button type="button" data-v="long" aria-pressed="false">Long · a teaching note</button></div></div>
+    <div class="tgrid" id="text-grid"></div>
+  </section>
+
+  <section class="section" id="bible-themes">
+    <h2>Bible themes</h2>
+    <p>For Bible pages: a passage plus its reference. In production the typical page has 3 verses, most have 10 or fewer, and the longest has 40. Each theme sets how verse numbers look (superscript, one verse per line, numbers in the margin, highlighted pills or none) and where the reference sits (above, below, as a badge, or in a band). A single verse drops its number and becomes a large quotation; a long passage switches to reading size, anchored to the top. The text shown is the King James Version, which is public domain.</p>
+    <div class="controls"><span>Sample passage</span><div class="seg" id="bible-tier">
+      <button type="button" data-v="short" aria-pressed="false">1 verse</button>
+      <button type="button" data-v="medium" aria-pressed="true">3 verses</button>
+      <button type="button" data-v="long" aria-pressed="false">8 verses</button></div></div>
+    <div class="tgrid" id="bible-grid"></div>
+  </section>
+
+  <section class="section" id="theme-picker">
+    <h2>The theme picker</h2>
+    <div class="pickerwrap">
+      <div class="pmodal" aria-label="Theme picker mock-up">
+        <div class="under"></div>
+        <div class="sheet"><div class="grab"></div><div class="shead">Themes<span>Done</span></div><div class="sgrid" id="picker-grid"></div></div>
+      </div>
+      <div class="explain">
+        <p><b>A large sheet, not a strip.</b> The new Theme button sits in the bottom-left editing controls of text and Bible pages, the same button covers use. It opens a tall sheet with every theme in a grid that scrolls up and down. The mock-up scrolls.</p>
+        <p><b>Real previews.</b> Each card is drawn from the page being edited, with its own text or verses, so a leader sees exactly what they'll get. <b>Blank slate</b> is always first and removes all styling.</p>
+        <p><b>Tap to apply, tap Done to close.</b> The page behind updates as you tap, so you can try a few before leaving.</p>
+        <p>The cover's Design picker opens the same sheet with the cover designs.</p>
+      </div>
+    </div>
+  </section>
+  <section class="picker" aria-label="How the picker would look">
+    <h3>The Theme picker, drawn from the real covers</h3>
+    <p>The grey bar sketches give way to small renders of each cover, with the lesson's own title and the current background image. What you tap is what you get.</p>
+    <div class="strip" id="strip"></div>
+  </section>
+
+  <section class="notes" aria-label="Notes">
+    <div class="note"><h3>Where existing covers go</h3><p>Covers saved as <b>top</b> move to <b>Numeral</b>, which keeps the title low with the day up high. Covers saved as <b>bottom</b> move to <b>Band</b>, which also keeps the title in the lower third. That's my reading of "closest"; tell me if you'd pair them differently.</p></div>
+    <div class="note"><h3>Picking a design resets the type</h3><p>Fonts, colours and sizes go back to the design's own. The background image and its wash stay. Leaders can still tweak afterwards with Font and Colour.</p></div>
+    <div class="note"><h3>Starter photos must be licensed</h3><p>Your five reference photos come from Freepik, Pinterest, a photographer's site and a stock seller, and we can't ship those in the app. I'd pick similar mountain, lake and night-sky shots from Unsplash or Pexels, whose licences allow free commercial use. They'd be stored once on our servers, so members see the same image in the player.</p></div>
+    <div class="note"><h3>Shapes follow the design</h3><p>The frame, band, numeral, arch, rings and paper panel are part of the design. They aren't separate objects to drag around. Their colours come with the design.</p></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  const lesson = { day: 3, eyebrow: "DAY 3", title: "Walking in the Light", subtitle: "1 John 1:5–10" };
+  const B = l => `<div class="t">${l.title}</div><div class="s">${l.subtitle}</div>`;
+  const families = [
+    { name: "Full photo", note: "The photo comes all the way through, edge to edge. A light dark wash keeps the type readable.", designs: [
+      { id: "middle", name: "Middle", kind: "keep", bg: "m1", blurb: "Today's layout 1. A left-aligned block in the middle, with the small line just above the title.",
+        sets: "Poppins 40 bold · Inter 18 · white · 25% black wash",
+        html: l => `<div class="block"><div class="eb">${l.eyebrow}</div>${B(l)}</div>` },
+      { id: "center", name: "Center", kind: "keep", bg: "m3", blurb: "Today's layout 3. Title and subtitle centred on the page, with the small line at the foot.",
+        sets: "Poppins 40 bold · Inter 18 · white · 30% black wash",
+        html: l => `<div class="block">${B(l)}</div><div class="eb">${l.eyebrow}</div>` },
+      { id: "poster", name: "Poster", kind: "new", bg: "m5", blurb: "A magazine cover: the day and a hairline across the top, and a huge tight title low over a fade to black.",
+        sets: "Poppins 54 extra-bold · Courier Prime 14 · fade to black at the foot",
+        html: l => `<div class="top">${l.eyebrow}</div><div class="block">${B(l)}</div>` },
+      { id: "viewfinder", name: "Viewfinder", kind: "added", bg: "m2", blurb: "Camera corner brackets frame the photo, with a red record dot by the day and the title set right-aligned low.",
+        sets: "Poppins 38 bold · Courier Prime 14 · white corners · 28% black wash",
+        html: l => `<div class="vf"><i></i><i></i><i></i><i></i></div><div class="eb">${l.eyebrow}</div><div class="block">${B(l)}</div>` },
+      { id: "whisper", name: "Whisper", kind: "added", bg: "m3", blurb: "Lets the photo do the talking: a quiet serif title at the top, a single thread down the middle, and the subtitle at the foot.",
+        sets: "Source Serif 4 30 regular · Source Serif 15 italic · hairline thread",
+        html: l => `<div class="block"><div class="eb">${l.eyebrow}</div><div class="t">${l.title}</div></div><div class="thread"></div><div class="s">${l.subtitle}</div>` }
+    ]},
+    { name: "Photo with a shape", note: "The photo is there, but a solid shape carries the type, so any image works.", designs: [
+      { id: "band", name: "Band", kind: "new", bg: "m2", blurb: "A solid navy band across the lower third with a yellow tab, and the day as a pill up top.",
+        sets: "Poppins 36 extra-bold caps · Inter 16 · navy band · yellow accent",
+        html: l => `<div class="pill">${l.eyebrow}</div><div class="slab">${B(l)}</div>` },
+      { id: "split", name: "Split", kind: "new", bg: "m4", window: "photo", blurb: "The photo fills the top, with a warm paper panel and a serif title below. A rust seal carries the day.",
+        sets: "Source Serif 4 34 bold · Source Serif 16 italic · paper panel · rust seal",
+        html: l => `<div class="paper">${B(l)}</div><div class="circle">DAY<b>${l.day}</b></div>` },
+      { id: "arch", name: "Arch", kind: "new", bg: "m1", base: "cream", window: "window", blurb: "A cream page with the photo seen through an arched window, like a chapel. A classic serif title sits beneath it.",
+        sets: "Playfair Display 34 · Source Serif 15 italic · cream #EFE7DA · bronze small line",
+        html: l => `<div class="block"><div class="eb">${l.eyebrow}</div>${B(l)}</div>` },
+      { id: "polaroid", name: "Polaroid", kind: "added", bg: "m1", base: "cream", window: "print", blurb: "The photo as a slightly tilted instant print on a cream page, with the day handwritten-style on the print and the title below.",
+        sets: "Poppins 32 bold · Courier Prime 15 · Playfair italic caption · cream page",
+        html: l => `<div class="block">${B(l)}</div>` },
+      { id: "porthole", name: "Porthole", kind: "added", bg: "m5", base: "forestink", window: "hole", blurb: "Deep green page with the photo in a round window, ringed in gold, and a classic serif title underneath.",
+        sets: "Playfair Display 36 · Inter 14 · forest #163126 · gold ring",
+        html: l => `<div class="block"><div class="eb">${l.eyebrow}</div>${B(l)}</div>` }
+    ]},
+    { name: "Colourised photo", note: "A colour laid over the photo at 80%, so the image shows through at about 20% and the cover reads as one colour with texture. The app can already do this: it's an image with its colour wash set to 80%.", designs: [
+      { id: "tint", name: "Tint", kind: "new", bg: "m1", blurb: "Violet over the photo. A big all-caps title held between two hairlines, with the day in an outlined pill.",
+        sets: "Poppins 42 extra-bold caps · Inter 15 · violet wash 80%",
+        html: l => `<div class="lines"><div class="eb">${l.eyebrow}</div>${B(l)}</div>` },
+      { id: "horizon", name: "Horizon", kind: "new", bg: "m3", blurb: "Deep teal over the photo, with a gold sun ring cut by a horizon line and a serif title below.",
+        sets: "Source Serif 4 36 bold · Source Serif 16 italic · teal wash 80% · gold ring",
+        html: l => `<div class="eb">${l.eyebrow}</div><div class="sun"></div><div class="block">${B(l)}</div>` },
+      { id: "halo", name: "Halo", kind: "new", bg: "m5", blurb: "Wine red over the photo, with a double gold ring running off the right edge and a large italic title.",
+        sets: "Playfair Display 46 italic · Inter 15 · wine wash 82% · gold rings",
+        html: l => `<div class="ring"></div><div class="block"><div class="eb">${l.eyebrow}</div>${B(l)}</div>` },
+      { id: "evergreen", name: "Evergreen", kind: "added", bg: "m2", blurb: "Forest green over the photo, with a fine cream cross above a large centred serif title.",
+        sets: "Source Serif 4 44 · Source Serif 16 italic · green wash 80% · cream cross",
+        html: l => `<div class="mark"></div><div class="block"><div class="eb">${l.eyebrow}</div>${B(l)}</div>` }
+    ]},
+    { name: "Solid colour", note: "Built for a flat colour with no photo. The leader can still change the colour.", designs: [
+      { id: "frame", name: "Frame", kind: "new", bg: "pine", solid: true, blurb: "Deep pine green with a cream hairline frame, gold rules, and a classic italic title. The small line breaks into the frame's top edge.",
+        sets: "Playfair Display 44 italic, cream · Inter 13 caps, gold · pine #1F3B2F",
+        html: l => `<div class="rect"></div><div class="block"><div class="t">${l.title}</div><div class="rule"></div><div class="s">${l.subtitle}</div></div><div class="eb">${l.eyebrow}</div>` },
+      { id: "numeral", name: "Numeral", kind: "new", bg: "ink", solid: true, blurb: "Deep indigo with the day number as a giant coral outline, the title low and a typewriter subtitle.",
+        sets: "Poppins 250 coral outline · Poppins 34 · Courier Prime 15 · indigo #221D4F",
+        html: l => `<div class="num">${String(l.day).padStart(2, "0")}</div><div class="eb">${l.eyebrow}</div><div class="block"><div class="bar"></div>${B(l)}</div>` },
+      { id: "stack", name: "Stack", kind: "new", bg: "sand", solid: true, blurb: "Mustard yellow with the title in huge stacked lowercase words, a black dot by the day and a ruled typewriter subtitle.",
+        sets: "Poppins 64 extra-bold lowercase · Courier Prime 15 · mustard #E9B949 · ink #1A1712",
+        html: l => `<div class="eb">${l.eyebrow}</div><div class="t">${l.title}</div><div class="s">${l.subtitle}</div>` },
+      { id: "notebook", name: "Notebook", kind: "added", bg: "notebook", solid: true, blurb: "A ruled study page with a red margin line, the title typed out in typewriter face. Made for study and journalling plans.",
+        sets: "Courier Prime 38 bold · Courier Prime 16 · paper #F4EFE3 · blue rules · red margin",
+        html: l => `<div class="ruled"></div><div class="margin"></div><div class="eb">${l.eyebrow}</div><div class="block">${B(l)}</div>` }
+    ]}
+  ];
+  const all = families.flatMap(f => f.designs);
+
+  function phone(d, swap, withChrome) {
+    const photo = d.solid ? d.bg : (swap === "default" ? d.bg : swap);
+    let backdrop;
+    if (d.window === "photo") backdrop = `<div class="photo"><div class="bg bg-${photo}"></div></div>`;
+    else if (d.window === "print") backdrop = `<div class="bg bg-${d.base}"></div><div class="print"><div class="pic"><div class="bg bg-${photo}"></div></div><div class="cap">${lesson.eyebrow.toLowerCase()}</div></div>`;
+    else if (d.window === "hole") backdrop = `<div class="bg bg-${d.base}"></div><div class="hole"><div class="bg bg-${photo}"></div></div>`;
+    else if (d.window === "window") backdrop = `<div class="bg bg-${d.base}"></div><div class="window"><div class="bg bg-${photo}"></div></div>`;
+    else backdrop = `<div class="bg bg-${photo}"></div><div class="wash"></div>`;
+    const chrome = withChrome ? `<div class="chrome-top"><i>Edit lesson</i></div><div class="chrome-bot"><span></span><span></span><span></span><span></span></div>` : "";
+    return `<div class="phone ${d.id}${d.solid ? " solid" : ""}" role="img" aria-label="${d.name} cover: ${lesson.title}">${backdrop}<div class="c">${d.html(lesson)}</div>${chrome}</div>`;
+  }
+
+  let bg = "default";
+  function card(d) {
+    return `<article class="card" tabindex="0" data-short="cover/${d.id}" data-ref="MakeReady theme ref: cover/${d.id} (&quot;${d.name}&quot;, Cover design) · proof https://claude.ai/artifact/Pn9zCtQCsdGdRdBqUN3dsE">${phone(d, bg, true)}
+      <div class="meta">
+        <div class="meta-top"><h2>${d.name}</h2><span class="tag ${d.kind === "added" ? "badge-added" : d.kind}">${d.kind === "keep" ? "Kept" : d.kind === "added" ? "Added" : "New"}</span></div>
+        <p>${d.blurb}</p><p class="sets">${d.sets}</p>
+      </div></article>`;
+  }
+  function render() {
+    document.getElementById("grid").innerHTML = families.map(f => `
+      <div class="family"><div class="family-head"><h2>${f.name}</h2><p>${f.note}</p></div>
+      <div class="grid">${f.designs.map(card).join("")}</div></div>`).join("");
+    document.getElementById("strip").innerHTML = all.map((d, i) => `
+      <div class="mini ${i === 3 ? "sel" : ""}">${phone(d, bg, false)}<span>${d.name}</span></div>`).join("");
+  }
+
+  function wire(id, attr, fn) {
+    const seg = document.getElementById(id);
+    seg.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      fn(b.dataset[attr]);
+    });
+  }
+  wire("bgseg", "bg", v => { bg = v; render(); });
+  wire("chromeseg", "chrome", v => document.body.classList.toggle("no-chrome", v === "off"));
+  render();
+})();
+</script>
+<script>
+(function () {
+  const PROOF = "https://claude.ai/artifact/Pn9zCtQCsdGdRdBqUN3dsE";
+  const F = { display: "var(--f-display)", sans: "var(--f-ui)", serif: "var(--f-serif)", mono: "var(--f-mono)", classic: "var(--f-classic)" };
+
+  // Sample content, sized to production's real spread (text: 1 box, ≤120 / ≤350 / up to ~770 chars; Bible: 1 / 3 / 8 verses).
+  const TEXT = {
+    short: "Are you walking with God, or just walking near Him?",
+    medium: "Jesus didn't come to tidy up our behaviour. He came to change our hearts.\n\nRead the passage again slowly. What does it say about who God is before it says anything about who you are?",
+    long: "God's promise to Abram came with three things:\n- Land: a real place he had to walk towards.\n- Seed: a family that would become a nation.\n- Blessing: through him, every family on earth.\n\nNotice what God asks first. Before any of it arrives, Abram has to leave what he knows. Faith starts with a step, not a feeling.\n\nWhere is God asking you to take a step this week, before you can see how it ends?"
+  };
+  const PS23 = ["The LORD is my shepherd; I shall not want.", "He maketh me to lie down in green pastures: he leadeth me beside the still waters.", "He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake."];
+  const PS121 = ["I will lift up mine eyes unto the hills, from whence cometh my help.", "My help cometh from the LORD, which made heaven and earth.", "He will not suffer thy foot to be moved: he that keepeth thee will not slumber.", "Behold, he that keepeth Israel shall neither slumber nor sleep.", "The LORD is thy keeper: the LORD is thy shade upon thy right hand.", "The sun shall not smite thee by day, nor the moon by night.", "The LORD shall preserve thee from all evil: he shall preserve thy soul.", "The LORD shall preserve thy going out and thy coming in from this time forth, and even for evermore."];
+  const BIBLE = {
+    short: { cite: "Psalm 23:1", verses: PS23.slice(0, 1), start: 1 },
+    medium: { cite: "Psalm 23:1–3", verses: PS23, start: 1 },
+    long: { cite: "Psalm 121:1–8", verses: PS121, start: 1 }
+  };
+  const TIER = { short: 0, medium: 1, long: 2 };
+
+  // A theme: bg {solid|photo|tint|gradient}, ink, accent, font, weight, sizes [short, medium, long], align per tier,
+  // deco (shapes the design owns), and for Bible: verse style, cite style/position.
+  const T = (o) => Object.assign({ weight: 500, lh: 1.35, align: ["center", "left", "left"], deco: [], italic: false, caps: false }, o);
+  const blankText = T({ id: "blank", name: "Blank slate", family: "No styles", bg: { kind: "solid", color: "#FFFFFF" }, ink: "#111111", accent: "#111111", font: "sans", weight: 400, sizes: [18, 18, 18], align: ["left", "left", "left"], blank: true });
+  const blankBible = T({ id: "blank", name: "Blank slate", family: "No styles", bg: { kind: "solid", color: "#FFFFFF" }, ink: "#111111", accent: "#111111", font: "serif", weight: 400, sizes: [18, 18, 18], align: ["left", "left", "left"], verse: "plain", cite: "bottom", citeFont: "sans", citeCase: "none", blank: true });
+
+  const textThemes = [
+    blankText,
+    // Solid colour
+    T({ id: "paper", name: "Paper", family: "Solid", bg: { kind: "solid", color: "#F4EFE3" }, ink: "#2A2620", accent: "#B5442C", font: "serif", weight: 600, sizes: [32, 21, 17], deco: ["rule"] }),
+    T({ id: "midnight", name: "Midnight", family: "Solid", bg: { kind: "solid", color: "#0F1424" }, ink: "#E9ECF5", accent: "#7C9CFF", font: "display", weight: 700, sizes: [34, 22, 17], align: ["left", "left", "left"], deco: ["side"] }),
+    T({ id: "sage", name: "Sage", family: "Solid", bg: { kind: "solid", color: "#DFE7DC" }, ink: "#1F3326", accent: "#6F8F72", font: "classic", weight: 600, italic: true, sizes: [36, 23, 17], deco: ["frame"] }),
+    T({ id: "citrus", name: "Citrus", family: "Solid", bg: { kind: "solid", color: "#FFD84D" }, ink: "#1A1712", accent: "#1A1712", font: "display", weight: 800, sizes: [44, 24, 17], align: ["left", "left", "left"], lower: true, deco: ["dots"] }),
+    T({ id: "coral", name: "Coral", family: "Solid", bg: { kind: "solid", color: "#FF7A5C" }, ink: "#FFFFFF", accent: "#FFE3D6", font: "display", weight: 700, sizes: [36, 22, 17], deco: ["ring"] }),
+    T({ id: "notebook", name: "Notebook", family: "Solid", bg: { kind: "solid", color: "#F4EFE3" }, ink: "#1F2A44", accent: "#C0392B", font: "mono", weight: 700, sizes: [28, 19, 16], align: ["left", "left", "left"], deco: ["ruled"], pad: 44 }),
+    T({ id: "chalkboard", name: "Chalkboard", family: "Solid", bg: { kind: "solid", color: "#23302B" }, ink: "#F1F1E8", accent: "#E8D9A8", font: "mono", weight: 400, sizes: [30, 20, 16], deco: ["rule"] }),
+    T({ id: "blush", name: "Blush", family: "Solid", bg: { kind: "solid", color: "#F6DCD6" }, ink: "#5A1A2C", accent: "#5A1A2C", font: "classic", weight: 600, sizes: [34, 22, 17], deco: ["quote"] }),
+    T({ id: "slate", name: "Slate", family: "Solid", bg: { kind: "solid", color: "#2B3038" }, ink: "#FFFFFF", accent: "#9FB4FF", font: "sans", weight: 600, sizes: [30, 20, 16], panel: "#363C46", align: ["left", "left", "left"] }),
+    T({ id: "gallery", name: "Gallery", family: "Solid", bg: { kind: "solid", color: "#FFFFFF" }, ink: "#111111", accent: "#111111", font: "serif", weight: 400, sizes: [32, 21, 17], deco: ["frame"] }),
+    T({ id: "sunday", name: "Sunday", family: "Solid", bg: { kind: "solid", color: "#1D2A6B" }, ink: "#FFFFFF", accent: "#FFD23F", font: "display", weight: 800, caps: true, sizes: [34, 21, 16], align: ["left", "left", "left"], deco: ["tab"] }),
+    T({ id: "indexcard", name: "Index card", family: "Solid", bg: { kind: "solid", color: "#D9E2EC" }, ink: "#1F2A44", accent: "#D64545", font: "mono", weight: 400, sizes: [26, 18, 15], panel: "#FFFFFF", panelTop: true, align: ["left", "left", "left"] }),
+    // Full photo
+    T({ id: "summit", name: "Summit", family: "Full photo", bg: { kind: "photo", photo: "m1", wash: .45 }, ink: "#FFFFFF", accent: "#FFFFFF", font: "display", weight: 700, sizes: [36, 22, 17] }),
+    T({ id: "nightwatch", name: "Night watch", family: "Full photo", bg: { kind: "photo", photo: "m5", wash: .5 }, ink: "#FFFFFF", accent: "#FFFFFF", font: "serif", weight: 400, sizes: [32, 21, 17], deco: ["corners"] }),
+    T({ id: "stillwater", name: "Stillwater", family: "Full photo", bg: { kind: "photo", photo: "m3", wash: .55 }, ink: "#FFFFFF", accent: "#CFE0FF", font: "classic", weight: 600, italic: true, sizes: [36, 23, 17] }),
+    // Photo with a shape
+    T({ id: "glass", name: "Glass card", family: "Photo with a shape", bg: { kind: "photo", photo: "m2", wash: .1 }, ink: "#1A1D29", accent: "#3B5BDB", font: "sans", weight: 600, sizes: [28, 19, 15], panel: "rgba(255,255,255,.88)", align: ["left", "left", "left"] }),
+    T({ id: "meadow", name: "Meadow", family: "Photo with a shape", bg: { kind: "photo", photo: "m1", wash: 0 }, ink: "#F3EAD6", accent: "#C9A96A", font: "serif", weight: 600, sizes: [28, 19, 15], split: "#13261A", align: ["left", "left", "left"] }),
+    T({ id: "window", name: "Window", family: "Photo with a shape", bg: { kind: "solid", color: "#EFE7DA" }, archPhoto: "m3", ink: "#2A2620", accent: "#8A6D3B", font: "classic", weight: 600, sizes: [28, 18, 15] }),
+    // Colourised photo
+    T({ id: "violethour", name: "Violet hour", family: "Colourised", bg: { kind: "tint", photo: "m1", color: "52,34,140" }, ink: "#FFFFFF", accent: "#D9D2FF", font: "display", weight: 700, sizes: [36, 22, 17], deco: ["rule"] }),
+    T({ id: "deepteal", name: "Deep teal", family: "Colourised", bg: { kind: "tint", photo: "m3", color: "10,70,84" }, ink: "#FFFFFF", accent: "#FFCF8B", font: "serif", weight: 600, sizes: [34, 22, 17], deco: ["ring"] }),
+    T({ id: "wine", name: "Wine", family: "Colourised", bg: { kind: "tint", photo: "m5", color: "92,22,44" }, ink: "#FFFFFF", accent: "#D9B26F", font: "classic", weight: 600, italic: true, sizes: [36, 23, 17], deco: ["quote"] }),
+    T({ id: "forest", name: "Forest", family: "Colourised", bg: { kind: "tint", photo: "m2", color: "22,64,44" }, ink: "#FFFFFF", accent: "#E8D9A8", font: "serif", weight: 600, sizes: [34, 22, 17], deco: ["cross"] }),
+    // Gradient
+    T({ id: "dawn", name: "Dawn", family: "Gradient", bg: { kind: "gradient", css: "linear-gradient(170deg,#FFD6A5 0%,#FDA4AF 55%,#C084FC 100%)" }, ink: "#3A1420", accent: "#3A1420", font: "display", weight: 700, sizes: [36, 22, 17] }),
+    T({ id: "aurora", name: "Aurora", family: "Gradient", bg: { kind: "gradient", css: "radial-gradient(circle at 20% 20%,#2DD4BF 0%,transparent 45%),radial-gradient(circle at 85% 70%,#7C3AED 0%,transparent 50%),#0B1026" }, ink: "#FFFFFF", accent: "#A7F3D0", font: "sans", weight: 600, sizes: [32, 21, 16], align: ["left", "left", "left"], deco: ["side"] })
+  ];
+
+  const B = (o) => T(Object.assign({ verse: "super", cite: "top", citeFont: "sans" }, o));
+  const bibleThemes = [
+    blankBible,
+    // Solid colour
+    B({ id: "parchment", name: "Parchment", family: "Solid", bg: { kind: "solid", color: "#F4EFE3" }, ink: "#2A2620", accent: "#B5442C", font: "serif", weight: 400, sizes: [30, 20, 17], verse: "lines", cite: "top" }),
+    B({ id: "psalter", name: "Psalter", family: "Solid", bg: { kind: "solid", color: "#FFFFFF" }, ink: "#1B1A17", accent: "#8A6D3B", font: "classic", weight: 400, sizes: [32, 21, 17], verse: "margin", cite: "top", deco: ["rule"], align: ["center", "left", "left"] }),
+    B({ id: "redletter", name: "Red letter", family: "Solid", bg: { kind: "solid", color: "#FBF8F1" }, ink: "#1B1A17", accent: "#B91C1C", font: "serif", weight: 400, sizes: [30, 20, 17], verse: "super", cite: "bottom" }),
+    B({ id: "chapel", name: "Chapel", family: "Solid", bg: { kind: "solid", color: "#1F3B2F" }, ink: "#F3EAD6", accent: "#C9A96A", font: "classic", weight: 400, italic: true, sizes: [32, 21, 17], verse: "margin", cite: "top", deco: ["frame"] }),
+    B({ id: "lamp", name: "Lamp", family: "Solid", bg: { kind: "solid", color: "#0F1424" }, ink: "#F3E9D2", accent: "#E7B75F", font: "serif", weight: 400, sizes: [30, 20, 17], verse: "super", cite: "bottom", deco: ["quote"] }),
+    B({ id: "stone", name: "Stone", family: "Solid", bg: { kind: "solid", color: "#E4E2DC" }, ink: "#2B2B2B", accent: "#2B2B2B", font: "sans", weight: 500, sizes: [28, 19, 16], verse: "lines", cite: "top", deco: ["side"], align: ["left", "left", "left"] }),
+    B({ id: "indigo", name: "Indigo", family: "Solid", bg: { kind: "solid", color: "#221D4F" }, ink: "#FFFFFF", accent: "#FF9F7A", font: "display", weight: 600, sizes: [30, 19, 16], verse: "lines", cite: "top", deco: ["numeral"], align: ["left", "left", "left"] }),
+    B({ id: "monostudy", name: "Mono study", family: "Solid", bg: { kind: "solid", color: "#F4EFE3" }, ink: "#1F2A44", accent: "#C0392B", font: "mono", weight: 400, sizes: [24, 17, 15], verse: "lines", cite: "top", citeFont: "mono", deco: ["ruled"], pad: 44, align: ["left", "left", "left"] }),
+    B({ id: "highlighter", name: "Highlighter", family: "Solid", bg: { kind: "solid", color: "#FFFFFF" }, ink: "#16181D", accent: "#FFE066", font: "sans", weight: 500, sizes: [28, 19, 16], verse: "pill", cite: "badge", align: ["left", "left", "left"] }),
+    B({ id: "blueprint", name: "Blueprint", family: "Solid", bg: { kind: "solid", color: "#12355B" }, ink: "#EAF2FF", accent: "#7FB8FF", font: "mono", weight: 400, sizes: [24, 17, 15], verse: "lines", cite: "top", citeFont: "mono", deco: ["dots"], align: ["left", "left", "left"] }),
+    B({ id: "editorial", name: "Editorial", family: "Solid", bg: { kind: "solid", color: "#FFFFFF" }, ink: "#111111", accent: "#111111", font: "classic", weight: 400, sizes: [30, 20, 17], verse: "super", cite: "top", dropcap: true, align: ["left", "left", "left"] }),
+    B({ id: "ember", name: "Ember", family: "Solid", bg: { kind: "solid", color: "#2A1410" }, ink: "#FFD9B8", accent: "#FF8A4C", font: "serif", weight: 400, sizes: [30, 20, 17], verse: "lines", cite: "top", deco: ["rule"] }),
+    B({ id: "sky", name: "Sky", family: "Solid", bg: { kind: "solid", color: "#DCECF7" }, ink: "#14324A", accent: "#14324A", font: "sans", weight: 500, sizes: [28, 19, 16], verse: "super", cite: "badge", badgeInk: "#DCECF7", align: ["left", "left", "left"] }),
+    B({ id: "scroll", name: "Scroll", family: "Solid", bg: { kind: "solid", color: "#F4EFE3" }, ink: "#2A2620", accent: "#6B2D1F", font: "serif", weight: 400, sizes: [30, 20, 17], verse: "super", cite: "band", band: "#6B2D1F", align: ["center", "left", "left"] }),
+    // Full photo
+    B({ id: "nightpsalm", name: "Night psalm", family: "Full photo", bg: { kind: "photo", photo: "m5", wash: .55 }, ink: "#FFFFFF", accent: "#FFFFFF", font: "serif", weight: 400, sizes: [30, 20, 17], verse: "super", cite: "badge" }),
+    B({ id: "stillwaters", name: "Still waters", family: "Full photo", bg: { kind: "photo", photo: "m3", wash: .55 }, ink: "#FFFFFF", accent: "#CFE0FF", font: "classic", weight: 400, italic: true, sizes: [32, 21, 17], verse: "margin", cite: "bottom" }),
+    // Photo with a shape
+    B({ id: "hillside", name: "Hillside", family: "Photo with a shape", bg: { kind: "photo", photo: "m1", wash: .05 }, ink: "#1A1D29", accent: "#2F6B3A", font: "serif", weight: 400, sizes: [26, 18, 15], verse: "super", cite: "top", panel: "rgba(255,255,255,.9)", align: ["left", "left", "left"] }),
+    B({ id: "summitpanel", name: "Summit panel", family: "Photo with a shape", bg: { kind: "photo", photo: "m2", wash: 0 }, ink: "#F3EAD6", accent: "#C9A96A", font: "serif", weight: 400, sizes: [26, 18, 15], verse: "lines", cite: "top", split: "#13261A", align: ["left", "left", "left"] }),
+    // Colourised photo
+    B({ id: "tintviolet", name: "Violet", family: "Colourised", bg: { kind: "tint", photo: "m1", color: "52,34,140" }, ink: "#FFFFFF", accent: "#D9D2FF", font: "display", weight: 600, sizes: [30, 19, 16], verse: "lines", cite: "top" }),
+    B({ id: "tintteal", name: "Teal", family: "Colourised", bg: { kind: "tint", photo: "m3", color: "10,70,84" }, ink: "#FFFFFF", accent: "#FFCF8B", font: "serif", weight: 400, sizes: [30, 20, 17], verse: "super", cite: "top", deco: ["ring"] }),
+    B({ id: "tintwine", name: "Wine", family: "Colourised", bg: { kind: "tint", photo: "m5", color: "92,22,44" }, ink: "#FFFFFF", accent: "#D9B26F", font: "classic", weight: 400, italic: true, sizes: [32, 21, 17], verse: "margin", cite: "top" }),
+    B({ id: "tintforest", name: "Forest", family: "Colourised", bg: { kind: "tint", photo: "m2", color: "22,64,44" }, ink: "#FFFFFF", accent: "#E8D9A8", font: "serif", weight: 400, sizes: [30, 20, 17], verse: "super", cite: "bottom", deco: ["cross"] }),
+    // Gradient
+    B({ id: "morning", name: "Morning", family: "Gradient", bg: { kind: "gradient", css: "linear-gradient(170deg,#FFF1D6 0%,#FFD6C2 60%,#F9B4C8 100%)" }, ink: "#3A1420", accent: "#A13A4F", font: "serif", weight: 400, sizes: [30, 20, 17], verse: "lines", cite: "top" }),
+    B({ id: "minimal", name: "Minimal", family: "Gradient", bg: { kind: "gradient", css: "linear-gradient(180deg,#FFFFFF,#F1F3F7)" }, ink: "#1A1D29", accent: "#8A90A6", font: "sans", weight: 400, sizes: [28, 19, 16], verse: "none", cite: "bottom", citeCase: "none", align: ["left", "left", "left"] })
+  ];
+
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  function textHTML(s) {
+    return s.split("\n\n").map(par => {
+      const lines = par.split("\n");
+      if (lines.every(l => l.startsWith("- "))) return `<ul>${lines.map(l => `<li>${esc(l.slice(2))}</li>`).join("")}</ul>`;
+      if (lines[0].endsWith(":") && lines.slice(1).every(l => l.startsWith("- "))) return `<p>${esc(lines[0])}</p><ul>${lines.slice(1).map(l => `<li>${esc(l.slice(2))}</li>`).join("")}</ul>`;
+      return `<p>${lines.map(esc).join("<br>")}</p>`;
+    }).join("");
+  }
+  function versesHTML(t, b, tier) {
+    const style = tier === 0 && t.verse !== "plain" ? "none" : t.verse;
+    const vn = n => `<span class="vn${style === "super" ? " super" : ""}" style="color:${t.verse === "pill" ? t.ink : t.accent};${t.verse === "pill" ? `background:${t.accent}` : ""}">${n}</span>`;
+    if (style === "plain") return `<p>${b.verses.map((v, i) => `${b.start + i}. ${esc(v)}`).join("<br>")}</p>`;
+    if (style === "none") { const q = tier === 0 && !t.blank; return `<p${t.dropcap ? ' class="dropcap"' : ""}>${q ? "“" : ""}${b.verses.map(esc).join(" ")}${q ? "”" : ""}</p>`; }
+    if (style === "super") return `<p${t.dropcap ? ' class="dropcap"' : ""}>${b.verses.map((v, i) => `${vn(b.start + i)}${esc(v)}`).join(" ")}</p>`;
+    const cls = style === "pill" ? "lines pill" : style;
+    return `<div class="verses ${cls}">${b.verses.map((v, i) => `<div class="v">${vn(b.start + i)}${esc(v)}</div>`).join("")}</div>`;
+  }
+
+  function background(t) {
+    const g = t.bg; let h = "";
+    if (g.kind === "solid") h = `<div class="bg" style="background:${g.color}"></div>`;
+    if (g.kind === "gradient") h = `<div class="bg" style="background:${g.css}"></div>`;
+    if (g.kind === "photo") h = `<div class="bg bg-${g.photo}"></div><div class="wash" style="background:rgba(0,0,0,${g.wash})"></div>`;
+    if (g.kind === "tint") h = `<div class="bg bg-${g.photo}"></div><div class="wash" style="background:rgba(${g.color},.8)"></div>`;
+    if (t.archPhoto) h += `<div class="d" style="left:calc(var(--u)*70);right:calc(var(--u)*70);top:calc(var(--u)*110);height:calc(var(--u)*250);border-radius:calc(var(--u)*120) calc(var(--u)*120) calc(var(--u)*6) calc(var(--u)*6);overflow:hidden"><div class="bg bg-${t.archPhoto}" style="z-index:0"></div></div>`;
+    if (t.split) h += `<div class="d" style="left:0;right:0;bottom:0;top:42%;background:${t.split}"></div>`;
+    if (t.band) h += `<div class="d d-band" style="height:calc(var(--u)*190);background:${t.band}"></div>`;
+    return h;
+  }
+  function decorations(t) {
+    const a = t.accent; return t.deco.map(d => {
+      if (d === "rule") return `<div class="d d-rule" style="left:50%;transform:translateX(-50%);top:calc(var(--u)*120);background:${a}"></div>`;
+      if (d === "side") return `<div class="d d-side" style="left:calc(var(--u)*16);top:calc(var(--u)*130);bottom:calc(var(--u)*130);background:${a}"></div>`;
+      if (d === "frame") return `<div class="d d-frame" style="border-color:${a};opacity:.75"></div>`;
+      if (d === "quote") return `<div class="d d-quote" style="color:${a}">“</div>`;
+      if (d === "ring") return `<div class="d d-ring" style="width:calc(var(--u)*300);height:calc(var(--u)*300);right:calc(var(--u)*-140);top:calc(var(--u)*60);border-color:${a};opacity:.6"></div>`;
+      if (d === "dots") return `<div class="d d-dots" style="color:${t.ink}"></div>`;
+      if (d === "ruled") return `<div class="d d-ruled"></div><div class="d d-margin"></div>`;
+      if (d === "corners") return `<div class="d d-corners" style="color:${a}"><i></i><i></i><i></i><i></i></div>`;
+      if (d === "cross") return `<div class="d d-cross" style="color:${a}"></div>`;
+      if (d === "numeral") return `<div class="d d-numeral" style="-webkit-text-stroke:calc(var(--u)*1.6) ${a};opacity:.35">23</div>`;
+      if (d === "tab") return `<div class="d d-tab" style="left:calc(var(--u)*28);top:calc(var(--u)*120);background:${a}"></div>`;
+      return "";
+    }).join("");
+  }
+  function zoneStyle(t, tier) {
+    let top = 118, bottom = 112, left = t.pad || 28;
+    if (t.split) top = 852 * .42 + 30;
+    if (t.archPhoto) top = 384;
+    if (t.band) top = 160;
+    if (t.deco.includes("rule") || t.deco.includes("tab")) top = Math.max(top, 140);
+    if (t.deco.includes("cross")) top = Math.max(top, 160);
+    if (t.deco.includes("frame") || t.deco.includes("corners")) { top = Math.max(top, 126); bottom = 126; left = Math.max(left, 40); }
+    return `top:calc(var(--u)*${top});bottom:calc(var(--u)*${bottom});left:calc(var(--u)*${left});right:calc(var(--u)*${t.deco.includes("frame") || t.deco.includes("corners") ? 40 : 28})`;
+  }
+  function citeHTML(t, b) {
+    const cf = F[t.citeFont || "sans"]; const upper = t.citeCase === "none" ? "text-transform:none;letter-spacing:.02em;" : "";
+    if (t.cite === "badge") return `<div class="cite badge" style="font-family:${cf};background:${t.accent};color:${t.badgeInk ? t.badgeInk : t.bg.kind === "solid" && t.bg.color === "#FFFFFF" ? t.ink : (t.verse === "pill" ? t.ink : "#111")}">${b.cite}</div>`;
+    return `<div class="cite" style="font-family:${cf};color:${t.blank ? t.ink : t.accent};${upper}${t.blank ? "font-size:calc(var(--u)*14);letter-spacing:0;text-transform:none" : ""}">${b.cite}</div>`;
+  }
+  function themePhone(t, kind, tierName, opts = {}) {
+    const tier = TIER[tierName]; const size = t.sizes[tier]; const align = t.align[tier];
+    const fam = F[t.font];
+    let inner;
+    if (kind === "text") inner = textHTML(TEXT[tierName]);
+    else {
+      const b = BIBLE[tierName];
+      const passage = versesHTML(t, b, tier);
+      if (t.cite === "band") inner = passage;
+      else inner = (t.cite === "bottom" ? passage + citeHTML(t, b) : citeHTML(t, b) + passage);
+    }
+    const style = `font-family:${fam};font-size:calc(var(--u)*${size});font-weight:${t.weight};line-height:${tier === 0 ? 1.18 : t.lh};color:${t.ink};text-align:${align};${t.italic ? "font-style:italic;" : ""}${t.caps && tier === 0 ? "text-transform:uppercase;" : ""}${t.lower && tier === 0 ? "text-transform:lowercase;letter-spacing:-.02em;" : ""}`;
+    const panel = t.panel ? `<div class="panel" style="background:${t.panel};${t.panelTop ? `border-top:calc(var(--u)*6) solid ${t.accent};` : ""}">` : "";
+    const bandCite = kind === "bible" && t.cite === "band" ? `<div class="d" style="left:0;right:0;top:calc(var(--u)*110);text-align:center;color:#F4EFE3;font:700 calc(var(--u)*14) var(--f-ui);letter-spacing:.3em;text-transform:uppercase">${BIBLE[tierName].cite}</div>` : "";
+    const chrome = opts.chrome === false ? "" : `<div class="chrome-top"><i>Edit lesson</i></div><div class="chrome-bot"><span></span><span></span><span></span><span></span></div>`;
+    return `<div class="phone tp" role="img" aria-label="${t.name} theme">${background(t)}${decorations(t)}${bandCite}
+      <div class="zone${tier === 2 ? " top" : ""}" style="${zoneStyle(t, tier)}">${panel}<div class="content ${align}" style="${style}">${inner}</div>${panel ? "</div>" : ""}</div>${chrome}</div>`;
+  }
+
+  const state = { text: "medium", bible: "medium" };
+  function ref(kind, t) { return `MakeReady theme ref: ${kind}/${t.id} ("${t.name}", ${kind === "text" ? "Text" : kind === "bible" ? "Bible" : "Cover"} theme, ${t.family}) · proof ${PROOF}`; }
+  function renderThemes(kind) {
+    const list = kind === "text" ? textThemes : bibleThemes;
+    document.getElementById(kind + "-grid").innerHTML = list.map(t => `
+      <article class="tcard" tabindex="0" data-ref='${ref(kind, t).replace(/'/g, "&#39;")}' data-short="${kind}/${t.id}">
+        ${themePhone(t, kind, state[kind])}
+        <div class="tmeta"><b>${t.name}</b><span>${t.family}</span><code>${kind}/${t.id}</code></div>
+      </article>`).join("");
+  }
+  function renderPicker() {
+    document.getElementById("picker-grid").innerHTML = textThemes.map((t, i) => `
+      <div class="cell${i === 0 ? " sel" : ""}">${themePhone(t, "text", "medium", { chrome: false })}<span>${t.name}</span></div>`).join("");
+  }
+  function wireSeg(id, fn) {
+    const seg = document.getElementById(id); if (!seg) return;
+    seg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); fn(b.dataset.v); });
+  }
+  wireSeg("text-tier", v => { state.text = v; renderThemes("text"); });
+  wireSeg("bible-tier", v => { state.bible = v; renderThemes("bible"); });
+
+  // click / Enter on any theme copies its reference
+  const toast = document.getElementById("toast");
+  let tt;
+  function showToast(msg) { toast.textContent = msg; toast.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove("show"), 1800); }
+  function fallback(text) {
+    let box = document.querySelector(".toast-fallback");
+    if (!box) { box = document.createElement("div"); box.className = "toast-fallback"; box.innerHTML = '<span>Copy this reference:</span><textarea id="ref-fallback" rows="3" readonly></textarea>'; document.body.appendChild(box); box.addEventListener("click", e => { if (e.target === box) box.remove(); }); }
+    const ta = box.querySelector("textarea"); ta.value = text; ta.focus(); ta.select();
+  }
+  function copy(el) {
+    const text = el.dataset.ref, short = el.dataset.short;
+    try {
+      navigator.clipboard.writeText(text).then(() => showToast("Copied " + short), () => fallback(text));
+    } catch (e) { fallback(text); }
+  }
+  document.addEventListener("click", e => { const el = e.target.closest("[data-ref]"); if (el) copy(el); });
+  document.addEventListener("keydown", e => { if (e.key !== "Enter" && e.key !== " ") return; const el = e.target.closest && e.target.closest("[data-ref]"); if (el) { e.preventDefault(); copy(el); } });
+
+  renderThemes("text"); renderThemes("bible"); renderPicker();
+})();
+</script>
