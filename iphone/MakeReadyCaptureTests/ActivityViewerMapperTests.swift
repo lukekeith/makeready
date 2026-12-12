@@ -112,6 +112,24 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertNil(ActivityViewerMapper.coverBackground(background, media: [:]).image)
     }
 
+    /// Agent walk round 1: the player reads page grounds cache-first, so the viewer must fetch each page's picture —
+    /// the cover's included — or a version opened cold (calendar Preview) draws only the wash.
+    func testTheViewerFetchesEveryPagesGroundPictureOnce() {
+        let image: JSONValue = .object(["mediaId": .string("m1")])
+        let cover = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "cover", title: "Cover",
+                                    document: ActivityDocument.cover(theme: .middle).updating { $0[path: ["background", "image"]] = image },
+                                    estimatedSeconds: nil)
+        let base = LessonVersionPayload.activity(1, kind: "text", content: .object(["objects": .array([])]))
+        let text = ContentActivity(id: "a1", lessonVersionId: "v1", activityKey: "k1", position: 1, kind: "text", title: "text",
+                                   document: base.document.updating { $0[path: ["background", "image"]] = image },
+                                   estimatedSeconds: nil)
+        let plain = LessonVersionPayload.activity(2, kind: "text", content: .object(["objects": .array([])]))
+        let media = ["m1": MediaMapEntry(url: "https://cdn/m1.jpg", width: nil, height: nil, kind: "image",
+                                         playbackUrl: nil, posterUrl: nil, durationSeconds: nil, uploaderName: nil)]
+        XCTAssertEqual(ActivityViewerMapper.groundImageURLs(.payload([cover, text, plain], media: media)), ["https://cdn/m1.jpg"])
+        XCTAssertEqual(ActivityViewerMapper.groundImageURLs(.payload([cover, text, plain], media: [:])), [])
+    }
+
     /// §iphone "Viewer": the active page and one neighbour each side are mounted.
     func testOnlyActiveAndNeighboursMount() {
         XCTAssertEqual(ActivityViewerMapper.mountedPages(active: 3, count: 8), [2, 3, 4])

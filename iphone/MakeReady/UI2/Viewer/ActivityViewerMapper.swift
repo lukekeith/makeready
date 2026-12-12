@@ -161,6 +161,18 @@ enum ActivityViewerMapper {
         return content
     }
 
+    /// The pictures the pages draw as their ground, each once, in page order — the cover's included. C-091 reads them
+    /// cache-first and never fetches, so the viewer fetches these (agent walk round 1: a cover opened from the calendar
+    /// drew only its wash).
+    static func groundImageURLs(_ payload: LessonVersionPayload) -> [String] {
+        var seen: Set<String> = []
+        return pages(payload).compactMap { page -> String? in
+            guard case .activity(let activity) = page, let image = activity.document.background.image,
+                  let url = payload.media[image.mediaId]?.url, !url.isEmpty, seen.insert(url).inserted else { return nil }
+            return url
+        }
+    }
+
     /// lesson-cover D7, D8, D20: C-173's state for a cover. The small line is the typed text or "DAY n"; the title is
     /// the lesson's own, none when it is blank or "Day n" (`showsTitle`), so the player draws no title line. The
     /// subtitle is the cover's; C-173 hides it in `player` while empty.

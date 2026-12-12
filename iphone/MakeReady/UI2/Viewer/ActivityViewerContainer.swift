@@ -19,6 +19,8 @@ struct ActivityViewerContainer: View {
     @Environment(\.ui2Navigator) private var navigator
     @Environment(\.openURL) private var openURL
     @State private var model: Model
+    /// Bumped when a page's ground picture lands in Ui2ImageCache, which SwiftUI does not observe.
+    @State private var imagesSeeded = 0
 
     init(lessonVersionId: String, activityId: String) {
         self.lessonVersionId = lessonVersionId
@@ -27,6 +29,7 @@ struct ActivityViewerContainer: View {
     }
 
     var body: some View {
+        let _ = imagesSeeded
         GeometryReader { proxy in
             let size = proxy.size
             let insets = Self.viewerInsets(proxy: proxy.safeAreaInsets, window: Self.windowSafeAreaInsets)
@@ -70,6 +73,11 @@ struct ActivityViewerContainer: View {
         .ignoresSafeArea()
         .background(Token.layoutBackground.ignoresSafeArea())
         .task { await model.load() }
+        // The pages' ground pictures (a cover's included): C-091 reads the cache and never fetches.
+        // Silent: a page whose picture will not load keeps its colour and wash (the loader records it console-only).
+        .task(id: model.groundImageURLs) {
+            if await UI2ImageLoader.seed(model.groundImageURLs, context: "ActivityViewerContainer") { imagesSeeded += 1 }
+        }
         .onDisappear { model.stop() }
     }
 
@@ -165,6 +173,9 @@ struct ActivityViewerContainer: View {
             return LessonVersionPayload(version: version, activities: app.activities(forVersion: lessonVersionId),
                                         media: app.mediaMap)
         }
+
+        /// The ground pictures the loaded pages draw; none until the version is in the store.
+        var groundImageURLs: [String] { payload.map(ActivityViewerMapper.groundImageURLs) ?? [] }
 
         /// Whether the active page's video is playing (the rail's fade rule watches it).
         var activeVideoPlaying: Bool {
