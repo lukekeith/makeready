@@ -8,6 +8,7 @@ revising: its spec changed on main
 
 ## What was tried
 - 1 fleet run(s) in all — `git log --oneline -- docs/features/cover-designs` lists what each changed
+- 2026-12-12 retry (plan run): the cause does not hold — main's only commit on this folder (`33592c9f`) added `tests:`/`target:` to MANIFEST.md; SPEC.md never changed on main, and main is merged into the branch (`388f2dbc`). No revise needed; planned as audited.
 
 ## Evidence
 - the run that parked it: /Users/lukekeith/www/makeready/.builder/fleet/logs/cover-designs-01.log — its last lines:
@@ -53,3 +54,4 @@ revising: its spec changed on main
 ## History
 - 2026-12-12 parked — revising: its spec changed on main
 - 2026-12-12 unparked by a person — named to /builder:agent or /builder:fleet
+- 2026-12-12 cause ruled out on retry — the spec had not changed on main; planned

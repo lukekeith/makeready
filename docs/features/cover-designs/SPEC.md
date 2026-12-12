@@ -249,3 +249,19 @@ shape; thumbnail key includes the date line; `EditLessonContractTests` updated t
 | F10 | build-time risk: the agent walk env's fixtures reset may skip images when no `R2_*` variable reaches it (`server/fixtures/images.ts:1-22`), leaving no starter photos on the walk | settled by the server fixtures task: confirm the stock import runs in the walk env (it carries `R2_ENDPOINT` etc. in `agent_walk.env`); if it does not, the import reads the env explicitly |
 | F11 | build-time risk: 18 live CoverPage canvases in the sheet may stutter while scrolling (`ActivityCanvas.swift:468` redraws the full image) | settled by the ThemeSheet wiring task: if scrolling stutters, render cards once with `ImageRenderer` as `ActivityThumbnail.renderCover` does (`:216-230`) |
 | F12 | The client ⬜ claim was re-derived and holds: no cover read/write in `client/` | none needed |
+
+## Plan
+
+The plan, task by task: `docs/features/cover-designs/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · Cover schema — 18 designs, switches, date format, stored as sent
+- Phase 1 · Task 2 · Stock photos in the MakeReady library + `GET /api/media/stock`
+- Phase 1 · Task 3 · One-time migration script `migrate:cover-designs`
+- Phase 1 · Task 4 · Fixtures — stock import on reset, the walk's covers; freeze the contract
+- Phase 2 · Task 5 · d2m handover — CoverPage designs, ThemeSheet, cover bars, Edit lesson, C-172 removed
+- Phase 3 · Task 6 · CoverContent reads the new fields; the date-line resolver; a D15 new cover
+- Phase 3 · Task 7 · CoverEditModel — apply a design, Reset to it, Elements, size range
+- Phase 3 · Task 8 · Stock photos in AppState — `MediaActions.loadStockPhotos()`
+- Phase 4 · Task 9 · The scheduled date reaches every cover; one date-line resolver; thumbnail key
+- Phase 4 · Task 10 · Editor wiring — ThemeSheet, apply, Elements panel, Reset, tone and lift
+- Phase 4 · Task 11 · Edit lesson — a D15 cover, no theme change
