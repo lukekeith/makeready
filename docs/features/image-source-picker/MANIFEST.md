@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/image-source-picker
-head: 4bc43304
+head: eae45319
 ticket: none
 branch: builder/image-source-picker
 pr: none

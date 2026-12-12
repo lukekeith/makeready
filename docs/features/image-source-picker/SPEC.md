@@ -199,3 +199,13 @@ Photos pick on the phone too, for the real camera roll.
 | F7 | Deployment target is iOS 26.0 (project.pbxproj:6303), so `.photosPickerStyle(.inline)`, `.photosPickerDisabledCapabilities` and `.photosPickerAccessoryVisibility` (iOS 17) need no availability guard. | no action |
 | F8 | §Apps ⬜ rows re-derived: server — `MediaActions.uploadPhoto` and the library list are called unchanged; client — the web editors (`block-style-editor.vue`, leader-app activity panes) set images their own way and share no code or wire with this chooser. Both ⬜ stand. The activity-behaviour rules (iphone CLAUDE.md) are untouched: the Background panel is Edit-mode tooling and the chooser is a pushed page. No UI 2.0 screen is newly wired, so no fixture is owed. | no action |
 | F2 | cover-editor-polish (state: built, unwalked) carries the Photos chip and rail from its 2026-12-12 walk fix (460c093c); this feature supersedes that UI. | its walk should be read against this feature once it lands, or walked first and this replaces the rail after |
+
+## Plan
+
+The plan, task by task: `docs/features/image-source-picker/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · d2m handover — PageHeader title-menu, activities-editor §54 Image option
+- Phase 2 · Task 2 · The mailbox carries a photo loader; the editor uploads it under Uploading…
+- Phase 2 · Task 3 · The "Choose image" page becomes the chooser — source dropdown and inline Photos
+- Phase 3 · Task 4 · The cover panel's Image option — Choose image / Change image + wash; the editor's system picker removed
+- Phase 3 · Task 5 · Text and Bible pages wired to d2m's new Image option; the rail's feeders removed
