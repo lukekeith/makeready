@@ -264,7 +264,10 @@ struct ActivitiesEditorContainer: View {
                     onTapText: { slot in Task { await model.tapCoverText(slot) } },
                     onChangeText: { slot, text in model.changeCoverText(slot, text) },
                     // A tap off the text being edited keeps what was typed and saves.
-                    onTapPage: { Task { await model.endCoverTextEdit() } })
+                    onTapPage: { Task { await model.endCoverTextEdit() } },
+                    // cover-editor-polish D5: the rail shows each frame, and writes and saves once on lift.
+                    onSizeChange: { value in model.changeCoverSize(value) },
+                    onSizeEnded: { Task { await model.endCoverSize() } })
 
                 if model.coverTool == .background, model.document.background.image != nil {
                     CoverFocalDragLayer(model: model)
@@ -2030,6 +2033,8 @@ struct ActivitiesEditorContainer: View {
         /// What the leader has typed into the text being edited, exactly as typed. The cover model trims as it writes,
         /// so the page shows this instead, or a typed space would vanish under the caret.
         private(set) var coverDraft = ""
+        /// cover-editor-polish D5: the size the rail is being dragged to, shown on the page and written on lift.
+        private(set) var coverSizeDraft: Int?
         /// The cover as it was when the current text edit started, and the lesson title then: Cancel puts them back.
         private var coverEditStart: (document: ActivityDocument, title: String)?
         /// D10: the "Remove the cover sheet?" confirm is up.
@@ -2044,6 +2049,7 @@ struct ActivitiesEditorContainer: View {
             coverPageMode = .preview
             coverEditingSlot = nil
             coverDraft = ""
+            coverSizeDraft = nil
             coverEditStart = nil
             isRemoveCoverOpen = false
             guard canvasContent == .cover else { cover = nil; return }
@@ -2137,6 +2143,23 @@ struct ActivitiesEditorContainer: View {
             _ = await saveCover()
         }
 
+        /// cover-editor-polish D5: a frame of the size rail (0…1, top largest) for the title or subtitle being typed —
+        /// shown on the page only, in whole points within the text's range.
+        func changeCoverSize(_ value: CGFloat) {
+            guard canvasContent == .cover, let slot = coverEditingSlot,
+                  let range = CoverEditModel.sizeRange(of: slot) else { return }
+            let span = Double(range.upperBound - range.lowerBound)
+            coverSizeDraft = range.lowerBound + Int((min(max(Double(value), 0), 1) * span).rounded())
+        }
+
+        /// cover-editor-polish D5: the finger lifts off the rail — the size is written and saved, once.
+        func endCoverSize() async {
+            guard canvasContent == .cover, let slot = coverEditingSlot, let size = coverSizeDraft else { return }
+            coverSizeDraft = nil
+            editCover { $0.setSize(size, slot: slot) }
+            _ = await saveCover()
+        }
+
         /// The text a slot starts editing from. An automatic small line starts from what the page shows ("DAY n").
         private func coverText(of slot: CoverPage.Slot) -> String {
             guard case .cover(let content) = document.renderable else { return "" }
@@ -2157,6 +2180,7 @@ struct ActivitiesEditorContainer: View {
             }
             coverEditingSlot = nil
             coverDraft = ""
+            coverSizeDraft = nil
             coverEditStart = nil
         }
 
@@ -2458,6 +2482,16 @@ extension ActivitiesEditorContainer {
             case .title: state.title = model.coverDraft
             case .subtitle: state.subtitle = model.coverDraft
             }
+            // cover-editor-polish D5: the right-edge rail for the title or subtitle, at the size being dragged to,
+            // else the stored size, else the theme's.
+            if let range = CoverEditModel.sizeRange(of: slot) {
+                let stored = slot == .title ? content.titleStyle.size : content.subtitleStyle.size
+                let size = model.coverSizeDraft ?? stored ?? CoverEditModel.defaultSize(of: slot)
+                if let draft = model.coverSizeDraft {
+                    if slot == .title { state.titleStyle.size = CGFloat(draft) } else { state.subtitleStyle.size = CGFloat(draft) }
+                }
+                state.sizeValue = CGFloat(size - range.lowerBound) / CGFloat(range.upperBound - range.lowerBound)
+            }
         }
         return state
     }
@@ -2483,6 +2517,8 @@ private struct CoverToolPanel: View {
 
     /// The Background option the leader picked, until the document follows it (Image with no image yet stays Image).
     @SwiftUI.State private var pickedOption: String?
+    /// The swatch page shown; it opens on the page holding the stored colour.
+    @SwiftUI.State private var palettePage = 0
 
     private static let fonts: [ChipStrip.Item] = [
         .init(id: "display", label: "Poppins", font: .display), .init(id: "sans", label: "Inter", font: .sans),
@@ -2672,16 +2708,18 @@ private struct CoverToolPanel: View {
         .accessibilityLabel("Library image")
     }
 
-    /// The cover's nine colours as C-094 lays them out — the palette the editor's own colour and wash rows use, with
-    /// its pitch between tiles. (Agent walk round 1: tiles set by hand 8pt apart took the tap of the tile to their
-    /// left.) `selected` nil or off the palette outlines none.
+    /// cover-editor-polish D3: the text page's own swatches — `ActivitiesEditorScreen.palettePages`, six pages with
+    /// their dots — for a cover text, the background colour and the wash. `selected` nil or on no page outlines none.
     private func swatchRow(selected: String?, onPick: @escaping (String) -> Void) -> some View {
-        TextColorPalette(currentColor: CoverSwatches.color(hex: selected) ?? .clear, swatches: CoverSwatches.pages,
+        TextColorPalette(currentColor: CoverPalette.color(hex: selected) ?? .clear, swatches: CoverPalette.pages,
+                         page: palettePage,
                          onSelect: { picked in
-                             guard let hex = CoverSwatches.hex(of: picked) else { return }
+                             guard let hex = CoverPalette.hex(of: picked) else { return }
                              onPick(hex)
                          },
-                         showsWell: false, toolbarTone: state.toolbarTone)
+                         onPageChange: { palettePage = $0 },
+                         showsWell: false, swatchMaterial: true, toolbarTone: state.toolbarTone)
+            .onAppear { palettePage = CoverPalette.page(of: selected) }
     }
 
     /// A stored `#RRGGBB` as a colour; nil for any other string.
@@ -2703,30 +2741,38 @@ private struct CoverToolPanel: View {
     }
 }
 
-/// The colours a cover's Text, Background and wash rows offer, as one C-094 page.
-enum CoverSwatches {
-    /// FLAGGED LITERAL: the editor's "General" page (no colour token carries a hue).
-    static let all: [(name: String, hex: String)] = [
-        ("White", "#FFFFFF"), ("Black", "#000000"), ("Blue", "#509CEF"), ("Green", "#76C257"), ("Yellow", "#F6CB61"),
-        ("Orange", "#EF8F3B"), ("Red", "#EA4F5E"), ("Pink", "#D43570"), ("Purple", "#A92BBD")
-    ]
+/// cover-editor-polish D3: the colours a cover's text, background and wash rows offer — exactly the text page's
+/// (`ActivitiesEditorScreen.palettePages`), each mapped back to the `#RRGGBB` it was built from.
+enum CoverPalette {
+    static let pages: [[TextColorPalette.NamedColor]] = ActivitiesEditorScreen.palettePages
 
-    static let pages: [[TextColorPalette.NamedColor]] = [all.map { .init(name: $0.name, color: paint($0.hex)) }]
+    /// Every swatch's hex, in page order — read back from the colour the screen built from it.
+    static let all: [(hex: String, color: Color)] = pages.flatMap { $0 }.compactMap { named in
+        rgbHex(of: named.color).map { ($0, named.color) }
+    }
 
-    /// The palette colour a stored `#RRGGBB` names, in either case; nil when it is none of the nine.
+    /// The swatch colour a stored `#RRGGBB` names, in either case; nil when it is on no page.
     static func color(hex: String?) -> Color? {
-        guard let hex = hex?.uppercased(), all.contains(where: { $0.hex == hex }) else { return nil }
-        return paint(hex)
+        guard let hex = hex?.uppercased() else { return nil }
+        return all.first { $0.hex == hex }?.color
     }
 
-    /// The hex a palette colour was built from; nil for any other colour.
+    /// The hex a swatch colour was built from; nil for any other colour.
     static func hex(of color: Color) -> String? {
-        all.first { paint($0.hex) == color }?.hex
+        all.first { $0.color == color }?.hex
     }
 
-    private static func paint(_ hex: String) -> Color {
-        let value = UInt32(hex.dropFirst(), radix: 16) ?? 0
-        return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+    /// The page (0-based) holding a stored colour; 0 when it is on none.
+    static func page(of hex: String?) -> Int {
+        guard let color = color(hex: hex) else { return 0 }
+        return pages.firstIndex { page in page.contains { $0.color == color } } ?? 0
+    }
+
+    private static func rgbHex(of color: Color) -> String? {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        guard UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
+        let byte = { (v: CGFloat) in Int((min(max(v, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", byte(red), byte(green), byte(blue))
     }
 }
 

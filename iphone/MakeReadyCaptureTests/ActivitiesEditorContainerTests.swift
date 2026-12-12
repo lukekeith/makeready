@@ -709,6 +709,27 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(model.coverEditingSlot)
     }
 
+    // cover-editor-polish D5: the right-edge size rail for the title and subtitle
+
+    func testCoverSizeRailShowsOnlyForTitleAndSubtitleAndWritesOnLift() async {
+        let (model, app) = coverModel()
+        model.enterCoverEdit()
+        XCTAssertNil(ActivitiesEditorContainer.coverState(model, app: app)?.sizeValue)
+        await model.tapCoverText(.eyebrow)
+        XCTAssertNil(ActivitiesEditorContainer.coverState(model, app: app)?.sizeValue)
+        await model.tapCoverText(.title)
+        XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.sizeValue ?? -1, 0.5, accuracy: 0.001) // 40 in 24–56
+        model.changeCoverSize(1)
+        XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.titleStyle.size, 56)
+        XCTAssertNil(coverContent(model)?.titleStyle.size)             // display only until lift
+        await model.endCoverSize()
+        XCTAssertEqual(coverContent(model)?.titleStyle.size, 56)
+        XCTAssertNil(model.coverSizeDraft)
+        await model.tapCoverText(.subtitle)
+        model.changeCoverSize(0); await model.endCoverSize()
+        XCTAssertEqual(coverContent(model)?.subtitleStyle.size, 12)
+    }
+
     // Owner walk 2026-12-12: Cancel · ✓ header, tap-off saves, the page lifts above the keyboard
 
     func testTheHeaderShowsCancelAndTheCheckOnlyWhileACoverTextIsEdited() async {

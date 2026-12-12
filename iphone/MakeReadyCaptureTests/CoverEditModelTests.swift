@@ -65,15 +65,17 @@ final class CoverEditModelTests: XCTestCase {
 
     // MARK: Agent walk round 1
 
-    /// The cover's colours are one C-094 page, and a picked colour maps back to the hex it was built from.
-    func testEachCoverSwatchMapsBackToItsOwnHex() {
-        XCTAssertEqual(CoverSwatches.pages.count, 1)
-        XCTAssertEqual(CoverSwatches.pages[0].map(\.name), ["White", "Black", "Blue", "Green", "Yellow", "Orange", "Red", "Pink", "Purple"])
-        XCTAssertEqual(CoverSwatches.pages[0].map { CoverSwatches.hex(of: $0.color) },
-                       ["#FFFFFF", "#000000", "#509CEF", "#76C257", "#F6CB61", "#EF8F3B", "#EA4F5E", "#D43570", "#A92BBD"])
-        XCTAssertNil(CoverSwatches.hex(of: Color(red: 0.1, green: 0.2, blue: 0.3)))
-        XCTAssertEqual(CoverSwatches.color(hex: "#509cef"), CoverSwatches.pages[0][2].color)
-        XCTAssertNil(CoverSwatches.color(hex: nil))
+    /// cover-editor-polish D3: the cover's colours are the text page's six swatch pages, each mapped back to its hex.
+    func testCoverRowsUseTheTextPagePalette() {
+        XCTAssertEqual(CoverPalette.pages.count, ActivitiesEditorScreen.palettePages.count)
+        XCTAssertEqual(CoverPalette.pages.count, 6)
+        XCTAssertEqual(CoverPalette.all.count, CoverPalette.pages.flatMap { $0 }.count)
+        let first = CoverPalette.pages[0][0].color
+        XCTAssertEqual(CoverPalette.color(hex: CoverPalette.hex(of: first)?.lowercased()), first)
+        XCTAssertTrue(CoverPalette.all.contains { $0.hex == "#000000" })
+        XCTAssertNil(CoverPalette.hex(of: Color(red: 0.1, green: 0.2, blue: 0.3)))
+        XCTAssertNil(CoverPalette.color(hex: nil))
+        XCTAssertEqual(CoverPalette.page(of: "#000000"), CoverPalette.pages.firstIndex { $0.contains { CoverPalette.hex(of: $0.color) == "#000000" } })
     }
 
     /// The Text tool's panel stands on the slide strip, which the screen lifts by the keyboard's overlap (agent walk
