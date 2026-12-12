@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/cover-designs
-head: ee9301c0
+head: b3a3b753
 ticket: none
-branch: main
+branch: builder/cover-designs
 pr: none
 apps: server+iphone
 contract: open
@@ -14,4 +14,5 @@ target: main
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-12
+agent-walk: on 2026-12-12

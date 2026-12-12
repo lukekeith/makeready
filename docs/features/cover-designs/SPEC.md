@@ -67,22 +67,30 @@ free.
 
 | App | In scope | What changes | Section |
 |---|---|---|---|
-| server | ✅ | cover schema (18 design ids, Elements switches, date format, wider title size), old ids normalised on write, a one-time migration, the stock-photo set and its copy-on-use endpoint | §server |
-| client | ⬜ | the web editors don't edit lesson covers this way and render no cover designs; the member viewer is a separate program (member-experience) that codes against §Contract | — |
-| iphone | ✅ | 18 designs in CoverPage, the theme sheet (new), Elements pop-up, tool bar, apply/reset, date resolution | §iphone |
+| server | ✅ | cover schema (18 design ids + the old four accepted, Elements switches, date format, title size 20–72, `eyebrow.text` optional), the five stock photos in the MakeReady library + `GET /api/media/stock`, a one-time migration script (D9), fixtures | §server |
+| client | ⬜ | nothing in `client/` reads, writes, validates or types cover content: the web add-activity menu offers no cover (`client/resources/js/islands/leader-app/components/add-activity-menu.vue:59-65`) and the member lesson player has no cover step (audit 2026-12-12). The member viewer is a separate program (member-experience) that codes against §Contract | — |
+| iphone | ✅ | 18 designs in CoverPage with a public recipe per design, the ThemeSheet (new), the Elements panel, the cover tool bars, apply/reset, the date-line resolver, Edit lesson's cover toggle, thumbnails | §iphone |
 
-**Sequencing:** server phase (schema + endpoint; contract FREEZES) → iphone phases (d2m handover
-requests first: CoverPage designs, ThemeSheet, Elements pop-up, tool bar; then container wiring) →
-the walk → **after the iPhone release ships**, the migration run (D9) — its script lands in the
-server phase but is run by the owner.
+**Sequencing:** server phase (schema + stock endpoint + script + fixtures; contract FREEZES) → iphone
+phases (d2m handover requests first: CoverPage designs + recipes, ThemeSheet, CoverEditorScreen bars,
+EditLessonScreen, remove C-172; then container wiring) → the walk → **after the iPhone release
+ships**, the migration run (D9) — its script lands in the server phase but is run by the owner.
 
 **Backward compatibility:** a released iPhone build decodes only middle/top/center/bottom: a cover
 saved with a new id shows the fallback page there until the leader updates (accepted, PROGRAM P7).
-Old builds still send `eyebrow.text` and top/bottom: the server accepts and normalises them (D10), so
-an old build cannot write an id the new build can't read. New fields are additive.
+Until D9 runs, the server stores `top`/`bottom` and `eyebrow.text` exactly as sent (D10), so an old
+build keeps reading what it wrote; the new build reads `top`/`bottom` as `numeral`/`band` and ignores
+`eyebrow.text`. iPhone documents are edited as raw JSON patched by path
+(`iphone/MakeReady/State/Models/ActivityDocument.swift:437-471`), so an old build re-saving a new
+cover keeps `eyebrow.visible`, `eyebrow.format` and `subtitle.visible` (audit 2026-12-12). New fields
+are additive.
 
-**Blast radius:** `documentMediaRefs` (media usage) reads `background.image.mediaId` — unchanged.
-Lesson copy/sync copies documents whole — unchanged. The member viewer (not built) reads §Contract.
+**Blast radius:** `documentMediaRefs` (media usage) reads `background.image.mediaId` — unchanged; a
+starter photo is a MakeReady-library Media id, which `assertDocumentMediaAllowed` always allows
+(`server/src/services/content-media.service.ts:29-37`). Lesson copy/sync copies documents whole —
+unchanged. Search and OG text read `eyebrow.text` (`master-search-text.ts:17`, `og-meta.ts:135`): after
+D9 the small line drops out of search, which is harmless. iPhone thumbnails are cached by a key that
+must now include the date line (D20). The member viewer (not built) reads §Contract.
 
 ## Decisions
 
@@ -103,90 +111,120 @@ Lesson copy/sync copies documents whole — unchanged. The member viewer (not bu
 
 | # | Decision | Ruling | Who / date |
 |---|---|---|---|
-| D1 | The designs | Exactly 18, ids and every value (fonts, weights, sizes in design units on a 393-wide page, colours, shapes, positions, wash, starter background) as drawn in `docs/features/lesson-themes/design-proof.html` §Covers: full photo — `middle`, `center`, `poster`, `viewfinder`, `whisper`; photo with a shape — `band`, `split`, `arch`, `polaroid`, `porthole`; colourised — `tint`, `horizon`, `halo`, `evergreen`; solid — `frame`, `numeral`, `stack`, `notebook`. `middle` and `center` keep today's layout. Rejected: fewer designs (owner asked for a dozen, then more) | Luke 2026-12-12 |
+| D1 | The designs | Exactly 18, ids and every value (fonts, weights, sizes, colours, shapes, positions, wash, starter background) as drawn in `docs/features/lesson-themes/design-proof.html` §Covers: full photo — `middle`, `center`, `poster`, `viewfinder`, `whisper`; photo with a shape — `band`, `split`, `arch`, `polaroid`, `porthole`; colourised — `tint`, `horizon`, `halo`, `evergreen`; solid — `frame`, `numeral`, `stack`, `notebook`. `middle` and `center` keep today's layout. Units per D14. Rejected: fewer designs (owner asked for a dozen, then more) | Luke 2026-12-12 |
 | D2 | Design id on the wire | `content.theme` carries the design id (key unchanged for compatibility). Rejected: a new `design` key — two keys meaning one thing | (assumed at spec) 2026-12-12 |
-| D3 | The picker | A new d2m **ThemeSheet** component: a tall sheet (from ~70pt below the top, rounded top corners, grab bar), header "Designs" with Done, a 3-column grid of live previews (each a scaled CoverPage of this lesson with its title, subtitle, date line and the current background — a photo design shows the cover's own image, or the design's starter when the cover has none), scrolling vertically; tapping a card applies it at once and marks it selected; Done closes. Replaces C-172 CoverThemePicker, which is removed. Opened by the bar's **Design** tool (renamed from Theme). Reusable by text-themes/bible-themes with other cards. Rejected: the 95pt strip — too small to judge a design | Luke 2026-12-12 |
-| D4 | Applying a design | Sets `theme`; clears every title/subtitle/eyebrow font, colour and size override; sets `eyebrow.visible` and `subtitle.visible` true; keeps the eyebrow format. Background: a **photo** design keeps the cover's `background.image` if one is set, else sets the design's starter photo (D11); in both cases sets `background.wash` to the design's wash. A **solid** design clears `background.image` and `gradient` and sets `background.color` to the design's colour. Rejected: keeping the leader's overrides — the cover would stop matching its preview | Luke 2026-12-12 |
+| D3 | The picker | A new d2m **ThemeSheet** component: a tall sheet (from ~70pt below the top, rounded top corners, grab bar), header "Designs" with Done, a 3-column grid of live previews (each a scaled CoverPage of this lesson with its title, subtitle, date line and the current background — a photo design shows the cover's own image, or the design's starter when the cover has none), scrolling vertically; tapping a card applies it at once and marks it selected; Done closes. Replaces C-172 CoverThemePicker, which is removed (D16). Opened by the bar's **Design** tool (renamed from Theme). Reusable by text-themes/bible-themes with other cards. Presentation per D19. Rejected: the 95pt strip — too small to judge a design | Luke 2026-12-12 |
+| D4 | Applying a design | Sets `theme`; clears every title/subtitle/eyebrow font, colour and size override; sets `eyebrow.visible` and `subtitle.visible` true; keeps the eyebrow format. Background: a **photo** design (full photo, photo with a shape, colourised) keeps the cover's `background.image` if one is set, else sets `background.image.mediaId` to the design's starter (D11); in both cases sets `background.wash` to the design's wash (none for designs without one). A **solid** design clears `background.image`, `gradient` and `wash` and sets `background.color` to the design's colour. The theme, styles and wash apply at once; the starter image follows as soon as the stock list (D11) is loaded — a failed load surfaces through `recordError(surface: true)` with Retry and leaves the design applied without a photo. Rejected: keeping the leader's overrides — the cover would stop matching its preview | Luke 2026-12-12 (wash-clear and failure handling: auto (recommended) 2026-12-12) |
 | D5 | Colourised designs | A photo with `background.wash` = the design's colour at its opacity (tint .80, horizon .80, halo .82, evergreen .80). No new background field. Rejected: a new duotone field — the wash already draws it | (assumed at spec) 2026-12-12 |
-| D6 | What a leader may change | Title and subtitle: font family (the 5 keys), size, colour, starting on the design's. Background tool unchanged (gradient, colour, image + wash). Nothing else: no moving, no shape colours, no day-line style. **Reset** restores the design's fonts, sizes, colours and both switches (keeps background and format). Bar order: Design · Background · Font · Colour · Elements · Reset. Rejected: removing Reset (owner kept it) | Luke 2026-12-12 |
-| D7 | Elements pop-up | Tapping **Elements** opens a pop-up above the bar with two switch rows: **Date line** and **Subtitle**. Off hides that text on the cover (and in previews); its stored text is kept. The day line is never typed: `eyebrow.text` is no longer edited or shown | Luke 2026-12-12 |
-| D8 | Date line format | Under the Date line switch, a single-choice list of five rows, each showing its live value: `day` "Day 3" · `monthDay` "Jun 5" · `weekday` "Sunday" · `year` "2026" · `monthYear` "Mar 2026" (US English, `Locale(en_US)`). The date is the lesson's scheduled date where the rendering surface has one (an enrolled group's scheduled lesson), else today. `day` is the lesson's 1-based position, as today. The text then takes the design's case (caps where the design sets caps). Default for new and migrated covers: `day` | Luke 2026-12-12 (default assumed at brainstorm) |
-| D9 | Migration | A one-time server script, run by the owner **after** the iPhone release is live: `top`→`numeral`, `bottom`→`band`; every cover's `eyebrow.text` removed; `eyebrow.visible`, `subtitle.visible` = true where absent; `eyebrow.format` = `day` where absent. Idempotent; prints counts; `--dry-run` first. Rejected: migrating at deploy — released builds would show fallbacks before an update exists | Luke 2026-12-12 |
-| D10 | Old writers | The server accepts `top`/`bottom` on save and stores `numeral`/`band`; accepts `eyebrow.text` and drops it. Rejected: rejecting old writes — an old build would fail to save covers | (assumed at spec) 2026-12-12 |
-| D11 | Starter photos | Five licensed photos (mountain ridge, alpine river, night lake ×2, milky way — Unsplash or Pexels licence, picked to match the owner's references) stored once in R2 under `stock/`. A design names its starter by stock id. Applying a design that needs a starter calls `POST /api/media/stock/:stockId/use`, which returns the org's Media row for that stock photo, creating it once per org (pointing at the shared R2 object, tagged `stock`); the cover stores that `mediaId`. Rejected: a new `background.image.stockId` — every consumer would need a second image path; seeding every org's library up front — clutters libraries and misses new orgs | Luke 2026-12-12 (mechanism assumed at spec) |
-| D12 | Title size bound | `title.size` widens to 20–72 (stack draws 64); subtitle stays 12–28 | (assumed at spec) 2026-12-12 |
+| D6 | What a leader may change | Title and subtitle: font family (the 5 keys), size, colour, starting on the design's. Background tool unchanged (gradient, colour, image + wash). Nothing else: no moving, no shape colours, no day-line style. **Reset** restores the design's fonts, sizes, colours and both switches (keeps background and format). The bar keeps today's two states (superseded 2026-12-12, below). Rejected: removing Reset (owner kept it) | Luke 2026-12-12 |
+| D6a | The two cover bars (supersedes D6's single bar order, 2026-12-12) | With no text being edited the bar is **Design · Background · Elements · Reset**; while the title or subtitle is being typed it is **Font · Colour** (as today), targeting that text (`CoverEditorScreen.swift:190-205`). Rejected: one flat bar of six — Font and Colour would have no target text | auto (recommended) 2026-12-12 |
+| D7 | Elements panel | Tapping **Elements** opens a panel above the bar with two switch rows (C-164 `ToggleField`): **Date line** and **Subtitle**. It is a new `CoverToolPanel` case in the container, like every other cover tool panel (`CoverEditorScreen.swift:65-70`: the app presents every panel); the d2m screen only adds the Elements tool. Off hides that text on the cover, in previews and thumbnails, and in editor mode removes its placeholder and tap target; its stored text is kept. The day line is never typed: the eyebrow is not a tap target in any mode, and `setEyebrow`, `eyebrowLimit` and `finishCoverText`'s "DAY n" branch are removed | Luke 2026-12-12 (panel host and eyebrow removal list: auto (recommended) 2026-12-12) |
+| D8 | Date line format | Under the Date line switch, a single-choice list of five rows, each showing its live value: `day` "Day 3" · `monthDay` "Jun 5" · `weekday` "Sunday" · `year` "2026" · `monthYear` "Mar 2026" (US English, `Locale(en_US)`). The date is the lesson's scheduled date where the rendering surface has one (D18), else today. `day` is the lesson's 1-based position, as today. The text then takes the design's case (caps where the design sets caps). Default for new and migrated covers: `day` | Luke 2026-12-12 (default assumed at brainstorm) |
+| D9 | Migration | A one-time server script `server/src/scripts/migrate-cover-designs.ts`, run by the owner **after** the iPhone release is live, over `content_activities` of kind `cover` (draft, published and group-owned versions — covers exist nowhere else): `top`→`numeral`, `bottom`→`band`; `eyebrow.text` removed; `eyebrow.visible`, `subtitle.visible` = true where absent; `eyebrow.format` = `day` where absent. Modelled on `src/scripts/convert-bible-flow.ts`: dry run by default with counts, `--apply` to write, one transaction per program under the publish lock, raw-SQL update leaving `updatedAt` untouched, each changed document backed up to `activity_document_backups` with reason `cover-designs`, `contentHash` recomputed on every changed version, `--restore`; idempotent. npm script `migrate:cover-designs` (`tsx`), `node dist/scripts/migrate-cover-designs.js` on staging/prod. Rejected: migrating at deploy — released builds would show fallbacks before an update exists | Luke 2026-12-12 (mechanics: auto (recommended) 2026-12-12) |
+| D10 | Old writers (superseded 2026-12-12) | ~~The server accepts `top`/`bottom` on save and stores `numeral`/`band`; drops `eyebrow.text`.~~ Superseded: normalising on save would make an old build's own `top`/`bottom` save show the fallback page at once — the deploy-time breakage D9 rejects. **Now:** the save schema accepts all 18 ids plus `top`/`bottom`, and an optional `eyebrow.text` (≤60, nullable), and stores the document **exactly as sent**; only D9 rewrites them. The new iPhone build never writes `top`, `bottom` or `eyebrow.text`. A bad `eyebrow.text` (61+ chars) still returns 400. Rejected: rejecting old writes — an old build would fail to save covers | auto (recommended) 2026-12-12, superseding (assumed at spec) |
+| D11 | Starter photos (mechanism superseded 2026-12-12) | Five licensed photos (mountain ridge, alpine river, night lake ×2, milky way — Unsplash licence, picked to match the owner's references) are rows in the **MakeReady media library** (`MAKEREADY_ORG_ID`, uploader `MAKEREADY_SYSTEM_USER_ID`, tag `stock`, `exifData.stockId` = the stock id, looked up like `findBySlug`). Any leader may place them: `assertDocumentMediaAllowed` always allows the MakeReady org. A design names its starter by stock id; `GET /api/media/stock` returns each stock id with its `mediaId` and URLs, and applying a design stores that `mediaId` directly — no per-org copy, no `use` endpoint, no schema change. The originals are committed under `server/fixtures/images/stock/` with a manifest recording each photo's source URL and licence; a fixtures reset imports them, and an idempotent `npm run media:stock:import` imports them on staging/production (owner step). Rejected: a per-org copy via `POST /api/media/stock/:stockId/use` + `Media.stockId` (spec's first mechanism) — an org-less path, a 403 for group leaders with no role in the program's org (`lesson-version.service.ts:224-242`), a race and a new column, all for what the MakeReady library already does; a new `background.image.stockId` — every consumer would need a second image path | Luke 2026-12-12 (photos); mechanism auto (recommended) 2026-12-12 |
+| D12 | Title size bound | `title.size` widens to 20–72 (in CoverPage wu, D14; stack draws 64 proof units ≈ 72 wu); subtitle stays 12–28. The iPhone `CoverEditModel.sizeRange(.title)` widens to match | (assumed at spec) 2026-12-12 |
 | D13 | Font keys only | Designs use only the five existing font keys (display Poppins, sans Inter, serif Source Serif 4, mono Courier Prime, classic Playfair Display), with weights and italics the design fixes | (assumed at spec) 2026-12-12 |
+| D14 | Units | The proof draws on a 393-unit-wide page; `CoverPage` lays out in a 440-wu reference width (`MakeReadyUI/ActivityCanvas.swift:14-15`). Every value for the 16 new designs is the proof value × 440/393; `middle` and `center` keep their current wu values unchanged. Stored `title.size`/`subtitle.size` are wu. Rejected: copying proof numbers unscaled — new designs would draw ~11% small next to the proof | auto (recommended) 2026-12-12 |
+| D15 | A new cover's design | Creating a cover (Edit lesson's cover toggle, `ActivityDocument.cover(theme:)`) writes `theme: middle`, background `#1C1C1E`, no wash, no image, `eyebrow: {visible: true, format: 'day'}`, `subtitle.visible: true` — no stock lookup, no `eyebrow.text`. `StoredCover.isDefault` compares against this shape without `eyebrowText`. Rejected: a photo design by default — creating a cover would need the stock list and a network round trip | auto (recommended) 2026-12-12 |
+| D16 | Edit lesson's theme picker | The Edit lesson screen keeps its cover on/off toggle and **loses** the C-172 theme picker; turning the cover on creates a D15 cover, and the design is chosen in the cover editor. `LessonTitleEditModel`'s theme-change write is removed. A d2m handover request covers `EditLessonScreen` (C-172's `edit-lesson` consumer) before C-172 is deleted. Rejected: opening the ThemeSheet from Edit lesson — a second entry point with no live cover to preview | auto (recommended) 2026-12-12 |
+| D17 | Design recipes are public | `MakeReadyUI` exposes `CoverDesign` (one per id): family (fullPhoto · photoShape · colourised · solid), per-slot default font/size/colour/case, wash colour + opacity, starter stock id, solid colour, base colour for shaped designs, and each slot's anchor (top · centre · bottom). `CoverPage` draws from it; the container reads it for apply (D4), Reset (D6), the tool panels' starting values, the toolbar tone and the keyboard lift (`coverPageLift`). `CoverTheme` (18 cases) moves out of `CoverThemePicker.swift` into `CoverPage.swift` before C-172 is deleted. Rejected: recipes private to the renderer — the container would duplicate 18 recipes | auto (recommended) 2026-12-12 |
+| D18 | Where the scheduled date comes from | Only the calendar knows a scheduled date (`CalendarLessonMenu.swift:112-123`, `CalendarEvent.localDate`). Its Preview and Edit actions pass `scheduledDate: Date?` through the `.activityViewer` and `.activitiesEditor` routes (optional, nil elsewhere); every other surface uses today. One resolver, in `ActivityViewerMapper.coverState`, computes the date line for the editor, Preview, neighbours, the viewer and thumbnails. Rejected: looking the schedule up per render — no surface but the calendar holds enrolments | auto (recommended) 2026-12-12 |
+| D19 | ThemeSheet presentation | Presented through the UI 2.0 shell's `hostedOverlay` / `.ui2OverlayHost()` (`MakeReadyUI/FilterMenuOverlay.swift:584-628`), chrome modelled on `VideoRecorderPanelSheet`; its open state is held in the container's model and it opens only in Edit mode. Never `.sheet`/`.fullScreenCover` and never the legacy `Route` system (the editor is UI 2.0). Previews read images from `Ui2ImageCache`; the cover image and the five starters are seeded before the sheet draws. Rejected: legacy `Route` — the UI 2.0 editor does not present through it | auto (recommended) 2026-12-12 |
+| D20 | Shaped and numbered designs | (a) `split`, `arch`, `polaroid`, `porthole` clip the image to the design's window on the design's base colour; the toolbar tone comes from the base colour when the design has one, else `background.color`. (b) An image added via Background on a **solid** design draws full-bleed behind the design's shapes with the cover's wash. (c) `numeral`'s giant number and `split`'s seal ARE the date line: with format `day` they show the day zero-padded to two digits (numeral) / "DAY" over the number (seal); with any other format they show that format's text in the same element, fitted to its width on at most two lines; Date line off hides the element; no day known → the element is hidden. (d) The thumbnail cache key includes the resolved date line and `ActivityThumbnail.renderVersion` goes to 9 | auto (recommended) 2026-12-12 |
 
 ## Contract
 
 | Contract | Producer | Consumers | Auth | Request | Response | Errors |
 |---|---|---|---|---|---|---|
-| Cover content `document.content` (kind `cover`) | server | iphone, member viewer (member-experience) | leader save via existing activity endpoints | `{type:'cover', theme: <18 ids>, eyebrow:{visible?:bool=true, format?:'day'\|'monthDay'\|'weekday'\|'year'\|'monthYear'='day', font?, color?}, title:{font?, color?, size?:20–72}, subtitle:{text≤160, visible?:bool=true, font?, color?, size?:12–28}}`; `top`/`bottom` and `eyebrow.text` accepted and normalised (D10) | stored as normalised | 400 `content.theme` unknown id |
-| `POST /api/media/stock/:stockId/use` | server | iphone | leader of the org (existing media permission) | path `stockId` ∈ the stock list | `{success, media: Media}` — the org's Media row (created once) | 404 unknown stockId · 403 no media permission |
-| `GET /api/media/stock` | server | iphone | signed in | — | `{success, stock: [{id, url, thumbnailUrl, width, height}]}` | — |
+| Cover content `document.content` (kind `cover`) | server | iphone, member viewer (member-experience) | leader save via existing activity endpoints (`checkedDocument`) | `{type:'cover', theme: <18 ids> \| 'top' \| 'bottom', eyebrow:{text?: string≤60\|null (legacy, D10), visible?: bool=true, format?: 'day'\|'monthDay'\|'weekday'\|'year'\|'monthYear'='day', font?, color?}, title:{font?, color?, size?: 20–72}, subtitle:{text≤160, visible?: bool=true, font?, color?, size?: 12–28}}`; readers treat `top`/`bottom` as `numeral`/`band` and absent fields as their defaults | stored exactly as sent (D10) | 400 `content.theme` unknown id · 400 bad `visible`/`format`/size |
+| `GET /api/media/stock` | server | iphone | signed in | — | `{success, stock: [{id, mediaId, url, thumbnailUrl, width, height}]}` — the five MakeReady-library stock rows; a stock id whose row is missing is omitted | 401 |
 
 ## Schema & API changes
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | EDIT | activity document cover `content.theme` | enum → 18 design ids (+ top/bottom accepted, normalised) | D1, D2, D10 | ⬜ |
+| SC1 | EDIT | activity document cover `content.theme` | enum → 18 design ids + `top`/`bottom` still accepted and stored as sent | D1, D2, D10 | ⬜ |
 | SC2 | ADD | cover `content.eyebrow.visible`, `.format` | additive, defaults true/`day` | D7, D8 | ⬜ |
 | SC3 | ADD | cover `content.subtitle.visible` | additive, default true | D7 | ⬜ |
 | SC4 | EDIT | cover `content.title.size` | 24–56 → 20–72 | D12 | ⬜ |
-| SC5 | REMOVE | cover `content.eyebrow.text` (written) | accepted and dropped on save | D7, D10 | ⬜ |
-| SC6 | ADD | `Media.stockId` (nullable string, unique per org) | not on the wire | D11: find the org's copy | ⬜ |
-| SC7 | ADD | `POST /api/media/stock/:stockId/use`, `GET /api/media/stock` | new endpoints | D11 | ⬜ |
+| SC5 | EDIT | cover `content.eyebrow.text` | required → optional; still stored when sent; removed only by D9 | D7, D10 | ⬜ |
+| SC6 | ~~ADD `Media.stockId`~~ | — | dropped 2026-12-12: stock rows live in the MakeReady library keyed by `exifData.stockId` (D11) | D11 | — |
+| SC7 | ADD | `GET /api/media/stock` | new endpoint (the `use` endpoint is dropped, D11) | D11 | ⬜ |
 
-**Data plan:** SC6 is a nullable column (Prisma migration, no backfill). SC1/SC2/SC3/SC5 change
-JSON in `content_activities.document` (and lesson-template documents) only through the D9 script,
-run by the owner after the iPhone release; until then readers apply defaults (visible = true, format
-= `day`). `activity_document_backups` are left as written; a restored backup passes through
-`normaliseCover()` on its next save.
+No Prisma/Atlas schema change (established 2026-12-12): every change is JSON inside
+`content_activities.document` or rows in the existing `Media`/`MediaTag` tables.
+
+**Data plan:** SC1/SC2/SC3/SC5 change stored JSON in `content_activities.document` (kind `cover`, all
+versions) only through the D9 script, run by the owner after the iPhone release; until then readers
+apply defaults (visible = true, format = `day`, `top`/`bottom` read as `numeral`/`band`). D9 backs
+every changed document up to `activity_document_backups` (reason `cover-designs`), recomputes
+`contentHash`, and has `--restore`. The five stock Media rows are created by an idempotent import
+(fixtures reset locally; `npm run media:stock:import` on staging/production, before the walk there).
 
 ## server
 
-- `activity-document.ts` cover schema per §Contract; a `normaliseCover()` applied on parse for save
-  (top→numeral, bottom→band, drop `eyebrow.text`, fill defaults).
-- Stock: a `stock-photos.ts` list `{id, r2Key, width, height}` for the five photos; the two endpoints
-  in the media routes; `use` creates `Media{organizationId, stockId, url → shared R2 object, tags:
-  ['stock'], title}` once per org (unique `(organizationId, stockId)`), returns it.
-- `scripts/migrate-cover-designs.ts` per D9 (`--dry-run`), run against an environment by the owner.
-- Uploading the five licensed photos to R2 (staging, production) is an owner step named in the walk.
+- `activity-document.ts` cover schema per §Contract (`activity-document.ts:309-322`): theme enum of
+  the 18 ids + `top`/`bottom`; `eyebrow.text` optional; `visible` booleans and the five-value `format`
+  validated explicitly; title size 20–72. No normalising on save (D10).
+- Stock: `server/src/services/stock-photos.ts` — the list `{id, title, file, width, height}` for the
+  five photos and `listStock()` reading the MakeReady-library rows by `exifData.stockId`;
+  `GET /api/media/stock` registered beside `/media/browse` (before `/media/:mediaId`,
+  `routes/media.ts:489`). The import (`createMakeReadyMedia` / `importFromCatalog` pattern in
+  `makeready-media.ts`) is shared by the fixtures reset and `scripts/media-stock-import.ts`
+  (`npm run media:stock:import`). Originals + source/licence manifest under
+  `server/fixtures/images/stock/`.
+- `src/scripts/migrate-cover-designs.ts` per D9.
+- Fixtures (`fixtures/screens/activities-editor.ts`): the Cover Samples lesson gains a cover with no
+  image and a cover stored with `theme: 'top'` (written raw), so the walk's steps 2 and 6 have data.
 
 ## iphone
 
-- **CoverTheme** (MakeReadyUI) grows to the 18 ids; `CoverContent` decodes the new fields with
-  defaults, and treats `top`/`bottom` as `numeral`/`band`.
-- **d2m handover requests** (never edited in place; references: the committed design proof):
-  1. `CoverPage` — draws each of the 18 designs (layout, shapes, default styles) from the id; hides
-     the date line / subtitle when off; takes a resolved date-line string.
-  2. **ThemeSheet** (new component) — D3; generic over its cards so text/Bible themes reuse it.
-  3. `CoverEditorScreen` — bar per D6 (Theme → Design, + Elements), the Elements pop-up per D7–D8.
-  4. Remove C-172 `CoverThemePicker`.
-- **Container** (`ActivitiesEditorContainer`): apply (D4) including the stock `use` call (via a new
-  `MediaActions.useStockPhoto(id:)`), Reset, switches, format, date resolution (today; a scheduled
-  lesson's date where the hosting view knows it); errors through `recordError` (surface on apply
-  failure with Retry).
+- **CoverTheme** grows to the 18 ids and moves into `CoverPage.swift` (D17); `CoverContent` decodes
+  the new fields with defaults, treats `top`/`bottom` as `numeral`/`band`, and replaces
+  `eyebrowLine(day:)` with the D8/D18 date-line resolver.
+- **d2m handover requests** (never edited in place; references: the committed design proof), in order:
+  1. `CoverPage` — the 18 designs from public `CoverDesign` recipes (D17, D14 units, D20); hides the
+     date line / subtitle when off, with no placeholder or tap target (D7); takes a resolved
+     date-line string and `day: Int?`; the eyebrow is never a tap target.
+  2. **ThemeSheet** (new component) — D3, D19; generic over its cards so text/Bible themes reuse it.
+  3. `CoverEditorScreen` — the two bars of D6a (Theme → Design, + Elements in the idle bar).
+  4. `EditLessonScreen` — drop the theme picker (D16).
+  5. Remove C-172 `CoverThemePicker` (file, pbxproj entries, ViewRegistry case and list entry).
+- **Container** (`ActivitiesEditorContainer`): the ThemeSheet open state; apply (D4) through
+  `CoverEditModel`; Reset (D6) and the size range (D12) from the recipe; the Elements panel as a
+  `CoverToolPanel` case (D7); `coverPageLift` from recipe anchors; toolbar tone (D20a); errors
+  through `recordError`. Stock: `MediaActions.loadStockPhotos()` writes `AppState.stockPhotos`
+  (cleared in `clearInMemory()`) and merges each into `mediaMap`; new code logs via `Log.media`, date
+  formatters are `static`.
+- **Edit lesson** (`LessonTitleEditModel`/`Container`): D15 new cover, D16 no theme change.
+- **Date** (D18): calendar Preview/Edit pass `scheduledDate` through the two routes; the resolver lives
+  in `ActivityViewerMapper.coverState`. **Thumbnails** (D20d).
 
 ## Testing
 
-**server (vitest):** schema accepts the 18 ids and rejects others; top/bottom normalised;
-`eyebrow.text` dropped; size bounds; stock `use` creates once per org and returns the same row
-twice; 404/403; migration script dry-run counts and idempotence on a fixture set.
+**server (vitest):** schema accepts the 18 ids and `top`/`bottom`, rejects others; a save with
+`top` and `eyebrow.text` is stored unchanged; `visible`/`format` validated; size bounds 20–72 / 12–28;
+`GET /api/media/stock` returns the five rows with media ids; a leader of another org can save a cover
+whose image is a stock media id; the stock import is idempotent; migration script: dry-run counts,
+`--apply` rewrites, backups written, `contentHash` recomputed, second run changes nothing, `--restore`.
 
-**iphone (XCTest):** CoverContent decodes new fields and defaults, top/bottom → numeral/band; apply
-(D4) for a photo design with and without an image, and a solid design; Reset; switches; date-line
-formatting for each format with a fixed date and `en_US`; scheduled date beats today.
+**iphone (XCTest, `MakeReadyCaptureTests`):** CoverContent decodes new fields and defaults,
+top/bottom → numeral/band; apply (D4) for a photo design with and without an image, a colourised
+design (wash), and a solid design (image/gradient/wash cleared); Reset; switches; date-line
+formatting for each format with a fixed date and `en_US`; scheduled date beats today; D15 new cover
+shape; thumbnail key includes the date line; `EditLessonContractTests` updated to the 18 ids.
 
 **The cross-app E2E walk** — iPhone Debug on Local, Fixtures, the "Cover Samples" lesson:
 1. Cover → Design → the sheet shows 18 live previews with the lesson's title; scrolls vertically.
-2. Tap Band on a cover with no image → navy band, starter alpine photo set; tap Frame → pine solid, no photo.
+2. On the image-less cover, tap Band → navy band, starter alpine photo set; tap Frame → pine solid, no photo.
 3. Pick an image in Background on Middle → Design → Tint → same image, violet wash.
-4. Font/Colour change the title; Reset restores the design's.
+4. Tap the title: the bar shows Font · Colour; change both; Reset restores the design's.
 5. Elements → Date line off/on; choose Jun 5 / Sunday / 2026 / Mar 2026 → today's date in the design's case; Subtitle off hides it.
-6. A cover saved as `top` on the server opens as Numeral.
+6. The cover stored as `top` opens as Numeral.
+7. Edit lesson shows the cover toggle with no theme picker.
 
-**Human verification:** the owner walks 1–6 on their phone and compares each design with the proof.
+**Human verification:** the owner walks 1–7 on their phone and compares each design with the proof.
 
 ## Out of scope
 
@@ -201,4 +239,13 @@ formatting for each format with a fixed date and `en_US`; scheduled date beats t
 |---|---|---|
 | F1 | 18 hand-drawn designs in SwiftUI is the bulk of the work and the easiest place to drift from the proof | d2m gets the proof as the reference; the walk compares each design side by side |
 | F2 | Released builds show the fallback page for new ids until updated | accepted (PROGRAM P7); migration after release (D9) |
-| F3 | The five licensed photos must be chosen and uploaded per environment | owner step before the walk on Local/staging; the walk names it |
+| F3 | The five licensed photos must be chosen, committed and imported per environment | D11: committed under `server/fixtures/images/stock/`; `npm run media:stock:import` is the owner's step on staging/production |
+| F4 | contract: D10 as written normalised `top`/`bottom` on save, which would break a released build's own saves the day the server deploys | resolved — D10 superseded: stored as sent, D9 rewrites after the release |
+| F5 | contract: the per-org stock copy (`use` endpoint, `Media.stockId`) had no org in its path, 403'd group leaders with no role in the program's org, raced, and duplicated the MakeReady library (`content-media.service.ts:29-37`, `makeready-library.ts:9-25`) | resolved — D11 mechanism superseded; SC6 dropped, SC7 is `GET /api/media/stock` only |
+| F6 | data-integrity: D9 must recompute `contentHash` and back up documents (`program-publish.service.ts:178-181`, precedent `convert-bible-flow.ts:84-94`); scripts under `server/scripts/` are not compiled | resolved in D9 (path `server/src/scripts/`, mechanics listed) |
+| F7 | `CoverTheme` is declared inside `CoverThemePicker.swift` (`:11-19`), and C-172 has a second consumer, Edit lesson (`EditLessonScreen.swift:42-43,164-169`) | resolved — D16, D17; d2m request 4 precedes the deletion |
+| F8 | Unspecified: a new cover's design (D15), the two-state bar (D6a), the Elements panel's host (D7), units (D14), numeral/seal under other formats (D20c), shaped-design tone (D20a), scheduled-date sources (D18), sheet presentation (D19), thumbnail cache key (D20d) | resolved by the rulings named |
+| F9 | build-time risk: the five Unsplash photos must be downloaded and committed by the server stock task; if the agent cannot fetch them, the task commits placeholders of the right size and names the swap as an owner step | settled by the server phase's stock task |
+| F10 | build-time risk: the agent walk env's fixtures reset may skip images when no `R2_*` variable reaches it (`server/fixtures/images.ts:1-22`), leaving no starter photos on the walk | settled by the server fixtures task: confirm the stock import runs in the walk env (it carries `R2_ENDPOINT` etc. in `agent_walk.env`); if it does not, the import reads the env explicitly |
+| F11 | build-time risk: 18 live CoverPage canvases in the sheet may stutter while scrolling (`ActivityCanvas.swift:468` redraws the full image) | settled by the ThemeSheet wiring task: if scrolling stutters, render cards once with `ImageRenderer` as `ActivityThumbnail.renderCover` does (`:216-230`) |
+| F12 | The client ⬜ claim was re-derived and holds: no cover read/write in `client/` | none needed |
