@@ -25,16 +25,14 @@ const cover = (content: Record<string, unknown> = {}, extra: Record<string, unkn
 describe('stock photos (cover-designs D11)', () => {
   let w: Awaited<ReturnType<typeof createContentWorld>>
   const leader = () => w.leader
-  beforeAll(async () => { w = await createContentWorld() })
+  beforeAll(async () => { w = await createContentWorld(); await importStockPhotos() }) // idempotent: seeds only what is missing, never replaces a row
   afterAll(async () => { await destroyContentWorld(w) })
 
-  it('the stock import creates five rows once', async () => {
-    // A previous run may have left rows in a shared database: start clean.
-    const stale = await prisma.media.findMany({ where: { organizationId: MAKEREADY_ORG_ID, tags: { some: { tag: 'stock' } } }, select: { id: true } })
-    await prisma.media.deleteMany({ where: { id: { in: stale.map((r) => r.id) } } })
-    expect(await importStockPhotos()).toMatchObject({ created: 5 })
+  it('the stock import is idempotent: five rows, none replaced', async () => {
+    const before = await prisma.media.findMany({ where: { organizationId: MAKEREADY_ORG_ID, tags: { some: { tag: 'stock' } } }, orderBy: { id: 'asc' } })
     expect(await importStockPhotos()).toMatchObject({ created: 0, skipped: 5 })
-    const rows = await prisma.media.findMany({ where: { organizationId: MAKEREADY_ORG_ID, tags: { some: { tag: 'stock' } } } })
+    const rows = await prisma.media.findMany({ where: { organizationId: MAKEREADY_ORG_ID, tags: { some: { tag: 'stock' } } }, orderBy: { id: 'asc' } })
+    expect(rows.map((r) => r.id)).toEqual(before.map((r) => r.id))
     expect(rows.map((r) => (r.exifData as any).stockId).sort()).toEqual(['lake', 'lake-wide', 'milkyway', 'ridge', 'river'])
   })
 
@@ -53,10 +51,16 @@ describe('stock photos (cover-designs D11)', () => {
   })
 
   it('a missing stock row is omitted; unauthenticated is 401', async () => {
-    await prisma.media.delete({ where: { id: (await findByStockId('lake'))!.id } })
-    const res = await request(app).get('/api/media/stock').set('Authorization', bearer(leader().token))
-    expect(res.body.stock.map((s: any) => s.id)).not.toContain('lake')
-    expect((await request(app).get('/api/media/stock')).status).toBe(401)
-    await importStockPhotos() // leave the library whole
+    // Hide the row by renaming its stockId (keeps its media id), restore in finally.
+    const row = (await findByStockId('lake'))!
+    const original = row.exifData as Record<string, unknown>
+    await prisma.media.update({ where: { id: row.id }, data: { exifData: { ...original, stockId: 'lake-hidden' } } })
+    try {
+      const res = await request(app).get('/api/media/stock').set('Authorization', bearer(leader().token))
+      expect(res.body.stock.map((s: any) => s.id)).not.toContain('lake')
+      expect((await request(app).get('/api/media/stock')).status).toBe(401)
+    } finally {
+      await prisma.media.update({ where: { id: row.id }, data: { exifData: original as any } })
+    }
   })
 })
