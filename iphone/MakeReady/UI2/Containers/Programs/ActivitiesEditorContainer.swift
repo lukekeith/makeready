@@ -84,6 +84,17 @@ struct ActivitiesEditorContainer: View {
                 onDone: { model.cancelPresentation() }
             )
         }
+        // cover-editor-polish D12: Reset asks first, as Remove cover does; Reset applies it and saves.
+        .actionMenuPresentation(isPresented: model.isResetCoverOpen, onDismiss: { model.cancelPresentation() }) {
+            ActionMenuOverlay(
+                title: Model.resetCoverTitle,
+                message: Model.resetCoverBody,
+                actions: [.init(glyph: "", label: Model.resetCoverConfirm, tone: .destructive)],
+                doneLabel: Model.resetCoverKeep,
+                onSelect: { _ in Task { await model.confirmResetCover() } },
+                onDone: { model.cancelPresentation() }
+            )
+        }
         .onAppear {
             model.navigator = LiveNavigator(navigator: navigator, current: route)
             model.makeRecorder = { [authManager] entry in
@@ -260,6 +271,7 @@ struct ActivitiesEditorContainer: View {
                     onColour: { Task { await model.selectCoverTool(.colour) } },
                     onBackground: { Task { await model.selectCoverTool(.background) } },
                     onTheme: { Task { await model.selectCoverTool(.theme) } },
+                    onReset: { Task { await model.openResetCover() } },
                     onDone: { Task { await model.coverDone() } },
                     onTapText: { slot in Task { await model.tapCoverText(slot) } },
                     onChangeText: { slot, text in model.changeCoverText(slot, text) },
@@ -530,6 +542,8 @@ struct ActivitiesEditorContainer: View {
             state.canvasContent = "poll"
             // Owner walk 2026-12-12: while a cover text is edited the header is Cancel · the purple check.
             state.coverTextEditing = model.coverEditingSlot != nil
+            // cover-editor-polish D7: in cover Edit with nothing typed, header Done is live and returns to Preview.
+            state.coverEditing = model.coverPageMode == .edit && model.coverEditingSlot == nil
         }
         let pending = pendingVideos(app, versionId: model.lessonVersionId)
         state = ActivitiesEditorMapper.withPendingVideos(state, pending)
@@ -952,7 +966,9 @@ struct ActivitiesEditorContainer: View {
             // stays on the page with the alert, so the edits are not lost.
             guard editingIndex >= 0 else {
                 guard phase == .ready else { return }
-                // lesson-cover: Done saves the cover and its renamed lesson, then leaves.
+                // cover-editor-polish D7: in cover Edit, Done finishes the cover — Preview, saved — and stays.
+                if canvasContent == .cover, coverPageMode == .edit { return await coverDone() }
+                // lesson-cover: Done saves the cover and its renamed lesson, then leaves (D8: in Preview, unchanged).
                 if canvasContent == .cover {
                     if await leave() { navigator?.pop() }
                     return
@@ -1421,6 +1437,7 @@ struct ActivitiesEditorContainer: View {
         /// Dismisses whatever is showing without acting on it.
         func cancelPresentation() {
             isRemoveCoverOpen = false
+            isResetCoverOpen = false
             if case .change? = presentation { pendingChange = nil }
             blockToDelete = nil
             presentation = nil
@@ -2039,6 +2056,8 @@ struct ActivitiesEditorContainer: View {
         private var coverEditStart: (document: ActivityDocument, title: String)?
         /// D10: the "Remove the cover sheet?" confirm is up.
         private(set) var isRemoveCoverOpen = false
+        /// cover-editor-polish D12: the "Reset the cover?" confirm is up.
+        private(set) var isResetCoverOpen = false
         /// Renames the lesson (D8); tests swap in their own.
         var renameLesson: (_ programId: String, _ lessonId: String, _ title: String) async throws -> Void = { programId, lessonId, title in
             try await ProgramActions().updateLessonTitle(programId: programId, lessonId: lessonId, title: title)
@@ -2052,6 +2071,7 @@ struct ActivitiesEditorContainer: View {
             coverSizeDraft = nil
             coverEditStart = nil
             isRemoveCoverOpen = false
+            isResetCoverOpen = false
             guard canvasContent == .cover else { cover = nil; return }
             cover = CoverEditModel(document: document, lessonTitle: ActivityThumbnail.lessonContext(lessonId).title ?? "")
         }
@@ -2208,6 +2228,31 @@ struct ActivitiesEditorContainer: View {
                                             friendlyMessage: "Couldn't rename the lesson")
                 return false
             }
+        }
+
+        /// cover-editor-polish D12: the Reset confirm's words.
+        static let resetCoverTitle = "Reset the cover?"
+        static let resetCoverBody = "The background and every text's font, colour and size go back to the defaults. Your words and the theme stay."
+        static let resetCoverConfirm = "Reset"
+        static let resetCoverKeep = "Cancel"
+
+        /// cover-editor-polish D10, D12: Reset closes any open panel (saving what it changed), then asks first.
+        func openResetCover() async {
+            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit, coverEditingSlot == nil else { return }
+            if coverTool != nil {
+                coverTool = nil
+                _ = await saveCover()
+            }
+            isResetCoverOpen = true
+        }
+
+        /// cover-editor-polish D11: Reset puts the look back — the ground and every text's font, colour and size — and
+        /// saves. The theme and the words stay.
+        func confirmResetCover() async {
+            guard isResetCoverOpen, canvasContent == .cover else { return }
+            isResetCoverOpen = false
+            editCover { $0.resetLook() }
+            _ = await saveCover()
         }
 
         /// D10: deleting the cover from the page menu asks first.

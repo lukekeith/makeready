@@ -730,6 +730,52 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(coverContent(model)?.subtitleStyle.size, 12)
     }
 
+    // cover-editor-polish D7–D12: header Done finishes cover Edit; Reset asks, then resets the look only
+
+    func testHeaderDoneInCoverEditReturnsToPreviewWithoutLeaving() async {
+        let (model, app) = coverModel()
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        XCTAssertFalse(ActivitiesEditorContainer.screenState(model, app: app).coverEditing)
+        model.enterCoverEdit()
+        XCTAssertTrue(ActivitiesEditorContainer.screenState(model, app: app).coverEditing)
+        await model.tapCoverText(.subtitle)
+        XCTAssertFalse(ActivitiesEditorContainer.screenState(model, app: app).coverEditing)
+        await model.done()                                   // ends the text edit (D9)
+        XCTAssertEqual(model.coverPageMode, .edit)
+        await model.done()                                   // finishes cover Edit (D7)
+        XCTAssertEqual(model.coverPageMode, .preview); XCTAssertEqual(nav.pops, 0)
+        await model.done()                                   // in Preview it leaves (D8)
+        XCTAssertEqual(nav.pops, 1)
+    }
+
+    func testResetAsksThenResetsTheLookOnly() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        model.editCover { $0.setFont("serif", slot: .title); $0.setSize(50, slot: .title); $0.setColor("#FF0000", slot: .subtitle) }
+        model.changeBackground(.colour("#509CEF"))
+        await model.openResetCover()
+        XCTAssertTrue(model.isResetCoverOpen)
+        model.cancelPresentation()
+        XCTAssertFalse(model.isResetCoverOpen)
+        XCTAssertEqual(coverContent(model)?.titleStyle.size, 50)
+        await model.openResetCover(); await model.confirmResetCover()
+        XCTAssertFalse(model.isResetCoverOpen)
+        XCTAssertNil(coverContent(model)?.titleStyle.size); XCTAssertNil(coverContent(model)?.titleStyle.font)
+        XCTAssertNil(coverContent(model)?.subtitleStyle.color)
+        XCTAssertEqual(model.document.raw[path: ["background"]], .object(["color": .string("#1C1C1E")]))
+        XCTAssertEqual(coverContent(model)?.subtitleText, "John 10")
+        XCTAssertEqual(coverContent(model)?.theme, .middle)
+    }
+
+    func testResetIsNotOfferedWhileATextIsTyped() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.title)
+        await model.openResetCover()
+        XCTAssertFalse(model.isResetCoverOpen)
+    }
+
     // Owner walk 2026-12-12: Cancel · ✓ header, tap-off saves, the page lifts above the keyboard
 
     func testTheHeaderShowsCancelAndTheCheckOnlyWhileACoverTextIsEdited() async {
