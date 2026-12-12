@@ -51,13 +51,16 @@ struct YoutubeActivityScreen: View {
         // union, so a stack taller than the page grows the canvas (§2 Scroll) — no ScrollView at
         // the root (D22).
         ZStack(alignment: isZero ? .center : .top) {
+            // Zero state (owner 2026-12-12): centred horizontally and vertically in the page
+            // area — the page rectangle grows to the height its host offers, and the zero state
+            // takes only the horizontal margins, so nothing offsets it vertically.
             Color.clear
-                .frame(height: Self.pageHeight)
+                .frame(minHeight: Self.pageHeight, maxHeight: isZero ? .infinity : Self.pageHeight)
             content
                 // §2 page padding: top `space-section-gap` (32), horizontal `space-page-margin`
                 // (16) — "identical to poll-activity's and write-activity's".
-                .padding(.top, Token.Space.sectionGap)
-                .padding(.bottom, Token.Space.rowGap)
+                .padding(.top, isZero ? 0 : Token.Space.sectionGap)
+                .padding(.bottom, isZero ? 0 : Token.Space.rowGap)
                 .padding(.horizontal, Token.Space.pageMargin)
         }
         .frame(maxWidth: .infinity)
@@ -68,7 +71,7 @@ struct YoutubeActivityScreen: View {
     private var content: some View {
         if isZero {
             // §2 zero-state: "One element: C-162 ActivityZeroState with `glyph: logo-youtube` and
-            // `title: \"New YouTube\"` (D79), 408×184".
+            // `title: \"New YouTube\"` (D79)" — the glyph alone, 128 tall (owner 2026-12-12).
             PollZeroState(glyph: .logoYoutube, title: Self.zeroTitle, onEdit: onEdit)
                 .ui2Element("C-162 ActivityZeroState")
         } else {

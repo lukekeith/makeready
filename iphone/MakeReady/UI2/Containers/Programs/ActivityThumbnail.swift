@@ -30,7 +30,8 @@ enum ActivityThumbnail {
     /// 6 = a `youtube` activity's rail chip is its page (D19).
     /// 7 = a flow `bible` page is its block stack (D5).
     /// 8 = a `cover` page is its theme, and its key carries the lesson title and day (lesson-cover D20).
-    static let renderVersion = 8
+    /// 9 = the zero state of a new poll, write or YouTube is its glyph alone, 128pt, centred (owner 2026-12-12).
+    static let renderVersion = 9
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
