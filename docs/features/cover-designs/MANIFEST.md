@@ -1,14 +1,14 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/cover-designs
-head: 388f2dbc
+head: 244c767e
 ticket: none
 branch: builder/cover-designs
 pr: none
 apps: server+iphone
 contract: open
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-12
 tests: walk=risk review=slice
 target: main
 walk: none
