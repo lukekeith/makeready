@@ -255,7 +255,7 @@ struct ActivitiesEditorContainer: View {
         } else if model.canvasContent == .cover, let state = Self.coverState(model, app: AppState.shared) {
             ZStack(alignment: .bottom) {
                 CoverEditorScreen(
-                    state: state,
+                    state: Self.lifted(state, keyboardOverlap: coverKeyboardOverlap),
                     onFont: { Task { await model.selectCoverTool(.font) } },
                     onColour: { Task { await model.selectCoverTool(.colour) } },
                     onBackground: { Task { await model.selectCoverTool(.background) } },
@@ -263,6 +263,12 @@ struct ActivitiesEditorContainer: View {
                     onDone: { Task { await model.coverDone() } },
                     onTapText: { slot in Task { await model.tapCoverText(slot) } },
                     onChangeText: { slot, text in model.changeCoverText(slot, text) })
+                // Owner walk 2026-12-12: the strip stays at the bottom under the keyboard, as a text page's bar
+                // does; the page lifts instead (`pageLift`).
+                .ignoresSafeArea(.keyboard)
+                // A tap off the text being edited keeps what was typed and saves. Taps on a text, a tool or the
+                // field win over this one.
+                .onTapGesture { Task { await model.endCoverTextEdit() } }
                 if model.coverTool == .background, model.document.background.image != nil {
                     CoverFocalDragLayer(model: model)
                         .padding(.bottom, Self.coverPanelBottomInset)
@@ -282,6 +288,33 @@ struct ActivitiesEditorContainer: View {
                 }
             }
         }
+    }
+
+    /// Owner walk 2026-12-12: the screen's state with the page lifted for the text being edited.
+    static func lifted(_ state: CoverEditorScreen.State, keyboardOverlap: CGFloat) -> CoverEditorScreen.State {
+        var state = state
+        state.pageLift = coverPageLift(theme: state.theme, slot: state.editingSlot, keyboardOverlap: keyboardOverlap)
+        return state
+    }
+
+    /// FLAGGED LITERAL — C-173 `Geometry.bottomAnchor`: the cover's bottom texts end this far above the screen's bottom.
+    static let coverBottomTextInset: CGFloat = 85
+    /// The space kept between the lifted text and the keyboard's top.
+    static let coverLiftGap: CGFloat = Token.Space.elementGap
+
+    /// Owner walk 2026-12-12: how far the cover slides up so the text being edited stays above the keyboard. Only a
+    /// text the theme anchors to the bottom of the page needs it: the title and subtitle in `bottom`, the small line in
+    /// `top` and `center`. A centred block stays clear of the keyboard, so it does not move.
+    static func coverPageLift(theme: CoverTheme, slot: CoverPage.Slot?, keyboardOverlap: CGFloat) -> CGFloat {
+        guard let slot, keyboardOverlap > 0 else { return 0 }
+        let atBottom: Bool
+        switch theme {
+        case .bottom: atBottom = slot == .title || slot == .subtitle
+        case .top, .center: atBottom = slot == .eyebrow
+        case .middle: atBottom = false
+        }
+        guard atBottom else { return 0 }
+        return max(0, keyboardOverlap - coverBottomTextInset + coverLiftGap)
     }
 
     /// FLAGGED LITERAL: the strip's 40 height plus the page margin it stands on, and the gap above it.
@@ -862,6 +895,7 @@ struct ActivitiesEditorContainer: View {
         /// to how it was — and keeps every page edit made meanwhile, saving them if any (text-activity-v2 D19).
         func cancel() async {
             if cancelBlockEdit() { return }
+            if canvasContent == .cover, coverEditingSlot != nil { return cancelCoverTextEdit() }
             guard editingIndex >= 0, !isDeleting else { return }
             if editAddedObject {
                 document = ActivitiesEditorMapper.removeObject(at: editingIndex, from: document)
@@ -878,6 +912,7 @@ struct ActivitiesEditorContainer: View {
         /// Done: commits the edit (a new object left empty is dropped) and saves the whole document.
         func done() async {
             guard !isDeleting else { return }
+            if canvasContent == .cover, coverEditingSlot != nil { return await endCoverTextEdit() }
             // activity-preview-edit D31: while a block is typed or highlighted, Done ends that and saves; it doesn't leave.
             if finishBlockEdit() {
                 _ = await saveIfChanged()
@@ -1968,6 +2003,8 @@ struct ActivitiesEditorContainer: View {
         /// What the leader has typed into the text being edited, exactly as typed. The cover model trims as it writes,
         /// so the page shows this instead, or a typed space would vanish under the caret.
         private(set) var coverDraft = ""
+        /// The cover as it was when the current text edit started, and the lesson title then: Cancel puts them back.
+        private var coverEditStart: (document: ActivityDocument, title: String)?
         /// D10: the "Remove the cover sheet?" confirm is up.
         private(set) var isRemoveCoverOpen = false
         /// Renames the lesson (D8); tests swap in their own.
@@ -1980,6 +2017,7 @@ struct ActivitiesEditorContainer: View {
             coverPageMode = .preview
             coverEditingSlot = nil
             coverDraft = ""
+            coverEditStart = nil
             isRemoveCoverOpen = false
             guard canvasContent == .cover else { cover = nil; return }
             cover = CoverEditModel(document: document, lessonTitle: ActivityThumbnail.lessonContext(lessonId).title ?? "")
@@ -2020,6 +2058,33 @@ struct ActivitiesEditorContainer: View {
             coverSlot = slot
             coverEditingSlot = slot
             coverDraft = coverText(of: slot)
+            coverEditStart = (document, cover?.lessonTitle ?? "")
+        }
+
+        /// Owner walk 2026-12-12: a tap off the text being edited, or the header's purple check, keeps what was
+        /// typed, ends the edit, dismisses the keyboard and saves. The cover stays in Edit.
+        func endCoverTextEdit() async {
+            guard canvasContent == .cover, coverEditingSlot != nil else { return }
+            finishCoverText()
+            coverTool = nil
+            UI2Keyboard.dismiss()
+            _ = await saveCover()
+        }
+
+        /// Owner walk 2026-12-12: the header's Cancel puts the text back as it was when its edit started (and the
+        /// lesson title with it) and ends the edit. Edits made before this text was tapped stay.
+        func cancelCoverTextEdit() {
+            guard canvasContent == .cover, coverEditingSlot != nil else { return }
+            if let start = coverEditStart {
+                document = start.document
+                cover?.replaceDocument(start.document)
+                cover?.setTitle(start.title)
+            }
+            coverEditingSlot = nil
+            coverDraft = ""
+            coverEditStart = nil
+            coverTool = nil
+            UI2Keyboard.dismiss()
         }
 
         /// An edit of the text being edited: the page shows it as typed, the cover stores it (lesson-cover D7, D8).
@@ -2039,13 +2104,9 @@ struct ActivitiesEditorContainer: View {
         /// returns the cover to Preview. Either way the cover saves.
         func coverDone() async {
             guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
-            if coverEditingSlot != nil {
-                finishCoverText()
-            } else {
-                coverPageMode = .preview
-            }
+            if coverEditingSlot != nil { return await endCoverTextEdit() }
+            coverPageMode = .preview
             coverTool = nil
-            UI2Keyboard.dismiss()
             _ = await saveCover()
         }
 
@@ -2069,6 +2130,7 @@ struct ActivitiesEditorContainer: View {
             }
             coverEditingSlot = nil
             coverDraft = ""
+            coverEditStart = nil
         }
 
         /// Runs one cover tool's write on the working copy (current with the buffer) and takes the result as the buffer.

@@ -709,6 +709,60 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(model.coverEditingSlot)
     }
 
+    // Owner walk 2026-12-12: Cancel · ✓ header, tap-off saves, the page lifts above the keyboard
+
+    func testTheHeaderCheckKeepsWhatWasTypedAndEndsTheEditWithoutLeaving() async {
+        let (model, _) = coverModel()
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        model.changeCoverText(.subtitle, "Grace")
+        await model.done()
+        XCTAssertNil(model.coverEditingSlot)
+        XCTAssertEqual(model.coverPageMode, .edit)
+        XCTAssertEqual(coverContent(model)?.subtitleText, "Grace")
+        XCTAssertEqual(nav.pops, 0)
+    }
+
+    func testHeaderCancelPutsTheTextBackAsItWasAndEndsTheEdit() async {
+        let (model, _) = coverModel()
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        model.changeCoverText(.subtitle, "Grace")
+        await model.cancel()
+        XCTAssertNil(model.coverEditingSlot)
+        XCTAssertEqual(coverContent(model)?.subtitleText, "John 10")
+        XCTAssertEqual(nav.pops, 0)
+    }
+
+    func testTappingOffTheTextKeepsWhatWasTypedAndEndsTheEdit() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        model.changeCoverText(.subtitle, "Grace")
+        await model.endCoverTextEdit()
+        XCTAssertNil(model.coverEditingSlot)
+        XCTAssertEqual(model.coverPageMode, .edit)
+        XCTAssertEqual(coverContent(model)?.subtitleText, "Grace")
+    }
+
+    /// The page lifts only for a text the theme puts at the bottom, by enough to clear the keyboard.
+    func testThePageLiftsOnlyForATextAtTheBottomOfTheCover() {
+        let keyboard: CGFloat = 370
+        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .bottom, slot: .title, keyboardOverlap: keyboard),
+                       keyboard - ActivitiesEditorContainer.coverBottomTextInset + ActivitiesEditorContainer.coverLiftGap)
+        XCTAssertGreaterThan(ActivitiesEditorContainer.coverPageLift(theme: .top, slot: .eyebrow, keyboardOverlap: keyboard), 0)
+        XCTAssertGreaterThan(ActivitiesEditorContainer.coverPageLift(theme: .center, slot: .eyebrow, keyboardOverlap: keyboard), 0)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .bottom, slot: .eyebrow, keyboardOverlap: keyboard), 0)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .top, slot: .title, keyboardOverlap: keyboard), 0)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .middle, slot: .subtitle, keyboardOverlap: keyboard), 0)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .bottom, slot: .title, keyboardOverlap: 0), 0)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPageLift(theme: .bottom, slot: nil, keyboardOverlap: keyboard), 0)
+    }
+
     /// youtube-activity D10/D17: a YouTube activity opens as the YouTube page, and its edit pushes `youtube-editor`.
     func testTappingAYoutubeSlideOpensItsPageAndEditPushesTheEditor() {
         let app = appWithLesson([("a1", "text")])
