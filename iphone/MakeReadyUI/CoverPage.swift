@@ -97,6 +97,10 @@ struct CoverPage: View {
     /// §4 `onTapText` — a tap on a text in `editor`, with its slot (R-03, R-33). Never fires in
     /// `player` or `thumbnail`. No render effect; defaulted to a no-op.
     var onTapText: (Slot) -> Void = { _ in }
+    /// §4 (cover-preview-mode, owner walk 2026-12-12): a tap on the page that is not on a text, in
+    /// `editor` only (R-03, R-33). The container ends the text being edited. Never fires in
+    /// `player` or `thumbnail`.
+    var onTapPage: () -> Void = {}
 
     /// C-173 §2's geometry, in wu (OQ-C-173-002, ratified by the owner 2026-12-11).
     private enum Geometry {
@@ -147,6 +151,15 @@ struct CoverPage: View {
         themeLayout
             .padding(.horizontal, Geometry.sideInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // §4 `onTapPage`: in `editor`, a tap target behind the texts takes what they don't.
+            .background {
+                if state.mode == .editor {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: onTapPage)
+                        .accessibilityHidden(true)
+                }
+            }
             // §2 Interaction: nothing is tappable in `player` and `thumbnail`.
             .allowsHitTesting(state.mode == .editor)
     }
