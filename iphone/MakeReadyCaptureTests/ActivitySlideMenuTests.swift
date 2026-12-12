@@ -101,4 +101,14 @@ final class ActivitySlideMenuTests: XCTestCase {
         XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: writeSummary(responseCount: 0)).message, ActivitySlideMenu.deleteConfirmMessage)
         XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 2)).message, "2 members answered this poll. Deleting it removes their answers.")
     }
+
+    /// lesson-cover D10: a cover's delete asks to remove the cover sheet, with Remove / Keep.
+    func testCoverDeleteConfirmAsksToRemoveTheCoverSheet() {
+        let confirm = ActivitySlideMenu.deleteConfirm(for: coverSummary())
+        XCTAssertEqual(confirm.title, "Remove the cover sheet?")
+        XCTAssertEqual(confirm.message, "Its subtitle and background will be lost.")
+        XCTAssertEqual(confirm.action.label, "Remove")
+        XCTAssertEqual(confirm.cancelLabel, "Keep")
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 0)).cancelLabel, "Cancel")
+    }
 }

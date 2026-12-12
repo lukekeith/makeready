@@ -36,9 +36,17 @@ enum ActivitySlideMenu {
         let title: String
         let message: String
         let action: ActionMenuOverlay.ActionItem
+        /// The dismiss row; a cover's confirm says Keep (lesson-cover D10).
+        var cancelLabel = "Cancel"
     }
 
     static func deleteConfirm(for summary: ActivitySummary) -> DeleteConfirm {
+        // lesson-cover D10: a cover's delete asks first, and deletes at once on Remove.
+        if summary.kind == "cover" {
+            return DeleteConfirm(title: LessonTitleEditModel.removeCoverTitle, message: LessonTitleEditModel.removeCoverBody,
+                                 action: .init(glyph: "", label: LessonTitleEditModel.removeCoverConfirm, tone: .destructive),
+                                 cancelLabel: LessonTitleEditModel.removeCoverKeep)
+        }
         guard let count = summary.responseCount, count > 0 else {
             return DeleteConfirm(title: deleteConfirmTitle, message: deleteConfirmMessage, action: deleteConfirmAction)
         }

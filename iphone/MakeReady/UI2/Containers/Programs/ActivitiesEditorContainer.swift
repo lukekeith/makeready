@@ -1974,7 +1974,8 @@ struct ActivitiesEditorContainer: View {
         /// The cover's document, then its renamed lesson (D8): in that order, saved like any editor change.
         private func saveCover() async -> Bool {
             let saved = await saveIfChanged()
-            guard let title = pendingCoverTitle else { return saved }
+            // D11: document first, then the title; a failed document save leaves the rename for the next try.
+            guard saved, let title = pendingCoverTitle else { return saved }
             // Silent: a lesson with no program in the store has nothing to rename; the document save above still ran.
             guard let programId = AppState.shared.lessons[lessonId]?.studyProgramId else { return saved }
             do {

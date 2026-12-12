@@ -226,7 +226,7 @@ struct StudyProgramHomeContainer: View {
                 title: confirm?.title ?? ActivitySlideMenu.deleteConfirmTitle,
                 message: confirm?.message ?? ActivitySlideMenu.deleteConfirmMessage,
                 actions: [confirm?.action ?? ActivitySlideMenu.deleteConfirmAction],
-                doneLabel: "Cancel",
+                doneLabel: confirm?.cancelLabel ?? "Cancel",
                 onSelect: { _ in confirmActivityDelete() },
                 onDone: { cancelActivityDelete() }
             )
