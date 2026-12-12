@@ -339,6 +339,8 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 /* theme page internals */
 .tp .zone { position: absolute; left: calc(var(--u)*28); right: calc(var(--u)*28); top: calc(var(--u)*118); bottom: calc(var(--u)*112); display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
 .tp .zone.top { justify-content: flex-start; }
+.tp .zone.scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; mask-image: linear-gradient(180deg,#000 92%,transparent); }
+.tp .zone.scroll::-webkit-scrollbar { display: none; }
 .tp .content { display: flex; flex-direction: column; gap: calc(var(--u)*12); }
 .tp .content p { margin: 0; }
 .tp .content ul, .tp .content ol { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: .3em; }
@@ -436,11 +438,12 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 
   <section class="section" id="bible-themes">
     <h2>Bible themes</h2>
-    <p>For Bible pages: a passage plus its reference. In production the typical page has 3 verses, most have 10 or fewer, and the longest has 40. Each theme sets how verse numbers look (superscript, one verse per line, numbers in the margin, highlighted pills or none) and where the reference sits (above, below, as a badge, or in a band). A single verse drops its number and becomes a large quotation; a long passage switches to reading size, anchored to the top. The text shown is the King James Version, which is public domain.</p>
+    <p>For Bible pages: a passage plus its reference. In production the typical page has 3 verses, most have 10 or fewer, and the longest has 40. Each theme sets how verse numbers look (superscript, one verse per line, numbers in the margin, highlighted pills or none) and where the reference sits (above, below, as a badge, or in a band). A single verse drops its number and becomes a large quotation; a long passage switches to reading size, anchored to the top. Past what fits (about 8 verses; the longest in production has 40), the passage keeps the same theme one point smaller and the page scrolls. Try 14 verses: each preview scrolls. The text shown is the King James Version, which is public domain.</p>
     <div class="controls"><span>Sample passage</span><div class="seg" id="bible-tier">
       <button type="button" data-v="short" aria-pressed="false">1 verse</button>
       <button type="button" data-v="medium" aria-pressed="true">3 verses</button>
-      <button type="button" data-v="long" aria-pressed="false">8 verses</button></div></div>
+      <button type="button" data-v="long" aria-pressed="false">8 verses</button>
+      <button type="button" data-v="passage" aria-pressed="false">14 verses · scrolls</button></div></div>
     <div class="tgrid" id="bible-grid"></div>
   </section>
 
@@ -598,12 +601,14 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
   };
   const PS23 = ["The LORD is my shepherd; I shall not want.", "He maketh me to lie down in green pastures: he leadeth me beside the still waters.", "He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake."];
   const PS121 = ["I will lift up mine eyes unto the hills, from whence cometh my help.", "My help cometh from the LORD, which made heaven and earth.", "He will not suffer thy foot to be moved: he that keepeth thee will not slumber.", "Behold, he that keepeth Israel shall neither slumber nor sleep.", "The LORD is thy keeper: the LORD is thy shade upon thy right hand.", "The sun shall not smite thee by day, nor the moon by night.", "The LORD shall preserve thee from all evil: he shall preserve thy soul.", "The LORD shall preserve thy going out and thy coming in from this time forth, and even for evermore."];
+  const MT5 = ["Blessed are the poor in spirit: for theirs is the kingdom of heaven.", "Blessed are they that mourn: for they shall be comforted.", "Blessed are the meek: for they shall inherit the earth.", "Blessed are they which do hunger and thirst after righteousness: for they shall be filled.", "Blessed are the merciful: for they shall obtain mercy.", "Blessed are the pure in heart: for they shall see God.", "Blessed are the peacemakers: for they shall be called the children of God.", "Blessed are they which are persecuted for righteousness' sake: for theirs is the kingdom of heaven.", "Blessed are ye, when men shall revile you, and persecute you, and shall say all manner of evil against you falsely, for my sake.", "Rejoice, and be exceeding glad: for great is your reward in heaven: for so persecuted they the prophets which were before you.", "Ye are the salt of the earth: but if the salt have lost his savour, wherewith shall it be salted? it is thenceforth good for nothing, but to be cast out, and to be trodden under foot of men.", "Ye are the light of the world. A city that is set on an hill cannot be hid.", "Neither do men light a candle, and put it under a bushel, but on a candlestick; and it giveth light unto all that are in the house.", "Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven."];
   const BIBLE = {
     short: { cite: "Psalm 23:1", verses: PS23.slice(0, 1), start: 1 },
     medium: { cite: "Psalm 23:1–3", verses: PS23, start: 1 },
-    long: { cite: "Psalm 121:1–8", verses: PS121, start: 1 }
+    long: { cite: "Psalm 121:1–8", verses: PS121, start: 1 },
+    passage: { cite: "Matthew 5:3–16", verses: MT5, start: 3 }
   };
-  const TIER = { short: 0, medium: 1, long: 2 };
+  const TIER = { short: 0, medium: 1, long: 2, passage: 3 };
 
   // A theme: bg {solid|photo|tint|gradient}, ink, accent, font, weight, sizes [short, medium, long], align per tier,
   // deco (shapes the design owns), and for Bible: verse style, cite style/position.
@@ -740,7 +745,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     return `<div class="cite" style="font-family:${cf};color:${t.blank ? t.ink : t.accent};${upper}${t.blank ? "font-size:calc(var(--u)*14);letter-spacing:0;text-transform:none" : ""}">${b.cite}</div>`;
   }
   function themePhone(t, kind, tierName, opts = {}) {
-    const tier = TIER[tierName]; const size = t.sizes[tier]; const align = t.align[tier];
+    const tier = TIER[tierName]; const size = tier === 3 ? Math.max(t.sizes[2] - 1, 14) : t.sizes[tier]; const align = t.align[Math.min(tier, 2)];
     const fam = F[t.font];
     let inner;
     if (kind === "text") inner = textHTML(TEXT[tierName]);
@@ -755,7 +760,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     const bandCite = kind === "bible" && t.cite === "band" ? `<div class="d" style="left:0;right:0;top:calc(var(--u)*110);text-align:center;color:#F4EFE3;font:700 calc(var(--u)*14) var(--f-ui);letter-spacing:.3em;text-transform:uppercase">${BIBLE[tierName].cite}</div>` : "";
     const chrome = opts.chrome === false ? "" : `<div class="chrome-top"><i>Edit lesson</i></div><div class="chrome-bot"><span></span><span></span><span></span><span></span></div>`;
     return `<div class="phone tp" role="img" aria-label="${t.name} theme">${background(t)}${decorations(t)}${bandCite}
-      <div class="zone${tier === 2 ? " top" : ""}" style="${zoneStyle(t, tier)}">${panel}<div class="content ${align}" style="${style}">${inner}</div>${panel ? "</div>" : ""}</div>${chrome}</div>`;
+      <div class="zone${tier >= 2 ? " top" : ""}${tier === 3 ? " scroll" : ""}" style="${zoneStyle(t, tier)}">${panel}<div class="content ${align}" style="${style}">${inner}</div>${panel ? "</div>" : ""}</div>${chrome}</div>`;
   }
 
   const state = { text: "medium", bible: "medium" };
