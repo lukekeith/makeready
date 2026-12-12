@@ -188,9 +188,19 @@ struct ActivitiesEditorScreen: View {
         /// §51.2: the previous page is the cover — the incoming page on that side is the container's
         /// `coverNeighbour` view, not the blank ground of §47.6.
         var previousIsCover: Bool = false
+        /// §47.6 (Every activity behaves the same outside Edit, rule 2): the previous / next activity is a
+        /// kind the container hosts (poll, write, YouTube) — the incoming page on that side is the
+        /// container's `hostedNeighbour(side)` view in the page area, not the blank ground.
+        var previousHosted: Bool = false
+        var nextHosted: Bool = false
         /// §53.1: the hosted YouTube page (`canvasContent == "youtube"`, §39) follows a sideways swipe
         /// exactly as §47.1 / §51.1 move a page. `false` is the YouTube slot as before (no swipe).
         var youtubePreview: Bool = false
+        /// §37 / §38 + §47 (Every activity behaves the same outside Edit, rule 1): the hosted poll /
+        /// write page follows a sideways swipe exactly as §53 moves the YouTube page, its neighbours
+        /// drawn beside it. `false` is the slot as before (no swipe).
+        var pollPreview: Bool = false
+        var writePreview: Bool = false
         /// §51.3: the cover is being edited — the Idle `backAndLink` header's Done is enabled whatever
         /// `canSave` says and fires `onDone`. `coverTextEditing` (§50) still wins while a text is typed.
         var coverEditing: Bool = false
@@ -504,6 +514,9 @@ struct ActivitiesEditorScreen: View {
     /// §51.2: the cover drawn as the incoming page when `previousIsCover` — the container's view;
     /// this screen reads nothing from it.
     private let coverNeighbour: AnyView
+    /// §47.6: a hosted neighbour (`previousHosted` / `nextHosted`) as the container draws it, by side
+    /// (-1 previous, +1 next) — the container's view; this screen reads nothing from it.
+    private let hostedNeighbour: (Int) -> AnyView
     /// §52.1: the cover drawn full screen in the canvas layer, in Preview and Edit — the container's
     /// view; this screen reads nothing from it. Default `EmptyView()`: the cover stays in the poll slot.
     private let coverPage: AnyView
@@ -639,7 +652,8 @@ struct ActivitiesEditorScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
-    init<Recorder: View, PollPage: View, WritePage: View, YoutubePage: View, CoverNeighbour: View, CoverPageView: View>(
+    init<Recorder: View, PollPage: View, WritePage: View, YoutubePage: View, CoverNeighbour: View, CoverPageView: View,
+         HostedNeighbour: View>(
         state: State,
         onBack: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
@@ -689,7 +703,8 @@ struct ActivitiesEditorScreen: View {
         @ViewBuilder writePage: () -> WritePage = { EmptyView() },
         @ViewBuilder youtubePage: () -> YoutubePage = { EmptyView() },
         @ViewBuilder coverNeighbour: () -> CoverNeighbour = { EmptyView() },
-        @ViewBuilder coverPage: () -> CoverPageView = { EmptyView() }
+        @ViewBuilder coverPage: () -> CoverPageView = { EmptyView() },
+        @ViewBuilder hostedNeighbour: @escaping (_ side: Int) -> HostedNeighbour = { _ in EmptyView() }
     ) {
         self.state = state
         self.onBack = onBack
@@ -740,6 +755,7 @@ struct ActivitiesEditorScreen: View {
         self.writePage = AnyView(writePage())
         self.youtubePage = AnyView(youtubePage())
         self.coverNeighbour = AnyView(coverNeighbour())
+        self.hostedNeighbour = { AnyView(hostedNeighbour($0)) }
         self.coverPage = AnyView(coverPage())
         self.hasCoverPage = CoverPageView.self != EmptyView.self
         self.hasYoutubePage = YoutubePage.self != EmptyView.self
@@ -843,7 +859,16 @@ struct ActivitiesEditorScreen: View {
     private var isYoutubePreview: Bool { state.youtubePreview && showsYoutubePage && !state.loadFailed }
 
     /// §47 / §51.1 / §53.1: the page shown follows a sideways swipe.
-    private var swipes: Bool { isPreview || isCoverPreview || isYoutubePreview }
+    /// §37 / §38 + §47: the hosted poll / write page swipes (a real poll, never the cover in the poll slot).
+    private var isPollPreview: Bool {
+        state.pollPreview && state.canvasContent == "poll" && !state.coverPreview && !state.loadFailed
+    }
+    private var isWritePreview: Bool { state.writePreview && state.canvasContent == "write" && !state.loadFailed }
+
+    /// The poll slot follows the swipe — the cover hosted there (§51.1) or the poll itself.
+    private var isPollSlotSwiping: Bool { isCoverPreview || isPollPreview }
+
+    private var swipes: Bool { isPreview || isCoverPreview || isYoutubePreview || isPollPreview || isWritePreview }
 
     /// §41.8: a Bible page drawn from `State.blocks` — the objects and the canvas-wide
     /// recognizers take no part in it.
@@ -934,7 +959,7 @@ struct ActivitiesEditorScreen: View {
                                            onEnded: { endSwipe($0, width: proxy.size.width) })
                     }
                     .ignoresSafeArea(.container)
-                } else if isCoverPreview || isYoutubePreview {
+                } else if isCoverPreview || isYoutubePreview || isPollPreview || isWritePreview {
                     // §51.1 / §53.2: the next page slides in beside the hosted cover or YouTube page,
                     // under the header and rail.
                     GeometryReader { proxy in
@@ -1074,8 +1099,9 @@ struct ActivitiesEditorScreen: View {
                     .ui2Element("Poll page")
                     // §51.1: the hosted cover follows a sideways swipe as §47 moves the canvas page;
                     // its taps still reach it and a vertical drag never swipes (§47.2).
-                    .offset(x: isCoverPreview ? swipeOffset * unit : 0)
-                    .horizontalPan(isEnabled: isCoverPreview && swipeTarget == nil, dominance: Self.swipeDominance,
+                    // §37 + §47 (rule 1): a poll in Preview follows the swipe the same way.
+                    .offset(x: isPollSlotSwiping ? swipeOffset * unit : 0)
+                    .horizontalPan(isEnabled: isPollSlotSwiping && swipeTarget == nil, dominance: Self.swipeDominance,
                                    onChanged: { swipe($0, width: unit * Self.referenceWidth) },
                                    onEnded: { endSwipe($0, width: unit * Self.referenceWidth) })
             } else if state.canvasContent == "write" {
@@ -1083,6 +1109,12 @@ struct ActivitiesEditorScreen: View {
                 // chips rail, which both stay; its taps and scrolling are its own (§38.3).
                 hostedPageArea(writePage)
                     .ui2Element("Write page")
+                    // §38 + §47 (rule 1): the write page follows a sideways swipe as §53 moves the YouTube
+                    // page; its taps still reach it and a vertical drag never swipes (§47.2).
+                    .offset(x: isWritePreview ? swipeOffset * unit : 0)
+                    .horizontalPan(isEnabled: isWritePreview && swipeTarget == nil, dominance: Self.swipeDominance,
+                                   onChanged: { swipe($0, width: unit * Self.referenceWidth) },
+                                   onEnded: { endSwipe($0, width: unit * Self.referenceWidth) })
             } else if showsYoutubePage {
                 // §39.2–3: the container's YouTube page fills the page area between the header and
                 // the chips rail, which both stay (as for poll §37.3 and write §38.2); its Done
@@ -2382,8 +2414,16 @@ struct ActivitiesEditorScreen: View {
                         .padding(.top, safeTop + Self.headerHeight)
                         .padding(.bottom, containerHeight)
                         .background(Token.layoutBackground)
+                } else if swipeSide < 0 ? state.previousHosted : state.nextHosted {
+                    // §47.6 (rule 2): a poll, write or YouTube page comes in as the container hosts it,
+                    // in the page area between the header and the chips rail — exactly where it sits
+                    // once it snaps in — never the blank ground.
+                    hostedPageArea(hostedNeighbour(swipeSide))
+                        .padding(.top, safeTop + Self.headerHeight)
+                        .padding(.bottom, containerHeight)
+                        .background(Token.layoutBackground)
                 } else if let page, page.isPreview {
-                    // A kind the container hosts (poll, write, youtube, a video) is not drawn twice.
+                    // A kind the container hosts is drawn by the branch above, never twice.
                     page
                 } else {
                     Token.backgroundAlt                     // §2 item 3: an empty page's ground

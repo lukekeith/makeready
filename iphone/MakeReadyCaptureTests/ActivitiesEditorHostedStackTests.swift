@@ -299,6 +299,61 @@ extension ActivitiesEditorHostedStackTests {
         XCTAssertEqual(try railRect("youtube", page: Color.gray.frame(height: 2000)).maxY, reference.maxY, accuracy: 0.5)
     }
 
+    /// Owner 2026-12-12 (rule 2): a poll, write or YouTube page sliding in is drawn as the container hosts it, exactly
+    /// where it sits once it snaps in, and it butts the outgoing page — no blank ground, no seam.
+    func testAHostedNeighbourSlidesInWhereItsPageSitsAndButtsTheOutgoingPage() throws {
+        var hosted = ActivitiesEditorScreen.State.idleEmpty
+        hosted.canvasContent = "youtube"
+        let pageMap = UI2ElementMap()
+        let pageWindow = hostedWindow(
+            ActivitiesEditorScreen(state: hosted, youtubePage: { Color.gray.ui2Element("Hosted page") }).ui2ElementMap(pageMap))
+        addTeardownBlock { @MainActor in pageWindow.isHidden = true }
+        let page = try XCTUnwrap(pageMap.elements.first { $0.name == "Hosted page" }?.rect)
+
+        var swiping = ActivitiesEditorScreen.State.previewSwipeMid     // half-way to the next activity (-220 wu)
+        swiping.nextPage = []
+        swiping.nextHosted = true
+        let map = UI2ElementMap()
+        let window = hostedWindow(
+            ActivitiesEditorScreen(state: swiping, hostedNeighbour: { side in
+                Color.gray.ui2Element(side > 0 ? "Hosted next" : "Hosted previous")
+            }).ui2ElementMap(map))
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        let incoming = try XCTUnwrap(map.elements.first { $0.name == "Hosted next" }?.rect,
+                                     "the hosted neighbour is not drawn: \(map.elements.map(\.name))")
+        // The outgoing page ends at 440 − 220 = 220; the incoming one starts there, one page width wide.
+        XCTAssertEqual(incoming.minX, 220, accuracy: 0.5)
+        XCTAssertEqual(incoming.width, 440, accuracy: 0.5)
+        XCTAssertEqual(incoming.minY, page.minY, accuracy: 0.5)
+        XCTAssertEqual(incoming.height, page.height, accuracy: 0.5)
+        XCTAssertNil(map.elements.first { $0.name == "Hosted previous" })
+    }
+
+    /// Owner 2026-12-12 (rule 1): a poll or write page in Preview follows a sideways swipe as a text page does — the page
+    /// moves with the finger and the next activity comes in beside it.
+    func testThePollAndWritePagesFollowTheSwipeWithTheirNeighbourBeside() throws {
+        for kind in ["poll", "write"] {
+            var state = ActivitiesEditorScreen.State.previewSwipeMid        // half-way to the next activity (-220 wu)
+            state.canvasContent = kind
+            state.pollPreview = kind == "poll"
+            state.writePreview = kind == "write"
+            state.nextPage = []
+            state.nextHosted = true
+            let map = UI2ElementMap()
+            let page = Color.gray.ui2Element("Hosted page")
+            let window = hostedWindow(
+                ActivitiesEditorScreen(state: state, pollPage: { page }, writePage: { page }, hostedNeighbour: { _ in
+                    Color.gray.ui2Element("Hosted next")
+                }).ui2ElementMap(map))
+            addTeardownBlock { @MainActor in window.isHidden = true }
+            let outgoing = try XCTUnwrap(map.elements.first { $0.name == "Hosted page" }?.rect, kind)
+            let incoming = try XCTUnwrap(map.elements.first { $0.name == "Hosted next" }?.rect,
+                                         "\(kind): no neighbour in \(map.elements.map(\.name))")
+            XCTAssertEqual(outgoing.minX, -220, accuracy: 0.5, "\(kind): the page does not follow the swipe")
+            XCTAssertEqual(incoming.minX, outgoing.maxX, accuracy: 0.5, kind)
+        }
+    }
+
     func testEveryHostedKindKeepsTheRailWhereATextPageHasIt() throws {
         let reference = try textPageRail()
         XCTAssertLessThanOrEqual(reference.maxY, 956.5, "the rail runs off the window")

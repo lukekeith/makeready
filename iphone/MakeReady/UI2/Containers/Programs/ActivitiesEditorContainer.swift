@@ -177,6 +177,10 @@ struct ActivitiesEditorContainer: View {
         .task(id: Self.youtubeCoverURLs(model: model, activityId: model.activityId)) {
             if await UI2ImageLoader.seed(Self.youtubeCoverURLs(model: model, activityId: model.activityId), context: "ActivitiesEditorContainer.youtubeCover") { imagesSeeded += 1 }
         }
+        // A YouTube neighbour slides in with its cover already drawn (Every activity behaves the same, rule 2).
+        .task(id: Self.neighbourYoutubeCoverURLs(model)) {
+            if await UI2ImageLoader.seed(Self.neighbourYoutubeCoverURLs(model), context: "ActivitiesEditorContainer.neighbourYoutubeCover") { imagesSeeded += 1 }
+        }
     }
 
     /// The screen, with every handler wired to the model.
@@ -231,7 +235,9 @@ struct ActivitiesEditorContainer: View {
             coverNeighbour: { coverNeighbour },
             // cover-editor-polish (owner walk 2026-12-12): the cover is drawn full screen, as a text page's canvas is,
             // in Preview and Edit — its texts sit where the player puts them and never move when the rail leaves.
-            coverPage: { coverPage }
+            coverPage: { coverPage },
+            // A poll, write or YouTube page sliding in is drawn as it is hosted, never a blank ground (rule 2).
+            hostedNeighbour: { side in hostedNeighbour(side) }
         )
     }
 
@@ -255,10 +261,8 @@ struct ActivitiesEditorContainer: View {
     @ViewBuilder private var pollPage: some View {
         if model.canvasContent == .poll {
             let document = AppState.shared.activities[model.activityId]?.document ?? model.document
-            ScrollView {
-                PollActivityScreen(state: PollActivityMapper.state(Self.pollContent(of: document)),
-                                   onEdit: { model.openPollEditor() })
-            }
+            Self.hostedPage(.poll, activityId: model.activityId, document: document, app: .shared,
+                            onEdit: { model.openPollEditor() })
             // Owner 2026-12-03: a tap anywhere on the poll page opens `poll-editor`, not only on the poll itself
             // (the screen's own C-162 / C-163 taps still win where they are).
             .contentShape(Rectangle())
@@ -402,10 +406,8 @@ struct ActivitiesEditorContainer: View {
     @ViewBuilder private var writePage: some View {
         if model.canvasContent == .write {
             let document = AppState.shared.activities[model.activityId]?.document ?? model.document
-            ScrollView {
-                WriteActivityScreen(state: WriteActivityMapper.state(Self.writeContent(of: document)),
-                                    onEdit: { model.openWriteEditor(for: model.activityId) })
-            }
+            Self.hostedPage(.write, activityId: model.activityId, document: document, app: .shared,
+                            onEdit: { model.openWriteEditor(for: model.activityId) })
             .contentShape(Rectangle())
             .onTapGesture { model.openWriteEditor(for: model.activityId) }
         }
@@ -423,22 +425,58 @@ struct ActivitiesEditorContainer: View {
     /// anywhere opens `youtube-editor`. It draws the screen's own ground, never the document's stored background.
     @ViewBuilder private var youtubePage: some View {
         if model.canvasContent == .youtube {
-            let state = Self.youtubeState(activityId: model.activityId, fallback: model.document, app: .shared)
-            Group {
-                // Owner walk 2026-12-12: a new YouTube activity (no video yet, C-162) never scrolls; a filled one (C-167)
-                // keeps its scroll for a long summary.
-                if Self.youtubeScrolls(state) {
-                    ScrollView { YoutubeActivityScreen(state: state, onEdit: { model.editYouTube() }) }
-                } else {
-                    // editor-thumb-and-bar: the zero state draws a fixed 775-tall page; laid over the room the screen
-                    // gives (never sizing it), it stays centred there and can never push the chips rail down.
-                    Token.backgroundAlt
-                        .overlay { YoutubeActivityScreen(state: state, onEdit: { model.editYouTube() }) }
-                        .clipped()
-                }
+            Self.hostedPage(.youtube, activityId: model.activityId, document: model.document, app: .shared,
+                            onEdit: { model.editYouTube() })
+                .contentShape(Rectangle())
+                .onTapGesture { model.editYouTube() }
+        }
+    }
+
+    /// One hosted page as the screen's page slot shows it — the page on screen and a neighbour sliding in alike, so the
+    /// incoming page is exactly the page that snaps in. `document` is the stored activity's (a YouTube page reads its
+    /// summary from `app` too).
+    @MainActor @ViewBuilder
+    static func hostedPage(_ kind: HostedKind, activityId: String, document: ActivityDocument, app: AppState,
+                           onEdit: @escaping () -> Void) -> some View {
+        switch kind {
+        case .poll:
+            ScrollView { PollActivityScreen(state: PollActivityMapper.state(pollContent(of: document)), onEdit: onEdit) }
+        case .write:
+            ScrollView { WriteActivityScreen(state: WriteActivityMapper.state(writeContent(of: document)), onEdit: onEdit) }
+        case .youtube:
+            let state = youtubeState(activityId: activityId, fallback: document, app: app)
+            // Owner walk 2026-12-12: a new YouTube activity (no video yet, C-162) never scrolls; a filled one (C-167)
+            // keeps its scroll for a long summary.
+            if youtubeScrolls(state) {
+                ScrollView { YoutubeActivityScreen(state: state, onEdit: onEdit) }
+            } else {
+                // editor-thumb-and-bar: the zero state draws a fixed 775-tall page; laid over the room the screen
+                // gives (never sizing it), it stays centred there and can never push the chips rail down.
+                Token.backgroundAlt
+                    .overlay { YoutubeActivityScreen(state: state, onEdit: onEdit) }
+                    .clipped()
             }
-            .contentShape(Rectangle())
-            .onTapGesture { model.editYouTube() }
+        }
+    }
+
+    /// The poll, write or YouTube page beside the one on screen (`side` -1 / +1), drawn as it is hosted; nothing for
+    /// any other kind. The screen draws it in the page area while it slides in, so it takes no taps.
+    @ViewBuilder private func hostedNeighbour(_ side: Int) -> some View {
+        if let activity = Self.neighbourActivity(model, side: side, app: .shared),
+           let kind = Self.hostedKind(of: activity.kind) {
+            Self.hostedPage(kind, activityId: activity.id, document: activity.document, app: .shared, onEdit: {})
+        }
+    }
+
+    /// The covers a YouTube neighbour needs in the image cache, so it slides in already drawn.
+    @MainActor
+    static func neighbourYoutubeCoverURLs(_ model: Model) -> [String] {
+        [-1, 1].compactMap { side -> String? in
+            guard let activity = neighbourActivity(model, side: side, app: .shared), activity.kind == "youtube" else {
+                return nil
+            }
+            let cover = youtubeState(activityId: activity.id, fallback: activity.document, app: .shared).coverURL
+            return cover.isEmpty ? nil : cover
         }
     }
 
@@ -572,8 +610,14 @@ struct ActivitiesEditorContainer: View {
         case .readOnly: state.canvasContent = "readOnly"
         case .videoRecorder: state.canvasContent = "videoRecorder"
         case .videoPending: state.canvasContent = "videoPending"
-        case .poll: state.canvasContent = "poll"
-        case .write: state.canvasContent = "write"
+        case .poll:
+            state.canvasContent = "poll"
+            // Owner 2026-12-12 (every activity behaves the same outside Edit, rule 1): the poll page swipes like a page.
+            state.pollPreview = true
+        case .write:
+            state.canvasContent = "write"
+            // Owner 2026-12-12 (rule 1): the write page swipes like a page.
+            state.writePreview = true
         case .youtube:
             state.canvasContent = "youtube"
             // Owner walk 2026-12-12 (every activity behaves the same outside Edit): the YouTube page swipes like a page.
@@ -662,25 +706,62 @@ struct ActivitiesEditorContainer: View {
     @MainActor
     static func applyNeighbourPages(_ model: Model, app: AppState, to state: inout ActivitiesEditorScreen.State) {
         let coverPreview = model.canvasContent == .cover && model.coverPageMode == .preview
-        // Owner walk 2026-12-12: the YouTube page has no Edit mode, so it always swipes and always has neighbours.
-        let hostedPreview = coverPreview || model.canvasContent == .youtube
+        // Owner walk 2026-12-12: the YouTube, poll and write pages have no Edit mode here, so they always swipe and always
+        // have neighbours.
+        let hostedPreview = coverPreview || hostsSwipingPage(model)
         guard hostedPreview || (model.hasPageModes && model.pageMode == .preview) else { return }
         let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
         guard let index = slides.firstIndex(where: { $0.id == model.activityId }) else { return }
         if index > 0 {
             if slides[index - 1].kind == "cover" {
                 state.previousIsCover = true
+            } else if hostedKind(of: slides[index - 1].kind) != nil {
+                state.previousHosted = true
             } else {
                 state.previousPage = neighbourPage(slides[index - 1], slides: slides, app: app)
             }
         }
-        if index + 1 < slides.count { state.nextPage = neighbourPage(slides[index + 1], slides: slides, app: app) }
+        if index + 1 < slides.count {
+            if hostedKind(of: slides[index + 1].kind) != nil {
+                state.nextHosted = true
+            } else {
+                state.nextPage = neighbourPage(slides[index + 1], slides: slides, app: app)
+            }
+        }
+    }
+
+    /// The pages the container hosts that have no Edit mode in this editor (a tap opens their own editor), so they are
+    /// always in Preview: they swipe and carry neighbours (rule 1).
+    static func hostsSwipingPage(_ model: Model) -> Bool {
+        [.youtube, .poll, .write].contains(model.canvasContent)
+    }
+
+    /// The kinds the container hosts in the screen's page slots (poll, write, YouTube) — drawn by the container, never
+    /// by the screen's canvas, so a neighbour of one of these kinds comes in through `hostedNeighbour`.
+    enum HostedKind: Equatable { case poll, write, youtube }
+
+    static func hostedKind(of kind: String) -> HostedKind? {
+        switch kind {
+        case "poll": return .poll
+        case "write": return .write
+        case "youtube": return .youtube
+        default: return nil
+        }
+    }
+
+    /// The activity beside the one on screen (`side` -1 before, +1 after), in lesson order; nil past the ends.
+    @MainActor
+    static func neighbourActivity(_ model: Model, side: Int, app: AppState) -> ContentActivity? {
+        let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
+        guard let index = slides.firstIndex(where: { $0.id == model.activityId }),
+              slides.indices.contains(index + side) else { return nil }
+        return slides[index + side]
     }
 
     /// cover-editor-polish D2: the cover right before the page on screen, while that page is in Preview.
     @MainActor
     static func previousCover(_ model: Model, app: AppState) -> ContentActivity? {
-        guard (model.hasPageModes && model.pageMode == .preview) || model.canvasContent == .youtube else { return nil }
+        guard (model.hasPageModes && model.pageMode == .preview) || hostsSwipingPage(model) else { return nil }
         let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
         guard let index = slides.firstIndex(where: { $0.id == model.activityId }), index > 0,
               slides[index - 1].kind == "cover" else { return nil }

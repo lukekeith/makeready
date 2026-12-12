@@ -46,13 +46,16 @@ struct PollActivityScreen: View {
         // rectangle and the stack measures as their union, so a poll taller than the page grows
         // the canvas (§3 scroll, OQ-poll-activity-005) — no ScrollView at the root (D22).
         ZStack(alignment: isZero ? .center : .top) {
+            // Zero state (owner 2026-12-12): centred horizontally and vertically in the page
+            // area — the page rectangle grows to the height its host offers, and the zero state
+            // takes only the horizontal margins, so nothing offsets it vertically.
             Color.clear
-                .frame(height: Self.pageHeight)
+                .frame(minHeight: Self.pageHeight, maxHeight: isZero ? .infinity : Self.pageHeight)
             content
                 // §2 page padding: top `space-section-gap` (32), bottom `space-row-gap` (24),
                 // horizontal `space-page-margin` (16).
-                .padding(.top, Token.Space.sectionGap)
-                .padding(.bottom, Token.Space.rowGap)
+                .padding(.top, isZero ? 0 : Token.Space.sectionGap)
+                .padding(.bottom, isZero ? 0 : Token.Space.rowGap)
                 .padding(.horizontal, Token.Space.pageMargin)
         }
         .frame(maxWidth: .infinity)
@@ -63,7 +66,7 @@ struct PollActivityScreen: View {
     private var content: some View {
         if isZero {
             // §2 zero-state: "The stack is centred vertically and horizontally in the page. One
-            // element: C-162 PollZeroState, 408×152".
+            // element: C-162 PollZeroState" — the glyph alone, 128 tall (owner 2026-12-12).
             PollZeroState(onEdit: onEdit)
                 .ui2Element("C-162 PollZeroState")
         } else {

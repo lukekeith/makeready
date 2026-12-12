@@ -183,11 +183,11 @@ final class ActivityThumbnailTests: XCTestCase {
                         document: .write(WriteContent(title: title), background: "#FFFFFF"))
     }
 
-    /// write-activity D19: a write's slide is its write page; `renderVersion` is 8 since the cover (D20).
+    /// write-activity D19: a write's slide is its write page; `renderVersion` is 9 since the glyph-only zero state (owner 2026-12-12).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
         XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
-        XCTAssertEqual(ActivityThumbnail.renderVersion, 8)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 9)
     }
 
     /// D3/D19: the filled page and the zero state both render.
