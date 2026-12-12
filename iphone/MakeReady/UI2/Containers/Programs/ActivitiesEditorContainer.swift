@@ -568,7 +568,10 @@ struct ActivitiesEditorContainer: View {
         case .videoPending: state.canvasContent = "videoPending"
         case .poll: state.canvasContent = "poll"
         case .write: state.canvasContent = "write"
-        case .youtube: state.canvasContent = "youtube"
+        case .youtube:
+            state.canvasContent = "youtube"
+            // Owner walk 2026-12-12 (every activity behaves the same outside Edit): the YouTube page swipes like a page.
+            state.youtubePreview = true
         // lesson-cover: the cover is hosted in the poll slot (see `coverPage`).
         case .cover:
             state.canvasContent = "poll"
@@ -653,7 +656,9 @@ struct ActivitiesEditorContainer: View {
     @MainActor
     static func applyNeighbourPages(_ model: Model, app: AppState, to state: inout ActivitiesEditorScreen.State) {
         let coverPreview = model.canvasContent == .cover && model.coverPageMode == .preview
-        guard coverPreview || (model.hasPageModes && model.pageMode == .preview) else { return }
+        // Owner walk 2026-12-12: the YouTube page has no Edit mode, so it always swipes and always has neighbours.
+        let hostedPreview = coverPreview || model.canvasContent == .youtube
+        guard hostedPreview || (model.hasPageModes && model.pageMode == .preview) else { return }
         let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
         guard let index = slides.firstIndex(where: { $0.id == model.activityId }) else { return }
         if index > 0 {
@@ -669,7 +674,7 @@ struct ActivitiesEditorContainer: View {
     /// cover-editor-polish D2: the cover right before the page on screen, while that page is in Preview.
     @MainActor
     static func previousCover(_ model: Model, app: AppState) -> ContentActivity? {
-        guard model.hasPageModes, model.pageMode == .preview else { return nil }
+        guard (model.hasPageModes && model.pageMode == .preview) || model.canvasContent == .youtube else { return nil }
         let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
         guard let index = slides.firstIndex(where: { $0.id == model.activityId }), index > 0,
               slides[index - 1].kind == "cover" else { return nil }

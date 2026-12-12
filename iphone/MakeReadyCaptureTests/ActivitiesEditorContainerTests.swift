@@ -719,6 +719,25 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertTrue(ActivitiesEditorContainer.youtubeScrolls(.init(title: "Sermon", channel: "Church", duration: "4:05", coverURL: "")))
     }
 
+    /// Owner walk 2026-12-12: the YouTube page swipes like a page, with its neighbours and the cover before it.
+    func testTheYouTubePageSwipesWithItsNeighbours() {
+        let (model, app) = coverModel()
+        // The new YouTube activity sits right after the cover (-1) and before the text page (0).
+        app.activities.upsert(ContentActivity(id: "y1", lessonVersionId: "v1", activityKey: "k-y1", position: -1,
+                                              kind: "youtube", title: "YouTube", document: ActivityNewContainer.youtubeDocument(),
+                                              estimatedSeconds: nil))
+        let cover = app.activities["c1"]!
+        app.activities.upsert(ContentActivity(id: cover.id, lessonVersionId: cover.lessonVersionId, activityKey: cover.activityKey,
+                                              position: -2, kind: cover.kind, title: cover.title, document: cover.document,
+                                              estimatedSeconds: nil))
+        model.open(app.activities["y1"]!)
+        XCTAssertEqual(model.canvasContent, .youtube)
+        let state = ActivitiesEditorContainer.screenState(model, app: app)
+        XCTAssertTrue(state.youtubePreview)
+        XCTAssertTrue(state.previousIsCover)
+        XCTAssertEqual(ActivitiesEditorContainer.previousCover(model, app: app)?.id, "c1")
+    }
+
     // cover-editor-polish D5: the right-edge size rail for the title and subtitle
 
     func testCoverSizeRailShowsOnlyForTitleAndSubtitleAndWritesOnLift() async {
