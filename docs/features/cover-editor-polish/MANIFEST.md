@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/cover-editor-polish
-head: 1a9b0c3e
+head: 33f91052
 ticket: none
 branch: main
 pr: none
