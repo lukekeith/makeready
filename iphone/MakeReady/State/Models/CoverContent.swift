@@ -17,17 +17,25 @@ struct CoverContent: Decodable, Hashable {
     }
 
     var theme: CoverTheme
-    /// D7: nil is automatic ("DAY n"); typed text is stored and shown as typed.
+    /// Legacy (cover-designs D10): old writers stored typed text here. It stays readable; no reader shows it.
     var eyebrowText: String?
+    /// D8: the date line's switch and format. Absent means on and `day`.
+    var eyebrowVisible: Bool
+    var eyebrowFormat: CoverDateLine.Format
+    var subtitleVisible: Bool
     var subtitleText: String
     var eyebrowStyle: Style
     var titleStyle: Style
     var subtitleStyle: Style
 
     init(theme: CoverTheme, eyebrowText: String?, subtitleText: String,
+         eyebrowVisible: Bool = true, eyebrowFormat: CoverDateLine.Format = .day, subtitleVisible: Bool = true,
          eyebrowStyle: Style = Style(), titleStyle: Style = Style(), subtitleStyle: Style = Style()) {
         self.theme = theme
         self.eyebrowText = eyebrowText
+        self.eyebrowVisible = eyebrowVisible
+        self.eyebrowFormat = eyebrowFormat
+        self.subtitleVisible = subtitleVisible
         self.subtitleText = subtitleText
         self.eyebrowStyle = eyebrowStyle
         self.titleStyle = titleStyle
@@ -36,6 +44,8 @@ struct CoverContent: Decodable, Hashable {
 
     private struct Text: Decodable {
         var text: String?
+        var visible: Bool?
+        var format: String?
         var font: String?
         var color: String?
         var size: Double?
@@ -55,6 +65,9 @@ struct CoverContent: Decodable, Hashable {
         let title = try? c.decode(Text.self, forKey: .title)
         let subtitle = try? c.decode(Text.self, forKey: .subtitle)
         eyebrowText = eyebrow?.text
+        eyebrowVisible = eyebrow?.visible ?? true
+        eyebrowFormat = eyebrow?.format.flatMap(CoverDateLine.Format.init(rawValue:)) ?? .day
+        subtitleVisible = subtitle?.visible ?? true
         subtitleText = subtitle?.text ?? ""
         // cover-editor-polish D4: the small line has no size.
         eyebrowStyle = eyebrow.map { Style(font: $0.font, color: $0.color) } ?? Style()
@@ -62,10 +75,11 @@ struct CoverContent: Decodable, Hashable {
         subtitleStyle = subtitle?.style ?? Style()
     }
 
-    /// D7/D20: the small line — the typed text, else "DAY n" for the lesson's 1-based position, else nothing.
-    func eyebrowLine(day: Int?) -> String {
-        if let eyebrowText { return eyebrowText }
-        return day.map { "DAY \($0)" } ?? ""
+    /// D8: the date line — nil when its switch is off or it is `day` with no lesson position. `date` is the lesson's
+    /// scheduled date where the surface has one, else today.
+    func dateLine(day: Int?, date: Date, uppercase: Bool) -> String? {
+        guard eyebrowVisible else { return nil }
+        return CoverDateLine.text(format: eyebrowFormat, day: day, date: date, uppercase: uppercase)
     }
 
     /// D8: whether the page shows a title line — not for a title that is missing, blank or "Day n" (lesson-polish D9).

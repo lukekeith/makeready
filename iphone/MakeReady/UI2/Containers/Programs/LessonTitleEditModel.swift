@@ -25,8 +25,8 @@ struct StoredCover: Equatable {
         guard case .cover(let content) = activity.document.renderable else {
             return StoredCover(activityId: activity.id, theme: .middle, isDefault: false)
         }
-        let isDefault = activity.document.background == ActivityDocument.cover(theme: content.theme).background
-            && content.eyebrowText == nil && content.subtitleText.isEmpty
+        let isDefault = activity.document.background == ActivityDocument.cover().background
+            && content.eyebrowText == nil && content.eyebrowVisible && content.eyebrowFormat == .day && content.subtitleVisible && content.subtitleText.isEmpty
             && content.eyebrowStyle == CoverContent.Style() && content.titleStyle == CoverContent.Style()
             && content.subtitleStyle == CoverContent.Style()
         return StoredCover(activityId: activity.id, theme: content.theme, isDefault: isDefault)

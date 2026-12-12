@@ -226,7 +226,7 @@ final class ActivityThumbnailTests: XCTestCase {
     // MARK: Cover (lesson-cover D20)
 
     func testTheCoverKeyChangesWithTitleAndDay() {
-        let s = summary(kind: "cover", document: .cover(theme: .middle))
+        let s = summary(kind: "cover", document: .cover())
         XCTAssertEqual(ActivityThumbnail.kind(for: s), .cover)
         let k = ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2)
         XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Mercy", day: 2))
@@ -243,7 +243,7 @@ final class ActivityThumbnailTests: XCTestCase {
     func testSeedRendersACoverUnderItsTitleAndDayKey() async {
         let cache = Ui2ImageCache.shared   // its init is private (d2m-owned MakeReadyUI); keys here are unique per test
         let s = ActivitySummary(id: "cover-seed-1", activityKey: "k", position: 0, kind: "cover", title: "Cover sheet",
-                                document: .cover(theme: .band))
+                                document: .cover())
         let landed = await ActivityThumbnail.seed([s], media: [:], lessonTitle: "Seeded Grace", day: 7, cache: cache)
         XCTAssertTrue(landed)
         XCTAssertNotNil(cache.image(for: URL(string: ActivityThumbnail.key(for: s, lessonTitle: "Seeded Grace", day: 7))!))
@@ -252,7 +252,7 @@ final class ActivityThumbnailTests: XCTestCase {
 
     func testTheSlideImageOfACoverCarriesTitleAndDay() {
         let s = ActivitySummary(id: "cover-slide", activityKey: "k", position: 0, kind: "cover", title: "Cover sheet",
-                                document: .cover(theme: .numeral))
+                                document: .cover())
         XCTAssertEqual(StudyProgramHomeMapper.slideImage(s, media: [:], lessonTitle: "Grace", day: 2),
                        ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2))
     }

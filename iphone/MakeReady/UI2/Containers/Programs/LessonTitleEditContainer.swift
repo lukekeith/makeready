@@ -116,10 +116,10 @@ extension LessonTitleEditModel.CoverOps {
     static func live(lessonId: String) -> Self {
         let drafts = ActivityNewContainer.Actions.live
         return Self(
-            create: { theme in
+            create: { _ in
                 let versionId = try await drafts.draftVersionId(lessonId)
                 try await ActivityActions().create(versionId: versionId, kind: "cover", title: ActivityDocument.coverTitle,
-                                                   document: .cover(theme: theme))
+                                                   document: .cover())
                 // The server put the cover first and shifted the rest; the store follows.
                 do { _ = try await ActivityActions().reloadVersion(id: versionId) } catch {
                     AppState.shared.recordError(error, context: "LessonTitleEditContainer.createCover", surface: false)

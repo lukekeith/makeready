@@ -55,25 +55,46 @@ final class ActivityDocumentTests: XCTestCase {
         XCTAssertEqual(c.theme.rawValue, "lighthouse")
     }
 
-    func testTheDayLineIsAutomaticUnlessTyped() {
-        var c = CoverContent(theme: .middle, eyebrowText: nil, subtitleText: "")
-        XCTAssertEqual(c.eyebrowLine(day: 3), "DAY 3")
-        XCTAssertEqual(c.eyebrowLine(day: nil), "")
-        c.eyebrowText = "WEEK ONE"
-        XCTAssertEqual(c.eyebrowLine(day: 3), "WEEK ONE")
-    }
-
     func testATitleOfDayNIsNotShown() {
         XCTAssertFalse(CoverContent.showsTitle(nil)); XCTAssertFalse(CoverContent.showsTitle("  "))
         XCTAssertFalse(CoverContent.showsTitle("Day 4")); XCTAssertTrue(CoverContent.showsTitle("Grace"))
     }
 
+    private func decodeCover(_ content: String) throws -> CoverContent {
+        let json = ##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"fallback":{"title":"x","body":"y"},"content":\##(content)}"##
+        guard case .cover(let c) = try decode(json).renderable else { throw NSError(domain: "not a cover", code: 0) }
+        return c
+    }
+
+    func testLegacyThemesReadAsNewDesigns() throws {
+        XCTAssertEqual(try decodeCover(#"{"type":"cover","theme":"top","eyebrow":{"text":"W1"},"title":{},"subtitle":{"text":""}}"#).theme, .numeral)
+        XCTAssertEqual(try decodeCover(#"{"type":"cover","theme":"bottom","eyebrow":{},"title":{},"subtitle":{"text":""}}"#).theme, .band)
+        // D22 (Task 13): an unknown id is kept, not thrown.
+        XCTAssertEqual(try decodeCover(#"{"type":"cover","theme":"left","eyebrow":{},"title":{},"subtitle":{"text":""}}"#).theme.rawValue, "left")
+    }
+
+    func testSwitchesAndFormatDefault() throws {
+        let c = try decodeCover(#"{"type":"cover","theme":"halo","eyebrow":{},"title":{},"subtitle":{"text":""}}"#)
+        XCTAssertTrue(c.eyebrowVisible); XCTAssertTrue(c.subtitleVisible); XCTAssertEqual(c.eyebrowFormat, .day)
+        let off = try decodeCover(#"{"type":"cover","theme":"halo","eyebrow":{"visible":false,"format":"year"},"title":{},"subtitle":{"text":"","visible":false}}"#)
+        XCTAssertFalse(off.eyebrowVisible); XCTAssertFalse(off.subtitleVisible); XCTAssertEqual(off.eyebrowFormat, .year)
+        let unknown = try decodeCover(#"{"type":"cover","theme":"halo","eyebrow":{"format":"fortnight"},"title":{},"subtitle":{"text":""}}"#)
+        XCTAssertEqual(unknown.eyebrowFormat, .day)
+    }
+
+    func testNewCoverShape() {
+        let raw = ActivityDocument.cover().raw
+        XCTAssertEqual(raw[path: ["content", "theme"]], .string("middle"))
+        XCTAssertEqual(raw[path: ["content", "eyebrow"]], .object(["visible": .bool(true), "format": .string("day")]))
+        XCTAssertEqual(raw[path: ["content", "subtitle", "visible"]], .bool(true))
+        XCTAssertEqual(raw[path: ["background"]], .object(["color": .string("#1C1C1E")]))
+    }
+
     func testANewCoverHasTheSpecDefaults() {
-        let raw = ActivityDocument.cover(theme: .numeral).raw
+        let raw = ActivityDocument.cover().raw
         XCTAssertEqual(raw[path: ["kind"]], .string("cover"))
-        XCTAssertEqual(raw[path: ["content", "theme"]], .string("numeral"))
         XCTAssertEqual(raw[path: ["background", "color"]], .string("#1C1C1E"))
-        XCTAssertEqual(raw[path: ["content", "eyebrow", "text"]], .null)
+        XCTAssertNil(raw[path: ["content", "eyebrow", "text"]])
         XCTAssertEqual(raw[path: ["content", "subtitle", "text"]], .string(""))
         XCTAssertEqual(ActivityDocument.coverTitle, "Cover sheet")
         XCTAssertTrue(ActivityEntry.isOpenable("cover"))

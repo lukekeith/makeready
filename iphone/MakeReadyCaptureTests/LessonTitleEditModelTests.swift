@@ -159,7 +159,7 @@ final class LessonTitleEditModelTests: XCTestCase {
     /// A cover document as the server holds it, with `edit` applied to its `content` and its `background`.
     private func coverActivity(kind: String = "cover", edit: (inout [String: JSONValue], inout [String: JSONValue]) -> Void = { _, _ in })
         -> ContentActivity {
-        guard case .object(var doc) = ActivityDocument.cover(theme: .numeral).raw,
+        guard case .object(var doc) = ActivityDocument.cover().raw,
               case .object(var content)? = doc["content"], case .object(var background)? = doc["background"] else { fatalError("cover shape") }
         edit(&content, &background)
         doc["content"] = .object(content)
@@ -169,7 +169,7 @@ final class LessonTitleEditModelTests: XCTestCase {
     }
 
     func testAnUntouchedCoverReadsAsDefault() {
-        XCTAssertEqual(StoredCover.from([coverActivity()]), StoredCover(activityId: "c", theme: .numeral, isDefault: true))
+        XCTAssertEqual(StoredCover.from([coverActivity()]), StoredCover(activityId: "c", theme: .middle, isDefault: true))
     }
 
     func testAnyEditMakesTheCoverNonDefault() {
@@ -181,7 +181,10 @@ final class LessonTitleEditModelTests: XCTestCase {
             { content, _ in content["eyebrow"] = .object(["text": .null, "font": .string("serif")]) },
             { content, _ in content["title"] = .object(["color": .string("#FFFFFF")]) },
             { content, _ in content["subtitle"] = .object(["text": .string(""), "font": .string("mono")]) },
-            { content, _ in content["subtitle"] = .object(["text": .string(""), "color": .string("#00FF00")]) }
+            { content, _ in content["subtitle"] = .object(["text": .string(""), "color": .string("#00FF00")]) },
+            { content, _ in content["eyebrow"] = .object(["visible": .bool(false), "format": .string("day")]) },
+            { content, _ in content["eyebrow"] = .object(["visible": .bool(true), "format": .string("year")]) },
+            { content, _ in content["subtitle"] = .object(["text": .string(""), "visible": .bool(false)]) }
         ]
         for (n, edit) in edits.enumerated() {
             XCTAssertEqual(StoredCover.from([coverActivity(edit: edit)])?.isDefault, false, "edit \(n)")

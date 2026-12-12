@@ -173,10 +173,10 @@ enum ActivityViewerMapper {
         }
     }
 
-    /// lesson-cover D7, D8, D20: C-173's state for a cover. The small line is the typed text or "DAY n"; the title is
+    /// lesson-cover D7, D8, D20: C-173's state for a cover. The date line is the cover's format (D8); the title is
     /// the lesson's own, none when it is blank or "Day n" (`showsTitle`), so the player draws no title line. The
     /// subtitle is the cover's; C-173 hides it in `player` while empty.
-    static func coverState(_ content: CoverContent, lessonTitle: String?, day: Int?, mode: CoverPage.Mode,
+    static func coverState(_ content: CoverContent, lessonTitle: String?, day: Int?, date: Date = Date(), mode: CoverPage.Mode,
                            background: ActivityCanvas<AnyView>.Background = .init(color: Token.layoutBackground))
         -> CoverPage.State {
         func style(_ style: CoverContent.Style) -> CoverPage.TextStyle {
@@ -184,9 +184,10 @@ enum ActivityViewerMapper {
         }
         return CoverPage.State(
             theme: content.theme,
-            eyebrow: content.eyebrowLine(day: day),
+            // The design sets the case (CoverPage upper-cases where it must), so the line is resolved as written.
+            eyebrow: content.dateLine(day: day, date: date, uppercase: false) ?? "",
             title: CoverContent.showsTitle(lessonTitle) ? lessonTitle ?? "" : "",
-            subtitle: content.subtitleText,
+            subtitle: content.subtitleVisible ? content.subtitleText : "",
             eyebrowStyle: style(content.eyebrowStyle),
             titleStyle: style(content.titleStyle),
             subtitleStyle: style(content.subtitleStyle),

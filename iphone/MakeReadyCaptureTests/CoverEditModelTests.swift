@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class CoverEditModelTests: XCTestCase {
     func testThemeSwitchKeepsEverythingElse() {
-        let m = CoverEditModel(document: .cover(theme: .middle), lessonTitle: "G")
+        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
         m.setSubtitle("Grace"); m.setColor("#FF0000", slot: .subtitle); m.setTheme(.band)
         XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("band"))
         XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "text"]], .string("Grace"))
@@ -14,13 +14,13 @@ final class CoverEditModelTests: XCTestCase {
     }
 
     func testClearingTheEyebrowMakesItAutomaticAgain() {
-        let m = CoverEditModel(document: .cover(theme: .middle), lessonTitle: "G")
+        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
         m.setEyebrow("WEEK ONE"); XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "text"]], .string("WEEK ONE"))
         m.setEyebrow("  "); XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "text"]], .null)
     }
 
     func testTheTitleIsALessonRenameNotADocumentEdit() {
-        let m = CoverEditModel(document: .cover(theme: .middle), lessonTitle: "Old")
+        let m = CoverEditModel(document: .cover(), lessonTitle: "Old")
         let before = m.document
         m.setTitle("New")
         XCTAssertEqual(m.titleChange, "New"); XCTAssertEqual(m.document, before)
@@ -29,14 +29,14 @@ final class CoverEditModelTests: XCTestCase {
     // MARK: cover-editor-polish
 
     func testSetSizeClampsAndWritesByPath() {
-        let m = CoverEditModel(document: .cover(theme: .middle), lessonTitle: "G")
+        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
         m.setSize(80, slot: .title); XCTAssertEqual(m.document.raw[path: ["content", "title", "size"]], .number(56))
         m.setSize(5, slot: .subtitle); XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "size"]], .number(12))
         m.setSize(20, slot: .eyebrow); XCTAssertNil(m.document.raw[path: ["content", "eyebrow", "size"]])
     }
 
     func testResetLookKeepsWordsAndTheme() {
-        let m = CoverEditModel(document: .cover(theme: .band), lessonTitle: "G")
+        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
         m.setSubtitle("Grace"); m.setEyebrow("WEEK ONE"); m.setFont("serif", slot: .title)
         m.setColor("#FF0000", slot: .subtitle); m.setSize(50, slot: .title)
         var raw = m.document.raw
@@ -51,11 +51,11 @@ final class CoverEditModelTests: XCTestCase {
         XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "text"]], .string("Grace"))
         XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "glow"]], .bool(true))
         XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "text"]], .string("WEEK ONE"))
-        XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("band"))
+        XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("middle"))
     }
 
     func testCoverContentDecodesSize() {
-        let m = CoverEditModel(document: .cover(theme: .middle), lessonTitle: "G")
+        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
         m.setSize(48, slot: .title)
         guard case .cover(let c) = m.document.renderable else { return XCTFail("not a cover") }
         XCTAssertEqual(c.titleStyle.size, 48); XCTAssertNil(c.subtitleStyle.size); XCTAssertNil(c.eyebrowStyle.size)

@@ -2423,7 +2423,7 @@ struct ActivitiesEditorContainer: View {
         private func coverText(of slot: CoverPage.Slot) -> String {
             guard case .cover(let content) = document.renderable else { return "" }
             switch slot {
-            case .eyebrow: return content.eyebrowLine(day: ActivityThumbnail.lessonContext(lessonId).day)
+            case .eyebrow: return content.dateLine(day: ActivityThumbnail.lessonContext(lessonId).day, date: Date(), uppercase: true) ?? ""
             case .title: return cover?.lessonTitle ?? ""
             case .subtitle: return content.subtitleText
             }

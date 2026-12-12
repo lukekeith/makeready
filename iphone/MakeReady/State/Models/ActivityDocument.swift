@@ -535,9 +535,9 @@ struct ActivityDocument: Codable, Hashable {
     /// D18: the cover activity's own title — never shown on the page, which shows the lesson's (D8).
     static let coverTitle = "Cover sheet"
 
-    /// D13: a new cover — the tapped theme, a solid `#1C1C1E` ground, an automatic small line and an empty subtitle.
-    /// The server overwrites `fallback` for released builds (D12).
-    static func cover(theme: CoverTheme) -> ActivityDocument {
+    /// cover-designs D15: a new cover — `middle` on a solid `#1C1C1E` ground, the date line on as `day`, an empty
+    /// subtitle on. No `eyebrow.text`. The server overwrites `fallback` for released builds (D12).
+    static func cover() -> ActivityDocument {
         ActivityDocument(raw: .object([
             "schemaVersion": .number(1),
             "kind": .string("cover"),
@@ -547,10 +547,10 @@ struct ActivityDocument: Codable, Hashable {
             "fallback": .object(["title": .string("Cover"), "body": .string(fallbackBody)]),
             "content": .object([
                 "type": .string("cover"),
-                "theme": .string(theme.rawValue),
-                "eyebrow": .object(["text": .null]),
+                "theme": .string(CoverTheme.middle.rawValue),
+                "eyebrow": .object(["visible": .bool(true), "format": .string(CoverDateLine.Format.day.rawValue)]),
                 "title": .object([:]),
-                "subtitle": .object(["text": .string("")])
+                "subtitle": .object(["text": .string(""), "visible": .bool(true)])
             ])
         ]))
     }

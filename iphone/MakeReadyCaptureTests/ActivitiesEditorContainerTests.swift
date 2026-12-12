@@ -636,7 +636,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
 
     private func coverModel(eyebrow: String? = nil, subtitle: String = "John 10") -> (ActivitiesEditorContainer.Model, AppState) {
         let app = appWithLesson([("a1", "text")])
-        var raw = ActivityDocument.cover(theme: .middle).raw
+        var raw = ActivityDocument.cover().raw
         raw[path: ["content", "eyebrow", "text"]] = eyebrow.map { .string($0) } ?? .null
         raw[path: ["content", "subtitle", "text"]] = .string(subtitle)
         // A cover is always first (cover-editor-polish D1, D2 read the order).
