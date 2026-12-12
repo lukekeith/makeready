@@ -8,14 +8,56 @@
 
 import SwiftUI
 
-/// C-173 §4 `CoverTheme` — the 18 cover designs (cover-designs D1). Declared here, not in C-172's
-/// file (D17). The raw values are the wire values of a cover's `content.theme`; `top` and
+/// C-173 §4 `CoverTheme` — an open design id (cover-designs D21, D22). Declared here, not in
+/// C-172's file (D17). The raw value is the wire value of a cover's `content.theme`; any id is
+/// accepted and kept as given, and one outside `catalogue` draws as `middle` (D22). `top` and
 /// `bottom` are no longer designs — the app maps them to `numeral` and `band` when it decodes.
-enum CoverTheme: String, CaseIterable {
-    case middle, center, poster, viewfinder, whisper
-    case band, split, arch, polaroid, porthole
-    case tint, horizon, halo, evergreen
-    case frame, numeral, stack, notebook
+struct CoverTheme: RawRepresentable, Hashable {
+    let rawValue: String
+
+    /// D22: never fails — an unknown id keeps its raw value.
+    init(rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    // Full photo
+    static let middle = CoverTheme(rawValue: "middle")
+    static let center = CoverTheme(rawValue: "center")
+    static let poster = CoverTheme(rawValue: "poster")
+    static let viewfinder = CoverTheme(rawValue: "viewfinder")
+    static let whisper = CoverTheme(rawValue: "whisper")
+    // Photo with a shape
+    static let band = CoverTheme(rawValue: "band")
+    static let split = CoverTheme(rawValue: "split")
+    static let arch = CoverTheme(rawValue: "arch")
+    static let polaroid = CoverTheme(rawValue: "polaroid")
+    static let porthole = CoverTheme(rawValue: "porthole")
+    // Colourised
+    static let tint = CoverTheme(rawValue: "tint")
+    static let horizon = CoverTheme(rawValue: "horizon")
+    static let halo = CoverTheme(rawValue: "halo")
+    static let evergreen = CoverTheme(rawValue: "evergreen")
+    // Solid
+    static let frame = CoverTheme(rawValue: "frame")
+    static let numeral = CoverTheme(rawValue: "numeral")
+    static let stack = CoverTheme(rawValue: "stack")
+    static let notebook = CoverTheme(rawValue: "notebook")
+    // Line art
+    static let summit = CoverTheme(rawValue: "summit")
+    static let stillwaters = CoverTheme(rawValue: "stillwaters")
+    static let pathway = CoverTheme(rawValue: "pathway")
+    static let doorway = CoverTheme(rawValue: "doorway")
+    static let vine = CoverTheme(rawValue: "vine")
+    static let northstar = CoverTheme(rawValue: "northstar")
+
+    /// §4 (D21): the 24 designs in the proof's family order — every list of designs reads this.
+    static let catalogue: [CoverTheme] = [
+        .middle, .center, .poster, .viewfinder, .whisper,
+        .band, .split, .arch, .polaroid, .porthole,
+        .tint, .horizon, .halo, .evergreen,
+        .frame, .numeral, .stack, .notebook,
+        .summit, .stillwaters, .pathway, .doorway, .vine, .northstar
+    ]
 }
 
 /// C-173 §4 `CoverDesign` — one design's recipe (cover-designs D17), public and read-only. The
@@ -26,9 +68,9 @@ enum CoverTheme: String, CaseIterable {
 /// (`docs/features/lesson-themes/design-proof.html` §Covers, 393 wide) × 440/393; `middle` and
 /// `center` keep today's wu values.
 struct CoverDesign {
-    /// §2 — the four families.
+    /// §2 — the five families.
     enum Family {
-        case fullPhoto, photoShape, colourised, solid
+        case fullPhoto, photoShape, colourised, solid, lineArt
     }
 
     /// §4 — where a slot sits on the page.
@@ -77,7 +119,8 @@ struct CoverDesign {
 
     // swiftlint:disable function_body_length
     /// §4 `CoverDesign.of(theme)` — every value below is a FLAGGED LITERAL read from the design
-    /// proof §Covers (D14); `middle` and `center` are today's C-173 §2 values.
+    /// proof §Covers (D14; the line-art family from v7); `middle` and `center` are today's C-173 §2
+    /// values. D22: an id outside the catalogue gets the `middle` recipe.
     static func of(_ theme: CoverTheme) -> CoverDesign {
         func s(_ font: String, _ weight: CanvasTextObject.Weight, _ size: CGFloat, _ color: String,
                _ anchor: Anchor, italic: Bool = false, upper: Bool = false, lh: CGFloat? = nil,
@@ -213,12 +256,58 @@ struct CoverDesign {
                 title: s("mono", .bold, 38, "#1F2A44", .centre, lh: 1.1),
                 subtitle: s("mono", .regular, 16, "#4A5878", .centre),
                 wash: nil, starterStockId: nil, solidColor: "#F4EFE3", baseColor: nil)
+        case .summit:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#E8D9A8", .top),
+                title: s("serif", .medium, 40, white, .top, lh: 1.05),
+                subtitle: s("serif", .regular, 16, "#D7E0EA", .top, italic: true),
+                wash: ("#1C2A4A", 0.82), starterStockId: "river", solidColor: nil, baseColor: nil)
+        case .stillwaters:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#BFE6E0", .top),
+                title: s("classic", .medium, 44, white, .top, italic: true, lh: 1.02),
+                subtitle: s("sans", .medium, 15, "#D5ECE9", .top),
+                wash: ("#0C424A", 0.82), starterStockId: "lake", solidColor: nil, baseColor: nil)
+        case .pathway:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#B5442C", .bottom),
+                title: s("display", .bold, 38, "#3B2F22", .bottom, lh: 1.05),
+                subtitle: s("mono", .regular, 15, "#6B5B47", .bottom),
+                wash: nil, starterStockId: nil, solidColor: "#EFE4D0", baseColor: nil)
+        case .doorway:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#F2C48D", .top),
+                title: s("classic", .medium, 34, white, .top, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#EBD9E6", .top),
+                wash: ("#3A163E", 0.84), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
+        case .vine:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#A8C79A", .top),
+                title: s("serif", .medium, 38, "#F1F5EC", .top, lh: 1.05),
+                subtitle: s("serif", .regular, 15, "#C9D8C2", .top, italic: true),
+                wash: nil, starterStockId: nil, solidColor: "#16302A", baseColor: nil)
+        case .northstar:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#FFD98A", .top),
+                title: s("display", .bold, 36, white, .top, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#D9DCF2", .top),
+                wash: ("#0E122C", 0.86), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
+        default:
+            // D22: an id this build does not know draws exactly as `middle`.
+            return of(.middle)
         }
     }
     // swiftlint:enable function_body_length
 }
 
-/// C-173 CoverPage — the lesson cover page, drawn by one of the 18 `CoverDesign`s.
+/// C-173 CoverPage — the lesson cover page, drawn by one of the 24 catalogue `CoverDesign`s (any
+/// other id as `middle`, D22).
 ///
 /// §2 Units: a page of the activity pager, so it composes in C-091's 440-wide reference space of
 /// width units (wu); every length below is in wu and C-091 scales the page by `width / 440`.
@@ -279,7 +368,7 @@ struct CoverPage: View {
 
     /// §4's values, in the contract's order (OQ-C-173-004).
     struct State {
-        /// §4 `theme` — which of the 18 designs to draw.
+        /// §4 `theme` — which design to draw; an id outside the catalogue draws as `middle` (D22).
         var theme: CoverTheme
         /// §4 `eyebrow` — the date line, already resolved by the caller (SPEC D7).
         var eyebrow: String
@@ -415,6 +504,8 @@ struct CoverPage: View {
         case .numeral: numeralLayout
         case .stack: stackLayout
         case .notebook: notebookLayout(height: height)
+        case .summit, .stillwaters, .pathway, .doorway, .vine, .northstar: lineArtLayout
+        default: middleLayout   // D22: an unknown id draws exactly as `middle`
         }
     }
 
@@ -772,6 +863,30 @@ struct CoverPage: View {
         }
     }
 
+    /// The line-art family (cover-designs D1, proof v7): the design's strokes under the texts, then
+    /// the date line, title and subtitle as one block with a 12 gap (the proof's `TX`).
+    private var lineArtLayout: some View {
+        let art = LineArt.of(state.theme)
+        let alignment: CanvasTextObject.Alignment = art.alignsLeft ? .left : .center
+        return ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(art.strokes.enumerated()), id: \.offset) { _, stroke in
+                    ProofPath(path: stroke.path)
+                        .stroke(art.color.opacity(stroke.opacity),
+                                style: StrokeStyle(lineWidth: u(2), lineCap: .round, lineJoin: .round,
+                                                   dash: stroke.dashed ? [u(2), u(9)] : []))
+                }
+                ProofPath(path: art.dots).fill(art.color)
+            }
+            .decoration("Line art")
+            pin(VStack(alignment: art.alignsLeft ? .leading : .center, spacing: u(12)) {
+                eyebrowText(alignment)
+                titleBlock(alignment, gap: u(12))
+            }, left: u(art.left), right: u(28), top: art.top.map(u), bottom: art.bottom.map(u),
+                align: art.alignsLeft ? .leading : .center)
+        }
+    }
+
     // MARK: - §2 placement and shapes
 
     /// Places a view inside the page: `left`/`right` insets, anchored at `top` or `bottom` (or
@@ -1079,6 +1194,140 @@ private extension View {
         allowsHitTesting(false)
             .accessibilityHidden(true)
             .ui2Element(name)
+    }
+}
+
+/// The line-art family's drawing (cover-designs D1, proof v7): each design's strokes in the proof's
+/// SVG space (view box 393 × 852), its line colour and where its text block sits. FLAGGED
+/// LITERALS — every coordinate, colour and inset is the proof's, scaled × 440/393 when drawn (D14).
+private struct LineArt {
+    struct Stroke {
+        var path: Path
+        var opacity: Double = 1
+        var dashed = false
+    }
+
+    let color: Color
+    let strokes: [Stroke]
+    var dots = Path()
+    /// The block's top, or its bottom, in proof units; its left inset (the right is always 28).
+    var top: CGFloat?
+    var bottom: CGFloat?
+    var left: CGFloat = 28
+    var alignsLeft = false
+
+    private static func polyline(_ points: [(CGFloat, CGFloat)]) -> Path {
+        var path = Path()
+        path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
+        return path
+    }
+
+    /// `M0,y Q49,y-18 98,y T196,y T294,y T393,y` — a calm wave across the page.
+    private static func wave(_ y: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: y))
+        path.addQuadCurve(to: CGPoint(x: 98, y: y), control: CGPoint(x: 49, y: y - 18))
+        path.addQuadCurve(to: CGPoint(x: 196, y: y), control: CGPoint(x: 147, y: y + 18))
+        path.addQuadCurve(to: CGPoint(x: 294, y: y), control: CGPoint(x: 245, y: y - 18))
+        path.addQuadCurve(to: CGPoint(x: 393, y: y), control: CGPoint(x: 343, y: y + 18))
+        return path
+    }
+
+    /// An arched doorway: up the left side, a half circle over the top, down the right side.
+    private static func arch(left: CGFloat, right: CGFloat, springs: CGFloat, foot: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: left, y: foot))
+        path.addLine(to: CGPoint(x: left, y: springs))
+        path.addArc(center: CGPoint(x: (left + right) / 2, y: springs), radius: (right - left) / 2,
+                    startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+        path.addLine(to: CGPoint(x: right, y: foot))
+        return path
+    }
+
+    /// The proof's `LEAF(x, y, r)`: a 32 × 14 ellipse beside the stem, turned `r` degrees.
+    private static func leaf(_ x: CGFloat, _ y: CGFloat, _ degrees: CGFloat) -> Path {
+        let cx = x + (degrees < 0 ? -16 : 16)
+        let turn = CGAffineTransform(translationX: cx, y: y)
+            .rotated(by: degrees * .pi / 180)
+            .translatedBy(x: -cx, y: -y)
+        return Path(ellipseIn: CGRect(x: cx - 16, y: y - 7, width: 32, height: 14)).applying(turn)
+    }
+
+    private static func line(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) -> Path {
+        polyline([(x1, y1), (x2, y2)])
+    }
+
+    // swiftlint:disable function_body_length
+    static func of(_ theme: CoverTheme) -> LineArt {
+        let hex = { (raw: String) in CoverPage.hex(raw) ?? .white }
+        switch theme {
+        case .summit:
+            return LineArt(color: hex("#E8D9A8"), strokes: [
+                Stroke(path: polyline([(34, 430), (128, 318), (166, 352), (218, 250), (286, 372), (359, 430)])),
+                Stroke(path: polyline([(200, 284), (218, 250), (238, 288)])),
+                Stroke(path: line(24, 430, 369, 430), opacity: 0.5)
+            ], top: 470)
+        case .stillwaters:
+            return LineArt(color: hex("#BFE6E0"), strokes: [
+                Stroke(path: wave(618)), Stroke(path: wave(648), opacity: 0.7), Stroke(path: wave(678), opacity: 0.45)
+            ], top: 260)
+        case .pathway:
+            var trail = Path()
+            trail.move(to: CGPoint(x: 350, y: 840))
+            trail.addCurve(to: CGPoint(x: 318, y: 612), control1: CGPoint(x: 290, y: 760), control2: CGPoint(x: 372, y: 700))
+            trail.addCurve(to: CGPoint(x: 214, y: 452), control1: CGPoint(x: 270, y: 530), control2: CGPoint(x: 176, y: 560))
+            trail.addCurve(to: CGPoint(x: 252, y: 292), control1: CGPoint(x: 240, y: 380), control2: CGPoint(x: 276, y: 346))
+            return LineArt(color: hex("#B5442C"), strokes: [
+                Stroke(path: trail, dashed: true),
+                Stroke(path: Path(ellipseIn: CGRect(x: 241, y: 269, width: 18, height: 18)))
+            ], bottom: 128, alignsLeft: true)
+        case .doorway:
+            return LineArt(color: hex("#F2C48D"), strokes: [
+                Stroke(path: arch(left: 120, right: 272, springs: 300, foot: 560)),
+                Stroke(path: arch(left: 138, right: 254, springs: 306, foot: 560), opacity: 0.45),
+                Stroke(path: line(96, 560, 296, 560)),
+                Stroke(path: line(112, 574, 280, 574), opacity: 0.5)
+            ], top: 600)
+        case .vine:
+            var stem = Path()
+            stem.move(to: CGPoint(x: 64, y: 840))
+            stem.addCurve(to: CGPoint(x: 66, y: 520), control1: CGPoint(x: 34, y: 720), control2: CGPoint(x: 104, y: 640))
+            stem.addCurve(to: CGPoint(x: 74, y: 210), control1: CGPoint(x: 36, y: 420), control2: CGPoint(x: 98, y: 340))
+            var leaves = Path()
+            for (x, y, r) in [(66, 700, -40), (82, 610, 35), (58, 470, -35), (88, 380, 30), (76, 262, -30)] as [(CGFloat, CGFloat, CGFloat)] {
+                leaves.addPath(leaf(x, y, r))
+            }
+            return LineArt(color: hex("#A8C79A"), strokes: [Stroke(path: stem), Stroke(path: leaves)],
+                           top: 300, left: 128, alignsLeft: true)
+        case .northstar:
+            var star = polyline([(196, 168), (205, 246), (283, 255), (205, 264), (196, 342),
+                                 (187, 264), (109, 255), (187, 246)])
+            star.closeSubpath()
+            var rays = Path()
+            rays.addPath(line(196, 120, 196, 150))
+            rays.addPath(line(196, 360, 196, 390))
+            rays.addPath(line(60, 255, 90, 255))
+            rays.addPath(line(302, 255, 332, 255))
+            var dots = Path()
+            for (x, y) in [(70, 150), (320, 140), (300, 400), (90, 380), (340, 300)] as [(CGFloat, CGFloat)] {
+                dots.addEllipse(in: CGRect(x: x - 2.2, y: y - 2.2, width: 4.4, height: 4.4))
+            }
+            return LineArt(color: hex("#FFD98A"), strokes: [Stroke(path: star), Stroke(path: rays, opacity: 0.6)],
+                           dots: dots, top: 440)
+        default:
+            return LineArt(color: .clear, strokes: [])
+        }
+    }
+    // swiftlint:enable function_body_length
+}
+
+/// A path drawn in the proof's 393-wide space, scaled into the page's 440 wu (D14). Decoration:
+/// it takes no tap and is hidden from accessibility.
+private struct ProofPath: Shape {
+    let path: Path
+
+    func path(in rect: CGRect) -> Path {
+        path.applying(CGAffineTransform(scaleX: 440 / 393, y: 440 / 393))
     }
 }
 

@@ -10,10 +10,11 @@ import XCTest
 
 @MainActor
 final class EditLessonContractTests: XCTestCase {
-    func testCoverThemesAreTheEighteenWireValuesInOrder() {
-        XCTAssertEqual(CoverTheme.allCases.map(\.rawValue), [
+    func testCoverThemesAreTheCatalogueWireValuesInOrder() {
+        XCTAssertEqual(CoverTheme.catalogue.map(\.rawValue), [
             "middle", "center", "poster", "viewfinder", "whisper", "band", "split", "arch", "polaroid", "porthole",
-            "tint", "horizon", "halo", "evergreen", "frame", "numeral", "stack", "notebook"
+            "tint", "horizon", "halo", "evergreen", "frame", "numeral", "stack", "notebook",
+            "summit", "stillwaters", "pathway", "doorway", "vine", "northstar"
         ])
     }
 

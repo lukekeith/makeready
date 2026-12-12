@@ -1795,7 +1795,7 @@ struct CaptureComponent: Codable {
     // C-173 CoverPage build 2026-12-11. Reused as-is under the contract's own names: `title`,
     // `subtitle`, `mode` (`String?`), `background` (C-091's payload) and the harness keys
     // `__frameWidth` / `__frameHeight`. Additive:
-    let theme: String?                         // C-173 — CoverTheme raw value: one of the 18 designs (top/bottom read as numeral/band)
+    let theme: String?                         // C-173 — CoverTheme raw value: any design id; outside the 24-design catalogue draws as middle (top/bottom read as numeral/band)
     let eyebrow: String?                       // C-173 — the date line, already resolved
     let eyebrowVisible: Bool?                  // C-173 — cover-designs D7; absent = true
     let subtitleVisible: Bool?                 // C-173 — cover-designs D7; absent = true

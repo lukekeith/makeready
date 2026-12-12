@@ -49,10 +49,8 @@ struct CoverContent: Decodable, Hashable {
         let name = try c.decode(String.self, forKey: .theme)
         // cover-designs D1: `top` and `bottom` are no longer designs — they read as `numeral` and `band`.
         let legacy = ["top": CoverTheme.numeral, "bottom": .band]
-        guard let theme = legacy[name] ?? CoverTheme(rawValue: name) else {
-            throw DecodingError.dataCorruptedError(forKey: .theme, in: c, debugDescription: "Unknown cover theme \(name)")
-        }
-        self.theme = theme
+        // cover-designs D22: any other id is kept as given and draws as `middle`.
+        self.theme = legacy[name] ?? CoverTheme(rawValue: name)
         let eyebrow = try? c.decode(Text.self, forKey: .eyebrow)
         let title = try? c.decode(Text.self, forKey: .title)
         let subtitle = try? c.decode(Text.self, forKey: .subtitle)

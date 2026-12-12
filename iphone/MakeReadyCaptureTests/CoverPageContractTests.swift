@@ -28,10 +28,21 @@ final class CoverPageContractTests: XCTestCase {
         XCTAssertEqual(editing, ["font", "colour"])
     }
 
+    /// cover-designs D1, D21, D22: 24 designs; an id the build doesn't know draws as Middle and keeps its id.
+    func testTheCatalogueHasTwentyFourDesignsAndUnknownIdsDrawAsMiddle() {
+        XCTAssertEqual(CoverTheme.catalogue.count, 24)
+        XCTAssertEqual(CoverTheme.catalogue.suffix(6).map(\.rawValue), ["summit", "stillwaters", "pathway", "doorway", "vine", "northstar"])
+        let unknown = CoverTheme(rawValue: "lighthouse")
+        XCTAssertEqual(unknown.rawValue, "lighthouse")
+        XCTAssertEqual(CoverDesign.of(unknown).family, CoverDesign.of(.middle).family)
+        XCTAssertEqual(CoverDesign.of(.vine).family, .lineArt)
+        XCTAssertNil(CoverDesign.of(.pathway).starterStockId)
+    }
+
     /// cover-designs D17, D11, D5: every design has a recipe; starters are the server's five stock ids.
     func testEveryDesignHasARecipe() {
-        XCTAssertEqual(CoverTheme.allCases.count, 18)
-        let starters = Set(CoverTheme.allCases.compactMap { CoverDesign.of($0).starterStockId })
+        XCTAssertEqual(CoverTheme.catalogue.count, 24)
+        let starters = Set(CoverTheme.catalogue.compactMap { CoverDesign.of($0).starterStockId })
         XCTAssertTrue(starters.isSubset(of: ["ridge", "river", "lake", "lake-wide", "milkyway"]))
         XCTAssertNil(CoverDesign.of(.frame).starterStockId)
         XCTAssertEqual(CoverDesign.of(.tint).wash?.opacity, 0.80)

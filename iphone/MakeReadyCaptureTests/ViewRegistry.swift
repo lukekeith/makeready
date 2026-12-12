@@ -4997,7 +4997,7 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
         // C-172 §4 (R-07): `selected` is required and must be one of the four `CoverTheme`
         // wire values, so a nil or an unknown value is a fixture bug; `enabled` defaults to
         // true (§4); `onSelect` is the view's no-op default.
-        guard let ui2C172Selected = c.selected?.stringValue.flatMap(MakeReadyUI.CoverTheme.init(rawValue:)) else {
+        guard let ui2C172Selected = c.selected?.stringValue.map(MakeReadyUI.CoverTheme.init(rawValue:)) else {
             throw ViewRegistryError.unknownView("component.ui2.C-172: props.selected must be middle, top, center or bottom")
         }
         return declareCase(
@@ -5031,11 +5031,12 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
         // C-173 §4 (R-07): `theme`, `eyebrow`, `title`, `subtitle`, `background` and `mode` are
         // required — a nil or an unknown value is a fixture bug, not a value to guess. The three
         // styles default to an empty `TextStyle` (§4); `onTapText` is the view's no-op default.
-        // cover-designs D1: one of the 18 designs; a retired `top` / `bottom` preview reads as
-        // `numeral` / `band`, exactly as the app decodes a stored cover.
+        // cover-designs D1, D21, D22: any design id — one outside the 24-design catalogue draws as
+        // `middle`; a retired `top` / `bottom` preview reads as `numeral` / `band`, exactly as the
+        // app decodes a stored cover.
         let ui2C173Legacy: [String: MakeReadyUI.CoverTheme] = ["top": .numeral, "bottom": .band]
-        guard let ui2C173Theme = c.theme.flatMap({ ui2C173Legacy[$0] ?? MakeReadyUI.CoverTheme(rawValue: $0) }) else {
-            throw ViewRegistryError.unknownView("component.ui2.C-173: props.theme must be one of the 18 CoverTheme ids")
+        guard let ui2C173Theme = c.theme.map({ ui2C173Legacy[$0] ?? MakeReadyUI.CoverTheme(rawValue: $0) }) else {
+            throw ViewRegistryError.unknownView("component.ui2.C-173: props.theme is required (a CoverTheme id)")
         }
         guard let ui2C173Eyebrow = c.eyebrow, let ui2C173Title = c.title, let ui2C173Subtitle = c.subtitle else {
             throw ViewRegistryError.unknownView("component.ui2.C-173: props.eyebrow, title and subtitle are required (\"\" for an empty text)")
@@ -5133,16 +5134,12 @@ private func buildUI2C174(_ fixture: CaptureFixture) throws -> AnyView {
     let ui2C174Ground = try ui2C091Color("#1C1C1E")   // cover-designs D15: a new cover's ground
     var ui2C174Pages: [String: MakeReadyUI.CoverPage] = [:]
     for item in ui2C174Items {
-        guard let theme = MakeReadyUI.CoverTheme(rawValue: item.id) else {
-            throw ViewRegistryError.unknownView("component.ui2.C-174: item id \(item.id) is not a CoverTheme")
-        }
+        let theme = MakeReadyUI.CoverTheme(rawValue: item.id)
         let design = MakeReadyUI.CoverDesign.of(theme)
         let background: MakeReadyUI.ActivityCanvas<AnyView>.Background
-        if design.family == .solid {
-            background = .init(
-                color: try design.solidColor.map(ui2C091Color) ?? ui2C174Ground,
-                gradient: nil, image: nil, wash: nil
-            )
+        // A design with its own colour (the solid family, and line-art pathway and vine) draws it.
+        if let solid = design.solidColor {
+            background = .init(color: try ui2C091Color(solid), gradient: nil, image: nil, wash: nil)
         } else {
             background = .init(
                 color: ui2C174Ground,
@@ -5190,10 +5187,7 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
     let sample = MakeReadyUI.CoverEditorScreen.State.middle
     let theme: MakeReadyUI.CoverTheme
     if let raw = c.theme {
-        guard let named = MakeReadyUI.CoverTheme(rawValue: raw) else {
-            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.theme must be middle, top, center or bottom")
-        }
-        theme = named
+        theme = MakeReadyUI.CoverTheme(rawValue: raw)   // D22: an unknown id draws as `middle`
     } else {
         theme = sample.theme
     }
