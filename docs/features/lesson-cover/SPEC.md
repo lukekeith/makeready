@@ -1,4 +1,5 @@
 # lesson-cover — spec
+> 🤖 AGENT SIGNED OFF 2026-12-11 — 98355fa9 · agent walk round 3 · not human-tested · evidence: .builder/lesson-cover/agent-walk/round-3/
 > md · no ticket
 
 ## Idea
@@ -235,22 +236,6 @@ No database schema change: `ContentActivity.kind` is validated text (text-activi
 | F10 | client ⬜ re-derived: no file under `client/resources`, `client/app` or `client/routes` calls the activity endpoints | holds |
 | F11 | build-time risk: the player is fed a `LessonVersionPayload`; whether it carries the lesson's program position for D20's "DAY n" on member (enrollment) reads is unchecked | settled by the iphone task that wires the cover into the player (ActivityViewerMapper) — read the lesson position from AppState's lesson, else add it to the payload via `/builder:revise` |
 | F12 | build-time risk: the three d2m handovers (Edit lesson, CoverThemePicker, CoverPage) are unbuilt — their states have never been rendered | settled by the iphone d2m-request task; the walk checks every theme |
-
-## Plan
-
-The plan, task by task: `docs/features/lesson-cover/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · the `cover` kind and what reads it
-- Phase 1 · Task 2 · a cover is unique, first and owns its fallback
-- Phase 1 · Task 3 · rename follows the cover; templates, import and export keep covers out
-- Phase 1 · Task 4 · search reads a cover, and the contract freezes
-- Phase 2 · Task 5 · d2m builds Edit lesson with the Cover sheet toggle and the theme picker
-- Phase 2 · Task 6 · d2m builds the CoverPage and its editor tool strip
-- Phase 3 · Task 7 · the app decodes a cover, and its thumbnail key follows title and day
-- Phase 3 · Task 8 · Edit lesson saves the title, the toggle and the theme together
-- Phase 3 · Task 9 · Sort, insert and duplicate keep the cover first
-- Phase 4 · Task 10 · the cover in the player, rail and sort cards
-- Phase 4 · Task 11 · the editor's cover mode
 
 ## Fixes
 
