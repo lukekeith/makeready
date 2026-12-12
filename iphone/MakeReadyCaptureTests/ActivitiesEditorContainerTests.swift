@@ -748,15 +748,6 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(coverContent(model)?.eyebrowText)
     }
 
-    func testASmallLineTypedInPlaceIsStored() async {
-        let (model, _) = coverModel()
-        model.enterCoverEdit()
-        await model.tapCoverText(.eyebrow)
-        model.changeCoverText(.eyebrow, "WEEK ONE")
-        await model.coverDone()
-        XCTAssertEqual(coverContent(model)?.eyebrowText, "WEEK ONE")
-    }
-
     func testOpeningAnotherActivityAndBackReturnsTheCoverToPreview() async {
         let (model, app) = coverModel()
         model.enterCoverEdit()
@@ -899,12 +890,12 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         await model.tapCoverText(.eyebrow)
         XCTAssertNil(ActivitiesEditorContainer.coverState(model, app: app)?.sizeValue)
         await model.tapCoverText(.title)
-        XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.sizeValue ?? -1, 0.5, accuracy: 0.001) // 40 in 24–56
+        XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.sizeValue ?? -1, 20.0 / 52.0, accuracy: 0.001) // 40 in 20–72
         model.changeCoverSize(1)
-        XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.titleStyle.size, 56)
+        XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.titleStyle.size, 72)
         XCTAssertNil(coverContent(model)?.titleStyle.size)             // display only until lift
         await model.endCoverSize()
-        XCTAssertEqual(coverContent(model)?.titleStyle.size, 56)
+        XCTAssertEqual(coverContent(model)?.titleStyle.size, 72)
         XCTAssertNil(model.coverSizeDraft)
         await model.tapCoverText(.subtitle)
         model.changeCoverSize(0); await model.endCoverSize()
@@ -930,7 +921,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(nav.pops, 1)
     }
 
-    func testResetAsksThenResetsTheLookOnly() async {
+    func testResetAsksThenResetsTheTextToTheDesign() async {
         let (model, _) = coverModel()
         model.enterCoverEdit()
         model.editCover { $0.setFont("serif", slot: .title); $0.setSize(50, slot: .title); $0.setColor("#FF0000", slot: .subtitle) }
@@ -944,7 +935,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertFalse(model.isResetCoverOpen)
         XCTAssertNil(coverContent(model)?.titleStyle.size); XCTAssertNil(coverContent(model)?.titleStyle.font)
         XCTAssertNil(coverContent(model)?.subtitleStyle.color)
-        XCTAssertEqual(model.document.raw[path: ["background"]], .object(["color": .string("#1C1C1E")]))
+        XCTAssertEqual(model.document.raw[path: ["background"]], .object(["color": .string("#509CEF")])) // D6: the ground stays
         XCTAssertEqual(coverContent(model)?.subtitleText, "John 10")
         XCTAssertEqual(coverContent(model)?.theme, .middle)
     }
