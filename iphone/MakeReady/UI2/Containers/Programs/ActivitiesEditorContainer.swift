@@ -296,7 +296,9 @@ struct ActivitiesEditorContainer: View {
 
                 if model.coverTool == .background, model.document.background.image != nil {
                     CoverFocalDragLayer(model: model)
-                        .padding(.bottom, Self.coverPanelBottomInset)
+                        .padding(.bottom, Self.coverPanelBottomInset + Self.coverStripLift(
+                            editing: model.coverEditingSlot != nil, keyboardOverlap: coverKeyboardOverlap,
+                            safeBottom: Self.windowSafeBottom))
                 }
                 if let tool = model.coverTool {
                     CoverToolPanel(tool: tool, model: model, state: state)
@@ -307,7 +309,11 @@ struct ActivitiesEditorContainer: View {
             }
             // Owner walk 2026-12-12 (simulator walk): the keyboard never resizes the cover; the container moves the strip
             // and the page itself (`stripLift`, `pageLift`). Top-aligned, so nothing re-centres when the keyboard comes.
+            // cover-editor-polish (owner walk 2026-12-12): with the chips rail gone for all of Edit the cover reaches the
+            // screen's bottom, so the bottom safe area is ignored too and `stripLift` alone seats the bar — one measure
+            // from the screen's bottom edge with and without the keyboard (it had been 34 pt low at rest).
             .ignoresSafeArea(.keyboard)
+            .ignoresSafeArea(.container, edges: .bottom)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             // A lifted page slides under the header, never over it, and never takes the header's taps.
             .clipped()
@@ -339,11 +345,11 @@ struct ActivitiesEditorContainer: View {
             .flatMap(\.windows).first { $0.isKeyWindow }?.safeAreaInsets.bottom ?? 0
     }
 
-    /// Owner walk 2026-12-12: while a text is typed the strip sits on the keyboard's top, as a text page's tool bar
-    /// does. At rest it stands `space-page-margin` above the home indicator, so it rises by the keyboard less that.
+    /// cover-editor-polish (owner walk 2026-12-12): the bar stands `space-page-margin` above the home indicator at
+    /// rest and above the keyboard while a text is typed — exactly where a text page's Edit bar stands
+    /// (`ActivitiesEditorScreen.barBottomPadding`). Measured from the screen's bottom edge: the larger of the two.
     static func coverStripLift(editing: Bool, keyboardOverlap: CGFloat, safeBottom: CGFloat) -> CGFloat {
-        guard editing else { return 0 }
-        return max(0, keyboardOverlap - safeBottom)
+        editing ? max(keyboardOverlap, safeBottom) : safeBottom
     }
 
     /// FLAGGED LITERAL — C-173 `Geometry.bottomAnchor`: the cover's bottom texts end this far above the page's bottom.

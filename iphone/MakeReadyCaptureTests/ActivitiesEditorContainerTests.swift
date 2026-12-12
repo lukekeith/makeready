@@ -871,11 +871,12 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(lift(.bottom, nil, keyboard), 0)
     }
 
-    /// The strip rides the keyboard only while a text is typed, as a text page's tool bar does.
-    func testTheStripSitsOnTheKeyboardOnlyWhileATextIsTyped() {
-        XCTAssertEqual(ActivitiesEditorContainer.coverStripLift(editing: true, keyboardOverlap: 370, safeBottom: 34), 336)
-        XCTAssertEqual(ActivitiesEditorContainer.coverStripLift(editing: false, keyboardOverlap: 370, safeBottom: 34), 0)
-        XCTAssertEqual(ActivitiesEditorContainer.coverStripLift(editing: true, keyboardOverlap: 0, safeBottom: 34), 0)
+    /// The bar stands where a text page's Edit bar does: above the home indicator at rest, above the keyboard while a
+    /// text is typed — measured from the screen's bottom edge (owner walk 2026-12-12: it sat 34 pt low at rest).
+    func testTheBarStandsAboveTheHomeIndicatorAtRestAndTheKeyboardWhileTyping() {
+        XCTAssertEqual(ActivitiesEditorContainer.coverStripLift(editing: true, keyboardOverlap: 370, safeBottom: 34), 370)
+        XCTAssertEqual(ActivitiesEditorContainer.coverStripLift(editing: false, keyboardOverlap: 0, safeBottom: 34), 34)
+        XCTAssertEqual(ActivitiesEditorContainer.coverStripLift(editing: true, keyboardOverlap: 0, safeBottom: 34), 34)
     }
 
     /// youtube-activity D10/D17: a YouTube activity opens as the YouTube page, and its edit pushes `youtube-editor`.
