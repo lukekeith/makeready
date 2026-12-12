@@ -147,7 +147,7 @@ must now include the date line (D20). The member viewer (not built) reads §Cont
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
 | SC1 | EDIT | activity document cover `content.theme` | enum → 18 design ids + `top`/`bottom` still accepted and stored as sent | D1, D2, D10 | ✅ 4ddba13 (zod schema, no migration) |
-| SC8 | EDIT | activity document cover `content.theme` | 18-id enum → any id matching `^[a-z][a-z0-9-]{1,39}$` (widening; nothing stored changes) | D21 | ⬜ Task 12 |
+| SC8 | EDIT | activity document cover `content.theme` | 18-id enum → any id matching `^[a-z][a-z0-9-]{1,39}$` (widening; nothing stored changes) | D21 | ✅ 061bd59 (zod schema, no migration) |
 | SC2 | ADD | cover `content.eyebrow.visible`, `.format` | additive, defaults true/`day` | D7, D8 | ✅ 4ddba13 (zod schema, no migration) |
 | SC3 | ADD | cover `content.subtitle.visible` | additive, default true | D7 | ✅ 4ddba13 (zod schema, no migration) |
 | SC4 | EDIT | cover `content.title.size` | 24–56 → 20–72 | D12 | ✅ 4ddba13 (zod schema, no migration) |
