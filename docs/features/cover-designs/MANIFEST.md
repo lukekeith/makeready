@@ -1,7 +1,7 @@
 size: lg
-state: planned
-next: /builder:resume --path docs/features/cover-designs
-head: 86887c3d
+state: building
+next: /builder:revise --path docs/features/cover-designs
+head: 7efcbaf1
 ticket: none
 branch: builder/cover-designs
 pr: none
