@@ -15,4 +15,5 @@ walk: none
 verify: none
 ui2: none
 auto: on 2026-12-12
+blocked: "revising: its spec changed on main — next: /builder:revise --path docs/features/cover-designs"
 agent-walk: on 2026-12-12
