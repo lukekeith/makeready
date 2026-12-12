@@ -1795,8 +1795,8 @@ struct CaptureComponent: Codable {
     let editingSlot: String?                   // C-173 — eyebrow | title | subtitle; absent = none
     // ── screen cover-editor ──
     // Reused as-is: `theme`, `eyebrow`, `title`, `subtitle`, the three styles, `background` and
-    // `toolbarTone` (same names, same types).
-    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: text | font | colour | background | theme
+    // `toolbarTone` and `editingSlot` (same names, same types).
+    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | theme
 }
 
 /// C-173 §4 `CoverPage.TextStyle` — a C-092 font key and a #rrggbb colour, both optional.

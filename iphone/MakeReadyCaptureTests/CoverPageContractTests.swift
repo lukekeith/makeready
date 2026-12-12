@@ -15,7 +15,8 @@ final class CoverPageContractTests: XCTestCase {
         XCTAssertEqual(CoverPage.subtitlePlaceholder, "Subtitle")
     }
 
-    func testTheToolStripOffersOnlyTheFiveCoverTools() {
-        XCTAssertEqual(CoverToolStripFixture.toolIds(), ["text", "font", "colour", "background", "theme"])
+    func testTheToolStripOffersItsTwoStates() {
+        XCTAssertEqual(CoverToolStripFixture.toolIds(), ["background", "theme", "done"])
+        XCTAssertEqual(CoverToolStripFixture.toolIds(editing: true), ["font", "colour", "done"])
     }
 }

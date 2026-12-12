@@ -5105,11 +5105,21 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
     let selectedTool: MakeReadyUI.CoverEditorScreen.Tool?
     if let raw = c.selectedTool {
         guard let named = MakeReadyUI.CoverEditorScreen.Tool(rawValue: raw) else {
-            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.selectedTool must be text, font, colour, background or theme")
+            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.selectedTool must be font, colour, background or theme")
         }
         selectedTool = named
     } else {
         selectedTool = sample.selectedTool
+    }
+    // §3 `editingSlot` defaults to nil (nothing being edited: the idle strip).
+    let editingSlot: MakeReadyUI.CoverPage.Slot?
+    switch c.editingSlot {
+    case nil: editingSlot = sample.editingSlot
+    case "eyebrow": editingSlot = .eyebrow
+    case "title": editingSlot = .title
+    case "subtitle": editingSlot = .subtitle
+    default:
+        throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.editingSlot must be eyebrow, title or subtitle")
     }
     // §2: the page fills the whole screen, under the status bar and the home indicator, and the
     // strip sits `space-page-margin` above the bottom safe area. The canvas is the harness's
@@ -5128,6 +5138,7 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
             titleStyle: ui2C173TextStyle(c.titleStyle),
             subtitleStyle: ui2C173TextStyle(c.subtitleStyle),
             background: try c.background.map(ui2C173Background) ?? sample.background,
+            editingSlot: editingSlot,
             toolbarTone: c.toolbarTone.flatMap(MakeReadyUI.ToolbarTone.init(rawValue:)) ?? sample.toolbarTone,
             selectedTool: selectedTool
         )

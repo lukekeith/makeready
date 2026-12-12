@@ -12,7 +12,8 @@
 import SwiftUI
 
 /// cover-editor — the leader editor's cover mode: C-173 CoverPage in `editor` mode, filling the
-/// whole screen, under a floating strip of five C-102 IconButton tools.
+/// whole screen, under a floating strip of three C-102 IconButtons — Background · Theme · ✓ when
+/// nothing is being edited, Font · Colour · ✓ while a text is.
 ///
 /// §3: pure and prop-driven. It holds no state, performs no side effect and reports every action;
 /// the container owns the cover document, the lesson title, every panel a tool opens, and saving.
@@ -20,9 +21,9 @@ import SwiftUI
 /// editor keeps its own around it. The status bar and home indicator are the system's (§1
 /// deviation 4).
 struct CoverEditorScreen: View {
-    /// §3 `Tool` — the strip's tools, in strip order; the raw values are the tool ids.
+    /// §3 `Tool` — the strip's tools; the raw values are the tool ids.
     enum Tool: String, CaseIterable {
-        case text, font, colour, background, theme
+        case font, colour, background, theme
     }
 
     /// One §3 state's inputs. Every §3 state is reachable by these alone.
@@ -38,24 +39,31 @@ struct CoverEditorScreen: View {
         var titleStyle = CoverPage.TextStyle()
         var subtitleStyle = CoverPage.TextStyle()
         var background: ActivityCanvas<AnyView>.Background
+        /// §3: the text being edited, or nil when nothing is. Passed to C-173 unchanged, and it
+        /// picks the strip state: nil → idle (Background · Theme · ✓), non-nil → editing
+        /// (Font · Colour · ✓).
+        var editingSlot: CoverPage.Slot?
         /// §3: `.dark` draws every tool glyph in `color-black` for a light ground; the container
         /// computes it from the background (relative luminance ≥ 0.5 gives `.dark`).
         var toolbarTone: ToolbarTone = .light
         /// §3 (OQ-cover-editor-002): the tool whose panel the container has open draws C-102's
-        /// `selected` look; nil draws all five unselected.
+        /// `selected` look; nil draws all unselected. The ✓ is never selected.
         var selectedTool: Tool?
     }
 
     let state: State
     /// §3 Callbacks (R-03, R-33): one per action, each a no-op by default. A tool tap calls its
     /// callback and nothing else (OQ-cover-editor-001) — the app's editor presents every panel.
-    var onText: () -> Void = {}
     var onFont: () -> Void = {}
     var onColour: () -> Void = {}
     var onBackground: () -> Void = {}
     var onTheme: () -> Void = {}
+    /// §3: fired by the ✓. The container ends the edit and returns the page to Preview.
+    var onDone: () -> Void = {}
     /// §3: a tap on a text of the page, placeholder included, forwarded from C-173 unchanged.
     var onTapText: (CoverPage.Slot) -> Void = { _ in }
+    /// §3: an edit of the text being edited, forwarded from C-173 unchanged.
+    var onChangeText: (CoverPage.Slot, String) -> Void = { _, _ in }
 
     /// §2's strip geometry — the container `activities-editor` §15.1 draws.
     private enum Strip {
@@ -85,8 +93,10 @@ struct CoverEditorScreen: View {
                     titleStyle: state.titleStyle,
                     subtitleStyle: state.subtitleStyle,
                     background: state.background,
-                    mode: .editor
+                    mode: .editor,
+                    editingSlot: state.editingSlot
                 ),
+                onChangeText: onChangeText,
                 onTapText: onTapText
             )
             .ui2Element("C-173 CoverPage")
@@ -101,10 +111,11 @@ struct CoverEditorScreen: View {
 
     // MARK: - §2 layer 2: the cover tool strip
 
-    /// §2: one container — 5 tools × 32 + 4 gaps × 16 + 2 × 4 padding = 232 × 40.
+    /// §2: one container — 3 tools × 32 + 2 gaps × 16 + 2 × 4 padding = 136 × 40, in both strip
+    /// states. Idle: Background · Theme · ✓. Editing: Font · Colour · ✓. The ✓ is last in both.
     private var strip: some View {
         HStack(spacing: Strip.gap) {
-            ForEach(Array(Tool.allCases.enumerated()), id: \.element) { index, tool in
+            ForEach(Array(Self.tools(editing: state.editingSlot != nil).enumerated()), id: \.element) { index, tool in
                 IconButton(
                     glyph: Self.glyph(of: tool),
                     tone: .default,
@@ -118,6 +129,19 @@ struct CoverEditorScreen: View {
                 .frame(width: Strip.toolSize, height: Strip.toolSize)
                 .ui2Element(index == 0 ? "C-102 IconButton" : "C-102 IconButton \(index + 1)")
             }
+            // §2: the ✓ — the text page control bar's `checkmarkCarbon` control; never selected.
+            IconButton(
+                glyph: .checkmarkCarbon,
+                tone: .default,
+                style: .plain,
+                selected: false,
+                accessibilityLabel: Self.doneLabel,
+                isDisabled: false,
+                toolbarTone: state.toolbarTone,
+                onTap: onDone
+            )
+            .frame(width: Strip.toolSize, height: Strip.toolSize)
+            .ui2Element("C-102 IconButton 3")
         }
         .padding(Strip.padding)
         .background {
@@ -137,7 +161,6 @@ struct CoverEditorScreen: View {
     /// §3: a tool tap calls that tool's callback, once, and changes nothing the screen draws.
     private func tap(_ tool: Tool) {
         switch tool {
-        case .text: onText()
         case .font: onFont()
         case .colour: onColour()
         case .background: onBackground()
@@ -148,7 +171,6 @@ struct CoverEditorScreen: View {
     /// §2 Tool glyphs (library glyphs). `color-sphere` is full colour and keeps its gradient.
     private static func glyph(of tool: Tool) -> GlyphName {
         switch tool {
-        case .text: return .textContent
         case .font: return .textFont
         case .colour: return .colorSphere
         case .background: return .image
@@ -159,20 +181,30 @@ struct CoverEditorScreen: View {
     /// §3 Accessibility: the tools' labels (C-102 `accessibilityLabel`).
     private static func label(of tool: Tool) -> String {
         switch tool {
-        case .text: return "Text"
         case .font: return "Font"
         case .colour: return "Colour"
         case .background: return "Background"
         case .theme: return "Theme"
         }
     }
+
+    /// §3 Accessibility: the ✓'s label.
+    private static let doneLabel = "Done"
+    /// §3: the ✓'s id in `CoverToolStripFixture.toolIds`.
+    fileprivate static let doneID = "done"
+
+    /// §2: the strip's tools before the ✓ — idle Background · Theme, editing Font · Colour.
+    fileprivate static func tools(editing: Bool) -> [Tool] {
+        editing ? [.font, .colour] : [.background, .theme]
+    }
 }
 
 /// d2m's capture fixture for the cover tool strip (d2m-cover-page.md; §3).
 enum CoverToolStripFixture {
-    /// The strip's tool ids, in strip order: `["text", "font", "colour", "background", "theme"]`.
-    static func toolIds() -> [String] {
-        CoverEditorScreen.Tool.allCases.map(\.rawValue)
+    /// The ids of the strip as drawn, in strip order: idle `["background", "theme", "done"]`,
+    /// editing `["font", "colour", "done"]`.
+    static func toolIds(editing: Bool = false) -> [String] {
+        CoverEditorScreen.tools(editing: editing).map(\.rawValue) + [CoverEditorScreen.doneID]
     }
 }
 
@@ -240,6 +272,9 @@ extension CoverEditorScreen.State {
 
     /// §3 `tool-selected`: `selectedTool = .theme`.
     static let toolSelected = sample { $0.selectedTool = .theme }
+
+    /// §3 `editing`: `editingSlot = .title` — the strip shows Font · Colour · ✓.
+    static let editing = sample { $0.editingSlot = .title }
 }
 
 // The device canvas (D22): iphone-16-pro-max, 440 × 956, top inset 59, bottom inset 34. The page
@@ -296,6 +331,13 @@ extension CoverEditorScreen.State {
 
 #Preview("tool-selected") {
     CoverEditorScreen(state: .toolSelected)
+        .safeAreaPadding(.top, 59)
+        .safeAreaPadding(.bottom, 34)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("editing") {
+    CoverEditorScreen(state: .editing)
         .safeAreaPadding(.top, 59)
         .safeAreaPadding(.bottom, 34)
         .frame(width: 440, height: 956, alignment: .top)

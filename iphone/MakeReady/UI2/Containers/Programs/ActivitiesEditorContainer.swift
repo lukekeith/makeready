@@ -245,7 +245,6 @@ struct ActivitiesEditorContainer: View {
             ZStack(alignment: .bottom) {
                 CoverEditorScreen(
                     state: state,
-                    onText: { Task { await model.selectCoverTool(.text) } },
                     onFont: { Task { await model.selectCoverTool(.font) } },
                     onColour: { Task { await model.selectCoverTool(.colour) } },
                     onBackground: { Task { await model.selectCoverTool(.background) } },
@@ -1947,7 +1946,7 @@ struct ActivitiesEditorContainer: View {
         /// The cover's working copy and what each tool writes; set while `canvasContent` is `.cover`.
         private(set) var cover: CoverEditModel?
         /// The tool whose panel is open, and the text a font, colour or Text change applies to.
-        private(set) var coverTool: CoverEditorScreen.Tool?
+        private(set) var coverTool: CoverPanel?
         private(set) var coverSlot: CoverPage.Slot = .title
         /// D10: the "Remove the cover sheet?" confirm is up.
         private(set) var isRemoveCoverOpen = false
@@ -1973,7 +1972,7 @@ struct ActivitiesEditorContainer: View {
         var hasUnsavedCoverTitle: Bool { canvasContent == .cover && pendingCoverTitle != nil }
 
         /// A tool tap opens its panel, or closes it when it is the open one; the panel being left saves.
-        func selectCoverTool(_ tool: CoverEditorScreen.Tool) async {
+        func selectCoverTool(_ tool: CoverPanel) async {
             guard canvasContent == .cover, phase == .ready else { return }
             let previous = coverTool
             coverTool = previous == tool ? nil : tool
@@ -2266,6 +2265,23 @@ struct ActivitiesEditorContainer: View {
 // MARK: - Cover mode (lesson-cover D6-D9)
 
 extension ActivitiesEditorContainer {
+    /// The panel the container has open over the cover. The screen's strip has no Text tool (cover-editor §3, owner
+    /// 2026-12-12), so the Text panel a tap on a cover text opens is the container's own.
+    enum CoverPanel {
+        case text, font, colour, background, theme
+
+        /// The strip tool that draws selected while this panel is open; the Text panel has none.
+        var stripTool: CoverEditorScreen.Tool? {
+            switch self {
+            case .text: return nil
+            case .font: return .font
+            case .colour: return .colour
+            case .background: return .background
+            case .theme: return .theme
+            }
+        }
+    }
+
     /// The cover editor's props: C-173's state resolved as the player resolves it (D7, D8), plus the strip's tone
     /// (light ground → dark glyphs) and the open tool.
     @MainActor
@@ -2282,7 +2298,7 @@ extension ActivitiesEditorContainer {
         state.subtitleStyle = page.subtitleStyle
         let background = model.document.background
         state.toolbarTone = background.image == nil && CoverToolPanel.isLight(hex: background.color) ? .dark : .light
-        state.selectedTool = model.coverTool
+        state.selectedTool = model.coverTool?.stripTool
         return state
     }
 }
@@ -2290,7 +2306,7 @@ extension ActivitiesEditorContainer {
 /// D6: the panel a cover tool opens over the page — Text, Font, Colour, Background or Theme. It writes only through
 /// the model's cover tools; the tools it offers are the five and nothing else (no size, weight, effect or drag).
 private struct CoverToolPanel: View {
-    let tool: CoverEditorScreen.Tool
+    let tool: ActivitiesEditorContainer.CoverPanel
     let model: ActivitiesEditorContainer.Model
     let state: CoverEditorScreen.State
 
