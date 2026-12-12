@@ -505,6 +505,11 @@ struct ActivitiesEditorScreen: View {
     /// §51.2: the cover drawn as the incoming page when `previousIsCover` — the container's view;
     /// this screen reads nothing from it.
     private let coverNeighbour: AnyView
+    /// §52.1: the cover drawn full screen in the canvas layer, in Preview and Edit — the container's
+    /// view; this screen reads nothing from it. Default `EmptyView()`: the cover stays in the poll slot.
+    private let coverPage: AnyView
+    /// §52: whether the caller supplied a `coverPage`; without one nothing changes.
+    private let hasCoverPage: Bool
     /// §39.4: whether the caller supplied a `youtubePage`; without one, `youtube` keeps the §14
     /// read-only page.
     private let hasYoutubePage: Bool
@@ -635,7 +640,7 @@ struct ActivitiesEditorScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
-    init<Recorder: View, PollPage: View, WritePage: View, YoutubePage: View, CoverNeighbour: View>(
+    init<Recorder: View, PollPage: View, WritePage: View, YoutubePage: View, CoverNeighbour: View, CoverPageView: View>(
         state: State,
         onBack: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
@@ -684,7 +689,8 @@ struct ActivitiesEditorScreen: View {
         @ViewBuilder pollPage: () -> PollPage = { EmptyView() },
         @ViewBuilder writePage: () -> WritePage = { EmptyView() },
         @ViewBuilder youtubePage: () -> YoutubePage = { EmptyView() },
-        @ViewBuilder coverNeighbour: () -> CoverNeighbour = { EmptyView() }
+        @ViewBuilder coverNeighbour: () -> CoverNeighbour = { EmptyView() },
+        @ViewBuilder coverPage: () -> CoverPageView = { EmptyView() }
     ) {
         self.state = state
         self.onBack = onBack
@@ -735,6 +741,8 @@ struct ActivitiesEditorScreen: View {
         self.writePage = AnyView(writePage())
         self.youtubePage = AnyView(youtubePage())
         self.coverNeighbour = AnyView(coverNeighbour())
+        self.coverPage = AnyView(coverPage())
+        self.hasCoverPage = CoverPageView.self != EmptyView.self
         self.hasYoutubePage = YoutubePage.self != EmptyView.self
         _videoOverlay = SwiftUI.State(initialValue: state.replaceVideoMenuOpen ? .menu : state.videoOverlaySeed)
         _shownObjects = SwiftUI.State(initialValue: Self.committedObjects(state))
@@ -825,6 +833,13 @@ struct ActivitiesEditorScreen: View {
     /// §51.1: the cover hosted in the poll slot swipes like a Preview page.
     private var isCoverPreview: Bool { state.coverPreview && state.canvasContent == "poll" && !state.loadFailed }
 
+    /// §52.1: the cover (Preview or Edit, through the same cover state that used the poll slot) is
+    /// drawn full screen in the canvas layer, not in the poll slot.
+    private var drawsCoverPage: Bool {
+        hasCoverPage && state.canvasContent == "poll" && !state.loadFailed
+            && (state.coverPreview || state.coverEditing || state.coverTextEditing)
+    }
+
     /// §47 / §51.1: the page shown follows a sideways swipe.
     private var swipes: Bool { isPreview || isCoverPreview }
 
@@ -900,6 +915,23 @@ struct ActivitiesEditorScreen: View {
                 } else if state.canvasContent == "videoPending" {
                     videoPendingPage
                         .ignoresSafeArea(.container)
+                } else if drawsCoverPage {
+                    // §52.1: the cover fills the screen as a text page's canvas does — page y 0 =
+                    // screen y 0 — under the header and the rail (Preview) or cover-editor's bar (Edit).
+                    // §52.2: it follows a sideways swipe as §47.1 moves the canvas page, the neighbour
+                    // drawn full screen beside it. §52.4: the rail's transition never resizes it.
+                    GeometryReader { proxy in
+                        let unit = proxy.size.width / Self.referenceWidth
+                        coverPage
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .ui2Element("Cover page")
+                            .offset(x: isCoverPreview ? swipeOffset * unit : 0)
+                            .overlay { swipedInPage(unit: unit, safeTop: screen.safeAreaInsets.top) }
+                            .horizontalPan(isEnabled: isCoverPreview && swipeTarget == nil, dominance: Self.swipeDominance,
+                                           onChanged: { swipe($0, width: proxy.size.width) },
+                                           onEnded: { endSwipe($0, width: proxy.size.width) })
+                    }
+                    .ignoresSafeArea(.container)
                 } else if isCoverPreview {
                     // §51.1: the next page slides in beside the hosted cover, under the header and rail.
                     GeometryReader { proxy in
@@ -1029,6 +1061,9 @@ struct ActivitiesEditorScreen: View {
                 videoRecorder
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ui2Element("Video recorder")
+            } else if drawsCoverPage {
+                // §52.1: the cover is the canvas layer's; the page area lets its taps through.
+                Spacer(minLength: 0)
             } else if state.canvasContent == "poll" {
                 // §37.2: the container's poll page fills the page area between the header and the
                 // chips rail, which both stay (§37.3); its taps and scrolling are its own (§37.4).
@@ -2314,7 +2349,12 @@ struct ActivitiesEditorScreen: View {
             let page = (swipeSide > 0 ? state.nextPage : state.previousPage).first
                 .map { ActivitiesEditorScreen(neighbour: $0, safeTop: safeTop) }
             Group {
-                if swipeSide < 0 && state.previousIsCover {
+                if swipeSide < 0 && state.previousIsCover && hasCoverPage {
+                    // §52.3: the cover comes in full screen, as the outgoing cover is drawn.
+                    coverNeighbour
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Token.layoutBackground)
+                } else if swipeSide < 0 && state.previousIsCover {
                     // §51.2: the cover comes in as the container draws it, in the page area between
                     // the header and the chips rail, as it sits when hosted.
                     coverNeighbour

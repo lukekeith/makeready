@@ -6178,12 +6178,33 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
                     .font(.headline)
                     .foregroundStyle(.white.opacity(0.6))
             }
+        },
+        // §52.1 / §52.6: the container's cover, full screen — C-173 as the player draws it in Preview,
+        // the `cover-editor` screen in Edit — with the same texts, so "DAY 1" and the title sit at the
+        // same screen y in `cover-preview-full` and `cover-edit-full`.
+        coverPage: {
+            let cover = ui2ActivitiesEditorCoverSample
+            if c.coverEditing == true || c.coverTextEditing == true {
+                MakeReadyUI.CoverEditorScreen(state: cover)
+            } else {
+                MakeReadyUI.CoverPage(state: .init(
+                    theme: cover.theme, eyebrow: cover.eyebrow, title: cover.title, subtitle: cover.subtitle,
+                    background: cover.background, mode: .player, editingSlot: nil))
+            }
         }
     )
     .safeAreaPadding(.top, device.safeArea.top)
     .frame(height: screenHeight)
     .padding(.top, -device.safeArea.top))
 }
+
+/// activities-editor §52.6: the cover the `coverPage` stand-in draws — `cover-editor`'s `middle`
+/// sample with the eyebrow "DAY 1".
+private let ui2ActivitiesEditorCoverSample: MakeReadyUI.CoverEditorScreen.State = {
+    var cover = MakeReadyUI.CoverEditorScreen.State.middle
+    cover.eyebrow = "DAY 1"
+    return cover
+}()
 
 /// `screen.2.0.search-home` — the search-home screen preview. See the case in
 /// `buildCaptureView`.
