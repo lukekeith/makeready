@@ -1191,6 +1191,8 @@ struct CaptureComponent: Codable {
     // activities-editor §41 (chat change 2026-12-09, activity-preview-edit). Additive; reuses
     // `objectLabels` and `objectEffects`:
     let pageMode: String?                      // "" · preview · edit
+    // activities-editor §54 (chat change 2026-12-12). Additive:
+    let photoUploading: Bool?                  // the Image rail's Photos chip reads "Uploading…"
     let blockPage: Bool?                       // §43 — the page is a stack of blocks
     let blocks: [CaptureEditorBlock]?          // a Bible page's stack, page order
     let selectedBlockID: String?

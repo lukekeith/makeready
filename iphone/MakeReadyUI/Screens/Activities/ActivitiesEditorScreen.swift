@@ -254,6 +254,9 @@ struct ActivitiesEditorScreen: View {
         /// Owner 2026-12-10: the page control bar's Actions tool shows only when set. The container
         /// clears it where page actions are not supported yet (Bible pages); the feature stays.
         var showsActionsTool: Bool = true
+        /// §54.4: a phone photo is uploading — the Image rail's "Photos" chip reads "Uploading…",
+        /// reports no taps and carries the disabled trait. Media library and the thumbnails are unaffected.
+        var photoUploading: Bool = false
 
         /// §41.1: one block of a Bible page. `frame` is in wu, page coordinates.
         struct Block: Equatable {
@@ -315,8 +318,11 @@ struct ActivitiesEditorScreen: View {
         case palette(Int)
         /// A library thumbnail, by media id.
         case image(String)
-        /// "More…" — the container pushes the existing media-pick page (D22).
+        /// "Media library" (§54.2, formerly "More…") — the container pushes the existing media-pick page (D22).
         case moreImages
+        /// §54.1: "Photos" — the container opens the system photo picker, uploads the pick and sets it
+        /// as the background. The screen does not open the picker.
+        case photoLibrary
         /// The Image rail scrolled to its end while `hasMoreImages`.
         case loadMoreImages
         /// A canvas drag while Image is open — the focal point, 0–1 (proposed payload).
@@ -3301,7 +3307,7 @@ struct ActivitiesEditorScreen: View {
     // MARK: §10.3 Background
 
     /// §10.3: Gradient — ↻ Shuffle then one chip per palette; Colour — C-094 swatches; Image —
-    /// the library's thumbnails then "More…", and once an image is set the wash.
+    /// §54.3: "Photos", the library's thumbnails, then "Media library", and once an image is set the wash.
     @ViewBuilder private var backgroundDetails: some View {
         switch backgroundOption {
         case "gradient":
@@ -3324,6 +3330,18 @@ struct ActivitiesEditorScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 HorizontalRail(showsIndicators: false) {
                     HStack(spacing: Token.Space.elementGap) {
+                        // §54.1 / §54.4: the phone's photo library first; "Uploading…" and inert while a pick uploads.
+                        FilterChip(type: .button, active: false,
+                                   label: state.photoUploading ? Self.photoUploadingLabel : Self.photoLibraryLabel,
+                                   onSelect: {
+                                       guard !state.photoUploading else { return }
+                                       onBackground(.photoLibrary)
+                                   }, toolbarTone: state.toolbarTone)               // §54.5 / §27.2 (D38)
+                        // §54.5 / §15.1: the same blur as Media library (C-035's `radius-card`).
+                        .floatingControlMaterial(cornerRadius: Token.Radius.card)
+                        // §54.4: `.disabled` carries the disabled accessibility trait ("dimmed").
+                        .disabled(state.photoUploading)
+                        .ui2Element("C-035 FilterChip")
                         ForEach(Array(state.libraryImages.enumerated()), id: \.element.id) { index, image in
                             thumbnail(image, index: index)
                                 .onAppear {
@@ -3336,7 +3354,7 @@ struct ActivitiesEditorScreen: View {
                             onBackground(.moreImages)
                             onPickImage()
                         }, toolbarTone: state.toolbarTone)                 // §27.2 (D38)
-                        // §15.1: the blur behind "More…" (C-035's `radius-card`).
+                        // §15.1: the blur behind "Media library" (C-035's `radius-card`).
                         .floatingControlMaterial(cornerRadius: Token.Radius.card)
                         .ui2Element("C-035 FilterChip")
                     }
@@ -4434,7 +4452,11 @@ struct ActivitiesEditorScreen: View {
     private static let deleteVideoAction = ActionMenuOverlay.ActionItem(
         glyph: GlyphName.trash2.rawValue, label: "Delete", tone: .destructive)
     private static let shuffleLabel = "Shuffle"
-    private static let moreImagesLabel = "More…"
+    /// §54.2: formerly "More…".
+    private static let moreImagesLabel = "Media library"
+    /// §54.1 / §54.4.
+    private static let photoLibraryLabel = "Photos"
+    private static let photoUploadingLabel = "Uploading…"
     // §9.4 Load-failed copy and the banner's 2 s before the pop.
     private static let loadFailedMessage = "Couldn't load this activity."
     private static let loadFailedDelay = Duration.seconds(2)

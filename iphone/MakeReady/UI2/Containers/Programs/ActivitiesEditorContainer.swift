@@ -577,6 +577,7 @@ struct ActivitiesEditorContainer: View {
         // Owner 2026-12-10: page actions aren't fully supported yet — hide the tool on text and Bible pages, keep the feature.
         state.showsActionsTool = false
         state.saving = model.isSaving
+        state.photoUploading = model.isPhotoUploading
         state.saveFailed = model.saveError != nil
         state.loadFailed = model.phase == .failed
         // D26–D28: what the canvas area shows — the activity, the type grid in place, or a read-only page.
@@ -1346,6 +1347,8 @@ struct ActivitiesEditorContainer: View {
                 pickLibraryImage(mediaId, app: app ?? .shared)
             case .moreImages:
                 pickImage()
+            case .photoLibrary:
+                openPhotoLibrary()
             case .loadMoreImages:
                 Task { await loadMoreImages() }
             case .focal(let x, let y):

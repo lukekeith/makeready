@@ -6136,7 +6136,8 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             objectEffects: c.objectEffects ?? sample.objectEffects,
             previousPage: previousPage ?? sample.previousPage,
             nextPage: nextPage ?? sample.nextPage,
-            previewSwipeOffset: c.previewSwipeOffset.map { CGFloat($0) } ?? sample.previewSwipeOffset
+            previewSwipeOffset: c.previewSwipeOffset.map { CGFloat($0) } ?? sample.previewSwipeOffset,
+            photoUploading: c.photoUploading ?? sample.photoUploading
         ),
         // §35.5 `video-recorder-inline`: a stand-in in the slot — the real recorder is the
         // container's (the `video-recorder` screen), which this screen never draws.
