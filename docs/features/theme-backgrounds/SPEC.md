@@ -10,8 +10,9 @@ photography made to sit behind lesson text. This feature makes that set a third 
 **Backgrounds**, that every group leader in every organisation can open on its own, and gives the
 owner one command to keep adding to it.
 
-**What success looks like.** On the iPhone, a leader taps the photo button on any lesson page or the
-lesson cover, switches the Choose image page's title dropdown to **Backgrounds**, sees only the
+**What success looks like.** On the iPhone, a leader taps the photo button on any activity — text, Bible,
+video, YouTube, write, poll or the lesson cover — taps the **Backgrounds** tab at the top of the
+Choose image page (Photos · Media · Backgrounds), sees only the
 curated photos at full quality in the owner's order, and taps one — it is the background. On a group
 or program cover the cover menu offers **Backgrounds** beside *Choose from library*, and the pick goes
 through the existing framing step. The owner drops new files in a folder, runs one command against
@@ -19,6 +20,8 @@ local, staging or production, and they appear for everyone.
 
 **In your words.**
 - "the user can tap to add a photo and then select Backgrounds as a source" → D3, D9
+- "I need these accessible on any activity that uses an image" → D17
+- "fix the image selection screen's menu at the top to be tabs … if we add more sources in the future, then the tabs can slide left/right" → D18
 - "the media library will contain a ton of stuff, so I just want it to be easy to find and select what the user wants" → D1, D3
 - "I need them accessible to all group leaders to use" → D2
 - "I need a way to add more images like this" → D5
@@ -67,7 +70,7 @@ buried in the mixed grid).
 |---|---|---|---|
 | server | ✅ | `Media.collection` + `Media.collectionKey`; browse filters by collection; the super-admin create keeps Backgrounds full size and enriches them with AI alt text and tags; the folder import command; fixtures | §server |
 | client | ⬜ | Out of scope (D10): the web picker (`MediaLibraryPickerModal`) shows only the user's own org and no MakeReady library at all, so it has no place to add a source yet. The web player already renders any `background.image.mediaId`, MakeReady media included, so a Background chosen on iPhone shows on the web unchanged | — |
-| iphone | ✅ | A third `ImageChooserSource`, Backgrounds, on the Choose image page; a Backgrounds row in the group and program cover menus; the Media screen showing only Backgrounds for those picks | §iphone |
+| iphone | ✅ | The Choose image page's header becomes sliding tabs — Photos · Media · Backgrounds (a new d2m `PageHeader` style); Backgrounds as the third source for every activity kind; a Backgrounds row in the group and program cover menus; the Media screen showing only Backgrounds for those picks | §iphone |
 
 **Sequencing:** contract settled → server implements and verifies (contract FREEZES) → iphone builds
 against the frozen contract → the cross-app walk.
@@ -104,7 +107,7 @@ downgraded falls back to Photos (`ImageChooserSource.stored` already defaults un
 |---|---|---|---|
 | D1 | What marks a Background | A new nullable `Media.collection` (enum `MediaCollection`, one value today: `backgrounds`). It can be set only on MakeReady-org media, only through `/api/makeready/media` (super admin); every generic media write leaves it null. Why: a field a tag edit can't remove, room for later collections. Rejected: a reserved tag `background` (removable by any tag edit, shows in the Tags filter); a separate Background model (duplicates Media's access rules, R2 variants and usage tracking) | Luke 2026-12-12 |
 | D2 | Who sees and uses Backgrounds | Every signed-in user, in every org, exactly as MakeReady's library today (media-library D1/D16); picks are referenced by media id, never copied into the org. Why: the access rules and the save-time check already exist. Rejected: a per-org copy (curation forks per org) | Luke 2026-12-12 |
-| D3 | The Choose image page | `ImageChooserSource` gains `backgrounds`, title **Backgrounds**, third in the dropdown after Photos and Media library. In it the grid shows only active MakeReady media with `collection = backgrounds`, with the search field and the Tags filter; the Source, Leader and Time chips are hidden. The choice is remembered like the other two. Why: the owner's "select Backgrounds as a source". Rejected: a separate Backgrounds screen (a second grid to build); a chip inside Media library (still in the mixed grid) | Luke 2026-12-12 |
+| D3 | The Choose image page | *Superseded in part 2026-12-12 by D18 (tabs replace the dropdown; "Media library" reads "Media").* `ImageChooserSource` gains `backgrounds`, title **Backgrounds**, third in the dropdown after Photos and Media library. In it the grid shows only active MakeReady media with `collection = backgrounds`, with the search field and the Tags filter; the Source, Leader and Time chips are hidden. The choice is remembered like the other two. Why: the owner's "select Backgrounds as a source". Rejected: a separate Backgrounds screen (a second grid to build); a chip inside Media library (still in the mixed grid) | Luke 2026-12-12 |
 | D4 | Order | Ascending by `collectionKey` (the file name stem, e.g. `01-alpenglow`), so the owner's numbering is the order. Why: the owner controls order by naming files. Rejected: date added (re-imports reshuffle); title A–Z (loses the curated order) | Luke 2026-12-12 |
 | D5 | Adding Backgrounds | `cd server && npm run media:backgrounds:import -- --dir <folder> --api <server url>` with `MAKEREADY_API_KEY` (a super admin's key). It reads every `.jpg`, `.jpeg`, `.png` and `.webp` directly in `<folder>` (not subfolders), in file-name order; `collectionKey` = the lower-cased stem; title = the stem without a leading `NN-` number, hyphens to spaces, each word capitalised (`01-alpenglow` → "Alpenglow"); it POSTs each to `/api/makeready/media` with `collection: backgrounds`; a 409 (key already imported) is a skip; 429 retries as the d2m import does; it ends by printing added · skipped · failed counts. Why: drop files in a folder, one command per environment. Rejected: an upload screen (no admin UI, media-library D2); reusing the d2m import (needs d2m running, no folder) | Luke 2026-12-12 |
 | D6 | Image size | A Background's stored original is resized only to fit inside 1320×2868 (never enlarged), JPEG quality 85; its 400px and 150px variants are made as for other MakeReady media and the grid uses the 400px one. Every other MakeReady import keeps today's 1200px cap. Why: they fill the phone screen. Rejected: the 1200px cap (cuts ~60% of the height) | Luke 2026-12-12 |
@@ -114,6 +117,8 @@ downgraded falls back to Photos (`ImageChooserSource.stored` already defaults un
 | D10 | Apps | server + iphone. The web client is out of scope. Why: iPhone is the primary app; the web picker has no MakeReady library to extend yet. Rejected: web too (a third app, and its picker needs the MakeReady library first) | Luke 2026-12-12 |
 | D11 | Starter photos for cover designs | Backgrounds are meant to become the cover designs' starter photos (a design names a Background by `collectionKey`, replacing cover-designs D11's separate `stock/` set). That change is a `/builder:revise` of cover-designs, not built here; this feature only guarantees `collectionKey` is unique and stable. Why: one library to curate; the owner's own images satisfy PROGRAM P6. Rejected: a second stock store (two places to curate) | Luke 2026-12-12 |
 | D12 | Released iPhone builds | No transition needed: they see Backgrounds as MakeReady photos under Media library and ignore `collection`. Why: every change is additive. Rejected: hiding Backgrounds from Media library (no reason to; they are useful there too) | Luke 2026-12-12 |
+| D17 | Which activities | Backgrounds is offered wherever an activity takes an image: the Background sheet's Image option, its thumbnail and its "more images" command in the lesson editor, for all seven activity kinds — text, bible, video, youtube, write, poll, cover — which all push the one Choose image page (`.chooseActivityBackground`). A video's poster and a presenter's avatar are not chosen from a photo source on iPhone (they come from the video), so they are untouched. Enforced by an XCTest over every kind. Why: the owner wants Backgrounds on any activity that uses an image. Rejected: per-kind pickers (seven copies of one screen) | Luke 2026-12-12 |
+| D18 | The Choose image page's header | The title dropdown is replaced by a row of text tabs beside the back glyph: **Photos · Media · Backgrounds** (Media library is shortened to "Media"), the selected one in the active treatment of C-069 NavTabButton collapsed (expansion 0), the others in its inactive one. The row scrolls horizontally when the tabs don't fit, and the selected tab is scrolled into view, so later sources slide left/right. Tapping a tab switches the grid at once; the last tab is remembered per phone as the dropdown choice was. It is a new `PageHeader` style built by d2m (`request_project_change`, subject PageHeader), approved by the owner before the iPhone phase wires it. Group and program cover menus keep their rows (D9). Why: the owner asked for tabs that slide as sources grow. Rejected: keeping the dropdown (hides the sources behind a tap); a segmented control (fixed width, can't slide when more sources come) | Luke 2026-12-12 |
 | D13 | Browse with a collection | `GET /api/media/browse?collection=backgrounds` returns only active MakeReady-org photos with that collection, ignores `sources`, keeps `tags` and `q`, orders by `collectionKey` ascending, and pages with an opaque cursor over `collectionKey`. Any other `collection` value is a 400. Why: one endpoint the picker already calls. Rejected: a new `/api/backgrounds` endpoint (a second list shape for the same items) | (assumed at spec) 2026-12-12 |
 | D14 | Uniqueness | `collectionKey` is unique per collection among MakeReady media (`@@unique([collection, collectionKey])`); a create with a key already present answers 409. A create with `collection` needs `collectionKey`, and a `collectionKey` without `collection` is a 400. Why: makes the import idempotent. Rejected: matching on title (titles can repeat) | (assumed at spec) 2026-12-12 |
 | D15 | Fixtures | Six owner Backgrounds are committed to `server/fixtures/images/backgrounds/` (resized per D6) and every fixture reset imports them through the service with `collection: backgrounds`, so `media-home`'s `full` scenario has a non-empty Backgrounds source. Why: walks and d2m captures need real data. Rejected: generated placeholder images (house rule: samples are real, supported data) | (assumed at spec) 2026-12-12 |
@@ -173,8 +178,15 @@ Production and staging get Backgrounds only when the owner runs the import again
 
 ## iphone
 
-- **`ImageChooserSource`**: add `case backgrounds`, title "Backgrounds", after `library` (D3); the
-  dropdown lists `allCases`, so it appears third. Accessibility label follows the existing pattern.
+- **`ImageChooserSource`**: add `case backgrounds` after `library`; titles become Photos · Media ·
+  Backgrounds (D18); `allCases` drives the tabs, so a later source is one new case.
+- **The header (D18)**: `MediaHomeContainer` replaces `PageHeader(style: .titleMenu, …)` with the new
+  d2m tabs style, passing `ImageChooserSource.allCases`, the selected source and a select callback.
+  🔴 That style is a `MakeReadyUI` change d2m makes: `request_project_change` (subject `PageHeader`,
+  the D18 ruling as the intent), then `wait_project_change`; the owner approves its render before the
+  container wires it. `titleMenu` stays for any other caller.
+- **Every activity kind (D17)**: no per-kind work — all seven push `.chooseActivityBackground`; the
+  test below proves it for each kind.
 - **`MediaActions`**: `browseBackgrounds()` calls `GET /api/media/browse?collection=backgrounds&limit=200`
   and pages with `nextCursor` until `hasMore` is false; results land in `AppState` beside the library
   items (an `EntityStore` keyed by media id, the same `MediaItem` model with the two new optional
@@ -205,21 +217,23 @@ browse with `collection=backgrounds` (only MakeReady Backgrounds, ordered by key
 key derivation and its skip-on-409 (unit test over a temp folder with the HTTP client stubbed);
 `schema:validate`.
 
-**iphone (XCTest):** `ImageChooserSource.allCases` titles = Photos · Media library · Backgrounds and
+**iphone (XCTest):** `ImageChooserSource.allCases` titles = Photos · Media · Backgrounds and
 `stored` falls back to Photos for an unknown value; the Backgrounds mode hides Source/Leader/Time and
 keeps search + Tags; the mapper keeps server order; `coverActions` / `noCoverActions` rows per D9 (group
-and program); a Backgrounds tap produces the same pick as a library tap.
+and program); a Backgrounds tap produces the same pick as a library tap; for each of the seven activity kinds the
+Background sheet's Image option pushes `.chooseActivityBackground` (D17); the header passes every
+source as a tab with the stored one selected, and selecting a tab stores it (D18).
 
 **The cross-app walk:**
 1. Owner: `cd server && MAKEREADY_API_KEY=… npm run media:backgrounds:import -- --dir "/Users/lukekeith/MakeReady/AI" --api http://localhost:3010` → every file added; run it again → every file skipped.
-2. iPhone (Local, Fixtures identity): open a lesson → any page → Background → image → title dropdown shows Photos · Media library · Backgrounds → Backgrounds → only the imported photos, in file-name order, sharp at full screen → tap Alpenglow → the page background is Alpenglow; leave and reopen → still set.
-3. Lesson cover: same flow → the cover shows the Background.
+2. iPhone (Local, Fixtures identity): open a lesson → any page → Background → image → tabs across the top read Photos · Media · Backgrounds → tap Backgrounds → only the imported photos, in file-name order, sharp at full screen → tap Alpenglow → the page background is Alpenglow; leave and reopen → still set.
+3. Repeat on a Bible page, a video page, a poll and the lesson cover → each offers the Backgrounds tab and shows the pick. Leave the Choose image page on Backgrounds, reopen it from another page → it opens on Backgrounds.
 4. Search "forest" and pick a tag in Backgrounds → the grid narrows.
 5. Group detail → tap the cover → menu shows Edit image · Change image · Choose from library · Backgrounds · View image → Backgrounds → pick → framing → save → the group cover shows the framed band. Program home: same.
 6. Media tab (Media library) → the Backgrounds still appear under the MakeReady source.
 7. Web: open the lesson from step 2 in the web player → the Background renders.
 
-**Human verification:** step 2's full-screen sharpness on a real phone, and step 5's framing of a tall photo into a cover band.
+**Human verification:** step 2's full-screen sharpness on a real phone, the tabs' look against the d2m render, and step 5's framing of a tall photo into a cover band.
 
 ## Out of scope
 
@@ -233,4 +247,5 @@ and program); a Backgrounds tap produces the same pick as a library tap.
 
 | # | Finding | Resolution |
 |---|---|---|
+| F2 | The tabs header is a new `PageHeader` style d2m must build and the owner must approve before the iPhone phase can wire it (D18) | build-time risk — the plan's first iPhone task is the d2m request and its approval; nothing else in the iPhone phase waits on it except the header swap |
 | F1 | The legacy read-block `BackgroundSourceMenu` / `MediaLibraryPicker` (iPhone and web) store a raw `imageUrl` and show only the org's photos | Left as is; only the UI 2.0 Choose image page and cover menus gain Backgrounds — the audit confirms no UI 2.0 lesson page still uses the legacy menu |
