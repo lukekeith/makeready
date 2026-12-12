@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import MakeReady
 
@@ -23,5 +24,29 @@ final class CoverEditModelTests: XCTestCase {
         let before = m.document
         m.setTitle("New")
         XCTAssertEqual(m.titleChange, "New"); XCTAssertEqual(m.document, before)
+    }
+
+    // MARK: Agent walk round 1
+
+    /// The cover's colours are one C-094 page, and a picked colour maps back to the hex it was built from.
+    func testEachCoverSwatchMapsBackToItsOwnHex() {
+        XCTAssertEqual(CoverSwatches.pages.count, 1)
+        XCTAssertEqual(CoverSwatches.pages[0].map(\.name), ["White", "Black", "Blue", "Green", "Yellow", "Orange", "Red", "Pink", "Purple"])
+        XCTAssertEqual(CoverSwatches.pages[0].map { CoverSwatches.hex(of: $0.color) },
+                       ["#FFFFFF", "#000000", "#509CEF", "#76C257", "#F6CB61", "#EF8F3B", "#EA4F5E", "#D43570", "#A92BBD"])
+        XCTAssertNil(CoverSwatches.hex(of: Color(red: 0.1, green: 0.2, blue: 0.3)))
+        XCTAssertEqual(CoverSwatches.color(hex: "#509cef"), CoverSwatches.pages[0][2].color)
+        XCTAssertNil(CoverSwatches.color(hex: nil))
+    }
+
+    /// The Text tool's panel stands on the keyboard while it is up, and on the tool strip otherwise.
+    func testTheCoverPanelClearsTheKeyboard() {
+        let rest = ActivitiesEditorContainer.coverPanelBottomInset
+        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(pageBottom: 836, keyboardTop: 956), rest)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(pageBottom: 836, keyboardTop: .infinity), rest)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(pageBottom: 836, keyboardTop: 655),
+                       836 - 655 + Token.Space.elementGap)
+        // A keyboard that covers less than the strip leaves the panel where it rests.
+        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(pageBottom: 836, keyboardTop: 830), rest)
     }
 }

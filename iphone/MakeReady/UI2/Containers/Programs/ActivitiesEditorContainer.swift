@@ -39,6 +39,10 @@ struct ActivitiesEditorContainer: View {
     @State private var model: Model
     /// Bumped when the background image lands in Ui2ImageCache, which SwiftUI does not observe.
     @State private var imagesSeeded = 0
+    /// The cover page's bottom edge and the keyboard's top, in screen coordinates: the Text tool's panel stands on the
+    /// keyboard while it is up (the screen never resizes for it, §2 item 6).
+    @State private var coverPageBottom: CGFloat = 0
+    @State private var coverKeyboardTop: CGFloat = .infinity
 
     /// `pinnedVersionId` is the calendar's: the editor then stays on that one version (calendar-lesson-edit D16).
     /// The route carries it, so Done and Back pop this very page.
@@ -254,14 +258,32 @@ struct ActivitiesEditorContainer: View {
                 }
                 if let tool = model.coverTool {
                     CoverToolPanel(tool: tool, model: model, state: state)
-                        .padding(.bottom, Self.coverPanelBottomInset)
+                        .padding(.bottom, Self.coverPanelBottomPadding(pageBottom: coverPageBottom, keyboardTop: coverKeyboardTop))
                 }
+            }
+            // The page's own bottom edge, measured where nothing offsets it.
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.onChange(of: proxy.frame(in: .global).maxY, initial: true) { _, bottom in coverPageBottom = bottom }
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
+                withAnimation(.easeOut(duration: duration)) { coverKeyboardTop = frame.minY }
             }
         }
     }
 
     /// FLAGGED LITERAL: the strip's 40 height plus the page margin it stands on, and the gap above it.
-    private static let coverPanelBottomInset: CGFloat = 40 + Token.Space.pageMargin + Token.Space.elementGap
+    static let coverPanelBottomInset: CGFloat = 40 + Token.Space.pageMargin + Token.Space.elementGap
+
+    /// The space under a cover tool's panel: it rests above the tool strip, and stands a gap above the keyboard
+    /// while the keyboard reaches higher than that (agent walk round 1: the Text tool's field and chips were typed
+    /// blind under it). Both edges are screen coordinates.
+    static func coverPanelBottomPadding(pageBottom: CGFloat, keyboardTop: CGFloat) -> CGFloat {
+        max(coverPanelBottomInset, pageBottom - keyboardTop + Token.Space.elementGap)
+    }
 
     /// write-activity D3/D15: the write page — C-162 zero or C-166 filled by the trimmed title; a tap anywhere opens
     /// `write-editor`. It reads the stored activity, so a save from `write-editor` shows on return, and draws the
@@ -2295,11 +2317,6 @@ private struct CoverToolPanel: View {
     private static let tileBlobs: [(x: Double, y: Double, r: Double)] = [
         (0.15, 0.25, 0.95), (0.9, 0.55, 0.9), (0.25, 1.1, 0.9), (0.85, 1.3, 0.85), (0.5, 0.7, 0.6)
     ]
-    /// FLAGGED LITERAL: the Text-panel swatches — the editor's "General" page (no colour token carries a hue).
-    private static let swatches: [(name: String, hex: String)] = [
-        ("White", "#FFFFFF"), ("Black", "#000000"), ("Blue", "#509CEF"), ("Green", "#76C257"), ("Yellow", "#F6CB61"),
-        ("Orange", "#EF8F3B"), ("Red", "#EA4F5E"), ("Pink", "#D43570"), ("Purple", "#A92BBD")
-    ]
 
     var body: some View {
         VStack(spacing: Token.Space.elementGap) {
@@ -2308,7 +2325,9 @@ private struct CoverToolPanel: View {
                 slotStrip
                 TextInput(text: draft, placeholder: placeholder, kind: .single, focused: false,
                           onChange: { write($0) },
-                          editing: TextInput.Editing(autocapitalization: slot == .eyebrow ? .characters : .sentences, focusOnAppear: true))
+                          // Return ends typing, which brings the tool strip back from under the keyboard.
+                          editing: TextInput.Editing(autocapitalization: slot == .eyebrow ? .characters : .sentences, focusOnAppear: true,
+                                                     onSubmit: { UI2Keyboard.dismiss() }))
             case .font:
                 slotStrip
                 ChipStrip(items: Self.fonts, selectedID: style.font ?? "sans", onSelect: { id in
@@ -2501,13 +2520,16 @@ private struct CoverToolPanel: View {
         .accessibilityLabel("Library image")
     }
 
+    /// The cover's nine colours as C-094 lays them out — the palette the editor's own colour and wash rows use, with
+    /// its pitch between tiles. (Agent walk round 1: tiles set by hand 8pt apart took the tap of the tile to their
+    /// left.) `selected` nil or off the palette outlines none.
     private func swatchRow(selected: String?, onPick: @escaping (String) -> Void) -> some View {
-        HStack(spacing: Token.Space.elementGap) {
-            ForEach(Self.swatches, id: \.hex) { swatch in
-                ColorSwatch(color: Self.color(hex: swatch.hex) ?? Token.textPrimary, label: swatch.name,
-                            selected: selected?.uppercased() == swatch.hex, onTap: { onPick(swatch.hex) })
-            }
-        }
+        TextColorPalette(currentColor: CoverSwatches.color(hex: selected) ?? .clear, swatches: CoverSwatches.pages,
+                         onSelect: { picked in
+                             guard let hex = CoverSwatches.hex(of: picked) else { return }
+                             onPick(hex)
+                         },
+                         showsWell: false, toolbarTone: state.toolbarTone)
     }
 
     private static func slot(_ id: String) -> CoverPage.Slot {
@@ -2546,6 +2568,33 @@ private struct CoverToolPanel: View {
         let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
         guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
         return (Double((value >> 16) & 0xFF) / 255, Double((value >> 8) & 0xFF) / 255, Double(value & 0xFF) / 255)
+    }
+}
+
+/// The colours a cover's Text, Background and wash rows offer, as one C-094 page.
+enum CoverSwatches {
+    /// FLAGGED LITERAL: the editor's "General" page (no colour token carries a hue).
+    static let all: [(name: String, hex: String)] = [
+        ("White", "#FFFFFF"), ("Black", "#000000"), ("Blue", "#509CEF"), ("Green", "#76C257"), ("Yellow", "#F6CB61"),
+        ("Orange", "#EF8F3B"), ("Red", "#EA4F5E"), ("Pink", "#D43570"), ("Purple", "#A92BBD")
+    ]
+
+    static let pages: [[TextColorPalette.NamedColor]] = [all.map { .init(name: $0.name, color: paint($0.hex)) }]
+
+    /// The palette colour a stored `#RRGGBB` names, in either case; nil when it is none of the nine.
+    static func color(hex: String?) -> Color? {
+        guard let hex = hex?.uppercased(), all.contains(where: { $0.hex == hex }) else { return nil }
+        return paint(hex)
+    }
+
+    /// The hex a palette colour was built from; nil for any other colour.
+    static func hex(of color: Color) -> String? {
+        all.first { paint($0.hex) == color }?.hex
+    }
+
+    private static func paint(_ hex: String) -> Color {
+        let value = UInt32(hex.dropFirst(), radix: 16) ?? 0
+        return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
 }
 
