@@ -50,7 +50,7 @@ referenced, not copied, and the save already accepts MakeReady-org media for any
 library is written only through `/api/makeready/media` by super admins; its only importer reads d2m's
 catalogue and stores every image at most 1200px on its longest side (with 400px and 150px
 variants)[^4]. Media has no collection or category field; tags are free text[^5]. The owner's samples
-are JPEG 1320×2868 (iPhone full-screen portrait), 0.4–1.2 MB, named `NN-slug.jpg`.
+are JPEG 1320×2868 (iPhone full-screen portrait), 0.4–1.2 MB, named `NN-slug.jpg`. **The starting library is the owner's 50 finished images** in `/Users/lukekeith/MakeReady/AI` (owner 2026-12-12), loaded into each environment with the import command.
 
 **Approaches considered.** Chosen: a collection on MakeReady media, filtered by the existing browse
 endpoint and shown as a third source in the existing picker. Rejected: a reserved tag (any tag edit
@@ -225,7 +225,7 @@ Background sheet's Image option pushes `.chooseActivityBackground` (D17); the he
 source as a tab with the stored one selected, and selecting a tab stores it (D18).
 
 **The cross-app walk:**
-1. Owner: `cd server && MAKEREADY_API_KEY=… npm run media:backgrounds:import -- --dir "/Users/lukekeith/MakeReady/AI" --api http://localhost:3010` → every file added; run it again → every file skipped.
+1. Owner: `cd server && MAKEREADY_API_KEY=… npm run media:backgrounds:import -- --dir "/Users/lukekeith/MakeReady/AI" --api http://localhost:3010` → all 50 added; run it again → all 50 skipped.
 2. iPhone (Local, Fixtures identity): open a lesson → any page → Background → image → tabs across the top read Photos · Media · Backgrounds → tap Backgrounds → only the imported photos, in file-name order, sharp at full screen → tap Alpenglow → the page background is Alpenglow; leave and reopen → still set.
 3. Repeat on a Bible page, a video page, a poll and the lesson cover → each offers the Backgrounds tab and shows the pick. Leave the Choose image page on Backgrounds, reopen it from another page → it opens on Backgrounds.
 4. Search "forest" and pick a tag in Backgrounds → the grid narrows.
