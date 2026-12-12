@@ -272,8 +272,8 @@ final class ActivitiesEditorHostedStackTests: XCTestCase {
 /// Owner video 2026-12-12: the new YouTube page (C-162 zero state, a fixed 775-tall page hosted without a scroll view)
 /// pushed the chips rail ~45 pt below the screen's bottom. A hosted page now takes the page area the column leaves; it
 /// never sizes the column, so the rail sits at the same place for every activity kind, whatever its page asks for.
-@MainActor
-final class ActivitiesEditorHostedPageAreaTests: XCTestCase {
+/// (An extension of the file's class: the verifier selects tests by the file's class name.)
+extension ActivitiesEditorHostedStackTests {
 
     private func railRect(_ canvasContent: String, page: some View) throws -> CGRect {
         var state = ActivitiesEditorScreen.State.idleEmpty
