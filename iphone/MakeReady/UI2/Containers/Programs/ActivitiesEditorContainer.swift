@@ -1361,9 +1361,9 @@ struct ActivitiesEditorContainer: View {
         }
 
         /// D5: choosing the Image option on a page with no background image opens the chooser; with one set the panel's
-        /// Change image does that instead.
+        /// Change image does that instead. While a photo uploads nothing opens, as on the d2m screen.
         func selectImageOption() {
-            guard document.background.image == nil else { return }
+            guard document.background.image == nil, !isPhotoUploading else { return }
             pickImage()
         }
 

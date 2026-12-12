@@ -87,6 +87,8 @@ struct MediaHomeContainer: View {
     /// image-source-picker D4: the chooser's source, kept per phone; and its inline Photos selection (D3).
     @State private var source = ImageChooserSource.stored(in: .standard)
     @State private var photoItem: PhotosPickerItem?
+    /// A background pick is handed over once: a second tap or re-emitted selection must not pop the editor too.
+    @State private var delivered = false
 
     private enum ChipMenu { case source, tags, leaders, time, uploadTo }
 
@@ -540,7 +542,8 @@ struct MediaHomeContainer: View {
     /// text-activity D40: hand the tapped photo's media id to the editor, with the entry the editor
     /// resolves it through (`MediaMap`), then pop back to it.
     private func pickBackground(id: String, activityId: String) {
-        guard let item = AppState.shared.mediaLibrary[id], item.mediaType == .photo else { return }
+        guard !delivered, let item = AppState.shared.mediaLibrary[id], item.mediaType == .photo else { return }
+        delivered = true
         AppState.shared.mergeMedia([item.id: MediaMapEntry(url: item.url, width: nil, height: nil, kind: "image",
                                                            playbackUrl: nil, posterUrl: nil, durationSeconds: nil,
                                                            uploaderName: item.uploader?.name)])
@@ -551,6 +554,8 @@ struct MediaHomeContainer: View {
     /// image-source-picker D10: hand the editor a loader for the tapped photo and pop at once — the read
     /// (an iCloud photo may download) happens there, under Uploading…, never here.
     private func pickPhoto(_ item: PhotosPickerItem, activityId: String) {
+        guard !delivered else { return }
+        delivered = true
         ActivityBackgroundPick.shared.deliver(photo: {
             guard let data = try await item.loadTransferable(type: Data.self) else { throw UnreadablePhoto() }
             return data

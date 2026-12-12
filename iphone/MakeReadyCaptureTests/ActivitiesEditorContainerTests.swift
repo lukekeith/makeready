@@ -402,6 +402,14 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(nav.pushed.count, 1)
     }
 
+    func testImageOptionDoesNotOpenTheChooserWhileAPhotoUploads() async {
+        let model = starterModel(ScriptedActivityActions())
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        await model.uploadBackgroundPhoto(loading: { model.selectImageOption(); return Data("not an image".utf8) })
+        XCTAssertTrue(nav.pushed.isEmpty)
+    }
+
     func testTheImageButtonReadsChooseChangeOrUploading() {
         XCTAssertEqual(ActivitiesEditorContainer.imageButton(hasImage: false, uploading: false).label, "Choose image")
         XCTAssertEqual(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: false).label, "Change image")
