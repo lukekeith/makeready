@@ -5151,7 +5151,7 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
 
 /// C-173 §4 `CoverPage.TextStyle` from a fixture's; absent = the empty style (§4 default).
 private func ui2C173TextStyle(_ style: CaptureUI2CoverTextStyle?) -> MakeReadyUI.CoverPage.TextStyle {
-    MakeReadyUI.CoverPage.TextStyle(font: style?.font, color: style?.color)
+    MakeReadyUI.CoverPage.TextStyle(font: style?.font, color: style?.color, size: style?.size.map { CGFloat($0) })
 }
 
 /// C-173 §4 `background` — C-091's type, decoded exactly as C-091's own case decodes it.

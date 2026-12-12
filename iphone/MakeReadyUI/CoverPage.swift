@@ -16,8 +16,8 @@ import SwiftUI
 ///
 /// §2 Layers: the ground is C-091 ActivityCanvas's, from `background` (this view draws none of its
 /// own); the eyebrow, the title and the subtitle are each a C-092 CanvasTextObject placed by this
-/// page (`pageLaidOut`, locked). The theme alone sets each text's position, alignment, size and
-/// weight (SPEC D5); a `TextStyle` sets only the face and the colour.
+/// page (`pageLaidOut`, locked). The theme alone sets each text's position, alignment and weight
+/// (SPEC D5); a `TextStyle` sets the face and the colour, and for the title and subtitle the size.
 ///
 /// Disclosed R-16 exception (§1 deviation 3, the one C-091 carries): it paints its own ground and
 /// fills the height it is given — the page is exactly the viewport, never scrolls, never grows.
@@ -47,17 +47,21 @@ struct CoverPage: View {
         case eyebrow, title, subtitle
     }
 
-    /// §4 `TextStyle` — the face and the colour of one text; the size and weight are never props
-    /// (SPEC D5, D6).
+    /// §4 `TextStyle` — the face, the colour and (title and subtitle only) the point size of one
+    /// text; the weight is never a prop (SPEC D5, D6; size per cover-editor-polish D4/D17).
     struct TextStyle {
         /// A font key from C-092's set; nil or an unknown key draws C-092's default face (`sans`).
         var font: String?
         /// A `#RRGGBB` hex string; nil (or an unreadable one) draws `color-white-100` (SPEC D13).
         var color: String?
+        /// A point size in wu for the title and subtitle; nil draws the theme's (40 / 18). Drawn
+        /// exactly as given — never clamped. Ignored for the eyebrow, which stays 13.
+        var size: CGFloat?
 
-        init(font: String? = nil, color: String? = nil) {
+        init(font: String? = nil, color: String? = nil, size: CGFloat? = nil) {
             self.font = font
             self.color = color
+            self.size = size
         }
     }
 
@@ -71,7 +75,8 @@ struct CoverPage: View {
         var title: String
         /// §4 `subtitle` — may be empty.
         var subtitle: String
-        /// §4 — face and colour of each text; an empty style is the design's default (R-07).
+        /// §4 — face, colour and (title, subtitle) size of each text; an empty style is the
+        /// design's default (R-07).
         var eyebrowStyle = TextStyle()
         var titleStyle = TextStyle()
         var subtitleStyle = TextStyle()
@@ -113,10 +118,10 @@ struct CoverPage: View {
         /// FLAGGED LITERAL — C-173 §2: eyebrow size 13, one line.
         static let eyebrowSize: CGFloat = 13
         static let eyebrowLines = 1
-        /// FLAGGED LITERAL — C-173 §2: title size 40, at most 4 lines.
+        /// FLAGGED LITERAL — C-173 §2: title default size 40, at most 4 lines at any size.
         static let titleSize: CGFloat = 40
         static let titleLines = 4
-        /// FLAGGED LITERAL — C-173 §2: subtitle size 18, at most 4 lines.
+        /// FLAGGED LITERAL — C-173 §2: subtitle default size 18, at most 4 lines at any size.
         static let subtitleSize: CGFloat = 18
         static let subtitleLines = 4
         /// FLAGGED LITERAL — C-173 §2 Interaction: a text's hit area is at least 44 wu tall.
@@ -172,8 +177,7 @@ struct CoverPage: View {
             // A text that draws nothing takes no space, so the block re-centres.
             VStack(alignment: .leading, spacing: Token.Space.elementGap) {
                 text(.eyebrow)
-                text(.title)
-                text(.subtitle)
+                titleBlock
             }
             .frame(maxHeight: .infinity, alignment: .center)
         case .top:
@@ -206,7 +210,9 @@ struct CoverPage: View {
         }
     }
 
-    /// §2: in every theme the subtitle sits directly below the title, `space-element-gap` apart.
+    /// §2: in every theme the subtitle sits directly below the title, `space-element-gap` apart —
+    /// one stacked block at every size: its height is the two drawn heights plus the gap, and the
+    /// theme places it as a whole, so a large title or subtitle grows it and never overlaps.
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: Token.Space.elementGap) {
             text(.title)
@@ -316,12 +322,13 @@ struct CoverPage: View {
         }
     }
 
-    /// §2: one size per text across all four themes.
+    /// §2: one default size per text across all four themes; §4 `TextStyle.size` overrides the
+    /// title's and the subtitle's, unclamped. The eyebrow ignores it.
     private func size(of slot: Slot) -> CGFloat {
         switch slot {
         case .eyebrow: return Geometry.eyebrowSize
-        case .title: return Geometry.titleSize
-        case .subtitle: return Geometry.subtitleSize
+        case .title: return state.titleStyle.size ?? Geometry.titleSize
+        case .subtitle: return state.subtitleStyle.size ?? Geometry.subtitleSize
         }
     }
 

@@ -1805,6 +1805,8 @@ struct CaptureComponent: Codable {
 struct CaptureUI2CoverTextStyle: Codable {
     let font: String?
     let color: String?
+    /// C-173 §4 `TextStyle.size` — title and subtitle only; absent = the theme's size.
+    let size: Double?
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.
