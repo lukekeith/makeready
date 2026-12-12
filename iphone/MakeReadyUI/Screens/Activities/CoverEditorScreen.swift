@@ -53,6 +53,10 @@ struct CoverEditorScreen: View {
         /// in points, so the container can lift the text being edited above the keyboard. The strip
         /// stays where it is. 0 draws the page in place.
         var pageLift: CGFloat = 0
+        /// §3 (cover-preview-mode, owner walk 2026-12-12): how far the strip is drawn moved up, in
+        /// points, so the container can seat it on the keyboard's top while a text is typed, as a
+        /// text page's tool bar rides the keyboard. 0 draws it in place.
+        var stripLift: CGFloat = 0
     }
 
     let state: State
@@ -68,6 +72,8 @@ struct CoverEditorScreen: View {
     var onTapText: (CoverPage.Slot) -> Void = { _ in }
     /// §3: an edit of the text being edited, forwarded from C-173 unchanged.
     var onChangeText: (CoverPage.Slot, String) -> Void = { _, _ in }
+    /// §3: a tap on the page that is not on a text, forwarded from C-173 unchanged.
+    var onTapPage: () -> Void = {}
 
     /// §2's strip geometry — the container `activities-editor` §15.1 draws.
     private enum Strip {
@@ -101,7 +107,8 @@ struct CoverEditorScreen: View {
                     editingSlot: state.editingSlot
                 ),
                 onChangeText: onChangeText,
-                onTapText: onTapText
+                onTapText: onTapText,
+                onTapPage: onTapPage
             )
             .ui2Element("C-173 CoverPage")
             .ignoresSafeArea(.container)
@@ -111,6 +118,7 @@ struct CoverEditorScreen: View {
             // the bottom safe area.
             strip
                 .padding(.bottom, Token.Space.pageMargin)
+                .offset(y: -state.stripLift)
         }
     }
 
