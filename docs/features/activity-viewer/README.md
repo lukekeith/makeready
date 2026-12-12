@@ -5,7 +5,7 @@ Short activities fill the screen, long ones scroll, and page boundaries snap. Th
 specification for rebuilding that experience natively on iOS and in HTML/React for mobile, so that
 both feel the same, plus the content schema every activity type renders from.
 
-**Status:** reference specification, written 2026-11-06 from a frame-by-frame analysis. The build is `docs/features/text-activity/SPEC.md`: the leader editor, iPhone viewer, new data model and cutover. The React member viewer here is documented for a later member rebuild, not being built yet. The
+**Status:** reference specification, written 2026-11-06 from a frame-by-frame analysis and amended 2026-12-11 after a review of all five recordings and the built model (below). The first build was `docs/features/_archive/text-activity/SPEC.md`: the leader editor, iPhone viewer, new data model and cutover. The React member rebuild this folder also specifies is next. The
 builder record is `.builder/text-activity/brainstorm.md` (local, git-ignored).
 
 ## Files
@@ -17,7 +17,37 @@ builder record is `.builder/text-activity/brainstorm.md` (local, git-ignored).
 | [`03-gaps.md`](03-gaps.md) | What must change in the d2m text-activity screens, the built components, the server, and the clients |
 | [`04-recording-analysis.md`](04-recording-analysis.md) | The evidence: timestamped outline, measurements and their limits |
 | [`05-data-model.md`](05-data-model.md) | **Normative.** Storage designed from scratch, versions, group customization, progress, and the one-time export |
-| `assets/` | Stills from the recording, named by timestamp |
+| [`06-recordings-review.md`](06-recordings-review.md) | **Evidence, 2026-12-11.** All five recordings against `01`, `02`, `04`: what was wrong, what was missing, and what no recording shows |
+| [`07-schema-gaps.md`](07-schema-gaps.md) | **Review, 2026-12-11.** Holes in the built 2.0 model that block or limit the member experience: the server work the member rebuild needs |
+| [`08-motion.md`](08-motion.md) | Animations and transitions worth taking, in three tiers, with timings |
+| [`09-member-web-build.md`](09-member-web-build.md) | How to build the member viewer in React for phones, the leader preview inside the iPhone app, libraries and performance |
+| `assets/` | Stills from the recording, named by timestamp. `assets/review/` holds the 2026-12-11 stills from all five recordings |
+
+## Review before the member rebuild, 2026-12-11
+
+`01`–`05` were written from one recording, before the model was built. `06`–`09` check them against all
+five recordings and against the code on `main`. The owner ruled on the review the same day, and `01`,
+`02` and `05` are amended to match. Parts ruled but not built are marked **(planned)** in `02`.
+
+### Owner rulings, 2026-12-11
+
+| # | Question | Ruling |
+|---|---|---|
+| R1 | Bring `02` and `05` up to the built model and apply `06` §2's corrections to `01`? | **Yes.** Done in this revision *(assumed at the review; not contested)* |
+| R2 | A canvas page composed on 956 units is taller than a phone browser shows | **Scale to fit.** The composition scales down as a whole; flow pages take the viewport as their minimum height and never scale (`02` §4, §3a) |
+| R3 | Where the member app lives and how it signs in | **Not deployed during the rebuild.** It runs locally until the whole member experience is done, then replaces what `app.makeready.org` and `staging.app.makeready.org` serve on Railway. No temporary host. Existing member session cookie (`09` §3) *(re-ruled 2026-12-12; first answer was its own Railway service on a temporary host)* |
+| R4 | What completes an activity and a lesson; what a streak counts | **The table in `05` §8** *(completion table assumed, not contested)*. Streak: **scheduled lessons in a row**, counted back from the latest one due; a late finish repairs it |
+| R5 | Does `responseRequired` hold a member on a poll or write page? | **No, never.** An unanswered required page keeps the lesson incomplete and is flagged on the completion page |
+| R6 | Long pages bounce at their ends in every recording | **Add the bounce** on both platforms: shared vectors first, then the Swift and TypeScript engines (`01` §5, §13) |
+| R7 | The native viewer once leader preview is the web viewer in a web view | **Frozen.** Its engine and vectors stay maintained; its pages aren't extended until members come to iOS (`01` §12, `09` §2) |
+| R8 | Save, Follow and a public share link | **Not in the first member release** |
+| R9 | Scope of the React rebuild | **The lesson experience only**, built fresh as a new app in this repo that becomes the core of the new member experience. The rest of the member experience isn't designed yet. The existing Laravel + Vue member app is not touched, linked to or handed off from; nothing in it will survive *(re-ruled the same day; first answer was "the whole member area, lesson first")* |
+| R10 | Text pages as flow | **Yes**, with image, divider, quote, action and badge blocks and lists. Canvas stays for designed pages (`02` §3a) |
+| R11 | A lesson-wide backdrop | **Yes, in the first build** (`02` §5, `05` §8). Narration gets its own design |
+
+Still open after the review: prayer and write-action storage, captions and image variants for
+members, one definition of text metrics for both platforms, scripture licensing, and the
+unauthenticated lesson-list routes (`07` S6, S8, S11, S13, S15).
 
 ## How to read a value
 
