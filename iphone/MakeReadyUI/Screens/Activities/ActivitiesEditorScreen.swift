@@ -1050,7 +1050,10 @@ struct ActivitiesEditorScreen: View {
                 // Reads over any picture ("fully visible", owner walk 2026-11-25).
                 .background(Token.black50)
             }
-            if mode != .manipulating {
+            // §50 (cover-preview-mode, owner walk 2026-12-12): while a cover text is typed the chips
+            // rail hides, as it does while a text page's text is typed; the cover's strip rides the
+            // keyboard instead.
+            if mode != .manipulating && !state.coverTextEditing {
                 railStack
                     .transition(.opacity)
             }
