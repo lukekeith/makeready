@@ -5,18 +5,74 @@ import XCTest
 /// lesson-cover D6-D9: what each cover tool writes to the working copy.
 @MainActor
 final class CoverEditModelTests: XCTestCase {
-    func testThemeSwitchKeepsEverythingElse() {
-        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
-        m.setSubtitle("Grace"); m.setColor("#FF0000", slot: .subtitle); m.setTheme(.band)
-        XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("band"))
-        XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "text"]], .string("Grace"))
-        XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "color"]], .string("#FF0000"))
+    private func model(_ document: ActivityDocument) -> CoverEditModel {
+        CoverEditModel(document: document, lessonTitle: "G")
     }
 
-    func testClearingTheEyebrowMakesItAutomaticAgain() {
-        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
-        m.setEyebrow("WEEK ONE"); XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "text"]], .string("WEEK ONE"))
-        m.setEyebrow("  "); XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "text"]], .null)
+    private func coverWithImage(_ mediaId: String) -> ActivityDocument {
+        var raw = ActivityDocument.cover().raw
+        raw[path: ["background"]] = .object(["image": .object(["mediaId": .string(mediaId)])])
+        return ActivityDocument(raw: raw)
+    }
+
+    // MARK: cover-designs D4-D6, D12
+
+    func testApplyPhotoDesignWithoutImageUsesStarter() {
+        let m = model(.cover())
+        m.setFont("mono", slot: .title)
+        m.applyDesign(.band, starterMediaId: "stock-river")
+        XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("band"))
+        XCTAssertNil(m.document.raw[path: ["content", "title", "font"]])
+        XCTAssertEqual(m.document.raw[path: ["background", "image", "mediaId"]], .string("stock-river"))
+    }
+
+    func testApplyColourisedKeepsImageAndSetsWash() {
+        let m = model(coverWithImage("m1"))
+        m.applyDesign(.tint, starterMediaId: "stock-ridge")
+        XCTAssertEqual(m.document.raw[path: ["background", "image", "mediaId"]], .string("m1"))
+        XCTAssertEqual(m.document.raw[path: ["background", "wash", "opacity"]], .number(0.80))
+    }
+
+    func testApplySolidClearsImageGradientWash() {
+        let m = model(coverWithImage("m1"))
+        m.applyDesign(.frame, starterMediaId: nil)
+        XCTAssertNil(m.document.raw[path: ["background", "image"]])
+        XCTAssertNil(m.document.raw[path: ["background", "wash"]])
+        XCTAssertNil(m.document.raw[path: ["background", "gradient"]])
+        XCTAssertEqual(m.document.raw[path: ["background", "color"]], .string(CoverDesign.of(.frame).solidColor!))
+    }
+
+    func testApplyKeepsFormatSetsSwitchesAndClearsWashOfAWashlessDesign() {
+        let m = model(coverWithImage("m1"))
+        m.setEyebrowFormat(.year); m.setEyebrowVisible(false); m.setSubtitleVisible(false)
+        m.applyDesign(.tint, starterMediaId: nil)
+        m.applyDesign(.band, starterMediaId: nil)
+        XCTAssertNil(m.document.raw[path: ["background", "wash"]])
+        XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "format"]], .string("year"))
+        XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "visible"]], .bool(true))
+        XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "visible"]], .bool(true))
+    }
+
+    func testResetKeepsBackgroundAndFormat() {
+        let m = model(coverWithImage("m1"))
+        m.setEyebrowFormat(.weekday); m.setEyebrowVisible(false); m.setColor("#FF0000", slot: .subtitle)
+        m.resetToDesign()
+        XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "visible"]], .bool(true))
+        XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "format"]], .string("weekday"))
+        XCTAssertNil(m.document.raw[path: ["content", "subtitle", "color"]])
+        XCTAssertEqual(m.document.raw[path: ["background", "image", "mediaId"]], .string("m1"))
+    }
+
+    func testTitleSizeClampsTo20Through72() {
+        let m = model(.cover())
+        m.setSize(90, slot: .title); XCTAssertEqual(m.document.raw[path: ["content", "title", "size"]], .number(72))
+        m.setSize(10, slot: .title); XCTAssertEqual(m.document.raw[path: ["content", "title", "size"]], .number(20))
+    }
+
+    func testDefaultSizeReadsTheCurrentDesignsRecipe() {
+        let m = model(.cover())
+        m.applyDesign(.band, starterMediaId: nil)
+        XCTAssertEqual(m.defaultSize(of: .title), Int(CoverDesign.of(.band).slot(.title).size.rounded()))
     }
 
     func testTheTitleIsALessonRenameNotADocumentEdit() {
@@ -30,28 +86,8 @@ final class CoverEditModelTests: XCTestCase {
 
     func testSetSizeClampsAndWritesByPath() {
         let m = CoverEditModel(document: .cover(), lessonTitle: "G")
-        m.setSize(80, slot: .title); XCTAssertEqual(m.document.raw[path: ["content", "title", "size"]], .number(56))
         m.setSize(5, slot: .subtitle); XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "size"]], .number(12))
         m.setSize(20, slot: .eyebrow); XCTAssertNil(m.document.raw[path: ["content", "eyebrow", "size"]])
-    }
-
-    func testResetLookKeepsWordsAndTheme() {
-        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
-        m.setSubtitle("Grace"); m.setEyebrow("WEEK ONE"); m.setFont("serif", slot: .title)
-        m.setColor("#FF0000", slot: .subtitle); m.setSize(50, slot: .title)
-        var raw = m.document.raw
-        raw[path: ["background"]] = .object(["color": .string("#FFFFFF"), "wash": .object([:])])
-        raw[path: ["content", "subtitle", "glow"]] = .bool(true)
-        m.replaceDocument(ActivityDocument(raw: raw))
-        m.resetLook()
-        XCTAssertEqual(m.document.raw[path: ["background"]], .object(["color": .string("#1C1C1E")]))
-        XCTAssertNil(m.document.raw[path: ["content", "title", "font"]])
-        XCTAssertNil(m.document.raw[path: ["content", "title", "size"]])
-        XCTAssertNil(m.document.raw[path: ["content", "subtitle", "color"]])
-        XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "text"]], .string("Grace"))
-        XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "glow"]], .bool(true))
-        XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "text"]], .string("WEEK ONE"))
-        XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("middle"))
     }
 
     func testCoverContentDecodesSize() {

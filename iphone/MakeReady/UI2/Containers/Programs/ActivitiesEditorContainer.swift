@@ -2385,7 +2385,7 @@ struct ActivitiesEditorContainer: View {
             coverDraft = text
             editCover { cover in
                 switch slot {
-                case .eyebrow: cover.setEyebrow(text)
+                case .eyebrow: break // cover-designs D7: the date line is never typed
                 case .title: cover.setTitle(text)
                 case .subtitle: cover.setSubtitle(text)
                 }
@@ -2429,14 +2429,8 @@ struct ActivitiesEditorContainer: View {
             }
         }
 
-        /// Ends the text being edited. lesson-cover D7: a small line left as the automatic "DAY n" stays automatic,
-        /// so it keeps following re-sorts.
+        /// Ends the text being edited.
         private func finishCoverText() {
-            if coverEditingSlot == .eyebrow,
-               let day = ActivityThumbnail.lessonContext(lessonId).day,
-               coverDraft.trimmingCharacters(in: .whitespacesAndNewlines) == "DAY \(day)" {
-                editCover { $0.setEyebrow("") }
-            }
             coverEditingSlot = nil
             coverDraft = ""
             coverSizeDraft = nil
@@ -2490,7 +2484,7 @@ struct ActivitiesEditorContainer: View {
         func confirmResetCover() async {
             guard isResetCoverOpen, canvasContent == .cover else { return }
             isResetCoverOpen = false
-            editCover { $0.resetLook() }
+            editCover { $0.resetToDesign() }
             _ = await saveCover()
         }
 
@@ -2775,7 +2769,7 @@ extension ActivitiesEditorContainer {
             // else the stored size, else the theme's.
             if let range = CoverEditModel.sizeRange(of: slot) {
                 let stored = slot == .title ? content.titleStyle.size : content.subtitleStyle.size
-                let size = model.coverSizeDraft ?? stored ?? CoverEditModel.defaultSize(of: slot)
+                let size = model.coverSizeDraft ?? stored ?? Int(CoverDesign.of(state.theme).slot(slot).size.rounded())
                 if let draft = model.coverSizeDraft {
                     if slot == .title { state.titleStyle.size = CGFloat(draft) } else { state.subtitleStyle.size = CGFloat(draft) }
                 }
@@ -2840,7 +2834,7 @@ private struct CoverToolPanel: View {
             case .background:
                 backgroundTool
             case .design:
-                CoverThemePicker(selected: state.theme, onSelect: { theme in model.editCover { $0.setTheme(theme) } })
+                CoverThemePicker(selected: state.theme, onSelect: { theme in model.editCover { $0.applyDesign(theme, starterMediaId: nil) } })
             case .elements, .reset:
                 // cover-editor §3: Reset opens no panel; the Elements panel follows C-173's new inputs (OQ-cover-editor-7).
                 EmptyView()
