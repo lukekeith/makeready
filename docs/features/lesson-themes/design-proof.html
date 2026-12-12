@@ -396,6 +396,16 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 .pmodal .sgrid .cell.sel .phone { box-shadow: 0 0 0 2px #fff; }
 .pmodal .chrome-top, .pmodal .chrome-bot { display: none; }
 
+
+/* ---- line art family (v7) ---- */
+.lineart { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.badge-lineart { color: #FFD98A; border: 1px solid #7a6330; }
+.bg-trail { background: #EFE4D0; }
+.bg-vine { background: #16302A; }
+.summit .wash { background: rgba(28, 42, 74, .82); }
+.stillwaters .wash { background: rgba(12, 66, 74, .82); }
+.doorway .wash { background: rgba(58, 22, 62, .84); }
+.northstar .wash { background: rgba(14, 18, 44, .86); }
 </style>
 
 <div class="wrap">
@@ -406,7 +416,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <p><b>The photos are stand-ins:</b> they are your reference images, used here only to judge the look. What ships has to be photos we're licensed to use (see the note at the bottom).</p>
   </header>
 
-  <nav class="tabs" aria-label="Sections"><a href="#covers">Covers (18)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a></nav>
+  <nav class="tabs" aria-label="Sections"><a href="#covers">Covers (24)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a></nav>
   <section class="section" id="covers"><h2>Covers</h2><p>Hover any design and click it to copy a reference you can paste into Claude, to change it or remove it.</p>
   <div class="controls" role="group" aria-label="Preview options">
     <span>Background</span>
@@ -481,6 +491,15 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 (function () {
   const lesson = { day: 3, eyebrow: "DAY 3", title: "Walking in the Light", subtitle: "1 John 1:5–10" };
   const B = l => `<div class="t">${l.title}</div><div class="s">${l.subtitle}</div>`;
+  const SVG = inner => `<svg class="lineart" viewBox="0 0 393 852" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  const LEAF = (x, y, r) => `<ellipse cx="${x + (r < 0 ? -16 : 16)}" cy="${y}" rx="16" ry="7" transform="rotate(${r} ${x + (r < 0 ? -16 : 16)} ${y})" stroke="#A8C79A"/>`;
+  const TX = (l, o) => {
+    const c = o.color || "#FFFFFF";
+    const pos = o.blockBottom ? `bottom:calc(var(--u)*${o.blockBottom})` : `top:calc(var(--u)*${o.blockTop || o.top})`;
+    const left = o.left || 28;
+    const eb = `<div style="font:700 calc(var(--u)*12) var(--f-ui);letter-spacing:.28em;color:${o.eb}">${l.eyebrow}</div>`;
+    return `<div style="position:absolute;left:calc(var(--u)*${left});right:calc(var(--u)*28);${pos};display:flex;flex-direction:column;gap:calc(var(--u)*12);text-align:${o.align};align-items:${o.align === "center" ? "center" : "flex-start"};color:${c}">${eb}<div style="font:${o.title}">${l.title}</div><div style="font:${o.sub};color:${o.subColor}">${l.subtitle}</div></div>`;
+  };
   const families = [
     { name: "Full photo", note: "The photo comes all the way through, edge to edge. A light dark wash keeps the type readable.", designs: [
       { id: "middle", name: "Middle", kind: "keep", bg: "m1", blurb: "Today's layout 1. A left-aligned block in the middle, with the small line just above the title.",
@@ -543,6 +562,33 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
       { id: "notebook", name: "Notebook", kind: "added", bg: "notebook", solid: true, blurb: "A ruled study page with a red margin line, the title typed out in typewriter face. Made for study and journalling plans.",
         sets: "Courier Prime 38 bold · Courier Prime 16 · paper #F4EFE3 · blue rules · red margin",
         html: l => `<div class="ruled"></div><div class="margin"></div><div class="eb">${l.eyebrow}</div><div class="block">${B(l)}</div>` }
+    ]},
+    { name: "Line art", note: "Added 2026-12-12, after Halo and Horizon: one or two thin strokes that carry an idea, over a colourised photo or a solid colour. Each shape suits a kind of lesson, named under it.", designs: [
+      { id: "summit", name: "Summit", kind: "lineart", bg: "m2", blurb: "Slate blue over the photo with a single-stroke mountain ridge and a small snow line. For lessons on faith, endurance or meeting God on the mountain.",
+        sets: "Source Serif 4 40 · Inter 14 caps · slate wash 82% · cream line art",
+        html: l => `${SVG(`<polyline points="34,430 128,318 166,352 218,250 286,372 359,430" stroke="#E8D9A8"/><polyline points="200,284 218,250 238,288" stroke="#E8D9A8"/><line x1="24" y1="430" x2="369" y2="430" stroke="#E8D9A8" opacity=".5"/>`)}
+          ${TX(l, { top: 190, align: "center", eb: "#E8D9A8", ebTop: true, title: "600 calc(var(--u)*40)/1.05 var(--f-serif)", sub: "italic 400 calc(var(--u)*16) var(--f-serif)", subColor: "#D7E0EA", blockTop: 470 })}` },
+      { id: "stillwaters", name: "Still waters", kind: "lineart", bg: "m3", blurb: "Deep teal over the photo with three calm wave lines low on the page. For peace, rest, baptism or Psalm 23.",
+        sets: "Playfair Display 44 italic · Inter 13 caps · teal wash 82% · pale aqua waves",
+        html: l => `${SVG(`<path d="M0,618 Q49,600 98,618 T196,618 T294,618 T393,618" stroke="#BFE6E0"/><path d="M0,648 Q49,630 98,648 T196,648 T294,648 T393,648" stroke="#BFE6E0" opacity=".7"/><path d="M0,678 Q49,660 98,678 T196,678 T294,678 T393,678" stroke="#BFE6E0" opacity=".45"/>`)}
+          ${TX(l, { top: 260, align: "center", eb: "#BFE6E0", ebTop: true, title: "italic 600 calc(var(--u)*44)/1.02 var(--f-classic)", sub: "500 calc(var(--u)*15) var(--f-ui)", subColor: "#D5ECE9" })}` },
+      { id: "pathway", name: "Pathway", kind: "lineart", bg: "trail", solid: true, ink: "#3B2F22", blurb: "Warm sand with a dashed path winding up the page to a small circle, the destination. For discipleship, journeys and next steps.",
+        sets: "Poppins 38 bold · Courier Prime 15 · sand #EFE4D0 · rust path",
+        html: l => `${SVG(`<path d="M350,840 C290,760 372,700 318,612 C270,530 176,560 214,452 C240,380 276,346 252,292" stroke="#B5442C" stroke-dasharray="2 9"/><circle cx="250" cy="278" r="9" stroke="#B5442C"/>`)}
+          ${TX(l, { align: "left", eb: "#B5442C", ebTop: true, top: 130, title: "700 calc(var(--u)*38)/1.05 var(--f-display)", color: "#3B2F22", sub: "400 calc(var(--u)*15) var(--f-mono)", subColor: "#6B5B47", blockBottom: 128 })}` },
+      { id: "doorway", name: "Doorway", kind: "lineart", bg: "m5", blurb: "Plum over the photo with a tall arched doorway drawn in one gold line, standing on a step. For invitation, a new beginning, or knocking and seeking.",
+        sets: "Playfair Display 34 · Inter 14 · plum wash 84% · gold arch",
+        html: l => `${SVG(`<path d="M120,560 L120,300 A76,76 0 0 1 272,300 L272,560" stroke="#F2C48D"/><path d="M138,560 L138,306 A58,58 0 0 1 254,306 L254,560" stroke="#F2C48D" opacity=".45"/><line x1="96" y1="560" x2="296" y2="560" stroke="#F2C48D"/><line x1="112" y1="574" x2="280" y2="574" stroke="#F2C48D" opacity=".5"/>`)}
+          ${TX(l, { top: 600, align: "center", eb: "#F2C48D", ebTop: true, title: "600 calc(var(--u)*34)/1.05 var(--f-classic)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#EBD9E6" })}` },
+      { id: "vine", name: "Vine", kind: "lineart", bg: "vine", solid: true, ink: "#F1F5EC", blurb: "Deep green with one climbing vine and a few leaves along the left edge, and the text set to the right. For abiding, growth and bearing fruit (John 15).",
+        sets: "Source Serif 4 38 · Source Serif 15 italic · forest #16302A · sage line art",
+        html: l => `${SVG(`<path d="M64,840 C34,720 104,640 66,520 C36,420 98,340 74,210" stroke="#A8C79A"/>${LEAF(66,700,-40)}${LEAF(82,610,35)}${LEAF(58,470,-35)}${LEAF(88,380,30)}${LEAF(76,262,-30)}`)}
+          ${TX(l, { top: 300, align: "left", left: 128, eb: "#A8C79A", ebTop: true, title: "600 calc(var(--u)*38)/1.05 var(--f-serif)", color: "#F1F5EC", sub: "italic 400 calc(var(--u)*15) var(--f-serif)", subColor: "#C9D8C2" })}` },
+      { id: "northstar", name: "North star", kind: "lineart", bg: "m5", blurb: "Midnight over the photo with a four-point star drawn in thin gold lines and a scatter of small stars. For hope, guidance, Advent and Christmas.",
+        sets: "Poppins 36 bold · Inter 14 · midnight wash 86% · gold star",
+        html: l => `${SVG(`<path d="M196,168 L205,246 L283,255 L205,264 L196,342 L187,264 L109,255 L187,246 Z" stroke="#FFD98A"/><line x1="196" y1="120" x2="196" y2="150" stroke="#FFD98A" opacity=".6"/><line x1="196" y1="360" x2="196" y2="390" stroke="#FFD98A" opacity=".6"/><line x1="60" y1="255" x2="90" y2="255" stroke="#FFD98A" opacity=".6"/><line x1="302" y1="255" x2="332" y2="255" stroke="#FFD98A" opacity=".6"/>${[[70,150],[320,140],[300,400],[90,380],[340,300]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#FFD98A" stroke="none"/>`).join("")}`)}
+          ${TX(l, { top: 440, align: "center", eb: "#FFD98A", ebTop: true, title: "700 calc(var(--u)*36)/1.05 var(--f-display)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#D9DCF2" })}` }
+
     ]}
   ];
   const all = families.flatMap(f => f.designs);
@@ -563,7 +609,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
   function card(d) {
     return `<article class="card" tabindex="0" data-short="cover/${d.id}" data-ref="MakeReady theme ref: cover/${d.id} (&quot;${d.name}&quot;, Cover design) · proof https://claude.ai/artifact/Pn9zCtQCsdGdRdBqUN3dsE">${phone(d, bg, true)}
       <div class="meta">
-        <div class="meta-top"><h2>${d.name}</h2><span class="tag ${d.kind === "added" ? "badge-added" : d.kind}">${d.kind === "keep" ? "Kept" : d.kind === "added" ? "Added" : "New"}</span></div>
+        <div class="meta-top"><h2>${d.name}</h2><span class="tag ${d.kind === "added" ? "badge-added" : d.kind === "lineart" ? "badge-lineart" : d.kind}">${d.kind === "keep" ? "Kept" : d.kind === "added" ? "Added" : d.kind === "lineart" ? "Line art" : "New"}</span></div>
         <p>${d.blurb}</p><p class="sets">${d.sets}</p>
       </div></article>`;
   }
