@@ -336,6 +336,10 @@ enum ActivityViewerMapper {
             // D19e: the screen draws the page's ground; the container hosts the poll itself in its `pollPage` slot.
             s.pageKinds.append("poll")
             s.appendPage(background: document.background, media: media)
+        case .cover:
+            // lesson-cover: the page draws the cover's ground; the cover itself is hosted by the player (a later task).
+            s.pageKinds.append("cover")
+            s.appendPage(background: document.background, media: media)
         case .fallback(let title, let body):
             s.pageKinds.append("fallback")
             s.appendPage(title: title, body: body, background: document.background, media: media)

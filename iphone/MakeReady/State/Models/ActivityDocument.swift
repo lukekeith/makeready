@@ -425,6 +425,8 @@ struct ActivityDocument: Codable, Hashable {
         case youtube(YouTubeContent)
         case write(WriteContent)
         case poll(PollContent)
+        /// lesson-cover D2: the lesson's first page, drawn from its title and day as well as this content.
+        case cover(CoverContent)
         case fallback(title: String, body: String)
     }
 
@@ -530,6 +532,29 @@ struct ActivityDocument: Codable, Hashable {
         ]))
     }
 
+    /// D18: the cover activity's own title — never shown on the page, which shows the lesson's (D8).
+    static let coverTitle = "Cover sheet"
+
+    /// D13: a new cover — the tapped theme, a solid `#1C1C1E` ground, an automatic small line and an empty subtitle.
+    /// The server overwrites `fallback` for released builds (D12).
+    static func cover(theme: CoverTheme) -> ActivityDocument {
+        ActivityDocument(raw: .object([
+            "schemaVersion": .number(1),
+            "kind": .string("cover"),
+            "background": .object(["color": .string("#1C1C1E")]),
+            "actions": .array([]),
+            "chrome": .object(["topAction": .string("none")]),
+            "fallback": .object(["title": .string("Cover"), "body": .string(fallbackBody)]),
+            "content": .object([
+                "type": .string("cover"),
+                "theme": .string(theme.rawValue),
+                "eyebrow": .object(["text": .null]),
+                "title": .object([:]),
+                "subtitle": .object(["text": .string("")])
+            ])
+        ]))
+    }
+
     // MARK: Bible passages
 
     /// The flow page's blocks and settings; nil for any other document.
@@ -606,6 +631,8 @@ struct ActivityDocument: Codable, Hashable {
             return decoded(WriteContent.self, content, kind: kind).map(Renderable.write) ?? fallback
         case "poll":
             return decoded(PollContent.self, content, kind: kind).map(Renderable.poll) ?? fallback
+        case "cover":
+            return decoded(CoverContent.self, content, kind: kind).map(Renderable.cover) ?? fallback
         default:
             return fallback
         }

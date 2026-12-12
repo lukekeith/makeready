@@ -183,11 +183,11 @@ final class ActivityThumbnailTests: XCTestCase {
                         document: .write(WriteContent(title: title), background: "#FFFFFF"))
     }
 
-    /// write-activity D19: a write's slide is its write page; `renderVersion` is 7 since the flow page (D5).
+    /// write-activity D19: a write's slide is its write page; `renderVersion` is 8 since the cover (D20).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
         XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
-        XCTAssertEqual(ActivityThumbnail.renderVersion, 7)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 8)
     }
 
     /// D3/D19: the filled page and the zero state both render.
@@ -220,7 +220,18 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertEqual(ActivityThumbnail.kind(for: bare), .youtube)
         XCTAssertFalse(ActivityThumbnail.key(for: bare).isEmpty)
         XCTAssertNotEqual(ActivityThumbnail.key(for: bare), ActivityThumbnail.key(for: healed))
-        XCTAssertTrue(ActivityThumbnail.key(for: bare).contains("r=7"))
+        XCTAssertTrue(ActivityThumbnail.key(for: bare).contains("r=8"))
+    }
+
+    // MARK: Cover (lesson-cover D20)
+
+    func testTheCoverKeyChangesWithTitleAndDay() {
+        let s = summary(kind: "cover", document: .cover(theme: .middle))
+        XCTAssertEqual(ActivityThumbnail.kind(for: s), .cover)
+        let k = ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2)
+        XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Mercy", day: 2))
+        XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 3))
+        XCTAssertTrue(k.contains("r=8"))
     }
 
     // MARK: Flow pages (D5)
@@ -232,7 +243,7 @@ final class ActivityThumbnailTests: XCTestCase {
     func testAFlowPageHasACanvasThumbnail() {
         let summary = summary(kind: "bible", document: ActivityViewerMapperTests.flowDoc)
         XCTAssertEqual(ActivityThumbnail.kind(for: summary), .canvas)
-        XCTAssertTrue(ActivityThumbnail.key(for: summary).contains("r=7"))
+        XCTAssertTrue(ActivityThumbnail.key(for: summary).contains("r=8"))
         XCTAssertEqual(ActivityThumbnail.objects(for: ActivityViewerMapperTests.flowDoc).map(\.text),
                        ["John 3:16", ActivityViewerMapperTests.v16, "A thought"])
     }

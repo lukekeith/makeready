@@ -29,7 +29,8 @@ enum ActivityThumbnail {
     /// 5 = the new-poll zero state: white-20 icon, arrow below "Tap to edit" (owner 2026-12-03).
     /// 6 = a `youtube` activity's rail chip is its page (D19).
     /// 7 = a flow `bible` page is its block stack (D5).
-    static let renderVersion = 7
+    /// 8 = a `cover` page is its theme, and its key carries the lesson title and day (lesson-cover D20).
+    static let renderVersion = 8
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
@@ -43,6 +44,8 @@ enum ActivityThumbnail {
         case write
         /// A YouTube page drawn as C-170 with its cover, title and channel, or the zero state when empty (D10, D19).
         case youtube
+        /// A cover drawn as its page: the theme with the lesson's title and day (lesson-cover D20).
+        case cover
         /// Everything else: the poster / thumbnail / empty tile.
         case other
     }
@@ -54,6 +57,7 @@ enum ActivityThumbnail {
         case .poll: return .poll
         case .write: return .write
         case .youtube: return .youtube
+        case .cover: return .cover
         default: return .other
         }
     }
@@ -61,9 +65,11 @@ enum ActivityThumbnail {
     /// The cache key for a canvas-kind or poll activity's thumbnail; "" for any other kind. It changes with the
     /// document, so an edited activity renders again, and with `width` (a `w` query item for any width but the
     /// rail's), so the overlay's 220 pt render never replaces a rail image (lesson-sort D20).
-    static func key(for activity: ActivitySummary, width: CGFloat = railWidth) -> String {
+    /// A cover's key also carries `lessonTitle` (`t`) and `day` (`d`), so a rename or a re-sort renders it again (D20).
+    static func key(for activity: ActivitySummary, width: CGFloat = railWidth,
+                    lessonTitle: String? = nil, day: Int? = nil) -> String {
         switch kind(for: activity) {
-        case .canvas, .poll, .write, .youtube: break
+        case .canvas, .poll, .write, .youtube, .cover: break
         case .other: return ""
         }
         var components = URLComponents()
@@ -76,6 +82,10 @@ enum ActivityThumbnail {
         if case .youtube = kind(for: activity) {
             items.append(URLQueryItem(name: "cover", value: activity.youtube?.coverUrl ?? ""))
             items.append(URLQueryItem(name: "title", value: activity.youtube?.title ?? ""))
+        }
+        if case .cover = kind(for: activity) {
+            items.append(URLQueryItem(name: "t", value: lessonTitle ?? ""))
+            items.append(URLQueryItem(name: "d", value: day.map(String.init) ?? ""))
         }
         if width != railWidth { items.append(URLQueryItem(name: "w", value: String(Int(width)))) }
         components.queryItems = items

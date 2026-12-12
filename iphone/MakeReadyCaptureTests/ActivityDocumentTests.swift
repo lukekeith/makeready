@@ -35,6 +35,44 @@ final class ActivityDocumentTests: XCTestCase {
         try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
     }
 
+    // MARK: Cover (lesson-cover D2, D7, D8, D13, D18)
+
+    func testACoverDecodesWithItsThemeAndTexts() throws {
+        let doc = try decode(##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"chrome":{"topAction":"none"},"fallback":{"title":"x","body":"y"},"content":{"type":"cover","theme":"bottom","eyebrow":{"text":null},"title":{"font":"serif"},"subtitle":{"text":"Grace","color":"#FF0000"}}}"##)
+        guard case .cover(let c) = doc.renderable else { return XCTFail("not a cover") }
+        XCTAssertEqual(c.theme, .bottom); XCTAssertNil(c.eyebrowText); XCTAssertEqual(c.subtitleText, "Grace")
+        XCTAssertEqual(c.titleStyle.font, "serif"); XCTAssertEqual(c.subtitleStyle.color, "#FF0000")
+    }
+
+    func testAMalformedCoverFallsBack() throws {
+        let doc = try decode(##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"fallback":{"title":"x","body":"y"},"content":{"type":"cover","theme":"sideways"}}"##)
+        guard case .fallback = doc.renderable else { return XCTFail("not a fallback") }
+    }
+
+    func testTheDayLineIsAutomaticUnlessTyped() {
+        var c = CoverContent(theme: .middle, eyebrowText: nil, subtitleText: "")
+        XCTAssertEqual(c.eyebrowLine(day: 3), "DAY 3")
+        XCTAssertEqual(c.eyebrowLine(day: nil), "")
+        c.eyebrowText = "WEEK ONE"
+        XCTAssertEqual(c.eyebrowLine(day: 3), "WEEK ONE")
+    }
+
+    func testATitleOfDayNIsNotShown() {
+        XCTAssertFalse(CoverContent.showsTitle(nil)); XCTAssertFalse(CoverContent.showsTitle("  "))
+        XCTAssertFalse(CoverContent.showsTitle("Day 4")); XCTAssertTrue(CoverContent.showsTitle("Grace"))
+    }
+
+    func testANewCoverHasTheSpecDefaults() {
+        let raw = ActivityDocument.cover(theme: .top).raw
+        XCTAssertEqual(raw[path: ["kind"]], .string("cover"))
+        XCTAssertEqual(raw[path: ["content", "theme"]], .string("top"))
+        XCTAssertEqual(raw[path: ["background", "color"]], .string("#1C1C1E"))
+        XCTAssertEqual(raw[path: ["content", "eyebrow", "text"]], .null)
+        XCTAssertEqual(raw[path: ["content", "subtitle", "text"]], .string(""))
+        XCTAssertEqual(ActivityDocument.coverTitle, "Cover sheet")
+        XCTAssertTrue(ActivityEntry.isOpenable("cover"))
+    }
+
     func testUnknownKindHigherVersionAndMalformedAllFallBack() throws {
         for json in [Fixture.quiz, Fixture.textSchemaV2, Fixture.textMissingObjects] {
             let doc = try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
