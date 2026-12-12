@@ -49,6 +49,10 @@ struct CoverEditorScreen: View {
         /// §3 (OQ-cover-editor-002): the tool whose panel the container has open draws C-102's
         /// `selected` look; nil draws all unselected. The ✓ is never selected.
         var selectedTool: Tool?
+        /// §3 (cover-preview-mode, owner walk 2026-12-12): how far the page layer is drawn moved up,
+        /// in points, so the container can lift the text being edited above the keyboard. The strip
+        /// stays where it is. 0 draws the page in place.
+        var pageLift: CGFloat = 0
     }
 
     let state: State
@@ -101,6 +105,7 @@ struct CoverEditorScreen: View {
             )
             .ui2Element("C-173 CoverPage")
             .ignoresSafeArea(.container)
+            .offset(y: -state.pageLift)
 
             // §2 layer 2: centred, hugging its tools, its bottom edge `space-page-margin` above
             // the bottom safe area.
