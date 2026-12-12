@@ -711,6 +711,14 @@ final class ActivitiesEditorContainerTests: XCTestCase {
 
     // Owner walk 2026-12-12: Cancel · ✓ header, tap-off saves, the page lifts above the keyboard
 
+    func testTheHeaderShowsCancelAndTheCheckOnlyWhileACoverTextIsEdited() async {
+        let (model, app) = coverModel()
+        model.enterCoverEdit()
+        XCTAssertFalse(ActivitiesEditorContainer.screenState(model, app: app).coverTextEditing)
+        await model.tapCoverText(.subtitle)
+        XCTAssertTrue(ActivitiesEditorContainer.screenState(model, app: app).coverTextEditing)
+    }
+
     func testTheHeaderCheckKeepsWhatWasTypedAndEndsTheEditWithoutLeaving() async {
         let (model, _) = coverModel()
         let nav = RecordingEditorNavigator()

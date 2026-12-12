@@ -499,7 +499,10 @@ struct ActivitiesEditorContainer: View {
         case .write: state.canvasContent = "write"
         case .youtube: state.canvasContent = "youtube"
         // lesson-cover: the cover is hosted in the poll slot (see `coverPage`).
-        case .cover: state.canvasContent = "poll"
+        case .cover:
+            state.canvasContent = "poll"
+            // Owner walk 2026-12-12: while a cover text is edited the header is Cancel · the purple check.
+            state.coverTextEditing = model.coverEditingSlot != nil
         }
         let pending = pendingVideos(app, versionId: model.lessonVersionId)
         state = ActivitiesEditorMapper.withPendingVideos(state, pending)
