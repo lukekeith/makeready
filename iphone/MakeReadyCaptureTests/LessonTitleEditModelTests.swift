@@ -141,6 +141,19 @@ final class LessonTitleEditModelTests: XCTestCase {
         XCTAssertTrue(m.canSave("G"))
     }
 
+    /// Agent walk round 1: the confirm is drawn at the foot of the screen, so the keyboard goes before it is asked.
+    func testAskingToRemoveTheCoverDismissesTheKeyboard() {
+        var dismissals = 0
+        let edited = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: .init(activityId: "c", theme: .top, isDefault: false), coverOps: .noop)
+        XCTAssertTrue(LessonTitleEditContainer.toggleCover(false, model: edited, dismissKeyboard: { dismissals += 1 }))
+        XCTAssertEqual(dismissals, 1)
+        XCTAssertTrue(edited.coverOn)
+        let plain = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: .init(activityId: "c", theme: .top, isDefault: true), coverOps: .noop)
+        XCTAssertFalse(LessonTitleEditContainer.toggleCover(false, model: plain, dismissKeyboard: { dismissals += 1 }))
+        XCTAssertFalse(LessonTitleEditContainer.toggleCover(true, model: plain, dismissKeyboard: { dismissals += 1 }))
+        XCTAssertEqual(dismissals, 1)
+    }
+
     // MARK: - StoredCover.from (D10: whether turning the cover off must ask)
 
     /// A cover document as the server holds it, with `edit` applied to its `content` and its `background`.

@@ -30,7 +30,9 @@ struct LessonTitleEditContainer: View {
     var body: some View {
         EditLessonScreen(state: model.lessonState, onBack: { navigator.pop() },
                          onSave: { text in Task { await save(text) } }, canSave: model.canSave,
-                         onCoverToggle: { on in if model.setCover(on) { askingToRemoveCover = true } },
+                         onCoverToggle: { on in
+                             if Self.toggleCover(on, model: model, dismissKeyboard: { UI2Keyboard.dismiss() }) { askingToRemoveCover = true }
+                         },
                          onCoverTheme: { model.setTheme($0) })
             .background(Token.layoutBackground.ignoresSafeArea())
             .task { await loadDraft() }
@@ -46,6 +48,16 @@ struct LessonTitleEditContainer: View {
                     },
                     onDone: { askingToRemoveCover = false })
             }
+    }
+
+    /// The toggle's tap. True when the D10 confirm must be asked — and then the keyboard goes first: the title field
+    /// holds focus from the moment the page opens and Return keeps it (D22), while the confirm is drawn at the foot
+    /// of the screen, under the keyboard (agent walk round 1).
+    @MainActor
+    static func toggleCover(_ on: Bool, model: LessonTitleEditModel, dismissKeyboard: () -> Void) -> Bool {
+        guard model.setCover(on) else { return false }
+        dismissKeyboard()
+        return true
     }
 
     /// The lesson's cover in the draft the store already holds; nil when it has none or the draft is not loaded.
@@ -126,5 +138,13 @@ extension LessonTitleEditModel.CoverOps {
                 let versionId = try await drafts.draftVersionId(lessonId)
                 return StoredCover.from(try await ActivityActions().reloadVersion(id: versionId))
             })
+    }
+}
+
+/// Ends text entry wherever it is: the first responder resigns and the keyboard goes.
+enum UI2Keyboard {
+    @MainActor
+    static func dismiss() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
