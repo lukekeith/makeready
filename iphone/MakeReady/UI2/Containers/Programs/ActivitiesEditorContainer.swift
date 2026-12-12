@@ -225,7 +225,10 @@ struct ActivitiesEditorContainer: View {
             pollPage: { pollPage },
             writePage: { writePage },
             youtubePage: { youtubePage },
-            coverNeighbour: { coverNeighbour }
+            coverNeighbour: { coverNeighbour },
+            // cover-editor-polish (owner walk 2026-12-12): the cover is drawn full screen, as a text page's canvas is,
+            // in Preview and Edit — its texts sit where the player puts them and never move when the rail leaves.
+            coverPage: { coverPage }
         )
     }
 
@@ -247,9 +250,7 @@ struct ActivitiesEditorContainer: View {
     /// poll-activity D18/D7: the poll page — C-162 or C-163 by what the poll holds; a tap pushes `poll-editor`.
     /// It reads the stored activity, so a save from `poll-editor` shows on return; a taller poll scrolls.
     @ViewBuilder private var pollPage: some View {
-        if model.canvasContent == .cover {
-            coverPage
-        } else if model.canvasContent == .poll {
+        if model.canvasContent == .poll {
             let document = AppState.shared.activities[model.activityId]?.document ?? model.document
             ScrollView {
                 PollActivityScreen(state: PollActivityMapper.state(Self.pollContent(of: document)),
@@ -262,8 +263,8 @@ struct ActivitiesEditorContainer: View {
         }
     }
 
-    /// lesson-cover D6: the cover rides the poll slot — the screen has no cover kind, so its header and chips stay and
-    /// this page (C-173 in `editor` mode, under the five-tool strip) fills the area between, as in the player (D3).
+    /// lesson-cover D6: the cover is the screen's `coverPage` (activities-editor §52) — full screen, under the header and
+    /// the chips rail in Preview and under cover-editor's own bar in Edit, as the player draws it (D3).
     @ViewBuilder private var coverPage: some View {
         if model.canvasContent == .cover, model.coverPageMode == .preview,
            let preview = Self.coverPreviewState(model, app: AppState.shared) {
