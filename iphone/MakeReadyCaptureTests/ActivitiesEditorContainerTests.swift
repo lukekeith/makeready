@@ -375,15 +375,18 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(actions.savedIds.count, 1)
     }
 
-    func testMoreImagesPushesThePickPageAndAThumbnailSetsTheImage() {
+    func testMoreImagesPushesTheChooserOnceAndTheOldCommandsAreNoOps() {
         let model = starterModel(ScriptedActivityActions())
         let nav = RecordingEditorNavigator()
         model.navigator = nav
         model.changeBackground(.moreImages)
-        XCTAssertEqual(nav.pushed.last, .chooseActivityBackground(activityId: "a1"))
+        XCTAssertEqual(nav.pushed, [.chooseActivityBackground(activityId: "a1")])
+        let before = model.document
         model.changeBackground(.image("m9"), app: AppState())
-        XCTAssertEqual(model.document.background.image?.mediaId, "m9")
-        XCTAssertEqual(ActivitiesEditorMapper.backgroundOption(of: model.document), .image)
+        model.changeBackground(.photoLibrary)
+        model.changeBackground(.loadMoreImages)
+        XCTAssertEqual(model.document, before)
+        XCTAssertEqual(nav.pushed.count, 1)
     }
 
     func testImageWithNoImageOpensTheChooserAndWithOneDoesNot() {

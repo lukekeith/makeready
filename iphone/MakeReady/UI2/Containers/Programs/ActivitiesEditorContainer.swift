@@ -130,7 +130,6 @@ struct ActivitiesEditorContainer: View {
         }
         .onDisappear { model.closeVideo() }
         .task { await model.load() }
-        .task { await model.loadImages() }
         // Round 6: the chips' screenshots — rendered thumbnails for canvas kinds, posters and stills otherwise.
         .task(id: chipImageKey) {
             let app = AppState.shared
@@ -535,8 +534,7 @@ struct ActivitiesEditorContainer: View {
                                                  slides: app.activities(forVersion: model.lessonVersionId),
                                                  activeID: model.activityId, kind: model.kind,
                                                  lessonTitle: context.title, day: context.day)
-        state = ActivitiesEditorMapper.withBackgroundRail(state, document: model.document, library: app.mediaLibrary.all,
-                                                          hasMoreImages: app.mediaLibrary.count < app.mediaLibraryTotal)
+        state = ActivitiesEditorMapper.withBackgroundRail(state, document: model.document)
         state.editorMode = model.editingIndex >= 0 ? "editing" : "idle"
         // activity-preview-edit D8: Highlight enters the mode on one scripture block, by its id.
         if let id = model.highlightingObjectID, state.blocks.contains(where: { $0.id == id }) {
@@ -702,7 +700,7 @@ struct ActivitiesEditorContainer: View {
         var page = ActivitiesEditorMapper.state(document: activity.document, media: app.mediaMap, slides: slides,
                                                 activeID: activity.id, kind: activity.kind)
         // The gradient background is set here, not in `state()` — without it the page draws only its base colour.
-        page = ActivitiesEditorMapper.withBackgroundRail(page, document: activity.document, library: [], hasMoreImages: false)
+        page = ActivitiesEditorMapper.withBackgroundRail(page, document: activity.document)
         page.pageMode = "preview"
         if activity.kind == "text" {
             page.textContentExtent = ActivityViewerMapper.objectExtent(of: activity.document)
@@ -1302,8 +1300,8 @@ struct ActivitiesEditorContainer: View {
 
         /// The Background sheet's live changes; saved with the next Done or on leaving.
         /// The Background rail's choices patch the buffer live; they save when the rail closes (D19).
-        /// Gradient/Colour/Shuffle/palette per D13, D14, D17, D18; Image picks inline, More… pushes the
-        /// full picker (D22).
+        /// Gradient/Colour/Shuffle/palette per D13, D14, D17, D18; the Image option pushes the
+        /// chooser (the rail's old commands are no-ops, D13).
         func changeBackground(_ command: ActivitiesEditorScreen.BackgroundCommand, app: AppState? = nil) {
             switch command {
             case .gradient:
@@ -1316,12 +1314,10 @@ struct ActivitiesEditorContainer: View {
             case .palette(let index):
                 guard ActivityBackgroundPalettes.all.indices.contains(index) else { return }
                 document = ActivitiesEditorMapper.choosingPalette(ActivityBackgroundPalettes.all[index], in: document, rng: &random)
-            case .image(let mediaId):
-                pickLibraryImage(mediaId, app: app ?? .shared)
-            case .moreImages, .photoLibrary:
+            case .moreImages:
                 pickImage()
-            case .loadMoreImages:
-                Task { await loadMoreImages() }
+            case .image, .photoLibrary, .loadMoreImages:
+                break // D13: the Image option opens the chooser; the rail's commands are no longer sent
             case .focal(let x, let y):
                 document = ActivitiesEditorMapper.settingFocal(x: x, y: y, in: document)
             case .wash(let color, let opacity):
@@ -1331,31 +1327,6 @@ struct ActivitiesEditorContainer: View {
 
         /// The randomness behind Gradient, Shuffle and a palette chip; tests swap in a seeded one.
         var random = AnyRandomNumberGenerator(SystemRandomNumberGenerator())
-
-        /// D22: a library thumbnail becomes the background image, its URL merged into the media map the
-        /// screen resolves images through (as the Media pick mode does).
-        func pickLibraryImage(_ mediaId: String, app: AppState) {
-            if let item = app.mediaLibrary[mediaId] {
-                app.mergeMedia([item.id: MediaMapEntry(url: item.url, width: nil, height: nil, kind: "image",
-                                                       playbackUrl: nil, posterUrl: nil, durationSeconds: nil,
-                                                       uploaderName: item.uploader?.name)])
-            }
-            document = ActivitiesEditorMapper.settingBackgroundImage(mediaId: mediaId, in: document)
-        }
-
-        /// D22: the Image rail's photos — the library, cache-first (a background refresh is console-only).
-        func loadImages() async {
-            do { try await MediaActions().loadLibrary() } catch {
-                AppState.shared.recordError(error, context: "ActivitiesEditorContainer.loadImages")
-            }
-        }
-
-        /// D22: the Image rail scrolled to its end.
-        func loadMoreImages() async {
-            do { try await MediaActions().loadMoreLibrary() } catch {
-                AppState.shared.recordError(error, context: "ActivitiesEditorContainer.loadMoreImages")
-            }
-        }
 
         /// The Actions rail's live edits patch the buffer; nothing is saved until the rail closes or the
         /// text edit commits (text-activity-v2 D19).
