@@ -1,7 +1,7 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/cover-designs
-head: 2498bd17
+head: 86887c3d
 ticket: none
 branch: builder/cover-designs
 pr: none
@@ -15,5 +15,5 @@ walk: none
 verify: none
 ui2: none
 auto: on 2026-12-12
-blocked: none
+blocked: "revising — next: /builder:revise --path docs/features/cover-designs"
 agent-walk: on 2026-12-12
