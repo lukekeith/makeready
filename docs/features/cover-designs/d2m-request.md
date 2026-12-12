@@ -86,3 +86,40 @@ capture every new and changed state.
 - Delete `iphone/MakeReadyUI/CoverThemePicker.swift`, its pbxproj entries, its `ViewRegistry` case and list
   entry, after (1) has moved `CoverTheme` and (4) has removed its last consumer. Strike the registry row
   (no consumers remain).
+
+## 6. C-173 `CoverPage` — an open `CoverTheme` and six line-art designs (revise 2026-12-12)
+
+Decisions D1, D14, D21, D22 bind (SPEC §Decisions). Design values: `docs/features/lesson-themes/design-proof.html`
+**v7**, the *Line art* family (the `designs` entries `summit` … `northstar` and the `SVG`/line-art render
+functions) — read every value there.
+
+- **`CoverTheme` becomes an open value (D21, D22)** — no longer a closed enum:
+  `public struct CoverTheme: RawRepresentable, Hashable { public let rawValue: String }`, with
+  `public init(rawValue: String)` that **never fails** (non-optional), a `public static let` per catalogue design
+  (`.middle` … `.notebook` as today, then `.summit`, `.stillwaters`, `.pathway`, `.doorway`, `.vine`, `.northstar`),
+  and `public static let catalogue: [CoverTheme]` — **the 24, in the proof's family order**: full photo
+  (middle, center, poster, viewfinder, whisper), photo with a shape (band, split, arch, polaroid, porthole),
+  colourised (tint, horizon, halo, evergreen), solid (frame, numeral, stack, notebook), line art (summit,
+  stillwaters, pathway, doorway, vine, northstar). `allCases` goes away; every list of designs (the ThemeSheet's
+  cards, ViewRegistry, fixtures) reads `CoverTheme.catalogue`.
+- **An unknown id (D22):** `CoverTheme(rawValue: "lighthouse")` keeps `rawValue == "lighthouse"`;
+  `CoverDesign.of(_:)` returns the **`middle` recipe** for any id not in the catalogue, so it draws exactly as
+  Middle. The ThemeSheet marks no card selected for an id outside the catalogue. Stored `top`/`bottom` still
+  draw as `numeral`/`band` (the app maps them when decoding; keep any mapping d2m's own fixtures use).
+- **`CoverDesign.Family` gains `.lineArt`**; the ThemeSheet groups it last, titled "Line art".
+- **The six line-art designs (D1), values × 440/393 (D14):** one or two strokes of 2 wu × 440/393, round caps
+  and joins, in the design's line colour, drawn **under** the texts, positioned as the proof's SVG
+  (`viewBox 0 0 393 852`) places them:
+  - `summit` — photo, slate wash `.82`, starter `river`, cream mountain ridge + snow line
+  - `stillwaters` — photo, teal wash `.82`, starter `lake`, three calm wave lines low on the page
+  - `pathway` — **solid** sand `#EFE4D0`, rust dashed path winding up to a small circle; `starterStockId` nil
+  - `doorway` — photo, plum wash `.84`, starter `milkyway`, tall arched doorway in one gold line on a step
+  - `vine` — **solid** forest `#16302A`, sage climbing vine with leaves on the left edge, text set right;
+    `starterStockId` nil
+  - `northstar` — photo, midnight wash `.86`, starter `milkyway`, four-point star in thin gold lines + small dots
+  Fonts, sizes, colours and anchors per the proof's `sets` line for each (five font keys only, D13).
+- **Keep the whole iPhone project compiling** in d2m's files: `CoverPage.swift`, `ThemeSheet`,
+  `CoverThemePicker.swift` (C-172, still present until the app's Task 10 swaps it out — give its switches a
+  default), `ViewRegistry.swift` and `CaptureFixture.swift` (a `guard let … CoverTheme(rawValue:)` no longer
+  binds an optional). Capture the six new designs and an unknown-id cover (drawn as Middle).
+- Not d2m's: the app's `MakeReady/` decoding and the XCTest contract tests — the app side updates those.
