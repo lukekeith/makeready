@@ -1,7 +1,7 @@
 size: lg
-state: planned
+state: built
 next: /builder:resume --path docs/features/cover-editor-polish
-head: a9549e55
+head: c5a00258
 ticket: none
 branch: main
 pr: none
@@ -12,6 +12,7 @@ go-ahead: Luke 2026-12-11 (here)
 tests: walk=risk review=slice
 walk: none
 verify: none
+ready: none
 ui2: none
 auto: off
 build: here
