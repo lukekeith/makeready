@@ -1,5 +1,5 @@
 # lesson-cover — spec
-> 🤖 AGENT SIGNED OFF 2026-12-11 — 98355fa9 · agent walk round 3 · not human-tested · evidence: .builder/lesson-cover/agent-walk/round-3/
+> ✅ SHIPPED 2026-12-11 — merged into main · no ticket · 🤖 agent signed off (walk round 3), not human-tested · quick-checked
 > md · no ticket
 
 ## Idea
@@ -236,6 +236,7 @@ No database schema change: `ContentActivity.kind` is validated text (text-activi
 | F10 | client ⬜ re-derived: no file under `client/resources`, `client/app` or `client/routes` calls the activity endpoints | holds |
 | F11 | build-time risk: the player is fed a `LessonVersionPayload`; whether it carries the lesson's program position for D20's "DAY n" on member (enrollment) reads is unchecked | settled by the iphone task that wires the cover into the player (ActivityViewerMapper) — read the lesson position from AppState's lesson, else add it to the payload via `/builder:revise` |
 | F12 | build-time risk: the three d2m handovers (Edit lesson, CoverThemePicker, CoverPage) are unbuilt — their states have never been rendered | settled by the iphone d2m-request task; the walk checks every theme |
+| L1 | lesson for §Standing traps: on iPhone, a confirm menu or tool panel shown while a text field holds focus is drawn under the keyboard and taps on it type into the field — resign the keyboard before presenting a confirm, and lay any panel that owns a text field out above the keyboard (and above chrome that rises with it); check both in the walk | proposed |
 
 ## Fixes
 
