@@ -7,7 +7,7 @@ pr: none
 apps: server+iphone
 contract: open
 hold: none
-go-ahead: none
+go-ahead: Luke 2026-12-12
 ui2: none
 auto: off
 child: cover-designs — not started
