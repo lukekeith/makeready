@@ -858,6 +858,30 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(back.previousPage.count, 1)
     }
 
+    /// Owner 2026-12-12 (Every activity behaves the same outside Edit, rule 1): the poll and write pages swipe like a
+    /// page, as YouTube does — the Preview flag set, their neighbours passed, the cover before them brought back in.
+    func testThePollAndWritePagesSwipeWithTheirNeighbours() {
+        for (kind, document) in [("poll", ActivityNewContainer.pollDocument()), ("write", ActivityNewContainer.writeDocument())] {
+            let (model, app) = coverModel()
+            // Right after the cover (-1) and before the text page (0).
+            app.activities.upsert(ContentActivity(id: "h1", lessonVersionId: "v1", activityKey: "k-h1", position: -1,
+                                                  kind: kind, title: kind, document: document, estimatedSeconds: nil))
+            let cover = app.activities["c1"]!
+            app.activities.upsert(ContentActivity(id: cover.id, lessonVersionId: cover.lessonVersionId,
+                                                  activityKey: cover.activityKey, position: -2, kind: cover.kind,
+                                                  title: cover.title, document: cover.document, estimatedSeconds: nil))
+            model.open(app.activities["h1"]!)
+            let state = ActivitiesEditorContainer.screenState(model, app: app)
+            XCTAssertEqual(state.canvasContent, kind)
+            XCTAssertEqual(state.pollPreview, kind == "poll", kind)
+            XCTAssertEqual(state.writePreview, kind == "write", kind)
+            XCTAssertFalse(state.youtubePreview, kind)
+            XCTAssertTrue(state.previousIsCover, kind)
+            XCTAssertEqual(state.nextPage.count, 1, kind)
+            XCTAssertEqual(ActivitiesEditorContainer.previousCover(model, app: app)?.id, "c1", kind)
+        }
+    }
+
     func testOnlyPollWriteAndYouTubeAreHostedKinds() {
         typealias Container = ActivitiesEditorContainer
         XCTAssertEqual(Container.hostedKind(of: "poll"), .poll)
