@@ -45,8 +45,14 @@ final class ActivityDocumentTests: XCTestCase {
     }
 
     func testAMalformedCoverFallsBack() throws {
-        let doc = try decode(##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"fallback":{"title":"x","body":"y"},"content":{"type":"cover","theme":"sideways"}}"##)
+        let doc = try decode(##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"fallback":{"title":"x","body":"y"},"content":{"type":"cover","theme":7}}"##)
         guard case .fallback = doc.renderable else { return XCTFail("not a fallback") }
+    }
+
+    func testAnUnknownCoverIdDecodesAsACoverKeepingItsRawValue() throws {
+        let doc = try decode(##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"fallback":{"title":"x","body":"y"},"content":{"type":"cover","theme":"lighthouse"}}"##)
+        guard case .cover(let c) = doc.renderable else { return XCTFail("not a cover") }
+        XCTAssertEqual(c.theme.rawValue, "lighthouse")
     }
 
     func testTheDayLineIsAutomaticUnlessTyped() {

@@ -192,7 +192,7 @@ final class LessonTitleEditModelTests: XCTestCase {
         XCTAssertNil(StoredCover.from([]))
         let other = coverActivity(kind: "text")
         XCTAssertNil(StoredCover.from([other]))
-        let broken = coverActivity { content, _ in content["theme"] = .string("nowhere") }
+        let broken = coverActivity { content, _ in content["theme"] = .number(7) }
         let stored = StoredCover.from([broken])
         XCTAssertEqual(stored?.isDefault, false)
         XCTAssertEqual(stored?.activityId, "c")
