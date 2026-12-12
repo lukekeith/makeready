@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftUI
 
 /// Where the editor sends the leader: the viewer and the image pick (push), another activity or the
@@ -43,8 +42,12 @@ struct ActivitiesEditorContainer: View {
     /// How far the keyboard reaches up the screen: the screen lifts its slide strip by this (§2 item 6), and the
     /// cover's Text panel rises with it.
     @State private var coverKeyboardOverlap: CGFloat = 0
-    /// Owner walk 2026-12-12: the photo picked from the phone's library for a background, until it is read.
-    @State private var photoPick: PhotosPickerItem?
+    /// D5, D6, D12: the Image option's one button — Choose image with no image, Change image with one, Uploading…
+    /// (disabled) while a picked photo is read and uploaded.
+    static func imageButton(hasImage: Bool, uploading: Bool) -> (label: String, enabled: Bool) {
+        if uploading { return ("Uploading…", false) }
+        return (hasImage ? "Change image" : "Choose image", true)
+    }
 
     /// `pinnedVersionId` is the calendar's: the editor then stays on that one version (calendar-lesson-edit D16).
     /// The route carries it, so Done and Back pop this very page.
@@ -86,23 +89,6 @@ struct ActivitiesEditorContainer: View {
                 onSelect: { _ in Task { await model.confirmRemoveCover() } },
                 onDone: { model.cancelPresentation() }
             )
-        }
-        // Owner walk 2026-12-12: the Image option's "Photos" — the phone's library; the pick uploads and becomes the
-        // background (the system picker is a sanctioned hardware/photo presentation).
-        .photosPicker(isPresented: $model.isPhotoPickerOpen, selection: $photoPick, matching: .images)
-        .onChange(of: photoPick) { _, pick in
-            guard let pick else { return }
-            photoPick = nil
-            Task {
-                do {
-                    guard let data = try await pick.loadTransferable(type: Data.self) else { return }
-                    await model.uploadBackgroundPhoto(data)
-                } catch {
-                    if UI2ImageLoader.isCancellation(error) { return }
-                    AppState.shared.recordError(error, context: "ActivitiesEditorContainer.readPhoto", surface: true,
-                                                friendlyMessage: "Couldn't read that photo")
-                }
-            }
         }
         // cover-editor-polish D12: Reset asks first, as Remove cover does; Reset applies it and saves.
         .actionMenuPresentation(isPresented: model.isResetCoverOpen, onDismiss: { model.cancelPresentation() }) {
@@ -1332,10 +1318,8 @@ struct ActivitiesEditorContainer: View {
                 document = ActivitiesEditorMapper.choosingPalette(ActivityBackgroundPalettes.all[index], in: document, rng: &random)
             case .image(let mediaId):
                 pickLibraryImage(mediaId, app: app ?? .shared)
-            case .moreImages:
+            case .moreImages, .photoLibrary:
                 pickImage()
-            case .photoLibrary:
-                openPhotoLibrary()
             case .loadMoreImages:
                 Task { await loadMoreImages() }
             case .focal(let x, let y):
@@ -1405,19 +1389,18 @@ struct ActivitiesEditorContainer: View {
             navigator?.push(.chooseActivityBackground(activityId: activityId))
         }
 
-        /// Owner walk 2026-12-12: the system photo picker is up (the Image option's "Photos").
-        var isPhotoPickerOpen = false
-        /// A picked photo is uploading into the library; "Photos" reads "Uploading…" meanwhile.
+        /// D5: choosing the Image option on a page with no background image opens the chooser; with one set the panel's
+        /// Change image does that instead.
+        func selectImageOption() {
+            guard document.background.image == nil else { return }
+            pickImage()
+        }
+
+        /// A picked photo is being read and uploaded; the Image button reads "Uploading…" meanwhile.
         private(set) var isPhotoUploading = false
         /// Uploads a picked photo to the primary org's library; tests swap in their own.
         var uploadPhoto: (_ image: UIImage, _ data: Data) async throws -> MediaActions.UploadedPhoto = { image, data in
             try await MediaActions().uploadPhoto(image: image, sourceData: data)
-        }
-
-        /// Owner walk 2026-12-12: "Photos" opens the phone's photo library, unless a pick is still uploading.
-        func openPhotoLibrary() {
-            guard !isPhotoUploading else { return }
-            isPhotoPickerOpen = true
         }
 
         /// D6/D10: a photo picked in the chooser is read, then uploaded, both under Uploading… (`isPhotoUploading` is on
@@ -2759,9 +2742,8 @@ private struct CoverToolPanel: View {
     /// The wash a first colour pick lays over the image, until the slider sets it.
     private static let firstWashOpacity = 0.4
     private static let defaultWashHex = "#000000"
-    /// The palette chip's size and the library thumbnail's, as the editor's rail draws them.
+    /// The palette chip's size, as the editor's rail draws it.
     private static let paletteTile = CGSize(width: 33, height: 44)
-    private static let thumbnailSize: CGFloat = 44
     /// The blob layout a palette chip draws, as fractions of the chip's width (the editor rail's own).
     private static let tileBlobs: [(x: Double, y: Double, r: Double)] = [
         (0.15, 0.25, 0.95), (0.9, 0.55, 0.9), (0.25, 1.1, 0.9), (0.85, 1.3, 0.85), (0.5, 0.7, 0.6)
@@ -2821,10 +2803,11 @@ private struct CoverToolPanel: View {
             guard id != currentOption else { return }
             if id == "gradient" { model.changeBackground(.gradient) }
             if id == "colour" { model.changeBackground(.colour(nil)) }
+            if id == "image" { model.selectImageOption() }
         }, chipMaterial: true, toolbarTone: state.toolbarTone)
         switch backgroundOption {
         case "gradient": gradientRail
-        case "image": imageRail
+        case "image": imagePanel
         default:
             swatchRow(selected: model.document.background.image == nil ? model.document.background.color : nil) { hex in
                 model.changeBackground(.colour(hex))
@@ -2890,30 +2873,17 @@ private struct CoverToolPanel: View {
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// Image: the library's photos then More…, and once an image is set its wash colour and opacity. The focal
-    /// point moves by dragging the page (`CoverFocalDragLayer`).
-    private var imageRail: some View {
-        let app = AppState.shared
-        let photos = app.mediaLibrary.all.filter { $0.type == "photo" }.sorted { $0.createdAt > $1.createdAt }
-        let hasMore = app.mediaLibrary.count < app.mediaLibraryTotal
+    /// Image: one button that opens the chooser (Choose image, Change image, or Uploading…), and once an image is set
+    /// its wash colour and opacity. The focal point moves by dragging the page (`CoverFocalDragLayer`).
+    private var imagePanel: some View {
         let wash = model.document.background.wash
+        let hasImage = model.document.background.image != nil
+        let button = ActivitiesEditorContainer.imageButton(hasImage: hasImage, uploading: model.isPhotoUploading)
         return VStack(alignment: .leading, spacing: Token.Space.elementGap) {
-            HorizontalRail(showsIndicators: false) {
-                HStack(spacing: Token.Space.elementGap) {
-                    // Owner walk 2026-12-12: the phone's photo library first, then the library's recent photos, then
-                    // the whole MakeReady media library.
-                    FilterChip(type: .button, active: false, label: model.isPhotoUploading ? "Uploading…" : "Photos",
-                               onSelect: { model.openPhotoLibrary() }, toolbarTone: state.toolbarTone)
-                        .disabled(model.isPhotoUploading)
-                    ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
-                        libraryThumbnail(photo)
-                            .onAppear { if index == photos.count - 1, hasMore { model.changeBackground(.loadMoreImages) } }
-                    }
-                    FilterChip(type: .button, active: false, label: "Media library", onSelect: { model.changeBackground(.moreImages) },
-                               toolbarTone: state.toolbarTone)
-                }
-            }
-            if model.document.background.image != nil {
+            FilterChip(type: .button, active: false, label: button.label,
+                       onSelect: { model.pickImage() }, toolbarTone: state.toolbarTone)
+                .disabled(!button.enabled)
+            if hasImage {
                 swatchRow(selected: wash?.color) { hex in
                     model.changeBackground(.wash(color: hex, opacity: wash?.opacity ?? Self.firstWashOpacity))
                 }
@@ -2923,21 +2893,6 @@ private struct CoverToolPanel: View {
                     .accessibilityLabel("Wash opacity")
             }
         }
-    }
-
-    private func libraryThumbnail(_ photo: MediaLibraryItem) -> some View {
-        SwiftUI.Button(action: { model.changeBackground(.image(photo.id)) }) {
-            ZStack {
-                Token.activitySlidePlaceholder
-                if let url = URL(string: photo.thumbnailUrl ?? photo.url), let picture = Ui2ImageCache.shared.image(for: url) {
-                    SwiftUI.Image(uiImage: picture).resizable().scaledToFill()
-                }
-            }
-            .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
-            .clipShape(RoundedRectangle(cornerRadius: Token.Radius.card))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Library image")
     }
 
     /// cover-editor-polish D3: the text page's own swatches — `ActivitiesEditorScreen.palettePages`, six pages with

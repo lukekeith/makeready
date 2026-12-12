@@ -386,6 +386,28 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorMapper.backgroundOption(of: model.document), .image)
     }
 
+    func testImageWithNoImageOpensTheChooserAndWithOneDoesNot() {
+        let model = starterModel(ScriptedActivityActions())
+        let nav = RecordingEditorNavigator()
+        model.navigator = nav
+        model.selectImageOption()
+        XCTAssertEqual(nav.pushed, [.chooseActivityBackground(activityId: "a1")])
+        let mailbox = ActivityBackgroundPick()
+        mailbox.deliver(mediaId: "m1", for: model.activityId)
+        model.takeBackgroundPick(mailbox)
+        model.selectImageOption()
+        XCTAssertEqual(nav.pushed.count, 1)
+    }
+
+    func testTheImageButtonReadsChooseChangeOrUploading() {
+        XCTAssertEqual(ActivitiesEditorContainer.imageButton(hasImage: false, uploading: false).label, "Choose image")
+        XCTAssertEqual(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: false).label, "Change image")
+        let busy = ActivitiesEditorContainer.imageButton(hasImage: false, uploading: true)
+        XCTAssertEqual(busy.label, "Uploading…"); XCTAssertFalse(busy.enabled)
+        XCTAssertFalse(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: true).enabled)
+        XCTAssertTrue(ActivitiesEditorContainer.imageButton(hasImage: true, uploading: false).enabled)
+    }
+
     // MARK: - text-activity-v2 round 5: one editor view (D26, D27, D28)
 
     private func appWithLesson(_ docs: [(id: String, kind: String)]) -> AppState {
