@@ -184,7 +184,13 @@ mutating Action refreshes the derived state in the same call; no `APIClient` cal
 Components; overlays through the typed `Route` system — 🔴 **never `.sheet`, never
 `.fullScreenCover`, never `asyncAfter` choreography** (`/present-overlay`, `/push-page`,
 `/nav-route`); animations follow the Motion tokens (`/transition-review`); a caught error is routed
-deliberately (`/ios-error-surface`), never swallowed into `NSLog`.
+deliberately (`/ios-error-surface`), never swallowed into `NSLog`. 🔴 **In the lesson editor every
+activity kind behaves the same outside Edit mode** (owner 2026-12-12; the six rules are in
+`iphone/.claude/CLAUDE.md` § Every activity behaves the same outside Edit): Preview swipe with drawn
+neighbours, full-screen page placed as the player places it, no vertical scroll for an empty or short
+page, chips rail shown, header Done leaving only from Preview, and a tap opening that kind's editing.
+A spec that adds or re-hosts an activity kind states how it meets each one; the audit flags one that
+doesn't.
 
 **fixtures** — a feature that wires a UI 2.0 screen into the iPhone app adds
 `server/fixtures/screens/<screen-id>.ts` (the screen id as in `docs/ui2/screens/`), whose `full`

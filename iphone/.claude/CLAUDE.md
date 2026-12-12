@@ -249,6 +249,33 @@ canvas move) keeps its `DragGesture` with a `// pan-ok: <why>` comment on the li
 SwiftLint enforces both (`raw_horizontal_scrollview`, `sideways_drag_gesture`) — d2m-generated
 components included.
 
+## 📄 Every activity behaves the same outside Edit (Edit Lesson — owner ruling 2026-12-12)
+
+In the lesson editor (`ActivitiesEditorContainer` + d2m's `activities-editor`), **every activity kind
+— text, Bible, cover, video, poll, write, YouTube, and any kind added later — behaves the same while
+it is not in Edit mode** (Preview, or a hosted page that has no Edit mode):
+
+1. **Swipe.** A sideways swipe on the page moves to the previous or next activity, exactly as §47 does
+   for a text page: same commit distance and velocity, a rubber band at the first and last activity,
+   the active chip following, `onSelectSlide` once the page arrives, and the refused-swipe return. A
+   vertical drag never swipes (`.horizontalPan`).
+2. **Neighbours are drawn.** The page sliding in is that activity as Preview draws it, never a blank
+   ground.
+3. **Full screen, as the player draws it.** The page fills the screen (page y 0 = screen y 0), with the
+   header and the chips rail drawn over it. A text never moves when chrome comes or goes. It sits
+   where a member sees it in the player.
+4. **No vertical scroll unless the content overflows.** An empty or short page (a new activity's zero
+   state) never scrolls.
+5. **Chrome.** The chips rail shows and tracks the swipe. Header Done saves and leaves the editor only
+   from Preview. In Edit, Done (and the bar's ✓) returns to Preview and stays in the editor.
+6. **A tap opens that kind's editing** (Edit mode, or the kind's editor screen); it never navigates
+   away from the lesson.
+
+A new activity kind, or a change to how one is hosted, is not done until it meets all six. A kind that
+cannot meet one is an explicit owner exception, written into its spec's §Decisions. Where a rule
+needs the d2m screen, request it through `request_project_change`, never as a container-only
+workaround.
+
 ## 🏛️ State Management Architecture (CRITICAL)
 
 **This app uses a centralized observable state pattern. ALL new views MUST follow this pattern.**
