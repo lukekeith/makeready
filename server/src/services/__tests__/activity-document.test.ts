@@ -523,13 +523,18 @@ describe('cover kind', () => {
   it('a cover validates for each theme and with a null or typed eyebrow', () => {
     for (const theme of ['middle', 'top', 'center', 'bottom']) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
     expect(parseActivityDocument(cover({ eyebrow: { text: 'WEEK ONE', font: 'serif', color: '#FFFFFF' } }), 'cover').ok).toBe(true)
-    expect(parseActivityDocument(cover({ theme: 'left' }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ theme: 'Left' }), 'cover').ok).toBe(false)
   })
 
   it('a cover validates for every design id and the two legacy ids', () => {
     const ids = ['middle','center','poster','viewfinder','whisper','band','split','arch','polaroid','porthole','tint','horizon','halo','evergreen','frame','numeral','stack','notebook','top','bottom']
     for (const theme of ids) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
-    expect(parseActivityDocument(cover({ theme: 'left' }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ theme: 'Left' }), 'cover').ok).toBe(false)
+  })
+
+  it('a cover takes any well-formed design id', () => {
+    for (const theme of ['middle','summit','northstar','top','bottom','lighthouse','a1','x-y']) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
+    for (const theme of ['', 'Halo', '1abc', '-abc', 'a b', 'a'.repeat(41)]) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(false)
   })
 
   it('eyebrow text is optional; switches and format validate', () => {

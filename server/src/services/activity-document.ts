@@ -309,11 +309,8 @@ const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
   cover: z
     .object({
       type: z.literal('cover'),
-      // cover-designs D1/D2/D10: the 18 design ids, plus the legacy top/bottom, stored exactly as sent.
-      theme: z.enum([
-        'middle', 'center', 'poster', 'viewfinder', 'whisper', 'band', 'split', 'arch', 'polaroid', 'porthole',
-        'tint', 'horizon', 'halo', 'evergreen', 'frame', 'numeral', 'stack', 'notebook', 'top', 'bottom',
-      ]),
+      // cover-designs D21/D10: an open catalogue validated by form only (the app owns the list); top/bottom pass; stored exactly as sent.
+      theme: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
       eyebrow: z
         .object({
           text: z.string().min(1).max(60).nullable().optional(),
