@@ -582,7 +582,8 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         var raw = ActivityDocument.cover(theme: .middle).raw
         raw[path: ["content", "eyebrow", "text"]] = eyebrow.map { .string($0) } ?? .null
         raw[path: ["content", "subtitle", "text"]] = .string(subtitle)
-        app.activities.upsert(ContentActivity(id: "c1", lessonVersionId: "v1", activityKey: "k-c1", position: 0,
+        // A cover is always first (cover-editor-polish D1, D2 read the order).
+        app.activities.upsert(ContentActivity(id: "c1", lessonVersionId: "v1", activityKey: "k-c1", position: -1,
                                               kind: "cover", title: "Cover sheet", document: ActivityDocument(raw: raw),
                                               estimatedSeconds: nil))
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
@@ -774,6 +775,35 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         await model.tapCoverText(.title)
         await model.openResetCover()
         XCTAssertFalse(model.isResetCoverOpen)
+    }
+
+    // cover-editor-polish D1, D2: the cover swipes in Preview, and slides back in from the page after it
+
+    func testCoverPreviewFlagFollowsTheCoverMode() {
+        let (model, app) = coverModel()
+        XCTAssertTrue(ActivitiesEditorContainer.screenState(model, app: app).coverPreview)
+        model.enterCoverEdit()
+        XCTAssertFalse(ActivitiesEditorContainer.screenState(model, app: app).coverPreview)
+    }
+
+    func testTheCoverInPreviewHasTheNextPage() {
+        let (model, app) = coverModel()
+        var state = ActivitiesEditorContainer.screenState(model, app: app)
+        state.nextPage = []
+        ActivitiesEditorContainer.applyNeighbourPages(model, app: app, to: &state)
+        XCTAssertEqual(state.nextPage.count, 1)
+        XCTAssertFalse(state.previousIsCover)
+    }
+
+    func testThePageAfterTheCoverBringsTheCoverBackIn() {
+        let (model, app) = coverModel()
+        model.open(app.activities["a1"]!)
+        let state = ActivitiesEditorContainer.screenState(model, app: app)
+        XCTAssertTrue(state.previousIsCover)
+        XCTAssertTrue(state.previousPage.isEmpty)
+        XCTAssertEqual(ActivitiesEditorContainer.previousCover(model, app: app)?.id, "c1")
+        let cover = ActivitiesEditorContainer.coverNeighbourState(app.activities["c1"]!, lessonId: model.lessonId, app: app)
+        XCTAssertEqual(cover?.theme, .middle); XCTAssertEqual(cover?.mode, .player); XCTAssertEqual(cover?.subtitle, "John 10")
     }
 
     // Owner walk 2026-12-12: Cancel · ✓ header, tap-off saves, the page lifts above the keyboard

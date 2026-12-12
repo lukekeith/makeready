@@ -152,6 +152,10 @@ struct ActivitiesEditorContainer: View {
         .task(id: Self.pageImageURLs(of: state)) {
             if await UI2ImageLoader.seed(Self.pageImageURLs(of: state), context: "ActivitiesEditorContainer") { imagesSeeded += 1 }
         }
+        // cover-editor-polish D2: the cover's picture, when the cover is the page a Preview swipe brings back in.
+        .task(id: Self.coverNeighbourImageURLs(model)) {
+            if await UI2ImageLoader.seed(Self.coverNeighbourImageURLs(model), context: "ActivitiesEditorContainer.coverNeighbour") { imagesSeeded += 1 }
+        }
         // youtube-activity D10: the YouTube page's cover, fetched when the page shows.
         // Silent: the cover draws its unresolved frame when it will not load (the loader records it console-only).
         .task(id: Self.youtubeCoverURLs(model: model, activityId: model.activityId)) {
@@ -220,8 +224,17 @@ struct ActivitiesEditorContainer: View {
             videoRecorder: { inlineRecorder },
             pollPage: { pollPage },
             writePage: { writePage },
-            youtubePage: { youtubePage }
+            youtubePage: { youtubePage },
+            coverNeighbour: { coverNeighbour }
         )
+    }
+
+    /// cover-editor-polish D2: the cover sliding back in from the activity after it, drawn as Preview draws it.
+    @ViewBuilder private var coverNeighbour: some View {
+        if let cover = Self.previousCover(model, app: AppState.shared),
+           let state = Self.coverNeighbourState(cover, lessonId: model.lessonId, app: AppState.shared) {
+            CoverPage(state: state)
+        }
     }
 
     /// The pictures the page on screen needs in the image cache: its background image and a video page's still.
@@ -542,6 +555,8 @@ struct ActivitiesEditorContainer: View {
             state.canvasContent = "poll"
             // Owner walk 2026-12-12: while a cover text is edited the header is Cancel · the purple check.
             state.coverTextEditing = model.coverEditingSlot != nil
+            // cover-editor-polish D1: in Preview the hosted cover swipes like a page; in Edit nothing swipes.
+            state.coverPreview = model.coverPageMode == .preview
             // cover-editor-polish D7: in cover Edit with nothing typed, header Done is live and returns to Preview.
             state.coverEditing = model.coverPageMode == .edit && model.coverEditingSlot == nil
         }
@@ -614,13 +629,51 @@ struct ActivitiesEditorContainer: View {
     /// Screen §47.6 (owner 2026-12-10): in Preview a sideways swipe slides the neighbouring activity in, so pass the
     /// previous and next pages as Preview draws them. Only a text or Bible page has one; any other kind stays empty and the
     /// screen slides in a blank page.
+    /// cover-editor-polish D1, D2: the cover in Preview swipes too, so it gets the page after it; a page whose previous
+    /// activity is the cover says so, and the screen draws the container's cover there (`coverNeighbour`).
     @MainActor
-    private static func applyNeighbourPages(_ model: Model, app: AppState, to state: inout ActivitiesEditorScreen.State) {
-        guard model.hasPageModes, model.pageMode == .preview else { return }
+    static func applyNeighbourPages(_ model: Model, app: AppState, to state: inout ActivitiesEditorScreen.State) {
+        let coverPreview = model.canvasContent == .cover && model.coverPageMode == .preview
+        guard coverPreview || (model.hasPageModes && model.pageMode == .preview) else { return }
         let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
         guard let index = slides.firstIndex(where: { $0.id == model.activityId }) else { return }
-        if index > 0 { state.previousPage = neighbourPage(slides[index - 1], slides: slides, app: app) }
+        if index > 0 {
+            if slides[index - 1].kind == "cover" {
+                state.previousIsCover = true
+            } else {
+                state.previousPage = neighbourPage(slides[index - 1], slides: slides, app: app)
+            }
+        }
         if index + 1 < slides.count { state.nextPage = neighbourPage(slides[index + 1], slides: slides, app: app) }
+    }
+
+    /// cover-editor-polish D2: the cover right before the page on screen, while that page is in Preview.
+    @MainActor
+    static func previousCover(_ model: Model, app: AppState) -> ContentActivity? {
+        guard model.hasPageModes, model.pageMode == .preview else { return nil }
+        let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
+        guard let index = slides.firstIndex(where: { $0.id == model.activityId }), index > 0,
+              slides[index - 1].kind == "cover" else { return nil }
+        return slides[index - 1]
+    }
+
+    /// cover-editor-polish D2: a stored cover as Preview draws it — C-173 in `player` mode, resolved as the player does.
+    @MainActor
+    static func coverNeighbourState(_ activity: ContentActivity, lessonId: String, app: AppState) -> CoverPage.State? {
+        guard case .cover(let content) = activity.document.renderable else { return nil }
+        let context = ActivityThumbnail.lessonContext(lessonId)
+        return ActivityViewerMapper.coverState(
+            content, lessonTitle: context.title, day: context.day, mode: .player,
+            background: ActivityViewerMapper.coverBackground(activity.document.background, media: app.mediaMap))
+    }
+
+    /// The picture the incoming cover needs in the image cache; none when no cover is the previous page.
+    @MainActor
+    static func coverNeighbourImageURLs(_ model: Model) -> [String] {
+        guard let cover = previousCover(model, app: .shared),
+              let state = coverNeighbourState(cover, lessonId: model.lessonId, app: .shared),
+              let url = state.background.image?.imageURL else { return [] }
+        return [url.absoluteString]
     }
 
     @MainActor
