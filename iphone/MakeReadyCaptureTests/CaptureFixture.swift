@@ -1783,6 +1783,25 @@ struct CaptureComponent: Codable {
     let coverOn: Bool?
     let coverTheme: String?                    // CoverTheme raw value: middle | top | center | bottom
     let coverToggleEnabled: Bool?
+    // ── preview props ──
+    // C-173 CoverPage build 2026-12-11. Reused as-is under the contract's own names: `title`,
+    // `subtitle`, `mode` (`String?`), `background` (C-091's payload) and the harness keys
+    // `__frameWidth` / `__frameHeight`. Additive:
+    let theme: String?                         // C-173 — CoverTheme raw value: middle | top | center | bottom
+    let eyebrow: String?                       // C-173 — the small line, already resolved
+    let eyebrowStyle: CaptureUI2CoverTextStyle?    // C-173 — `CoverPage.TextStyle`
+    let titleStyle: CaptureUI2CoverTextStyle?
+    let subtitleStyle: CaptureUI2CoverTextStyle?
+    // ── screen cover-editor ──
+    // Reused as-is: `theme`, `eyebrow`, `title`, `subtitle`, the three styles, `background` and
+    // `toolbarTone` (same names, same types).
+    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: text | font | colour | background | theme
+}
+
+/// C-173 §4 `CoverPage.TextStyle` — a C-092 font key and a #rrggbb colour, both optional.
+struct CaptureUI2CoverTextStyle: Codable {
+    let font: String?
+    let color: String?
 }
 
 /// C-078 §4 `SuggestionRows.Pair`.

@@ -132,6 +132,7 @@ private func buildCaptureViewInline(for fixture: CaptureFixture) throws -> AnyVi
     if let view = try buildCaptureViewPart11(fixture, authManager: authManager) { return view }
     if let view = try buildCaptureViewPart12(fixture, authManager: authManager) { return view }
     if let view = try buildCaptureViewPart13(fixture, authManager: authManager) { return view }
+    if let view = try buildCaptureViewPart14(fixture, authManager: authManager) { return view }
     throw ViewRegistryError.unknownView(fixture.view)
 }
 
@@ -5019,6 +5020,154 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
     }
 }
 
+/// Part 14 of `buildCaptureView` — nil when `fixture.view` is not one of its cases.
+@MainActor @inline(never)
+private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: AuthManager) throws -> AnyView? {
+    switch fixture.view {
+    case "component.ui2.C-173":
+        guard let c = fixture.state?.component else {
+            throw ViewRegistryError.unknownView("component.ui2.C-173: missing state.component")
+        }
+        // C-173 §4 (R-07): `theme`, `eyebrow`, `title`, `subtitle`, `background` and `mode` are
+        // required — a nil or an unknown value is a fixture bug, not a value to guess. The three
+        // styles default to an empty `TextStyle` (§4); `onTapText` is the view's no-op default.
+        guard let ui2C173Theme = c.theme.flatMap(MakeReadyUI.CoverTheme.init(rawValue:)) else {
+            throw ViewRegistryError.unknownView("component.ui2.C-173: props.theme must be middle, top, center or bottom")
+        }
+        guard let ui2C173Eyebrow = c.eyebrow, let ui2C173Title = c.title, let ui2C173Subtitle = c.subtitle else {
+            throw ViewRegistryError.unknownView("component.ui2.C-173: props.eyebrow, title and subtitle are required (\"\" for an empty text)")
+        }
+        guard let ui2C173Ground = c.background else {
+            throw ViewRegistryError.unknownView("component.ui2.C-173: props.background is required ({color, gradient?, image?, wash?})")
+        }
+        let ui2C173Mode: MakeReadyUI.CoverPage.Mode
+        switch c.mode {
+        case "player": ui2C173Mode = .player
+        case "editor": ui2C173Mode = .editor
+        case "thumbnail": ui2C173Mode = .thumbnail
+        default:
+            throw ViewRegistryError.unknownView("component.ui2.C-173: props.mode must be player|editor|thumbnail")
+        }
+        return declareCase(
+            MakeReadyUI.CoverPage(state: MakeReadyUI.CoverPage.State(
+                theme: ui2C173Theme,
+                eyebrow: ui2C173Eyebrow,
+                title: ui2C173Title,
+                subtitle: ui2C173Subtitle,
+                eyebrowStyle: ui2C173TextStyle(c.eyebrowStyle),
+                titleStyle: ui2C173TextStyle(c.titleStyle),
+                subtitleStyle: ui2C173TextStyle(c.subtitleStyle),
+                background: try ui2C173Background(ui2C173Ground),
+                mode: ui2C173Mode
+            )),
+            // §2: the page is the viewport — 440 × 956, the device, so no page margin (the C-091
+            // precedent); the ground is the cover's own. A `thumbnail` fixture carries the smaller
+            // frame it is drawn at in the harness keys `__frameWidth` / `__frameHeight`.
+            PreviewFrame(width: CGFloat(c.__frameWidth ?? 440), height: CGFloat(c.__frameHeight ?? 956), margin: 0)
+        )
+    case "screen.2.0.cover-editor":
+        // Out of line for the same stack-frame reason as C-083.
+        return try buildScreenCoverEditor(fixture)
+    default:
+        return nil
+    }
+}
+
+/// `screen.2.0.cover-editor` — the Cover editor screen. See the case in `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("screen.2.0.cover-editor: missing state.component")
+    }
+    // A missing field takes this build's `middle` sample, single-sourced on the screen's State.
+    let sample = MakeReadyUI.CoverEditorScreen.State.middle
+    let theme: MakeReadyUI.CoverTheme
+    if let raw = c.theme {
+        guard let named = MakeReadyUI.CoverTheme(rawValue: raw) else {
+            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.theme must be middle, top, center or bottom")
+        }
+        theme = named
+    } else {
+        theme = sample.theme
+    }
+    let selectedTool: MakeReadyUI.CoverEditorScreen.Tool?
+    if let raw = c.selectedTool {
+        guard let named = MakeReadyUI.CoverEditorScreen.Tool(rawValue: raw) else {
+            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.selectedTool must be text, font, colour, background or theme")
+        }
+        selectedTool = named
+    } else {
+        selectedTool = sample.selectedTool
+    }
+    // §2: the page fills the whole screen, under the status bar and the home indicator, and the
+    // strip sits `space-page-margin` above the bottom safe area. The canvas is the harness's
+    // (CaptureRunner's `screen.*` branch), but `.sizeThatFits` proposes a zero height and the
+    // page starts at the top of the screen: this screen fills the whole fixture device (the
+    // activities-editor case's mechanism). Its insets are real safe areas, so the screen reads
+    // them the way it does in the app, and the runner's top padding is undone.
+    let device = FixtureDeviceMetrics(fixture.devices.first)
+    return AnyView(MakeReadyUI.CoverEditorScreen(
+        state: .init(
+            theme: theme,
+            eyebrow: c.eyebrow ?? sample.eyebrow,
+            title: c.title ?? sample.title,
+            subtitle: c.subtitle ?? sample.subtitle,
+            eyebrowStyle: ui2C173TextStyle(c.eyebrowStyle),
+            titleStyle: ui2C173TextStyle(c.titleStyle),
+            subtitleStyle: ui2C173TextStyle(c.subtitleStyle),
+            background: try c.background.map(ui2C173Background) ?? sample.background,
+            toolbarTone: c.toolbarTone.flatMap(MakeReadyUI.ToolbarTone.init(rawValue:)) ?? sample.toolbarTone,
+            selectedTool: selectedTool
+        )
+    )
+    .safeAreaPadding(.top, device.safeArea.top)
+    .safeAreaPadding(.bottom, device.safeArea.bottom)
+    .frame(height: device.size?.height ?? 956)
+    .padding(.top, -device.safeArea.top))
+}
+
+/// C-173 §4 `CoverPage.TextStyle` from a fixture's; absent = the empty style (§4 default).
+private func ui2C173TextStyle(_ style: CaptureUI2CoverTextStyle?) -> MakeReadyUI.CoverPage.TextStyle {
+    MakeReadyUI.CoverPage.TextStyle(font: style?.font, color: style?.color)
+}
+
+/// C-173 §4 `background` — C-091's type, decoded exactly as C-091's own case decodes it.
+@MainActor
+private func ui2C173Background(_ ground: CaptureUI2CanvasBackground) throws -> MakeReadyUI.ActivityCanvas<AnyView>.Background {
+    var image: MakeReadyUI.ActivityCanvas<AnyView>.Background.Image?
+    if let payload = ground.image {
+        guard let url = URL(string: payload.imageURL) else {
+            throw ViewRegistryError.unknownView("component.ui2.C-173: props.background.image.imageURL is not a URL")
+        }
+        // Seed the image synchronously so the snapshot's single layout pass can render it — the
+        // C-091 case's mechanism. An unreachable URL leaves the cover on `background.color`.
+        if url.scheme?.hasPrefix("http") == true,
+           MakeReadyUI.Ui2ImageCache.shared.image(for: url) == nil,
+           let data = try? Data(contentsOf: url), let picture = UIImage(data: data) {
+            MakeReadyUI.Ui2ImageCache.shared.seed(picture, for: url)
+        }
+        image = .init(imageURL: url, focal: CGPoint(x: payload.focal.x, y: payload.focal.y))
+    }
+    var wash: MakeReadyUI.ActivityCanvas<AnyView>.Background.Wash?
+    if let payload = ground.wash {
+        wash = .init(color: try ui2C091Color(payload.color), opacity: payload.opacity)
+    }
+    var gradient: MakeReadyUI.ActivityCanvas<AnyView>.Background.Gradient?
+    if let payload = ground.gradient {
+        gradient = .init(
+            base: try ui2C091Color(payload.base),
+            hidden: payload.hidden ?? false,
+            blobs: try payload.blobs.map { .init(x: $0.x, y: $0.y, r: $0.r, color: try ui2C091Color($0.color)) }
+        )
+    }
+    return MakeReadyUI.ActivityCanvas<AnyView>.Background(
+        color: try ui2C091Color(ground.color),
+        gradient: gradient,
+        image: image,
+        wash: wash
+    )
+}
+
 /// C-152's `overlay` slot content, placed as video-recorder §2c places it, relative to the
 /// preview's own rect: C-144 TimerPill centred, top 20; C-013 video record / stop 80×80 centred,
 /// bottom 6; C-013 video pause 54×54, leading 18, bottom 20.
@@ -8102,6 +8251,8 @@ enum ViewRegistry {
         "component.ui2.C-172",
         "screen.2.0.lesson-preview",
         "screen.2.0.edit-lesson",
+        "component.ui2.C-173",
+        "screen.2.0.cover-editor",
     ]
 }
 
