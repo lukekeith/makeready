@@ -237,12 +237,16 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 .note p { margin: 0; color: var(--muted); font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) { .bg { transition: none; } }
-/* photo slots m1–m5: gradients here; the live proof used the owner's reference photos (never shipped, PROGRAM P6). m1 green ridge · m2 alpine river · m3 night lake · m4 night lake (wide) · m5 milky way */
+/* photo slots m1–m5: gradients here; the live proof used the owner's reference photos (never shipped, PROGRAM P6). m1 green ridge · m2 alpine river · m3 night lake · m4 night lake (wide) · m5 milky way · m6 storm peaks & meadow · m7 coastal milky way · m8 red rock · m9 waterfall under stars */
 .bg-m1 { background: linear-gradient(180deg,#9fb7c9,#6f9a6a 55%,#2f5a2c); } /* stand-in photo slot m1 — see PROGRAM P6 */
 .bg-m2 { background: linear-gradient(180deg,#8fb1d8,#cfd8de 40%,#2f4d3a); } /* stand-in photo slot m2 — see PROGRAM P6 */
 .bg-m3 { background: linear-gradient(180deg,#141a3a,#2a3566 60%,#0d1226); } /* stand-in photo slot m3 — see PROGRAM P6 */
 .bg-m4 { background: linear-gradient(180deg,#1a2147,#33406f 55%,#121733); } /* stand-in photo slot m4 — see PROGRAM P6 */
 .bg-m5 { background: linear-gradient(180deg,#0f1226,#3a2a4f 60%,#1a1424); } /* stand-in photo slot m5 — see PROGRAM P6 */
+.bg-m6 { background: linear-gradient(180deg,#4a4f58,#8a8f93 30%,#4f6b45 60%,#2c3d27); } /* stand-in photo slot m6 — see PROGRAM P6 */
+.bg-m7 { background: linear-gradient(180deg,#3b2a6e,#9a4f9e 55%,#d98aa0 70%,#2d4a63); } /* stand-in photo slot m7 — see PROGRAM P6 */
+.bg-m8 { background: linear-gradient(180deg,#1f6f86,#5a95a8 40%,#b4572c 62%,#8c3f1f); } /* stand-in photo slot m8 — see PROGRAM P6 */
+.bg-m9 { background: linear-gradient(180deg,#0d2a2c,#1f5650 45%,#2d4a2a 70%,#121c16); } /* stand-in photo slot m9 — see PROGRAM P6 */
 
 
 /* ---- added set (v4) ---- */
@@ -406,6 +410,17 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 .stillwaters .wash { background: rgba(12, 66, 74, .82); }
 .doorway .wash { background: rgba(58, 22, 62, .84); }
 .northstar .wash { background: rgba(14, 18, 44, .86); }
+/* line art, second set (v8) */
+.lighthouse .wash { background: rgba(34, 20, 66, .84); }
+.cairn .wash { background: rgba(92, 38, 22, .82); }
+.shepherd .wash { background: rgba(30, 48, 40, .82); }
+.livingwater .wash { background: rgba(8, 56, 58, .84); }
+.covenant .wash { background: rgba(40, 34, 96, .82); }
+.bg-dove { background: #E6EDF3; }
+.bg-lamp { background: #1B1830; }
+.bg-harvest { background: #F1E6CC; }
+.bg-cup { background: #3A1220; }
+.bg-anchor { background: #0F2A3A; }
 </style>
 
 <div class="wrap">
@@ -416,7 +431,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <p><b>The photos are stand-ins:</b> they are your reference images, used here only to judge the look. What ships has to be photos we're licensed to use (see the note at the bottom).</p>
   </header>
 
-  <nav class="tabs" aria-label="Sections"><a href="#covers">Covers (24)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a></nav>
+  <nav class="tabs" aria-label="Sections"><a href="#covers">Covers (34)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a></nav>
   <section class="section" id="covers"><h2>Covers</h2><p>Hover any design and click it to copy a reference you can paste into Claude, to change it or remove it.</p>
   <div class="controls" role="group" aria-label="Preview options">
     <span>Background</span>
@@ -424,6 +439,8 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
       <button type="button" data-bg="default" aria-pressed="true">Each design's own photo</button>
       <button type="button" data-bg="m5" aria-pressed="false">Swap in: Night sky</button>
       <button type="button" data-bg="m2" aria-pressed="false">Swap in: Alpine river</button>
+      <button type="button" data-bg="m8" aria-pressed="false">Swap in: Red rock</button>
+      <button type="button" data-bg="m7" aria-pressed="false">Swap in: Sea stacks</button>
     </div>
     <span>Editor chrome</span>
     <div class="seg" id="chromeseg">
@@ -493,12 +510,22 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
   const B = l => `<div class="t">${l.title}</div><div class="s">${l.subtitle}</div>`;
   const SVG = inner => `<svg class="lineart" viewBox="0 0 393 852" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   const LEAF = (x, y, r) => `<ellipse cx="${x + (r < 0 ? -16 : 16)}" cy="${y}" rx="16" ry="7" transform="rotate(${r} ${x + (r < 0 ? -16 : 16)} ${y})" stroke="#A8C79A"/>`;
+  const WHEAT = (bx, by, tx, ty, c) => {
+    const a = Math.atan2(ty - by, tx - bx) * 180 / Math.PI;
+    let g = `<line x1="${bx}" y1="${by}" x2="${tx}" y2="${ty}" stroke="${c}"/>`;
+    for (let i = 0; i < 7; i++) {
+      const t = .62 + i * .055, x = bx + (tx - bx) * t, y = by + (ty - by) * t;
+      g += `<ellipse cx="${x + 11}" cy="${y}" rx="11" ry="3.2" transform="rotate(${a + 26} ${x} ${y})" stroke="${c}"/><ellipse cx="${x + 11}" cy="${y}" rx="11" ry="3.2" transform="rotate(${a - 26} ${x} ${y})" stroke="${c}"/>`;
+    }
+    const ex = tx + (tx - bx) / Math.hypot(tx - bx, ty - by) * 34, ey = ty + (ty - by) / Math.hypot(tx - bx, ty - by) * 34;
+    return g + `<line x1="${tx}" y1="${ty}" x2="${ex}" y2="${ey}" stroke="${c}" opacity=".6"/>`;
+  };
   const TX = (l, o) => {
     const c = o.color || "#FFFFFF";
     const pos = o.blockBottom ? `bottom:calc(var(--u)*${o.blockBottom})` : `top:calc(var(--u)*${o.blockTop || o.top})`;
-    const left = o.left || 28;
+    const left = o.left || 28, right = o.right || 28;
     const eb = `<div style="font:700 calc(var(--u)*12) var(--f-ui);letter-spacing:.28em;color:${o.eb}">${l.eyebrow}</div>`;
-    return `<div style="position:absolute;left:calc(var(--u)*${left});right:calc(var(--u)*28);${pos};display:flex;flex-direction:column;gap:calc(var(--u)*12);text-align:${o.align};align-items:${o.align === "center" ? "center" : "flex-start"};color:${c}">${eb}<div style="font:${o.title}">${l.title}</div><div style="font:${o.sub};color:${o.subColor}">${l.subtitle}</div></div>`;
+    return `<div style="position:absolute;left:calc(var(--u)*${left});right:calc(var(--u)*${right});${pos};display:flex;flex-direction:column;gap:calc(var(--u)*12);text-align:${o.align};align-items:${o.align === "center" ? "center" : "flex-start"};color:${c}">${eb}<div style="font:${o.title}">${l.title}</div><div style="font:${o.sub};color:${o.subColor}">${l.subtitle}</div></div>`;
   };
   const families = [
     { name: "Full photo", note: "The photo comes all the way through, edge to edge. A light dark wash keeps the type readable.", designs: [
@@ -563,7 +590,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
         sets: "Courier Prime 38 bold · Courier Prime 16 · paper #F4EFE3 · blue rules · red margin",
         html: l => `<div class="ruled"></div><div class="margin"></div><div class="eb">${l.eyebrow}</div><div class="block">${B(l)}</div>` }
     ]},
-    { name: "Line art", note: "Added 2026-12-12, after Halo and Horizon: one or two thin strokes that carry an idea, over a colourised photo or a solid colour. Each shape suits a kind of lesson, named under it.", designs: [
+    { name: "Line art", note: "Added 2026-12-12, after Halo and Horizon: one or two thin strokes that carry an idea, over a colourised photo or a solid colour. Each shape suits a kind of lesson, named under it. Ten more added the same day (Lighthouse to Anchor), four of them over new photos.", designs: [
       { id: "summit", name: "Summit", kind: "lineart", bg: "m2", blurb: "Slate blue over the photo with a single-stroke mountain ridge and a small snow line. For lessons on faith, endurance or meeting God on the mountain.",
         sets: "Source Serif 4 40 · Inter 14 caps · slate wash 82% · cream line art",
         html: l => `${SVG(`<polyline points="34,430 128,318 166,352 218,250 286,372 359,430" stroke="#E8D9A8"/><polyline points="200,284 218,250 238,288" stroke="#E8D9A8"/><line x1="24" y1="430" x2="369" y2="430" stroke="#E8D9A8" opacity=".5"/>`)}
@@ -587,7 +614,47 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
       { id: "northstar", name: "North star", kind: "lineart", bg: "m5", blurb: "Midnight over the photo with a four-point star drawn in thin gold lines and a scatter of small stars. For hope, guidance, Advent and Christmas.",
         sets: "Poppins 36 bold · Inter 14 · midnight wash 86% · gold star",
         html: l => `${SVG(`<path d="M196,168 L205,246 L283,255 L205,264 L196,342 L187,264 L109,255 L187,246 Z" stroke="#FFD98A"/><line x1="196" y1="120" x2="196" y2="150" stroke="#FFD98A" opacity=".6"/><line x1="196" y1="360" x2="196" y2="390" stroke="#FFD98A" opacity=".6"/><line x1="60" y1="255" x2="90" y2="255" stroke="#FFD98A" opacity=".6"/><line x1="302" y1="255" x2="332" y2="255" stroke="#FFD98A" opacity=".6"/>${[[70,150],[320,140],[300,400],[90,380],[340,300]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#FFD98A" stroke="none"/>`).join("")}`)}
-          ${TX(l, { top: 440, align: "center", eb: "#FFD98A", ebTop: true, title: "700 calc(var(--u)*36)/1.05 var(--f-display)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#D9DCF2" })}` }
+          ${TX(l, { top: 440, align: "center", eb: "#FFD98A", ebTop: true, title: "700 calc(var(--u)*36)/1.05 var(--f-display)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#D9DCF2" })}` },
+      { id: "lighthouse", name: "Lighthouse", kind: "lineart", bg: "m7", blurb: "Night violet over the photo with a striped lighthouse throwing two beams across the page, standing on a rock above the swell. For being a light in the world, witness and guidance.",
+        sets: "Source Serif 4 38 · Inter 14 · violet wash 84% · warm cream line art",
+        html: l => `${SVG(`<path d="M160,520 L172,290 L220,290 L232,520" stroke="#F6D9A6"/><line x1="167.8" y1="370" x2="224.2" y2="370" stroke="#F6D9A6"/><line x1="164.2" y1="440" x2="227.8" y2="440" stroke="#F6D9A6"/><line x1="162" y1="290" x2="230" y2="290" stroke="#F6D9A6"/><rect x="178" y="236" width="36" height="54" stroke="#F6D9A6"/><line x1="196" y1="236" x2="196" y2="290" stroke="#F6D9A6" opacity=".5"/><path d="M172,236 L196,210 L220,236" stroke="#F6D9A6"/><line x1="196" y1="210" x2="196" y2="196" stroke="#F6D9A6"/><path d="M178,252 L22,206 M178,274 L22,322 M214,252 L371,206 M214,274 L371,322" stroke="#F6D9A6" opacity=".4"/><path d="M118,522 Q196,506 274,522" stroke="#F6D9A6"/><path d="M40,548 Q78,536 116,548 T192,548 T268,548 T344,548" stroke="#F6D9A6" opacity=".55"/>`)}
+          ${TX(l, { top: 590, align: "center", eb: "#F6D9A6", title: "600 calc(var(--u)*38)/1.05 var(--f-serif)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#E4D8F0" })}` },
+      { id: "cairn", name: "Cairn", kind: "lineart", bg: "m8", blurb: "Rust over the red rock with five stones stacked into a cairn, each one drawn as a single loop. For remembering what God has done (the Ebenezer of 1 Samuel 7), the Rock and a firm foundation.",
+        sets: "Poppins 36 bold · Courier Prime 15 · rust wash 82% · sand line art",
+        html: l => `${SVG(`<ellipse cx="196" cy="498" rx="70" ry="22" stroke="#F3DDBF"/><ellipse cx="190" cy="456" rx="54" ry="20" transform="rotate(-4 190 456)" stroke="#F3DDBF"/><ellipse cx="200" cy="418" rx="42" ry="18" transform="rotate(5 200 418)" stroke="#F3DDBF"/><ellipse cx="194" cy="385" rx="30" ry="15" transform="rotate(-6 194 385)" stroke="#F3DDBF"/><ellipse cx="198" cy="358" rx="18" ry="12" stroke="#F3DDBF"/><line x1="70" y1="520" x2="323" y2="520" stroke="#F3DDBF" opacity=".5"/>`)}
+          ${TX(l, { top: 566, align: "center", eb: "#F3DDBF", title: "700 calc(var(--u)*36)/1.05 var(--f-display)", sub: "400 calc(var(--u)*15) var(--f-mono)", subColor: "#F0D2BC" })}` },
+      { id: "shepherd", name: "Shepherd", kind: "lineart", bg: "m6", blurb: "Moss green over the mountain meadow with a shepherd's crook standing tall on the right and a soft hill line, the title beside it. For the Good Shepherd, Psalm 23, care and being known.",
+        sets: "Source Serif 4 38 · Source Serif 15 italic · moss wash 82% · bone line art",
+        html: l => `${SVG(`<path d="M310,724 L310,300 C310,236 236,236 236,290 C236,314 254,322 266,312" stroke="#E9E2C8"/><path d="M0,736 Q120,700 220,716 T393,706" stroke="#E9E2C8" opacity=".5"/>`)}
+          ${TX(l, { top: 400, align: "left", right: 120, eb: "#E9E2C8", title: "600 calc(var(--u)*38)/1.05 var(--f-serif)", sub: "italic 400 calc(var(--u)*15) var(--f-serif)", subColor: "#D6DEC9" })}` },
+      { id: "livingwater", name: "Living water", kind: "lineart", bg: "m9", blurb: "Deep teal over the waterfall with a spring pouring off a ledge in five thin lines and rippling out below. For living water (John 4 and 7), baptism and renewal.",
+        sets: "Playfair Display 40 italic · Inter 13 caps · teal wash 84% · seafoam line art",
+        html: l => `${SVG(`<line x1="146" y1="250" x2="246" y2="250" stroke="#BDEBDD"/>${[[172, 1], [184, .6], [196, 1], [208, .6], [220, 1]].map(([x, o]) => `<line x1="${x}" y1="252" x2="${x}" y2="430" stroke="#BDEBDD" opacity="${o}"/>`).join("")}<ellipse cx="196" cy="446" rx="40" ry="8" stroke="#BDEBDD"/><ellipse cx="196" cy="446" rx="82" ry="16" stroke="#BDEBDD" opacity=".6"/><ellipse cx="196" cy="446" rx="126" ry="25" stroke="#BDEBDD" opacity=".3"/>`)}
+          ${TX(l, { top: 520, align: "center", eb: "#BDEBDD", title: "italic 600 calc(var(--u)*40)/1.02 var(--f-classic)", sub: "500 calc(var(--u)*13) var(--f-ui)", subColor: "#D3EEE7" })}` },
+      { id: "covenant", name: "Covenant", kind: "lineart", bg: "m1", blurb: "Indigo over the photo with a rainbow drawn as three arcs in coral, gold and mint, rising from a horizon line. For God's promises, Noah and faithfulness (Genesis 9).",
+        sets: "Poppins 36 bold · Inter 14 · indigo wash 82% · three-colour arcs",
+        html: l => `${SVG(`<path d="M46,470 A150,150 0 0 1 346,470" stroke="#F2B8A0"/><path d="M66,470 A130,130 0 0 1 326,470" stroke="#F4DC9A"/><path d="M86,470 A110,110 0 0 1 306,470" stroke="#A9D6C8"/><line x1="24" y1="470" x2="369" y2="470" stroke="#F4DC9A" opacity=".5"/>`)}
+          ${TX(l, { top: 520, align: "center", eb: "#F4DC9A", title: "700 calc(var(--u)*36)/1.05 var(--f-display)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#DCD8F2" })}` },
+      { id: "dove", name: "Dove", kind: "lineart", bg: "dove", solid: true, ink: "#22324A", blurb: "Pale sky with a dove in flight, one wing raised and an olive sprig in its beak, under three faint rays of light. For the Holy Spirit, Pentecost, Jesus' baptism and peace.",
+        sets: "Playfair Display 38 · Inter 14 · sky #E6EDF3 · navy line art",
+        html: l => `${SVG(`<path d="M196,110 L196,200 M150,120 L176,204 M242,120 L216,204" stroke="#3D5A80" opacity=".3"/><path d="M110,352 L124,346 C130,334 146,330 158,338 C178,352 214,358 250,348 L300,326 L292,350 L306,362 L262,368 C226,386 170,388 140,370 C130,364 124,358 124,352" stroke="#3D5A80"/><path d="M172,350 C182,300 216,262 270,246 C256,278 248,314 224,354" stroke="#3D5A80"/><path d="M190,352 C190,318 204,292 226,278" stroke="#3D5A80" opacity=".5"/><circle cx="140" cy="345" r="2" fill="#3D5A80" stroke="none"/><path d="M114,352 C104,364 96,376 88,392" stroke="#3D5A80"/><ellipse cx="104" cy="372" rx="9" ry="3.5" transform="rotate(-30 104 372)" stroke="#3D5A80"/><ellipse cx="90" cy="372" rx="9" ry="3.5" transform="rotate(50 90 372)" stroke="#3D5A80"/>`)}
+          ${TX(l, { top: 480, align: "center", eb: "#3D5A80", color: "#22324A", title: "600 calc(var(--u)*38)/1.05 var(--f-classic)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#4F6482" })}` },
+      { id: "lamp", name: "Lamp", kind: "lineart", bg: "lamp", solid: true, ink: "#F5EEDF", blurb: "Near-black with an old clay oil lamp drawn in amber, its small flame ringed by two faint circles of glow. For God's word (Psalm 119:105), wisdom and the wise and foolish virgins.",
+        sets: "Source Serif 4 40 · Source Serif 15 italic · ink #1B1830 · amber line art",
+        html: l => `${SVG(`<circle cx="308" cy="352" r="40" stroke="#F2B65A" opacity=".25"/><circle cx="308" cy="352" r="66" stroke="#F2B65A" opacity=".12"/><path d="M120,400 C124,432 160,442 196,442 C226,442 250,430 260,410 L304,384 L300,394 C288,408 268,414 250,420" stroke="#F2B65A"/><line x1="116" y1="400" x2="262" y2="400" stroke="#F2B65A"/><path d="M140,400 C148,374 222,374 236,400" stroke="#F2B65A"/><circle cx="188" cy="371" r="5" stroke="#F2B65A"/><path d="M120,404 C90,398 86,432 124,426" stroke="#F2B65A"/><path d="M174,442 L168,456 L226,456 L220,442" stroke="#F2B65A"/><path d="M306,380 C294,362 300,338 310,322 C320,342 324,362 306,380 Z" stroke="#F2B65A"/><path d="M307,374 C302,364 304,352 310,342 C315,354 316,364 307,374 Z" stroke="#F2B65A" opacity=".6"/>`)}
+          ${TX(l, { top: 500, align: "center", eb: "#F2B65A", color: "#F5EEDF", title: "600 calc(var(--u)*40)/1.05 var(--f-serif)", sub: "italic 400 calc(var(--u)*15) var(--f-serif)", subColor: "#D9CBB0" })}` },
+      { id: "harvest", name: "Harvest", kind: "lineart", bg: "harvest", solid: true, ink: "#3A2A14", blurb: "Wheat cream with three ears of wheat fanning up from the foot of the page, the title set top left. For sowing and reaping, the harvest is plentiful, and fruitfulness.",
+        sets: "Poppins 38 bold · Source Serif 15 italic · cream #F1E6CC · bronze line art",
+        html: l => `${SVG(`${WHEAT(250, 790, 168, 360, "#9A6B2E")}${WHEAT(250, 790, 244, 320, "#9A6B2E")}${WHEAT(250, 790, 322, 372, "#9A6B2E")}`)}
+          ${TX(l, { top: 130, align: "left", eb: "#9A6B2E", color: "#3A2A14", title: "700 calc(var(--u)*38)/1.05 var(--f-display)", sub: "italic 400 calc(var(--u)*15) var(--f-serif)", subColor: "#6B5532" })}` },
+      { id: "cup", name: "Cup", kind: "lineart", bg: "cup", solid: true, ink: "#F6E9D6", blurb: "Deep wine with a chalice drawn in one gold line, from rim to foot. For communion, the Last Supper and the new covenant.",
+        sets: "Playfair Display 40 italic · Inter 14 · wine #3A1220 · gold line art",
+        html: l => `${SVG(`<ellipse cx="196" cy="300" rx="56" ry="10" stroke="#E2B66E"/><path d="M140,300 C140,372 168,404 196,404 C224,404 252,372 252,300" stroke="#E2B66E"/><line x1="196" y1="404" x2="196" y2="470" stroke="#E2B66E"/><ellipse cx="196" cy="438" rx="9" ry="6" stroke="#E2B66E"/><path d="M160,500 C170,482 186,472 196,470 C206,472 222,482 232,500" stroke="#E2B66E"/><line x1="150" y1="500" x2="242" y2="500" stroke="#E2B66E"/><path d="M150,330 C160,360 174,378 190,388" stroke="#E2B66E" opacity=".4"/>`)}
+          ${TX(l, { top: 550, align: "center", eb: "#E2B66E", color: "#F6E9D6", title: "italic 600 calc(var(--u)*40)/1.02 var(--f-classic)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#E3C9C3" })}` },
+      { id: "anchor", name: "Anchor", kind: "lineart", bg: "anchor", solid: true, ink: "#EAF6F3", blurb: "Deep sea blue with a ship's anchor drawn in seafoam, ring, stock and flukes. For hope as the anchor of the soul (Hebrews 6:19) and holding fast in a storm.",
+        sets: "Source Serif 4 38 · Inter 14 · sea #0F2A3A · seafoam line art",
+        html: l => `${SVG(`<circle cx="196" cy="236" r="16" stroke="#9FD8D0"/><line x1="196" y1="252" x2="196" y2="522" stroke="#9FD8D0"/><line x1="150" y1="290" x2="242" y2="290" stroke="#9FD8D0"/><circle cx="146" cy="290" r="4" stroke="#9FD8D0"/><circle cx="246" cy="290" r="4" stroke="#9FD8D0"/><path d="M118,452 C130,500 166,522 196,522 C226,522 262,500 274,452" stroke="#9FD8D0"/><path d="M104,468 L118,452 L136,462" stroke="#9FD8D0"/><path d="M288,468 L274,452 L256,462" stroke="#9FD8D0"/><path d="M212,236 C250,250 262,300 236,340 C214,374 226,410 252,420" stroke="#9FD8D0" opacity=".45"/>`)}
+          ${TX(l, { top: 580, align: "center", eb: "#9FD8D0", color: "#EAF6F3", title: "600 calc(var(--u)*38)/1.05 var(--f-serif)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#BFDDD8" })}` }
 
     ]}
   ];
