@@ -91,12 +91,12 @@ final class LessonTitleEditModelTests: XCTestCase {
         _ = m.setCover(true); m.setTheme(.band)
         let first = await m.save("New")
         XCTAssertEqual(first, .failed)
-        XCTAssertEqual(calls, ["rename New", "create bottom"])
+        XCTAssertEqual(calls, ["rename New", "create band"])
         XCTAssertEqual(m.errorText, "Couldn't save the lesson")
         failCreate = false
         let second = await m.save("New")
         XCTAssertEqual(second, .saved)
-        XCTAssertEqual(calls, ["rename New", "create bottom", "create bottom"])
+        XCTAssertEqual(calls, ["rename New", "create band", "create band"])
     }
 
     /// A create whose response was lost leaves the cover on the server: the next create answers 409 COVER_EXISTS.
@@ -112,7 +112,7 @@ final class LessonTitleEditModelTests: XCTestCase {
         _ = m.setCover(true); m.setTheme(.band)
         let outcome = await m.save("G")
         XCTAssertEqual(outcome, .saved)
-        XCTAssertEqual(calls, ["create", "reload", "theme c9 bottom"])
+        XCTAssertEqual(calls, ["create", "reload", "theme c9 band"])
         XCTAssertEqual(m.errorText, "")
         let again = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: nil,
                                          coverOps: .init(create: { _ in throw exists }, setTheme: { _, _ in }, delete: { _ in }))
@@ -211,11 +211,11 @@ final class LessonTitleEditModelTests: XCTestCase {
         m.setTheme(.band)
         let first = await m.save("New")
         XCTAssertEqual(first, .failed)
-        XCTAssertEqual(calls, ["rename New", "theme bottom"])
+        XCTAssertEqual(calls, ["rename New", "theme band"])
         failTheme = false
         let second = await m.save("New")
         XCTAssertEqual(second, .saved)
-        XCTAssertEqual(calls, ["rename New", "theme bottom", "theme bottom"])
+        XCTAssertEqual(calls, ["rename New", "theme band", "theme band"])
         XCTAssertFalse(m.canSave("New"))
     }
 
