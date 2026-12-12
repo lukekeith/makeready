@@ -713,23 +713,37 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(model.coverEditingSlot)
     }
 
-    /// Owner walk 2026-12-12: a photo picked from the phone uploads to the library, then becomes the cover's background.
-    func testAPhotoFromThePhoneBecomesTheBackgroundAfterItUploads() async {
+    /// D6/D10: Uploading… is on while the photo is read and while it uploads; the upload sets the background.
+    func testAPhotoPickReadsAndUploadsUnderUploading() async {
         let (model, _) = coverModel()
         model.enterCoverEdit()
         let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
-        var uploadingDuringUpload = false
+        var uploadingWhileReading = false, uploadingDuringUpload = false
         model.uploadPhoto = { _, _ in
             uploadingDuringUpload = model.isPhotoUploading
             return try JSONDecoder().decode(MediaActions.UploadedPhoto.self,
                                             from: Data(#"{"id":"m-up","url":"https://r2/up.jpg","thumbnailUrl":null}"#.utf8))
         }
-        model.openPhotoLibrary()
-        XCTAssertTrue(model.isPhotoPickerOpen)
-        await model.uploadBackgroundPhoto(png)
+        await model.uploadBackgroundPhoto(loading: { uploadingWhileReading = model.isPhotoUploading; return png })
+        XCTAssertTrue(uploadingWhileReading)
         XCTAssertTrue(uploadingDuringUpload)
         XCTAssertFalse(model.isPhotoUploading)
         XCTAssertEqual(model.document.background.image?.mediaId, "m-up")
+    }
+
+    /// D6/D10: a loader that throws, or bytes that are no image, banner the read message and change nothing.
+    func testAPhotoThatCannotBeReadLeavesTheBackground() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        let before = model.document.background
+        AppState.shared.activeSurfacedError = nil
+        await model.uploadBackgroundPhoto(loading: { throw URLError(.cannotDecodeContentData) })
+        XCTAssertEqual(AppState.shared.activeSurfacedError?.message, "Couldn't read that photo")
+        AppState.shared.activeSurfacedError = nil
+        await model.uploadBackgroundPhoto(loading: { Data("not an image".utf8) })
+        XCTAssertEqual(AppState.shared.activeSurfacedError?.message, "Couldn't read that photo")
+        XCTAssertEqual(model.document.background, before)
+        XCTAssertFalse(model.isPhotoUploading)
     }
 
     func testAFailedPhotoUploadLeavesTheBackgroundAsItWas() async {
@@ -738,7 +752,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let before = model.document.background
         let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
         model.uploadPhoto = { _, _ in throw URLError(.notConnectedToInternet) }
-        await model.uploadBackgroundPhoto(png)
+        await model.uploadBackgroundPhoto(loading: { png })
         XCTAssertEqual(model.document.background, before)
         XCTAssertFalse(model.isPhotoUploading)
     }

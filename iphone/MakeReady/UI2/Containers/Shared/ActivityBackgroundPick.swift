@@ -9,15 +9,26 @@ import Observation
 final class ActivityBackgroundPick {
     static let shared = ActivityBackgroundPick()
 
-    /// The picked media ids waiting for their editor, by activity id.
-    private(set) var pending: [String: String] = [:]
+    /// What a chooser hands its editor (D10): a library media id, or the loader of a photo picked from the phone.
+    /// The loader is read by the editor, after the chooser has popped, so Uploading… can cover the read.
+    enum Pick {
+        case media(String)
+        case photo(@MainActor () async throws -> Data)
+    }
+
+    /// The picks waiting for their editor, by activity id.
+    private(set) var pending: [String: Pick] = [:]
 
     func deliver(mediaId: String, for activityId: String) {
-        pending[activityId] = mediaId
+        pending[activityId] = .media(mediaId)
+    }
+
+    func deliver(photo load: @escaping @MainActor () async throws -> Data, for activityId: String) {
+        pending[activityId] = .photo(load)
     }
 
     /// The pick for `activityId`, once.
-    func take(for activityId: String) -> String? {
+    func take(for activityId: String) -> Pick? {
         pending.removeValue(forKey: activityId)
     }
 }

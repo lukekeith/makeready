@@ -181,7 +181,17 @@ final class MediaHomeContainerTests: XCTestCase {
         XCTAssertNil(pick.take(for: "a"))
         pick.deliver(mediaId: "m1", for: "a")
         XCTAssertNil(pick.take(for: "b"))
-        XCTAssertEqual(pick.take(for: "a"), "m1")
+        guard case .media("m1")? = pick.take(for: "a") else { return XCTFail("media pick lost") }
+        XCTAssertNil(pick.take(for: "a"))
+    }
+
+    /// D10: a Photos pick is a loader, read by the editor after the chooser has popped; handed over once.
+    func testAPhotoLoaderIsHandedToItsCallerOnce() async throws {
+        let pick = ActivityBackgroundPick()
+        pick.deliver(photo: { Data([1, 2, 3]) }, for: "a")
+        guard case .photo(let load)? = pick.take(for: "a") else { return XCTFail("photo pick lost") }
+        let data = try await load()
+        XCTAssertEqual(data, Data([1, 2, 3]))
         XCTAssertNil(pick.take(for: "a"))
     }
 }

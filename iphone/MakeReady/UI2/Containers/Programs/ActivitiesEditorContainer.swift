@@ -1420,16 +1420,36 @@ struct ActivitiesEditorContainer: View {
             isPhotoPickerOpen = true
         }
 
-        /// The picked photo goes into the MakeReady library, then becomes this page's background image, as a library
-        /// pick does. A failed upload leaves the background as it was and says so.
-        func uploadBackgroundPhoto(_ data: Data) async {
-            guard let image = CoverImageRendering.uprightDownsampled(data) else {
-                AppState.shared.recordError(PhotoUnreadable(), context: "ActivitiesEditorContainer.uploadPhoto", surface: true,
-                                            friendlyMessage: "Couldn't read that photo")
-                return
-            }
+        /// D6/D10: a photo picked in the chooser is read, then uploaded, both under Uploading… (`isPhotoUploading` is on
+        /// before the loader runs). A photo that cannot be read leaves the background as it was and says so.
+        func uploadBackgroundPhoto(loading load: @MainActor () async throws -> Data) async {
             isPhotoUploading = true
             defer { isPhotoUploading = false }
+            let data: Data
+            do {
+                data = try await load()
+            } catch {
+                if UI2ImageLoader.isCancellation(error) { return }
+                recordUnreadablePhoto(error)
+                return
+            }
+            await uploadReadPhoto(data)
+        }
+
+        /// Retry for a failed upload: the bytes are still captured, so it runs the upload again.
+        func uploadBackgroundPhoto(_ data: Data) async {
+            isPhotoUploading = true
+            defer { isPhotoUploading = false }
+            await uploadReadPhoto(data)
+        }
+
+        /// The photo goes into the MakeReady library, then becomes this page's background image, as a library pick does.
+        /// A failed upload leaves the background as it was and says so.
+        private func uploadReadPhoto(_ data: Data) async {
+            guard let image = CoverImageRendering.uprightDownsampled(data) else {
+                recordUnreadablePhoto(PhotoUnreadable())
+                return
+            }
             do {
                 let photo = try await uploadPhoto(image, data)
                 AppState.shared.mergeMedia([photo.id: MediaMapEntry(url: photo.url, width: nil, height: nil, kind: "image",
@@ -1444,13 +1464,25 @@ struct ActivitiesEditorContainer: View {
             }
         }
 
+        private func recordUnreadablePhoto(_ error: Error) {
+            AppState.shared.recordError(error, context: "ActivitiesEditorContainer.uploadPhoto", surface: true,
+                                        friendlyMessage: "Couldn't read that photo")
+        }
+
         private struct PhotoUnreadable: Error {}
 
-        /// D40: a pick delivered while the Media page was on top becomes the background image.
+        /// D40/D10: a pick delivered while the chooser was on top becomes the background image, or, for a photo, is
+        /// read and uploaded under Uploading….
         func takeBackgroundPick(_ mailbox: ActivityBackgroundPick? = nil) {
             let mailbox = mailbox ?? .shared
-            guard let mediaId = mailbox.take(for: activityId) else { return }
-            document = ActivitiesEditorMapper.settingBackgroundImage(mediaId: mediaId, in: document)
+            switch mailbox.take(for: activityId) {
+            case .media(let mediaId)?:
+                document = ActivitiesEditorMapper.settingBackgroundImage(mediaId: mediaId, in: document)
+            case .photo(let load)?:
+                Task { await uploadBackgroundPhoto(loading: load) }
+            case nil:
+                return
+            }
         }
 
         // MARK: Saving
