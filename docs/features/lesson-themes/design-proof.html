@@ -421,6 +421,39 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 .bg-harvest { background: #F1E6CC; }
 .bg-cup { background: #3A1220; }
 .bg-anchor { background: #0F2A3A; }
+
+/* ---- search tags (v9) ---- */
+.tabs { flex-direction: column; align-items: stretch; gap: 10px; }
+.tablinks { display: flex; gap: 8px; flex-wrap: wrap; }
+.tsearch { display: flex; flex-direction: column; gap: 8px; }
+.tsearch .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tsearch input { flex: 1 1 260px; min-width: 0; font: 500 15px var(--f-ui); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; }
+.tsearch input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.tsearch .count { font-size: 13px; color: var(--muted); }
+.tsearch .clear { font: 500 13px var(--f-ui); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.tsearch .try { font-size: 12px; color: #6f7690; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font: 500 11px/1.2 var(--f-ui); color: #c9cde0; background: #1b2031; border: 1px solid #2a3047; border-radius: 999px; padding: 3px 8px; cursor: pointer; }
+.chip:hover, .chip:focus-visible { border-color: var(--brand); color: #fff; outline: none; }
+.chip.f-topic { color: #e9dcff; border-color: #4a3a86; }
+.chip.f-season { color: #ffe1a8; border-color: #6f5a2c; }
+.chip.f-use { color: #b9f0d6; border-color: #2c6a52; }
+.chip.f-scripture { color: #ffc9c0; border-color: #7a3b33; }
+.chip.f-mood, .chip.f-look { color: #9aa1ba; }
+.chip.hit { background: var(--brand); border-color: var(--brand); color: #fff; }
+.chip .n { color: #6f7690; margin-left: 4px; }
+.card .chips, .tcard .chips { width: 240px; }
+.tcard .chips { width: 190px; }
+.empty { color: var(--muted); font-size: 14px; margin: 0; }
+.vocab { display: flex; flex-direction: column; gap: 16px; }
+.vocab .facet { display: flex; flex-direction: column; gap: 6px; }
+.vocab .facet h3 { margin: 0; font: 600 14px var(--f-ui); }
+.vocab .facet p { margin: 0; color: var(--muted); font-size: 13px; }
+.vocab .chip { font-size: 12px; padding: 4px 10px; }
+.pmodal .psearch { padding: 0 calc(var(--u)*16) calc(var(--u)*8); display: flex; flex-direction: column; gap: calc(var(--u)*6); }
+.pmodal .psearch input { font: 500 calc(var(--u)*14) var(--f-ui); color: #eef0f7; background: #0f1320; border: 1px solid #2b3046; border-radius: 999px; padding: calc(var(--u)*8) calc(var(--u)*14); width: 100%; box-sizing: border-box; }
+.pmodal .psearch .chips { flex-wrap: nowrap; overflow-x: auto; gap: calc(var(--u)*5); }
+.pmodal .psearch .chip { font-size: calc(var(--u)*11); white-space: nowrap; padding: calc(var(--u)*4) calc(var(--u)*9); }
 </style>
 
 <div class="wrap">
@@ -431,7 +464,11 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <p><b>The photos are stand-ins:</b> they are your reference images, used here only to judge the look. What ships has to be photos we're licensed to use (see the note at the bottom).</p>
   </header>
 
-  <nav class="tabs" aria-label="Sections"><a href="#covers">Covers (34)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a></nav>
+  <div class="tabs"><nav class="tablinks" aria-label="Sections"><a href="#covers">Covers (34)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a><a href="#tags">Search tags</a></nav>
+    <div class="tsearch" role="search">
+      <div class="row"><input id="tagq" type="search" placeholder="Search every theme by tag: easter, psalm 23, youth, calm, dark…" aria-label="Search themes by tag" autocomplete="off"><button type="button" class="clear" id="tagclear">Clear</button><span class="count" id="tagcount"></span></div>
+      <div class="row"><span class="try">Try</span><div class="chips" id="tagtry"></div></div>
+    </div></div>
   <section class="section" id="covers"><h2>Covers</h2><p>Hover any design and click it to copy a reference you can paste into Claude, to change it or remove it.</p>
   <div class="controls" role="group" aria-label="Preview options">
     <span>Background</span>
@@ -479,13 +516,14 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <div class="pickerwrap">
       <div class="pmodal" aria-label="Theme picker mock-up">
         <div class="under"></div>
-        <div class="sheet"><div class="grab"></div><div class="shead">Themes<span>Done</span></div><div class="sgrid" id="picker-grid"></div></div>
+        <div class="sheet"><div class="grab"></div><div class="shead">Themes<span>Done</span></div><div class="psearch"><input id="pickq" type="search" placeholder="Search: easter, calm, psalms" aria-label="Search themes in the picker" autocomplete="off"><div class="chips" id="picktry"></div></div><div class="sgrid" id="picker-grid"></div></div>
       </div>
       <div class="explain">
         <p><b>A large sheet, not a strip.</b> The new Theme button sits in the bottom-left editing controls of text and Bible pages, the same button covers use. It opens a tall sheet with every theme in a grid that scrolls up and down. The mock-up scrolls.</p>
         <p><b>Real previews.</b> Each card is drawn from the page being edited, with its own text or verses, so a leader sees exactly what they'll get. <b>Blank slate</b> is always first and removes all styling.</p>
         <p><b>Tap to apply, tap Done to close.</b> The page behind updates as you tap, so you can try a few before leaving.</p>
         <p>The cover's Design picker opens the same sheet with the cover designs.</p>
+        <p><b>Search by tag.</b> A search field sits at the top of the sheet, with a row of suggested tags under it. Typing "easter", "psalm 23" or "youth" narrows the grid to the themes tagged for it. Everyday words work too: "children" finds kids themes, "lord's supper" finds communion. Blank slate always stays first. Try it in the mock-up.</p>
       </div>
     </div>
   </section>
@@ -493,6 +531,12 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <h3>The Theme picker, drawn from the real covers</h3>
     <p>The grey bar sketches give way to small renders of each cover, with the lesson's own title and the current background image. What you tap is what you get.</p>
     <div class="strip" id="strip"></div>
+  </section>
+
+  <section class="section" id="tags">
+    <h2>Search tags</h2>
+    <p>Every theme carries about 13 tags from one shared list, in six groups, so a leader can search by what their lesson is about rather than by how a theme looks. Tap any tag to search with it. The number after each tag is how many themes have it. Tags for a photo's subject (mountains, water, night sky) describe the design's starter photo, which leaders can swap. The full list is in <code>docs/features/lesson-themes/theme-tags.json</code>.</p>
+    <div class="vocab" id="vocab"></div>
   </section>
 
   <section class="notes" aria-label="Notes">
@@ -504,6 +548,86 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script>
+(function () {
+  const TAGS = {"facets":{"topic":["faith","hope","love","peace","joy","grace","prayer","worship","identity","discipleship","growth","rest","guidance","light","creation","wonder","promises","faithfulness","remembrance","testimony","invitation","new beginnings","endurance","courage","trust","scripture","wisdom","holy spirit","salvation","the cross","glory","presence of god","shepherd","abiding","fruitfulness","provision","generosity","gratitude","community","witness","mission","calling","journey","adventure","renewal","lament"],"season":["advent","christmas","lent","holy week","easter","pentecost","new year","thanksgiving","spring","summer","autumn","winter"],"use":["everyday","sermon series","small group","bible study","devotional","journaling","teaching","discussion","memory verse","reading plan","announcement","worship night","communion","baptism","retreat","camp","youth","kids","men","women","outreach"],"scripture":["old testament","new testament","genesis","exodus","psalms","psalm 23","proverbs","prophets","gospels","words of jesus","sermon on the mount","john","epistles","hebrews","single verse","long passage"],"mood":["calm","quiet","reflective","reverent","hopeful","joyful","playful","bold","energetic","dramatic","warm","cosy","cool","classic","modern","simple"],"look":["photo","tinted photo","solid colour","gradient","line art","light background","dark background","blue","teal","green","yellow","gold","orange","red","pink","purple","brown","grey","cream","black and white","serif","sans serif","typewriter","italic","big type","minimal","frame","card","quote","cross shape","sun","rainbow","mountains","water","sea","desert","nature","night sky","stars","verse per line","verse numbers in margin","highlighted verse numbers","no verse numbers","drop cap","plain"]},"synonyms":{"children":["kids"],"child":["kids"],"family":["kids"],"students":["youth"],"teens":["youth"],"teenagers":["youth"],"lord's supper":["communion"],"lords supper":["communion"],"eucharist":["communion"],"bread":["communion"],"wine":["communion"],"good friday":["holy week","the cross"],"palm sunday":["holy week"],"resurrection":["easter"],"nativity":["christmas"],"xmas":["christmas"],"spirit":["holy spirit"],"jesus":["gospels","words of jesus"],"psalm":["psalms"],"ocean":["sea"],"beach":["sea"],"lake":["water"],"river":["water"],"galaxy":["stars","night sky"],"night":["night sky","stars"],"black":["dark background"],"white":["light background","black and white"],"peaceful":["calm","peace"],"fun":["playful","joyful"],"serious":["reverent"],"thankful":["gratitude","thanksgiving"],"thanks":["gratitude","thanksgiving"],"fall":["autumn"],"harvest":["fruitfulness","thanksgiving"],"rainbow":["rainbow","promises"],"noah":["promises","genesis"],"moses":["exodus"],"notes":["teaching","journaling"],"study":["bible study"],"questions":["discussion"],"quote":["quote","single verse"],"verse":["single verse","memory verse"],"purple":["purple"],"violet":["purple"],"navy":["blue"],"beige":["cream"],"orange":["orange"],"rust":["orange","brown"],"mountain":["mountains"],"desert":["desert"],"storm":["trust","endurance"],"anxiety":["peace","trust","rest"],"fear":["courage","trust"],"grief":["lament","hope"],"loss":["lament","hope"],"suffering":["endurance","lament","hope"],"forgiveness":["grace","salvation","the cross"],"mission trip":["mission","outreach"],"evangelism":["witness","outreach"],"vbs":["kids","summer"],"camp":["camp"],"retreat":["retreat"]},"themes":{"cover/middle":["everyday","sermon series","small group","bible study","simple","modern","photo","mountains","nature","green","sans serif","light background"],"cover/center":["everyday","small group","devotional","simple","calm","photo","water","night sky","sans serif","dark background"],"cover/poster":["sermon series","announcement","youth","bold","dramatic","energetic","modern","photo","night sky","stars","big type","sans serif","dark background"],"cover/viewfinder":["adventure","journey","witness","camp","retreat","youth","outreach","playful","modern","photo","mountains","water","red","sans serif","light background"],"cover/whisper":["prayer","rest","peace","lament","devotional","quiet","calm","reflective","minimal","photo","water","night sky","serif","dark background"],"cover/band":["sermon series","announcement","youth","kids","outreach","bold","energetic","modern","photo","mountains","blue","yellow","big type","sans serif","light background"],"cover/split":["bible study","teaching","reading plan","journaling","devotional","warm","classic","photo","night sky","cream","orange","serif","light background"],"cover/arch":["worship","prayer","presence of god","invitation","lent","holy week","reverent","classic","photo","cream","frame","serif","light background"],"cover/polaroid":["remembrance","testimony","community","small group","camp","retreat","women","warm","cosy","playful","photo","mountains","cream","serif","light background"],"cover/porthole":["creation","wonder","advent","christmas","reverent","classic","photo","night sky","stars","green","gold","frame","serif","dark background"],"cover/tint":["identity","worship night","youth","sermon series","bold","energetic","modern","tinted photo","purple","big type","sans serif","dark background"],"cover/horizon":["hope","new beginnings","renewal","light","easter","hopeful","calm","tinted photo","teal","gold","sun","serif","dark background"],"cover/halo":["love","glory","worship","presence of god","the cross","holy week","lent","communion","reverent","dramatic","tinted photo","red","gold","italic","dark background"],"cover/evergreen":["faith","the cross","salvation","christmas","easter","winter","reverent","classic","tinted photo","green","cream","cross shape","serif","dark background"],"cover/frame":["scripture","wisdom","psalms","devotional","christmas","reverent","classic","solid colour","green","gold","cream","frame","italic","serif","dark background"],"cover/numeral":["reading plan","bible study","sermon series","advent","lent","bold","modern","solid colour","purple","orange","big type","typewriter","dark background"],"cover/stack":["joy","youth","kids","camp","outreach","announcement","summer","playful","bold","energetic","modern","solid colour","yellow","big type","typewriter","light background"],"cover/notebook":["wisdom","bible study","journaling","teaching","discussion","small group","reflective","simple","solid colour","cream","red","typewriter","light background"],"cover/summit":["faith","endurance","courage","calling","presence of god","exodus","old testament","retreat","camp","hopeful","line art","mountains","tinted photo","blue","cream","serif","dark background"],"cover/stillwaters":["peace","rest","renewal","baptism","psalms","psalm 23","devotional","calm","quiet","reflective","line art","water","tinted photo","teal","italic","dark background"],"cover/pathway":["journey","discipleship","calling","guidance","growth","new beginnings","reading plan","new year","warm","line art","solid colour","cream","orange","sans serif","typewriter","light background"],"cover/doorway":["grace","easter","invitation","new beginnings","prayer","salvation","calling","outreach","new year","reverent","line art","tinted photo","purple","gold","serif","dark background"],"cover/vine":["abiding","growth","fruitfulness","discipleship","community","prayer","john","gospels","spring","calm","line art","nature","solid colour","green","serif","italic","dark background"],"cover/northstar":["hope","guidance","wonder","light","advent","christmas","hopeful","line art","night sky","stars","tinted photo","blue","gold","sans serif","dark background"],"cover/lighthouse":["witness","light","guidance","mission","hope","trust","courage","outreach","sermon on the mount","gospels","hopeful","line art","sea","night sky","stars","tinted photo","purple","cream","serif","dark background"],"cover/cairn":["remembrance","testimony","faithfulness","gratitude","faith","trust","old testament","new year","thanksgiving","warm","bold","line art","desert","tinted photo","orange","red","sans serif","typewriter","dark background"],"cover/shepherd":["shepherd","presence of god","trust","rest","guidance","psalms","psalm 23","john","small group","calm","line art","mountains","nature","tinted photo","green","serif","italic","dark background"],"cover/livingwater":["renewal","holy spirit","salvation","rest","baptism","outreach","john","gospels","calm","line art","water","night sky","stars","nature","tinted photo","teal","italic","dark background"],"cover/covenant":["joy","promises","faithfulness","hope","gratitude","genesis","old testament","kids","joyful","hopeful","line art","rainbow","mountains","tinted photo","purple","sans serif","dark background"],"cover/dove":["holy spirit","peace","new beginnings","prayer","pentecost","baptism","gospels","genesis","calm","hopeful","line art","solid colour","blue","serif","light background"],"cover/lamp":["scripture","wisdom","light","prayer","psalms","bible study","reading plan","advent","reflective","cosy","warm","line art","solid colour","gold","serif","italic","dark background"],"cover/harvest":["fruitfulness","provision","generosity","gratitude","mission","gospels","thanksgiving","autumn","outreach","kids","warm","line art","solid colour","cream","gold","sans serif","light background"],"cover/cup":["love","the cross","salvation","grace","remembrance","communion","holy week","lent","easter","gospels","reverent","line art","solid colour","red","gold","italic","dark background"],"cover/anchor":["hope","trust","endurance","faith","courage","hebrews","epistles","new testament","men","calm","line art","sea","solid colour","blue","teal","serif","dark background"],"text/blank":["everyday","simple","minimal","plain","light background","sans serif"],"text/paper":["gratitude","thanksgiving","teaching","devotional","bible study","warm","classic","simple","reflective","solid colour","cream","orange","serif","light background"],"text/midnight":["teaching","discussion","youth","worship night","modern","bold","solid colour","blue","sans serif","dark background"],"text/sage":["prayer","rest","peace","devotional","women","spring","calm","quiet","reflective","solid colour","green","frame","italic","serif","light background"],"text/citrus":["joy","kids","youth","camp","announcement","summer","playful","bold","energetic","solid colour","yellow","big type","sans serif","light background"],"text/coral":["love","joy","youth","women","announcement","summer","joyful","warm","bold","energetic","solid colour","orange","pink","sans serif","light background"],"text/notebook":["journaling","bible study","teaching","discussion","reflective","simple","solid colour","cream","red","typewriter","light background"],"text/chalkboard":["wisdom","teaching","discussion","bible study","kids","playful","simple","solid colour","green","cream","typewriter","dark background"],"text/blush":["love","grace","prayer","devotional","women","calm","warm","reflective","solid colour","pink","quote","serif","light background"],"text/slate":["teaching","discussion","small group","men","modern","simple","solid colour","grey","blue","card","sans serif","dark background"],"text/gallery":["scripture","single verse","memory verse","quiet","reverent","reflective","classic","minimal","solid colour","black and white","frame","serif","light background"],"text/sunday":["worship","sermon series","announcement","youth","bold","energetic","modern","solid colour","blue","yellow","big type","sans serif","dark background"],"text/indexcard":["memory verse","discussion","teaching","bible study","simple","solid colour","blue","red","card","typewriter","light background"],"text/summit":["faith","endurance","retreat","camp","hopeful","bold","photo","mountains","nature","big type","sans serif","dark background"],"text/nightwatch":["prayer","wonder","creation","lament","advent","christmas","quiet","reflective","photo","night sky","stars","frame","serif","dark background"],"text/stillwater":["baptism","psalm 23","peace","rest","prayer","psalms","devotional","calm","quiet","reflective","cool","photo","water","italic","serif","dark background"],"text/glass":["teaching","discussion","small group","modern","simple","photo","mountains","water","blue","card","sans serif","light background"],"text/meadow":["psalm 23","creation","growth","devotional","spring","summer","warm","photo","nature","green","gold","cream","serif","dark background"],"text/window":["worship","prayer","presence of god","invitation","reverent","classic","quiet","photo","cream","frame","serif","light background"],"text/violethour":["identity","worship night","youth","advent","lent","bold","energetic","modern","tinted photo","purple","sans serif","dark background"],"text/deepteal":["hope","new beginnings","renewal","light","easter","hopeful","calm","tinted photo","teal","gold","sun","serif","dark background"],"text/wine":["lent","love","grace","the cross","communion","holy week","reverent","dramatic","tinted photo","red","gold","quote","italic","serif","dark background"],"text/forest":["faith","the cross","salvation","christmas","winter","reverent","classic","tinted photo","green","cream","cross shape","serif","dark background"],"text/dawn":["joy","new year","hope","new beginnings","light","easter","devotional","women","youth","joyful","hopeful","warm","bold","gradient","pink","orange","purple","sans serif","light background"],"text/aurora":["pentecost","wonder","creation","holy spirit","worship night","youth","modern","energetic","gradient","teal","purple","night sky","sans serif","dark background"],"bible/blank":["everyday","simple","minimal","plain","light background","serif"],"bible/parchment":["bible study","reading plan","old testament","long passage","classic","warm","solid colour","cream","orange","verse per line","serif","light background"],"bible/psalter":["worship","prayer","psalms","reverent","classic","solid colour","black and white","gold","verse numbers in margin","serif","light background"],"bible/redletter":["words of jesus","gospels","sermon on the mount","new testament","bible study","classic","solid colour","cream","red","serif","light background"],"bible/chapel":["worship","prayer","psalms","christmas","reverent","classic","solid colour","green","gold","cream","frame","verse numbers in margin","italic","serif","dark background"],"bible/lamp":["scripture","single verse","light","psalms","devotional","advent","reflective","cosy","warm","solid colour","blue","gold","quote","serif","dark background"],"bible/stone":["small group","bible study","teaching","men","modern","simple","minimal","solid colour","grey","verse per line","sans serif","light background"],"bible/indigo":["sermon series","youth","psalms","bold","energetic","modern","solid colour","purple","orange","verse per line","big type","sans serif","dark background"],"bible/monostudy":["bible study","journaling","teaching","long passage","reflective","simple","solid colour","cream","red","verse per line","typewriter","light background"],"bible/highlighter":["joy","small group","memory verse","bible study","discussion","youth","playful","joyful","modern","solid colour","yellow","highlighted verse numbers","sans serif","light background"],"bible/blueprint":["wisdom","bible study","teaching","men","long passage","proverbs","modern","cool","solid colour","blue","verse per line","typewriter","dark background"],"bible/editorial":["reading plan","gospels","epistles","long passage","quiet","classic","minimal","solid colour","black and white","drop cap","serif","light background"],"bible/ember":["gratitude","thanksgiving","autumn","prayer","lament","holy spirit","pentecost","warm","cosy","dramatic","solid colour","orange","red","verse per line","serif","dark background"],"bible/sky":["peace","single verse","hope","memory verse","kids","youth","calm","simple","hopeful","solid colour","blue","sans serif","light background"],"bible/scroll":["old testament","prophets","long passage","bible study","classic","reverent","solid colour","cream","brown","red","serif","light background"],"bible/nightpsalm":["wonder","single verse","creation","prayer","psalms","advent","reflective","quiet","photo","night sky","stars","serif","dark background"],"bible/stillwaters":["baptism","peace","rest","psalms","psalm 23","devotional","calm","quiet","reflective","photo","water","verse numbers in margin","italic","serif","dark background"],"bible/hillside":["psalm 23","sermon on the mount","gospels","psalms","bible study","simple","photo","nature","mountains","green","card","serif","light background"],"bible/summitpanel":["psalms","long passage","reading plan","retreat","classic","photo","mountains","water","green","gold","cream","verse per line","serif","dark background"],"bible/tintviolet":["advent","lent","worship night","youth","bold","modern","tinted photo","purple","verse per line","sans serif","dark background"],"bible/tintteal":["new year","hope","light","new beginnings","easter","hopeful","calm","tinted photo","teal","gold","sun","serif","dark background"],"bible/tintwine":["grace","lent","love","the cross","communion","holy week","reverent","tinted photo","red","gold","verse numbers in margin","italic","serif","dark background"],"bible/tintforest":["faith","the cross","salvation","christmas","reverent","tinted photo","green","cream","cross shape","serif","dark background"],"bible/morning":["joy","new year","hope","devotional","psalms","easter","women","joyful","hopeful","warm","gradient","pink","orange","verse per line","serif","light background"],"bible/minimal":["reading plan","long passage","quiet","simple","modern","minimal","gradient","grey","no verse numbers","sans serif","light background"]}};
+  const FACET = {}; Object.entries(TAGS.facets).forEach(([f, ts]) => ts.forEach(t => FACET[t] = f));
+  const ORDER = ["topic", "season", "use", "scripture", "mood", "look"];
+  const FACET_NAME = { topic: "Topic", season: "Season", use: "Use", scripture: "Scripture", mood: "Mood", look: "Look" };
+  const FACET_NOTE = { topic: "What the lesson is about.", season: "The church year and the calendar.", use: "Who it's for and what kind of page it is.", scripture: "Books, passages and passage length.", mood: "How it feels.", look: "Background, colour, type and shapes." };
+  const esc = t => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const sorted = key => (TAGS.themes[key] || []).slice().sort((a, b) => ORDER.indexOf(FACET[a]) - ORDER.indexOf(FACET[b]));
+  let query = "";
+  window.tagChips = key => `<div class="chips" aria-label="Tags">${sorted(key).map(t => `<button type="button" class="chip f-${FACET[t]}${hitTag(t) ? " hit" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
+
+  // a theme matches when the whole query is one of its tags (or a synonym of one),
+  // or every word of the query is found in its tags, name or family.
+  const norm = q => q.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
+  function wanted(q) { const w = new Set(); if (TAGS.facets && FACET[q]) w.add(q); (TAGS.synonyms[q] || []).forEach(t => w.add(t)); return w; }
+  function hitTag(t) { const q = norm(query); if (!q) return false; return wanted(q).has(t) || q.split(" ").some(w => w.length > 1 && t.includes(w)); }
+  function matches(key, name, q) {
+    q = norm(q); if (!q) return true;
+    const tags = TAGS.themes[key] || []; if (!tags.length) return false;
+    const whole = wanted(q); if (whole.size) return tags.some(t => whole.has(t));
+    const hay = tags.concat([norm(name || ""), key.split("/")[1]]);
+    return q.split(/[ ,]+/).filter(w => w.length > 1).every(w => hay.some(h => h.includes(w)) || (TAGS.synonyms[w] || []).some(t => tags.includes(t)));
+  }
+  window.themeMatches = matches;
+
+  function apply() {
+    const counts = { cover: [0, 0], text: [0, 0], bible: [0, 0] };
+    document.querySelectorAll("[data-short]").forEach(el => {
+      const key = el.dataset.short, kind = key.split("/")[0];
+      const name = (el.querySelector("h2, .tmeta b") || {}).textContent;
+      const ok = key.endsWith("/blank") || matches(key, name, query);
+      el.hidden = !ok; if (counts[kind]) { counts[kind][1]++; if (ok) counts[kind][0]++; }
+      el.querySelectorAll(".chip").forEach(c => c.classList.toggle("hit", hitTag(c.dataset.tag)));
+    });
+    document.querySelectorAll("#grid .family").forEach(f => f.hidden = !f.querySelector(".card:not([hidden])"));
+    [["grid", "covers"], ["text-grid", "text themes"], ["bible-grid", "Bible themes"]].forEach(([id, label]) => {
+      const g = document.getElementById(id); if (!g) return;
+      let e = g.parentElement.querySelector(":scope > .empty");
+      const none = query && !g.querySelector(".card:not([hidden]), .tcard:not([hidden]):not([data-short$='/blank'])");
+      if (none && !e) { e = document.createElement("p"); e.className = "empty"; g.after(e); }
+      if (e) { e.hidden = !none; e.textContent = `No ${label} tagged "${query}" yet.`; }
+    });
+    const c = document.getElementById("tagcount");
+    if (c) c.textContent = query ? `${counts.cover[0]} covers · ${counts.text[0] - 1} text · ${counts.bible[0] - 1} Bible` : `${counts.cover[1]} covers · ${counts.text[1]} text · ${counts.bible[1]} Bible`;
+  }
+  function setQuery(q, scroll) {
+    query = q; const box = document.getElementById("tagq"); if (box && box.value !== q) box.value = q; apply();
+    if (scroll) document.getElementById("covers").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function pickFilter() {
+    const q = document.getElementById("pickq").value;
+    document.querySelectorAll("#picker-grid .cell").forEach(c => c.hidden = !(c.dataset.key.endsWith("/blank") || matches(c.dataset.key, c.textContent, q)));
+  }
+
+  const TRY = ["easter", "christmas", "communion", "psalm 23", "hope", "prayer", "youth", "kids", "calm", "line art", "dark background"];
+  const tryChips = list => list.map(t => `<button type="button" class="chip f-${FACET[t] || "look"}" data-tag="${esc(t)}">${esc(t)}</button>`).join("");
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("tagtry").innerHTML = tryChips(TRY);
+    document.getElementById("picktry").innerHTML = tryChips(["easter", "calm", "psalms", "youth", "advent", "bible study"]);
+    const count = {}; Object.values(TAGS.themes).forEach(ts => ts.forEach(t => count[t] = (count[t] || 0) + 1));
+    document.getElementById("vocab").innerHTML = ORDER.map(f => `<div class="facet"><h3>${FACET_NAME[f]}</h3><p>${FACET_NOTE[f]}</p><div class="chips">${TAGS.facets[f].map(t => `<button type="button" class="chip f-${f}" data-tag="${esc(t)}">${esc(t)}<span class="n">${count[t] || 0}</span></button>`).join("")}</div></div>`).join("");
+    document.getElementById("tagq").addEventListener("input", e => setQuery(e.target.value));
+    document.getElementById("tagclear").addEventListener("click", () => setQuery(""));
+    document.getElementById("pickq").addEventListener("input", pickFilter);
+    // a tag chip searches instead of copying the card's reference
+    document.addEventListener("click", e => {
+      const chip = e.target.closest(".chip"); if (!chip) return;
+      e.stopPropagation(); e.preventDefault();
+      if (chip.closest(".pmodal")) { document.getElementById("pickq").value = chip.dataset.tag; pickFilter(); return; }
+      setQuery(chip.dataset.tag, !chip.closest(".tsearch"));
+    }, true);
+    document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest(".chip")) e.stopPropagation(); }, true);
+    ["grid", "text-grid", "bible-grid"].forEach(id => new MutationObserver(apply).observe(document.getElementById(id), { childList: true }));
+    new MutationObserver(pickFilter).observe(document.getElementById("picker-grid"), { childList: true });
+    apply();
+  });
+})();
+</script>
 <script>
 (function () {
   const lesson = { day: 3, eyebrow: "DAY 3", title: "Walking in the Light", subtitle: "1 John 1:5–10" };
@@ -677,7 +801,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     return `<article class="card" tabindex="0" data-short="cover/${d.id}" data-ref="MakeReady theme ref: cover/${d.id} (&quot;${d.name}&quot;, Cover design) · proof https://claude.ai/artifact/Pn9zCtQCsdGdRdBqUN3dsE">${phone(d, bg, true)}
       <div class="meta">
         <div class="meta-top"><h2>${d.name}</h2><span class="tag ${d.kind === "added" ? "badge-added" : d.kind === "lineart" ? "badge-lineart" : d.kind}">${d.kind === "keep" ? "Kept" : d.kind === "added" ? "Added" : d.kind === "lineart" ? "Line art" : "New"}</span></div>
-        <p>${d.blurb}</p><p class="sets">${d.sets}</p>
+        <p>${d.blurb}</p><p class="sets">${d.sets}</p>${window.tagChips("cover/" + d.id)}
       </div></article>`;
   }
   function render() {
@@ -883,12 +1007,12 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     document.getElementById(kind + "-grid").innerHTML = list.map(t => `
       <article class="tcard" tabindex="0" data-ref='${ref(kind, t).replace(/'/g, "&#39;")}' data-short="${kind}/${t.id}">
         ${themePhone(t, kind, state[kind])}
-        <div class="tmeta"><b>${t.name}</b><span>${t.family}</span><code>${kind}/${t.id}</code></div>
+        <div class="tmeta"><b>${t.name}</b><span>${t.family}</span><code>${kind}/${t.id}</code>${window.tagChips(kind + "/" + t.id)}</div>
       </article>`).join("");
   }
   function renderPicker() {
     document.getElementById("picker-grid").innerHTML = textThemes.map((t, i) => `
-      <div class="cell${i === 0 ? " sel" : ""}">${themePhone(t, "text", "medium", { chrome: false })}<span>${t.name}</span></div>`).join("");
+      <div class="cell${i === 0 ? " sel" : ""}" data-key="text/${t.id}">${themePhone(t, "text", "medium", { chrome: false })}<span>${t.name}</span></div>`).join("");
   }
   function wireSeg(id, fn) {
     const seg = document.getElementById(id); if (!seg) return;
