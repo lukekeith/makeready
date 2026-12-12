@@ -44,6 +44,8 @@ final class ActivitySortModel {
     @ObservationIgnored private let ops: Ops
     @ObservationIgnored private var startingKeys: [String]
     @ObservationIgnored private var versionId: String?
+    /// lesson-cover D3: the cover is hidden from the rows and sent first on save.
+    @ObservationIgnored private var coverId: String?
     @ObservationIgnored private var isLoading = false
     @ObservationIgnored private var isClosed = false
 
@@ -92,7 +94,9 @@ final class ActivitySortModel {
         defer { isLoading = false }
         do {
             let draft = try await ops.draftActivities(lessonId)
-            let loaded = ActivitiesEditorMapper.slideSummaries(draft)
+            let all = ActivitiesEditorMapper.slideSummaries(draft)
+            coverId = all.first { $0.kind == "cover" }?.id
+            let loaded = all.filter { $0.kind != "cover" }
             rows = loaded
             startingKeys = loaded.map(\.activityKey)
             versionId = draft.first?.lessonVersionId
@@ -114,7 +118,7 @@ final class ActivitySortModel {
         isSaving = true
         defer { isSaving = false }
         do {
-            try await ops.reorder(versionId, rows.map(\.id))
+            try await ops.reorder(versionId, ActivityOrder.coverFirst(rows.map(\.id) + [coverId].compactMap { $0 }, coverId: coverId))
             startingKeys = rows.map(\.activityKey)
             return .saved
         } catch {

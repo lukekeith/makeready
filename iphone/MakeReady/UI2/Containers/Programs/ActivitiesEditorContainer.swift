@@ -39,6 +39,9 @@ struct ActivitiesEditorContainer: View {
     @State private var model: Model
     /// Bumped when the background image lands in Ui2ImageCache, which SwiftUI does not observe.
     @State private var imagesSeeded = 0
+    /// How far the keyboard reaches up the screen: the screen lifts its slide strip by this (§2 item 6), and the
+    /// cover's Text panel rises with it.
+    @State private var coverKeyboardOverlap: CGFloat = 0
 
     /// `pinnedVersionId` is the calendar's: the editor then stays on that one version (calendar-lesson-edit D16).
     /// The route carries it, so Done and Back pop this very page.
@@ -69,6 +72,17 @@ struct ActivitiesEditorContainer: View {
         // activity-preview-edit D33: deleting a scripture block deletes its passage too, after asking.
         .actionMenuPresentation(isPresented: model.isDeleteConfirmationOpen, onDismiss: { model.cancelPresentation() }) {
             confirmationOverlay(BiblePassageMenu.deleteConfirmation, onConfirm: { Task { await model.confirmDelete() } })
+        }
+        // lesson-cover D10: deleting the cover asks first, and deletes at once on Remove.
+        .actionMenuPresentation(isPresented: model.isRemoveCoverOpen, onDismiss: { model.cancelPresentation() }) {
+            ActionMenuOverlay(
+                title: LessonTitleEditModel.removeCoverTitle,
+                message: LessonTitleEditModel.removeCoverBody,
+                actions: [.init(glyph: "", label: LessonTitleEditModel.removeCoverConfirm, tone: .destructive)],
+                doneLabel: LessonTitleEditModel.removeCoverKeep,
+                onSelect: { _ in Task { await model.confirmRemoveCover() } },
+                onDone: { model.cancelPresentation() }
+            )
         }
         .onAppear {
             model.navigator = LiveNavigator(navigator: navigator, current: route)
@@ -104,8 +118,11 @@ struct ActivitiesEditorContainer: View {
         .task(id: chipImageKey) {
             let app = AppState.shared
             let slides = app.activities(forVersion: model.lessonVersionId)
-            var seeded = await ActivityThumbnail.seed(ActivitiesEditorMapper.slideSummaries(slides), media: app.mediaMap)
-            let others = ActivitiesEditorMapper.slideImages(slides, media: app.mediaMap).filter { $0.hasPrefix("http") }
+            let context = ActivityThumbnail.lessonContext(model.lessonId)
+            var seeded = await ActivityThumbnail.seed(ActivitiesEditorMapper.slideSummaries(slides), media: app.mediaMap,
+                                                      lessonTitle: context.title, day: context.day)
+            let others = ActivitiesEditorMapper.slideImages(slides, media: app.mediaMap,
+                                                            lessonTitle: context.title, day: context.day).filter { $0.hasPrefix("http") }
             if await UI2ImageLoader.seed(others, context: "ActivitiesEditorContainer.chips") { seeded = true }
             if seeded { imagesSeeded += 1 }
         }
@@ -206,7 +223,9 @@ struct ActivitiesEditorContainer: View {
     /// poll-activity D18/D7: the poll page — C-162 or C-163 by what the poll holds; a tap pushes `poll-editor`.
     /// It reads the stored activity, so a save from `poll-editor` shows on return; a taller poll scrolls.
     @ViewBuilder private var pollPage: some View {
-        if model.canvasContent == .poll {
+        if model.canvasContent == .cover {
+            coverPage
+        } else if model.canvasContent == .poll {
             let document = AppState.shared.activities[model.activityId]?.document ?? model.document
             ScrollView {
                 PollActivityScreen(state: PollActivityMapper.state(Self.pollContent(of: document)),
@@ -217,6 +236,57 @@ struct ActivitiesEditorContainer: View {
             .contentShape(Rectangle())
             .onTapGesture { model.openPollEditor() }
         }
+    }
+
+    /// lesson-cover D6: the cover rides the poll slot — the screen has no cover kind, so its header and chips stay and
+    /// this page (C-173 in `editor` mode, under the five-tool strip) fills the area between, as in the player (D3).
+    @ViewBuilder private var coverPage: some View {
+        if model.canvasContent == .cover, let state = Self.coverState(model, app: AppState.shared) {
+            ZStack(alignment: .bottom) {
+                CoverEditorScreen(
+                    state: state,
+                    onText: { Task { await model.selectCoverTool(.text) } },
+                    onFont: { Task { await model.selectCoverTool(.font) } },
+                    onColour: { Task { await model.selectCoverTool(.colour) } },
+                    onBackground: { Task { await model.selectCoverTool(.background) } },
+                    onTheme: { Task { await model.selectCoverTool(.theme) } },
+                    onTapText: { slot in Task { await model.tapCoverText(slot) } })
+                if model.coverTool == .background, model.document.background.image != nil {
+                    CoverFocalDragLayer(model: model)
+                        .padding(.bottom, Self.coverPanelBottomInset)
+                }
+                if let tool = model.coverTool {
+                    CoverToolPanel(tool: tool, model: model, state: state)
+                        .padding(.bottom, Self.coverPanelBottomPadding(keyboardOverlap: coverKeyboardOverlap))
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+                guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
+                // The frame is in its screen's coordinates; the notification's object is that screen.
+                let screenBottom = (note.object as? UIScreen ?? UIScreen.main).bounds.maxY
+                withAnimation(.easeOut(duration: duration)) {
+                    coverKeyboardOverlap = Self.coverKeyboardOverlap(screenBottom: screenBottom, keyboardTop: frame.minY)
+                }
+            }
+        }
+    }
+
+    /// FLAGGED LITERAL: the strip's 40 height plus the page margin it stands on, and the gap above it.
+    static let coverPanelBottomInset: CGFloat = 40 + Token.Space.pageMargin + Token.Space.elementGap
+
+    /// The space under a cover tool's panel: it rests above the tool strip; while the keyboard is up the screen lifts
+    /// its slide strip (C-081) by the keyboard's overlap, and the panel stands a gap above that strip. The page ends
+    /// where the strip rests, so the strip's lift is the panel's. (Agent walk round 1: the field and chips were typed
+    /// blind under the keyboard; round 2: stood on the keyboard's top alone, the lifted strip covered them.)
+    static func coverPanelBottomPadding(keyboardOverlap: CGFloat) -> CGFloat {
+        max(coverPanelBottomInset, keyboardOverlap + Token.Space.elementGap)
+    }
+
+    /// The screen's own measure of the keyboard (`ActivitiesEditorScreen.keyboardOverlap`): from the keyboard's top to
+    /// the bottom of the screen, 0 while it is down or off screen.
+    static func coverKeyboardOverlap(screenBottom: CGFloat, keyboardTop: CGFloat) -> CGFloat {
+        max(screenBottom - keyboardTop, 0)
     }
 
     /// write-activity D3/D15: the write page — C-162 zero or C-166 filled by the trimmed title; a tap anywhere opens
@@ -331,8 +401,9 @@ struct ActivitiesEditorContainer: View {
 
     /// Changes whenever a chip's screenshot could: a saved document, an added activity, a new poster.
     private var chipImageKey: [String] {
-        ActivitiesEditorMapper.slideImages(AppState.shared.activities(forVersion: model.lessonVersionId),
-                                           media: AppState.shared.mediaMap)
+        let context = ActivityThumbnail.lessonContext(model.lessonId)
+        return ActivitiesEditorMapper.slideImages(AppState.shared.activities(forVersion: model.lessonVersionId),
+                                                  media: AppState.shared.mediaMap, lessonTitle: context.title, day: context.day)
     }
 
     /// D37: the chips with the new activity's empty placeholder right after `after` (at the end when it is not a
@@ -350,9 +421,11 @@ struct ActivitiesEditorContainer: View {
     /// The screen's state: the buffer mapped over the version's slides, plus the mode and flags.
     @MainActor
     static func screenState(_ model: Model, app: AppState) -> ActivitiesEditorScreen.State {
+        let context = ActivityThumbnail.lessonContext(model.lessonId)
         var state = ActivitiesEditorMapper.state(document: model.document, media: app.mediaMap,
                                                  slides: app.activities(forVersion: model.lessonVersionId),
-                                                 activeID: model.activityId, kind: model.kind)
+                                                 activeID: model.activityId, kind: model.kind,
+                                                 lessonTitle: context.title, day: context.day)
         state = ActivitiesEditorMapper.withBackgroundRail(state, document: model.document, library: app.mediaLibrary.all,
                                                           hasMoreImages: app.mediaLibrary.count < app.mediaLibraryTotal)
         state.editorMode = model.editingIndex >= 0 ? "editing" : "idle"
@@ -380,6 +453,8 @@ struct ActivitiesEditorContainer: View {
         case .poll: state.canvasContent = "poll"
         case .write: state.canvasContent = "write"
         case .youtube: state.canvasContent = "youtube"
+        // lesson-cover: the cover is hosted in the poll slot (see `coverPage`).
+        case .cover: state.canvasContent = "poll"
         }
         let pending = pendingVideos(app, versionId: model.lessonVersionId)
         state = ActivitiesEditorMapper.withPendingVideos(state, pending)
@@ -427,7 +502,7 @@ struct ActivitiesEditorContainer: View {
         state.videoDuration = model.videoDuration
         state.videoScrubberVisible = model.videoScrubberVisible
         // Owner 2026-11-08: the Idle Done is muted until there is something to save.
-        state.canSave = model.phase == .ready && model.document != model.savedDocument
+        state.canSave = model.phase == .ready && (model.document != model.savedDocument || model.hasUnsavedCoverTitle)
         return state
     }
 
@@ -605,6 +680,7 @@ struct ActivitiesEditorContainer: View {
 
         /// What the editor opens this document as: its canvas, a video read-only (D18), or nil for one it cannot open.
         private static func openingContent(of document: ActivityDocument) -> CanvasContent? {
+            if case .cover = document.renderable { return .cover }
             if ActivitiesEditorMapper.isEditable(document) { return .activity }
             if ActivitiesEditorMapper.isPoll(document) { return .poll }
             if ActivitiesEditorMapper.isWrite(document) { return .write }
@@ -799,6 +875,11 @@ struct ActivitiesEditorContainer: View {
             // stays on the page with the alert, so the edits are not lost.
             guard editingIndex >= 0 else {
                 guard phase == .ready else { return }
+                // lesson-cover: Done saves the cover and its renamed lesson, then leaves.
+                if canvasContent == .cover {
+                    if await leave() { navigator?.pop() }
+                    return
+                }
                 // Owner 2026-12-10: in page Edit mode Done is live with nothing to save — it just leaves.
                 if document == savedDocument {
                     if hasPageModes && pageMode == .edit { navigator?.pop() }
@@ -1262,6 +1343,7 @@ struct ActivitiesEditorContainer: View {
 
         /// Dismisses whatever is showing without acting on it.
         func cancelPresentation() {
+            isRemoveCoverOpen = false
             if case .change? = presentation { pendingChange = nil }
             blockToDelete = nil
             presentation = nil
@@ -1508,9 +1590,13 @@ struct ActivitiesEditorContainer: View {
             case write
             /// youtube-activity D10: a YouTube activity's page (C-162 / C-167); tapping it pushes `youtube-editor`.
             case youtube
+            /// lesson-cover D6: the lesson's cover, edited in C-173's `editor` mode under the cover tool strip.
+            case cover
         }
 
-        private(set) var canvasContent: CanvasContent = .activity
+        private(set) var canvasContent: CanvasContent = .activity {
+            didSet { if canvasContent != oldValue { adoptCoverModel() } }
+        }
 
         /// D27: the in-place grid's create runs the New Activity page's own create.
         let newActivityActions: ActivityNewContainer.Actions
@@ -1551,7 +1637,9 @@ struct ActivitiesEditorContainer: View {
             presentation = nil
             endEditing()
             saveError = nil
-            if ActivitiesEditorMapper.isPoll(target.document) {
+            if case .cover = target.document.renderable {
+                canvasContent = .cover
+            } else if ActivitiesEditorMapper.isPoll(target.document) {
                 canvasContent = .poll
             } else if ActivitiesEditorMapper.isWrite(target.document) {
                 canvasContent = .write
@@ -1773,6 +1861,7 @@ struct ActivitiesEditorContainer: View {
         /// naming the video (D19), and a publish elsewhere leaves the cached status stale (D20).
         func openDeleteConfirm(app: AppState? = nil) async {
             let app = app ?? .shared
+            if canvasContent == .cover { return askToRemoveCover() }
             guard !isDeleting, let video = openVideo(app: app) else { return }
             pauseVideo()
             let versionId = lessonVersionId
@@ -1850,6 +1939,114 @@ struct ActivitiesEditorContainer: View {
                 activityId = rows[at].id
                 index = at
                 try await actions.delete(activityId: rows[at].id)
+            }
+        }
+
+        // MARK: Cover (lesson-cover D6-D10)
+
+        /// The cover's working copy and what each tool writes; set while `canvasContent` is `.cover`.
+        private(set) var cover: CoverEditModel?
+        /// The tool whose panel is open, and the text a font, colour or Text change applies to.
+        private(set) var coverTool: CoverEditorScreen.Tool?
+        private(set) var coverSlot: CoverPage.Slot = .title
+        /// D10: the "Remove the cover sheet?" confirm is up.
+        private(set) var isRemoveCoverOpen = false
+        /// Renames the lesson (D8); tests swap in their own.
+        var renameLesson: (_ programId: String, _ lessonId: String, _ title: String) async throws -> Void = { programId, lessonId, title in
+            try await ProgramActions().updateLessonTitle(programId: programId, lessonId: lessonId, title: title)
+        }
+
+        private func adoptCoverModel() {
+            coverTool = nil
+            isRemoveCoverOpen = false
+            guard canvasContent == .cover else { cover = nil; return }
+            cover = CoverEditModel(document: document, lessonTitle: ActivityThumbnail.lessonContext(lessonId).title ?? "")
+        }
+
+        /// D8: a title the leader typed on the cover that the lesson does not hold yet.
+        private var pendingCoverTitle: String? {
+            guard let change = cover?.titleChange, !change.isEmpty,
+                  change != AppState.shared.lessons[lessonId]?.title else { return nil }
+            return change
+        }
+
+        var hasUnsavedCoverTitle: Bool { canvasContent == .cover && pendingCoverTitle != nil }
+
+        /// A tool tap opens its panel, or closes it when it is the open one; the panel being left saves.
+        func selectCoverTool(_ tool: CoverEditorScreen.Tool) async {
+            guard canvasContent == .cover, phase == .ready else { return }
+            let previous = coverTool
+            coverTool = previous == tool ? nil : tool
+            if previous != nil { _ = await saveCover() }
+        }
+
+        /// A tap on one of the page's texts opens the Text panel on it.
+        func tapCoverText(_ slot: CoverPage.Slot) async {
+            guard canvasContent == .cover, phase == .ready else { return }
+            coverSlot = slot
+            if coverTool != .text {
+                let previous = coverTool
+                coverTool = .text
+                if previous != nil { _ = await saveCover() }
+            }
+        }
+
+        func selectCoverSlot(_ slot: CoverPage.Slot) { coverSlot = slot }
+
+        /// Runs one cover tool's write on the working copy (current with the buffer) and takes the result as the buffer.
+        func editCover(_ change: (CoverEditModel) -> Void) {
+            guard canvasContent == .cover, let cover else { return }
+            cover.replaceDocument(document)
+            change(cover)
+            document = cover.document
+        }
+
+        /// The cover's document, then its renamed lesson (D8): in that order, saved like any editor change.
+        private func saveCover() async -> Bool {
+            let saved = await saveIfChanged()
+            // D11: document first, then the title; a failed document save leaves the rename for the next try.
+            guard saved, let title = pendingCoverTitle else { return saved }
+            // Silent: a lesson with no program in the store has nothing to rename; the document save above still ran.
+            guard let programId = AppState.shared.lessons[lessonId]?.studyProgramId else { return saved }
+            do {
+                try await renameLesson(programId, lessonId, title)
+                return saved
+            } catch {
+                if UI2ImageLoader.isCancellation(error) { return false }
+                AppState.shared.recordError(error, context: "ActivitiesEditorContainer.coverTitle", surface: true,
+                                            friendlyMessage: "Couldn't rename the lesson")
+                return false
+            }
+        }
+
+        /// D10: deleting the cover from the page menu asks first.
+        func askToRemoveCover() {
+            guard canvasContent == .cover, phase == .ready, !isDeleting else { return }
+            isRemoveCoverOpen = true
+        }
+
+        /// D10: Remove deletes the cover at once, then the editor opens the activity that is now first, else the type grid.
+        func confirmRemoveCover(app: AppState? = nil) async {
+            let app = app ?? .shared
+            guard isRemoveCoverOpen, canvasContent == .cover, !isDeleting else { return }
+            isRemoveCoverOpen = false
+            isDeleting = true
+            defer { isDeleting = false }
+            let key = activityKey
+            var index = 0
+            await waitForSaves()
+            do {
+                try await deleteActivity(key: key, index: &index, app: app)
+            } catch {
+                report(error, "Couldn't remove the cover sheet")
+                return
+            }
+            guard activityKey == key, canvasContent == .cover else { return }
+            if let first = app.activities(forVersion: lessonVersionId).filter({ $0.activityKey != key })
+                .min(by: { $0.position < $1.position }) {
+                open(first)
+            } else {
+                showTypeGrid()
             }
         }
 
@@ -2034,6 +2231,7 @@ struct ActivitiesEditorContainer: View {
             var order = current.filter { $0 != created }
             guard let at = order.firstIndex(of: anchor) else { return }
             order.insert(created, at: at + 1)
+            order = ActivityOrder.coverFirst(order, coverId: app.activities(forVersion: versionId).first { $0.kind == "cover" }?.id)
             guard order != current else { return }
             do {
                 try await newActivityActions.reorder(versionId, order)
@@ -2052,6 +2250,7 @@ struct ActivitiesEditorContainer: View {
             // activity-preview-edit D11: the save below takes what was typed or highlighted.
             _ = finishBlockEdit()
             await waitForSaves()
+            if canvasContent == .cover { return await saveCover() }
             guard canvasContent == .activity else { return true }
             return await saveIfChanged()
         }
@@ -2060,6 +2259,371 @@ struct ActivitiesEditorContainer: View {
             await waitForSaves()
             guard document != savedDocument else { return saveError == nil }
             return await commit()
+        }
+    }
+}
+
+// MARK: - Cover mode (lesson-cover D6-D9)
+
+extension ActivitiesEditorContainer {
+    /// The cover editor's props: C-173's state resolved as the player resolves it (D7, D8), plus the strip's tone
+    /// (light ground → dark glyphs) and the open tool.
+    @MainActor
+    static func coverState(_ model: Model, app: AppState) -> CoverEditorScreen.State? {
+        guard case .cover(let content) = model.document.renderable else { return nil }
+        let context = ActivityThumbnail.lessonContext(model.lessonId)
+        let page = ActivityViewerMapper.coverState(
+            content, lessonTitle: model.cover?.lessonTitle ?? context.title, day: context.day, mode: .editor,
+            background: ActivityViewerMapper.coverBackground(model.document.background, media: app.mediaMap))
+        var state = CoverEditorScreen.State(theme: page.theme, eyebrow: page.eyebrow, title: page.title,
+                                            subtitle: page.subtitle, background: page.background)
+        state.eyebrowStyle = page.eyebrowStyle
+        state.titleStyle = page.titleStyle
+        state.subtitleStyle = page.subtitleStyle
+        let background = model.document.background
+        state.toolbarTone = background.image == nil && CoverToolPanel.isLight(hex: background.color) ? .dark : .light
+        state.selectedTool = model.coverTool
+        return state
+    }
+}
+
+/// D6: the panel a cover tool opens over the page — Text, Font, Colour, Background or Theme. It writes only through
+/// the model's cover tools; the tools it offers are the five and nothing else (no size, weight, effect or drag).
+private struct CoverToolPanel: View {
+    let tool: CoverEditorScreen.Tool
+    let model: ActivitiesEditorContainer.Model
+    let state: CoverEditorScreen.State
+
+    /// The Text tool's typed words, kept apart from the stored text, which the model trims as it writes.
+    @SwiftUI.State private var draft = ""
+    /// The Background option the leader picked, until the document follows it (Image with no image yet stays Image).
+    @SwiftUI.State private var pickedOption: String?
+
+    private static let slots: [ChipStrip.Item] = [
+        .init(id: "eyebrow", label: "Small line"), .init(id: "title", label: "Title"), .init(id: "subtitle", label: "Subtitle")
+    ]
+    private static let fonts: [ChipStrip.Item] = [
+        .init(id: "display", label: "Poppins", font: .display), .init(id: "sans", label: "Inter", font: .sans),
+        .init(id: "serif", label: "Source Serif 4", font: .serif), .init(id: "mono", label: "Courier Prime", font: .mono),
+        .init(id: "classic", label: "Playfair Display", font: .classic)
+    ]
+    /// The editor's Background tool, as the text pages offer it (§10.3): Gradient, Colour or Image.
+    private static let backgroundOptions: [ChipStrip.Item] = [
+        .init(id: "gradient", label: "Gradient"), .init(id: "colour", label: "Colour"), .init(id: "image", label: "Image")
+    ]
+    /// The wash a first colour pick lays over the image, until the slider sets it.
+    private static let firstWashOpacity = 0.4
+    private static let defaultWashHex = "#000000"
+    /// The palette chip's size and the library thumbnail's, as the editor's rail draws them.
+    private static let paletteTile = CGSize(width: 33, height: 44)
+    private static let thumbnailSize: CGFloat = 44
+    /// The blob layout a palette chip draws, as fractions of the chip's width (the editor rail's own).
+    private static let tileBlobs: [(x: Double, y: Double, r: Double)] = [
+        (0.15, 0.25, 0.95), (0.9, 0.55, 0.9), (0.25, 1.1, 0.9), (0.85, 1.3, 0.85), (0.5, 0.7, 0.6)
+    ]
+
+    var body: some View {
+        VStack(spacing: Token.Space.elementGap) {
+            switch tool {
+            case .text:
+                slotStrip
+                TextInput(text: draft, placeholder: placeholder, kind: .single, focused: false,
+                          onChange: { write($0) },
+                          // Return ends typing, which brings the tool strip back from under the keyboard.
+                          editing: TextInput.Editing(autocapitalization: slot == .eyebrow ? .characters : .sentences, focusOnAppear: true,
+                                                     onSubmit: { UI2Keyboard.dismiss() }))
+            case .font:
+                slotStrip
+                ChipStrip(items: Self.fonts, selectedID: style.font ?? "sans", onSelect: { id in
+                    model.editCover { $0.setFont(id, slot: slot) }
+                }, chipMaterial: true, toolbarTone: state.toolbarTone)
+            case .colour:
+                slotStrip
+                swatchRow(selected: style.color) { hex in model.editCover { $0.setColor(hex, slot: slot) } }
+            case .background:
+                backgroundTool
+            case .theme:
+                CoverThemePicker(selected: state.theme, onSelect: { theme in model.editCover { $0.setTheme(theme) } })
+            }
+        }
+        .padding(Token.Space.elementGap)
+        .background { RoundedRectangle(cornerRadius: Token.Radius.cardSm).fill(.ultraThinMaterial) }
+        .padding(.horizontal, Token.Space.pageMargin)
+        .environment(\.colorScheme, state.toolbarTone == .dark ? .light : .dark)
+        .onAppear { draft = Self.text(of: model, slot: slot) }
+        .onChange(of: model.coverSlot) { draft = Self.text(of: model, slot: model.coverSlot) }
+        .ui2Element("Cover tool panel")
+    }
+
+    private var slot: CoverPage.Slot { model.coverSlot }
+
+    private var slotStrip: some View {
+        ChipStrip(items: Self.slots, selectedID: Self.id(of: slot), onSelect: { id in
+            model.selectCoverSlot(Self.slot(id))
+        }, chipMaterial: true, toolbarTone: state.toolbarTone)
+    }
+
+    private var placeholder: String {
+        switch slot {
+        case .eyebrow: return "Small line (automatic DAY n)"
+        case .title: return "Title"
+        case .subtitle: return "Subtitle"
+        }
+    }
+
+    /// D7, D8: the small line and subtitle go to the document, the title renames the lesson.
+    private func write(_ text: String) {
+        draft = text
+        model.editCover { cover in
+            switch slot {
+            case .eyebrow: cover.setEyebrow(text)
+            case .title: cover.setTitle(text)
+            case .subtitle: cover.setSubtitle(text)
+            }
+        }
+    }
+
+    private var style: CoverContent.Style {
+        guard case .cover(let content) = model.document.renderable else { return CoverContent.Style() }
+        switch slot {
+        case .eyebrow: return content.eyebrowStyle
+        case .title: return content.titleStyle
+        case .subtitle: return content.subtitleStyle
+        }
+    }
+
+    // MARK: The Background tool — the editor's own commands (`BackgroundCommand`), the same buffer writes
+
+    /// The option the tool shows: the leader's pick until the document follows it, else what the document holds.
+    private var backgroundOption: String {
+        if let pickedOption { return pickedOption }
+        switch ActivitiesEditorMapper.backgroundOption(of: model.document) {
+        case .gradient: return "gradient"
+        case .colour: return "colour"
+        case .image: return "image"
+        }
+    }
+
+    @ViewBuilder private var backgroundTool: some View {
+        ChipStrip(items: Self.backgroundOptions, selectedID: backgroundOption, onSelect: { id in
+            pickedOption = id
+            guard id != currentOption else { return }
+            if id == "gradient" { model.changeBackground(.gradient) }
+            if id == "colour" { model.changeBackground(.colour(nil)) }
+        }, chipMaterial: true, toolbarTone: state.toolbarTone)
+        switch backgroundOption {
+        case "gradient": gradientRail
+        case "image": imageRail
+        default:
+            swatchRow(selected: model.document.background.image == nil ? model.document.background.color : nil) { hex in
+                model.changeBackground(.colour(hex))
+            }
+        }
+    }
+
+    private var currentOption: String {
+        switch ActivitiesEditorMapper.backgroundOption(of: model.document) {
+        case .gradient: return "gradient"
+        case .colour: return "colour"
+        case .image: return "image"
+        }
+    }
+
+    /// Gradient: shuffle, then one chip per palette — the palette the page holds outlined.
+    private var gradientRail: some View {
+        let palettes = ActivityBackgroundPalettes.all.map { palette -> [String] in
+            let base = ActivityBackgroundPalettes.darkest(palette)
+            return [base] + palette.filter { $0 != base }
+        }
+        let held = model.document.background.gradient.map { Set(ActivitiesEditorMapper.paletteColours(of: $0).map { $0.uppercased() }) }
+        return HorizontalRail(showsIndicators: false) {
+            HStack(spacing: Token.Space.elementGap) {
+                SwiftUI.Button(action: { model.changeBackground(.shuffle) }) {
+                    Image(systemName: "shuffle")
+                        .frame(width: Self.paletteTile.width, height: Self.paletteTile.height)
+                        .contentShape(RoundedRectangle(cornerRadius: Token.Radius.card))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Shuffle")
+                ForEach(Array(palettes.enumerated()), id: \.offset) { index, palette in
+                    paletteChip(palette, selected: held == Set(palette.map { $0.uppercased() })) {
+                        model.changeBackground(.palette(index))
+                    }
+                }
+            }
+            .padding(.vertical, Token.Space.elementGap)
+        }
+    }
+
+    private func paletteChip(_ palette: [String], selected: Bool, onTap: @escaping () -> Void) -> some View {
+        let colours = palette.dropFirst().compactMap { Self.color(hex: $0) }
+        let blobs = Self.tileBlobs.indices.compactMap { index -> ActivityCanvasGradient.Blob? in
+            guard !colours.isEmpty else { return nil }
+            let place = Self.tileBlobs[index]
+            return .init(x: place.x, y: place.y, r: place.r, color: colours[index % colours.count])
+        }
+        let base = Self.color(hex: palette.first ?? "") ?? Token.activitySlidePlaceholder
+        return SwiftUI.Button(action: onTap) {
+            ZStack(alignment: .topLeading) {
+                base
+                ActivityBlobGradient(gradient: .init(base: base, hidden: false, blobs: blobs), pageSize: Self.paletteTile)
+            }
+            .frame(width: Self.paletteTile.width, height: Self.paletteTile.height)
+            .clipShape(RoundedRectangle(cornerRadius: Token.Radius.card))
+            .overlay {
+                if selected { RoundedRectangle(cornerRadius: Token.Radius.card).strokeBorder(Token.white100, lineWidth: 1) }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Palette")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// Image: the library's photos then More…, and once an image is set its wash colour and opacity. The focal
+    /// point moves by dragging the page (`CoverFocalDragLayer`).
+    private var imageRail: some View {
+        let app = AppState.shared
+        let photos = app.mediaLibrary.all.filter { $0.type == "photo" }.sorted { $0.createdAt > $1.createdAt }
+        let hasMore = app.mediaLibrary.count < app.mediaLibraryTotal
+        let wash = model.document.background.wash
+        return VStack(alignment: .leading, spacing: Token.Space.elementGap) {
+            HorizontalRail(showsIndicators: false) {
+                HStack(spacing: Token.Space.elementGap) {
+                    ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
+                        libraryThumbnail(photo)
+                            .onAppear { if index == photos.count - 1, hasMore { model.changeBackground(.loadMoreImages) } }
+                    }
+                    FilterChip(type: .button, active: false, label: "More…", onSelect: { model.changeBackground(.moreImages) },
+                               toolbarTone: state.toolbarTone)
+                }
+            }
+            if model.document.background.image != nil {
+                swatchRow(selected: wash?.color) { hex in
+                    model.changeBackground(.wash(color: hex, opacity: wash?.opacity ?? Self.firstWashOpacity))
+                }
+                SwiftUI.Slider(value: Binding(get: { wash?.opacity ?? 0 },
+                                              set: { model.changeBackground(.wash(color: wash?.color ?? Self.defaultWashHex, opacity: $0)) }),
+                               in: 0...1)
+                    .accessibilityLabel("Wash opacity")
+            }
+        }
+    }
+
+    private func libraryThumbnail(_ photo: MediaLibraryItem) -> some View {
+        SwiftUI.Button(action: { model.changeBackground(.image(photo.id)) }) {
+            ZStack {
+                Token.activitySlidePlaceholder
+                if let url = URL(string: photo.thumbnailUrl ?? photo.url), let picture = Ui2ImageCache.shared.image(for: url) {
+                    SwiftUI.Image(uiImage: picture).resizable().scaledToFill()
+                }
+            }
+            .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
+            .clipShape(RoundedRectangle(cornerRadius: Token.Radius.card))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Library image")
+    }
+
+    /// The cover's nine colours as C-094 lays them out — the palette the editor's own colour and wash rows use, with
+    /// its pitch between tiles. (Agent walk round 1: tiles set by hand 8pt apart took the tap of the tile to their
+    /// left.) `selected` nil or off the palette outlines none.
+    private func swatchRow(selected: String?, onPick: @escaping (String) -> Void) -> some View {
+        TextColorPalette(currentColor: CoverSwatches.color(hex: selected) ?? .clear, swatches: CoverSwatches.pages,
+                         onSelect: { picked in
+                             guard let hex = CoverSwatches.hex(of: picked) else { return }
+                             onPick(hex)
+                         },
+                         showsWell: false, toolbarTone: state.toolbarTone)
+    }
+
+    private static func slot(_ id: String) -> CoverPage.Slot {
+        switch id {
+        case "eyebrow": return .eyebrow
+        case "subtitle": return .subtitle
+        default: return .title
+        }
+    }
+
+    private static func id(of slot: CoverPage.Slot) -> String {
+        switch slot {
+        case .eyebrow: return "eyebrow"
+        case .title: return "title"
+        case .subtitle: return "subtitle"
+        }
+    }
+
+    private static func text(of model: ActivitiesEditorContainer.Model, slot: CoverPage.Slot) -> String {
+        model.cover?.text(of: slot) ?? ""
+    }
+
+    /// A stored `#RRGGBB` as a colour; nil for any other string.
+    private static func color(hex: String) -> Color? {
+        guard let rgb = components(hex: hex) else { return nil }
+        return Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
+    }
+
+    /// Relative luminance of a stored colour at or above one half: the strip's glyphs turn dark on it.
+    static func isLight(hex: String) -> Bool {
+        guard let rgb = components(hex: hex) else { return false }
+        return 0.2126 * rgb.red + 0.7152 * rgb.green + 0.0722 * rgb.blue >= 0.5
+    }
+
+    private static func components(hex: String) -> (red: Double, green: Double, blue: Double)? {
+        let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+        guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
+        return (Double((value >> 16) & 0xFF) / 255, Double((value >> 8) & 0xFF) / 255, Double(value & 0xFF) / 255)
+    }
+}
+
+/// The colours a cover's Text, Background and wash rows offer, as one C-094 page.
+enum CoverSwatches {
+    /// FLAGGED LITERAL: the editor's "General" page (no colour token carries a hue).
+    static let all: [(name: String, hex: String)] = [
+        ("White", "#FFFFFF"), ("Black", "#000000"), ("Blue", "#509CEF"), ("Green", "#76C257"), ("Yellow", "#F6CB61"),
+        ("Orange", "#EF8F3B"), ("Red", "#EA4F5E"), ("Pink", "#D43570"), ("Purple", "#A92BBD")
+    ]
+
+    static let pages: [[TextColorPalette.NamedColor]] = [all.map { .init(name: $0.name, color: paint($0.hex)) }]
+
+    /// The palette colour a stored `#RRGGBB` names, in either case; nil when it is none of the nine.
+    static func color(hex: String?) -> Color? {
+        guard let hex = hex?.uppercased(), all.contains(where: { $0.hex == hex }) else { return nil }
+        return paint(hex)
+    }
+
+    /// The hex a palette colour was built from; nil for any other colour.
+    static func hex(of color: Color) -> String? {
+        all.first { paint($0.hex) == color }?.hex
+    }
+
+    private static func paint(_ hex: String) -> Color {
+        let value = UInt32(hex.dropFirst(), radix: 16) ?? 0
+        return Color(red: Double((value >> 16) & 0xFF) / 255, green: Double((value >> 8) & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+    }
+}
+
+/// The Background tool's focal point: while an image is set, a drag on the cover page moves it, as on a text page.
+private struct CoverFocalDragLayer: View {
+    let model: ActivitiesEditorContainer.Model
+    @SwiftUI.State private var base: CGPoint?
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(
+                    // pan-ok: moves the focal point on both axes, so a vertical drag must not scroll
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { drag in
+                            let focal = model.document.background.image?.focal
+                            let start = base ?? CGPoint(x: focal?.x ?? 0.5, y: focal?.y ?? 0.5)
+                            base = start
+                            model.changeBackground(.focal(
+                                x: min(max(start.x - drag.translation.width / max(proxy.size.width, 1), 0), 1),
+                                y: min(max(start.y - drag.translation.height / max(proxy.size.height, 1), 0), 1)))
+                        }
+                        .onEnded { _ in base = nil })
+                .accessibilityHidden(true)
         }
     }
 }

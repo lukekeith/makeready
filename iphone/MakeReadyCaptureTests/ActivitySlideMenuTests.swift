@@ -10,8 +10,25 @@ final class ActivitySlideMenuTests: XCTestCase {
                         title: "T-\(id)", document: ActivityNewContainer.textDocument(title: id), estimatedSeconds: nil)
     }
 
+    private func summary(_ id: String, kind: String) -> ActivitySummary {
+        ActivitySummary(id: id, activityKey: "k\(id)", position: 0, kind: kind, title: "T",
+                        document: kind == "cover" ? ActivityDocument.cover(theme: .middle) : ActivityNewContainer.textDocument(title: id))
+    }
+
+    private func coverSummary() -> ActivitySummary { summary("c", kind: "cover") }
+
+    /// lesson-cover D3: the cover is never duplicated, and the order helper keeps it first.
+    func testACoverOffersNoDuplicate() {
+        XCTAssertEqual(ActivitySlideMenu.rows(for: coverSummary()).map(\.label), ["Edit activity", "Delete activity"])
+    }
+
+    func testCoverFirstMovesTheCoverToTheFront() {
+        XCTAssertEqual(ActivityOrder.coverFirst(["a", "c", "b"], coverId: "c"), ["c", "a", "b"])
+        XCTAssertEqual(ActivityOrder.coverFirst(["a", "b"], coverId: nil), ["a", "b"])
+    }
+
     func testTheMenuOffersEditDuplicateDelete() {
-        XCTAssertEqual(ActivitySlideMenu.rows.map(\.label), ["Edit activity", "Duplicate activity", "Delete activity"])
+        XCTAssertEqual(ActivitySlideMenu.rows(for: summary("t", kind: "text")).map(\.label), ["Edit activity", "Duplicate activity", "Delete activity"])
         XCTAssertEqual(ActivitySlideMenu.deleteConfirmTitle, "Delete activity?")
     }
 
@@ -83,5 +100,15 @@ final class ActivitySlideMenuTests: XCTestCase {
         XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: writeSummary(responseCount: 14)).action.label, "Delete")
         XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: writeSummary(responseCount: 0)).message, ActivitySlideMenu.deleteConfirmMessage)
         XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 2)).message, "2 members answered this poll. Deleting it removes their answers.")
+    }
+
+    /// lesson-cover D10: a cover's delete asks to remove the cover sheet, with Remove / Keep.
+    func testCoverDeleteConfirmAsksToRemoveTheCoverSheet() {
+        let confirm = ActivitySlideMenu.deleteConfirm(for: coverSummary())
+        XCTAssertEqual(confirm.title, "Remove the cover sheet?")
+        XCTAssertEqual(confirm.message, "Its subtitle and background will be lost.")
+        XCTAssertEqual(confirm.action.label, "Remove")
+        XCTAssertEqual(confirm.cancelLabel, "Keep")
+        XCTAssertEqual(ActivitySlideMenu.deleteConfirm(for: pollSummary(responseCount: 0)).cancelLabel, "Cancel")
     }
 }

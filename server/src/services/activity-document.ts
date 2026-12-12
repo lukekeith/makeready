@@ -10,7 +10,7 @@ import { z } from 'zod'
 import { READING_WPM } from '../lib/reading-wpm.js'
 import { canvasBibleToFlow } from './bible-flow.js'
 
-export const ACTIVITY_KINDS = ['text', 'bible', 'video', 'youtube', 'write', 'poll'] as const
+export const ACTIVITY_KINDS = ['text', 'bible', 'video', 'youtube', 'write', 'poll', 'cover'] as const
 export const MAX_DOCUMENT_BYTES = 262144
 /** D22: a YouTube video ID. The youtube content schema also allows "" (no video yet). */
 export const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
@@ -305,6 +305,18 @@ const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
       showResults: z.boolean().optional(),
     })
     .passthrough(),
+  // lesson-cover §Contract: the text lives here only for the small line and subtitle; the title is the lesson's (D8).
+  cover: z
+    .object({
+      type: z.literal('cover'),
+      theme: z.enum(['middle', 'top', 'center', 'bottom']),
+      eyebrow: z
+        .object({ text: z.string().min(1).max(60).nullable(), font: fontKey.optional(), color: hex.optional() })
+        .passthrough(),
+      title: z.object({ font: fontKey.optional(), color: hex.optional() }).passthrough(),
+      subtitle: z.object({ text: z.string().max(160), font: fontKey.optional(), color: hex.optional() }).passthrough(),
+    })
+    .passthrough(),
 }
 
 const action = z
@@ -378,6 +390,9 @@ export function parseActivityDocument(input: unknown, kind: string): ParseResult
   if (head.data.kind !== kind) {
     return { ok: false, code: 'VALIDATION', error: `Document kind "${head.data.kind}" does not match "${kind}"` }
   }
+  if (head.data.kind === 'cover' && (head.data.actions ?? []).length > 0) {
+    return { ok: false, code: 'VALIDATION', error: 'actions: a cover has no actions' }
+  }
   const body = CONTENT_BY_KIND[head.data.kind].safeParse(head.data.content)
   if (!body.success) {
     const issue = body.error.issues[0]
@@ -442,6 +457,8 @@ export function documentText(doc: any): string {
     texts = [prompt, doc.content.description?.text, ...options.map((o) => o?.label)].filter(isStr)
   } else if (doc?.content?.type === 'write') {
     texts = [prompt, doc.content.description?.text].filter(isStr)
+  } else if (doc?.content?.type === 'cover') {
+    texts = [doc.content.eyebrow?.text, doc.content.subtitle?.text].filter(isStr).filter((t) => t !== '')
   } else if (doc?.content?.type === 'flow') {
     texts = flowTexts(doc)
   } else {
@@ -475,6 +492,7 @@ export function hashLessonContent(input: {
 /** Reading seconds for canvas, flow and `write` pages; `null` for video/youtube (filled from media at save). */
 export function estimateDocumentSeconds(doc: any): number | null {
   const type = doc?.content?.type
+  if (type === 'cover') return 3
   if (type !== 'canvas' && type !== 'flow' && type !== 'write') return null
   const words = documentText(doc).split(/\s+/).filter(Boolean).length
   return Math.ceil((words / READING_WPM) * 60)

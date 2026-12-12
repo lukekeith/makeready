@@ -1,0 +1,72 @@
+import Foundation
+
+/// lesson-cover D2: a `cover` page's content — the theme, the small line and the subtitle. It stores no title
+/// (D8): the page shows the lesson's own. A page whose content this can't read is the fallback page, as any kind is.
+struct CoverContent: Decodable, Hashable {
+    /// A text's face and colour; nil means the theme's own.
+    struct Style: Hashable {
+        var font: String?
+        var color: String?
+
+        init(font: String? = nil, color: String? = nil) {
+            self.font = font
+            self.color = color
+        }
+    }
+
+    var theme: CoverTheme
+    /// D7: nil is automatic ("DAY n"); typed text is stored and shown as typed.
+    var eyebrowText: String?
+    var subtitleText: String
+    var eyebrowStyle: Style
+    var titleStyle: Style
+    var subtitleStyle: Style
+
+    init(theme: CoverTheme, eyebrowText: String?, subtitleText: String,
+         eyebrowStyle: Style = Style(), titleStyle: Style = Style(), subtitleStyle: Style = Style()) {
+        self.theme = theme
+        self.eyebrowText = eyebrowText
+        self.subtitleText = subtitleText
+        self.eyebrowStyle = eyebrowStyle
+        self.titleStyle = titleStyle
+        self.subtitleStyle = subtitleStyle
+    }
+
+    private struct Text: Decodable {
+        var text: String?
+        var font: String?
+        var color: String?
+        var style: Style { Style(font: font, color: color) }
+    }
+
+    private enum CodingKeys: String, CodingKey { case theme, eyebrow, title, subtitle }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let name = try c.decode(String.self, forKey: .theme)
+        guard let theme = CoverTheme(rawValue: name) else {
+            throw DecodingError.dataCorruptedError(forKey: .theme, in: c, debugDescription: "Unknown cover theme \(name)")
+        }
+        self.theme = theme
+        let eyebrow = try? c.decode(Text.self, forKey: .eyebrow)
+        let title = try? c.decode(Text.self, forKey: .title)
+        let subtitle = try? c.decode(Text.self, forKey: .subtitle)
+        eyebrowText = eyebrow?.text
+        subtitleText = subtitle?.text ?? ""
+        eyebrowStyle = eyebrow?.style ?? Style()
+        titleStyle = title?.style ?? Style()
+        subtitleStyle = subtitle?.style ?? Style()
+    }
+
+    /// D7/D20: the small line — the typed text, else "DAY n" for the lesson's 1-based position, else nothing.
+    func eyebrowLine(day: Int?) -> String {
+        if let eyebrowText { return eyebrowText }
+        return day.map { "DAY \($0)" } ?? ""
+    }
+
+    /// D8: whether the page shows a title line — not for a title that is missing, blank or "Day n" (lesson-polish D9).
+    static func showsTitle(_ title: String?) -> Bool {
+        guard let trimmed = title?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return false }
+        return trimmed.range(of: #"^day\s+\d+$"#, options: [.regularExpression, .caseInsensitive]) == nil
+    }
+}

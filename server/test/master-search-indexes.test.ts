@@ -33,7 +33,7 @@ describe('master-search text constants', () => {
   it('every SEARCH_TEXT constant appears verbatim in the migration', () => {
     const sql = readMigration('_master_search_indexes.sql')
     const lessonSql = readMigration('_text_activity_search_indexes.sql')
-    const flowSql = readMigration('_bible_flow_search_index.sql')
+    const flowSql = readMigration('_lesson_cover_search_index.sql')
     for (const [key, expr] of Object.entries(SEARCH_TEXT)) {
       expect(key === 'activity' ? flowSql : key === 'lesson' ? lessonSql : sql).toContain(`gin (${expr})`)
     }
@@ -104,6 +104,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('master-search indexes', () => {
         await client.query(readMigration('_master_search_indexes.sql'))
         await client.query(readMigration('_text_activity_search_indexes.sql'))
         await client.query(readMigration('_bible_flow_search_index.sql'))
+        await client.query(readMigration('_lesson_cover_search_index.sql'))
         const r = await client.query(`SELECT indexname FROM pg_indexes WHERE indexname IN ('posts_search_idx', 'lesson_versions_search_idx', 'content_activities_search_idx', 'lessons_search_idx')`)
         expect(r.rows.map((row: { indexname: string }) => row.indexname).sort()).toEqual(['content_activities_search_idx', 'lesson_versions_search_idx', 'posts_search_idx'])
       } finally { await client.end() }
@@ -114,6 +115,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('master-search indexes', () => {
     await pg.query(readMigration('_master_search_indexes.sql'))
     await pg.query(readMigration('_text_activity_search_indexes.sql'))
     await pg.query(readMigration('_bible_flow_search_index.sql'))
+    await pg.query(readMigration('_lesson_cover_search_index.sql'))
   })
 
   it.each(Object.entries(TEXT_INDEX))('EXPLAIN uses the text index for %s', async (key, index) => {

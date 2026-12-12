@@ -210,7 +210,7 @@ struct StudyProgramHomeContainer: View {
         .actionMenuPresentation(isPresented: activityMenuOpen, onDismiss: { closeActivityMenu() },
                                 onHidden: { runPendingActivityChoice() }) {
             ActionMenuOverlay(
-                actions: ActivitySlideMenu.rows,
+                actions: heldActivity.map { ActivitySlideMenu.rows(for: $0) } ?? [],
                 onSelect: { item in
                     pendingActivityChoice = ActivitySlideMenu.Choice(rawValue: item.label)
                     closeActivityMenu()
@@ -226,7 +226,7 @@ struct StudyProgramHomeContainer: View {
                 title: confirm?.title ?? ActivitySlideMenu.deleteConfirmTitle,
                 message: confirm?.message ?? ActivitySlideMenu.deleteConfirmMessage,
                 actions: [confirm?.action ?? ActivitySlideMenu.deleteConfirmAction],
-                doneLabel: "Cancel",
+                doneLabel: confirm?.cancelLabel ?? "Cancel",
                 onSelect: { _ in confirmActivityDelete() },
                 onDone: { cancelActivityDelete() }
             )
@@ -256,8 +256,10 @@ struct StudyProgramHomeContainer: View {
         }
         // text-activity D26: canvas-kind rail slides render their document once and cache it under the slide's key.
         .task(id: mapped.lessonSlideImages.flatMap { $0 }) {
-            let slides = app.lessonsFor(programId: programId).flatMap(\.activities)
-            if await ActivityThumbnail.seed(slides, media: app.mediaMap) { imagesSeeded += 1 }
+            for lesson in app.lessonsFor(programId: programId) {
+                if await ActivityThumbnail.seed(lesson.activities, media: app.mediaMap,
+                                                lessonTitle: lesson.title, day: lesson.position) { imagesSeeded += 1 }
+            }
         }
         .task(id: mapped.enrollmentPhotoURLs) {
             if await CoverImageLoader.seedList(mapped.enrollmentPhotoURLs) { imagesSeeded += 1 }

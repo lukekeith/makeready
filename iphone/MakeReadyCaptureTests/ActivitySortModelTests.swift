@@ -9,6 +9,11 @@ final class ActivitySortModelTests: XCTestCase {
                         title: "T-\(id)", document: ActivityNewContainer.textDocument(title: id), estimatedSeconds: nil)
     }
 
+    private func cover(_ id: String, position: Int) -> ContentActivity {
+        ContentActivity(id: id, lessonVersionId: "draft", activityKey: "k\(id)", position: position, kind: "cover",
+                        title: ActivityDocument.coverTitle, document: ActivityDocument.cover(theme: .middle), estimatedSeconds: nil)
+    }
+
     private func summary(_ id: String, key: String, position: Int) -> ActivitySummary {
         ActivitySummary(id: id, activityKey: key, position: position, kind: "text", title: "T-\(id)",
                         document: ActivityNewContainer.textDocument(title: id))
@@ -120,6 +125,18 @@ final class ActivitySortModelTests: XCTestCase {
         m.close()
         let outcome = await m.save()
         XCTAssertEqual(outcome, .ignored)
+    }
+
+    /// lesson-cover D3: Sort lists only non-cover activities and Save sends the cover first.
+    func testSortHidesTheCoverAndSendsItFirst() async {
+        let draft = [cover("c", position: 0), activity("a", key: "ka", position: 1), activity("b", key: "kb", position: 2)]
+        var sent: [String]?
+        let m = makeModel(draft: draft, reorder: { _, ids in sent = ids })
+        _ = await m.load()
+        XCTAssertEqual(m.rows.map(\.id), ["a", "b"])
+        _ = m.move(from: 1, to: 0)
+        _ = await m.save()
+        XCTAssertEqual(sent, ["c", "b", "a"])
     }
 
     func testMoveNoteCountsFromOne() {

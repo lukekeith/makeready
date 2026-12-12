@@ -124,7 +124,8 @@ router.get('/templates/:id', requireAuth, async (req, res) => {
 
 // ---- Starter activities (SC6, SC9): `kind` is validated text and `document` is checked like a lesson activity's ----
 
-const activityKind = z.enum(ACTIVITY_KINDS)
+// D17: a template's order puts any kind anywhere, so a cover (always first in a lesson version) can't be a starter.
+const activityKind = z.enum(ACTIVITY_KINDS).refine((kind) => kind !== 'cover', { message: 'A cover can\'t be a template activity' })
 const activityDocument = z.record(z.unknown())
 
 /** Adds a zod issue when `document` is not a valid document of `kind` (the same check POST on a lesson version runs). */

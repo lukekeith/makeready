@@ -1,5 +1,14 @@
 import Foundation
 
+/// lesson-cover D3, D19: every client reorder keeps the cover first — the server refuses any other order.
+enum ActivityOrder {
+    /// `ids` with the cover's id moved to the front; unchanged without a cover.
+    static func coverFirst(_ ids: [String], coverId: String?) -> [String] {
+        guard let coverId, ids.contains(coverId) else { return ids }
+        return [coverId] + ids.filter { $0 != coverId }
+    }
+}
+
 /// activity-slide-menu (owner 2026-11-09): a touch-and-hold on an activity's screenshot in a lesson's rail on
 /// study-program-home opens Edit · Duplicate · Delete. Duplicate and Delete act on the lesson's draft — the version
 /// the editor edits — on the draft activity with the tapped slide's `activityKey`; Edit opens it as a tap does.
@@ -10,11 +19,13 @@ enum ActivitySlideMenu {
         case delete = "Delete activity"
     }
 
-    static let rows: [ActionMenuOverlay.ActionItem] = [
-        .init(glyph: "edit", label: Choice.edit.rawValue),
-        .init(glyph: "copy", label: Choice.duplicate.rawValue),
-        .init(glyph: "trash-2", label: Choice.delete.rawValue, tone: .destructive)
-    ]
+    /// lesson-cover D3: a cover is edited or deleted, never duplicated (a lesson holds one).
+    static func rows(for summary: ActivitySummary) -> [ActionMenuOverlay.ActionItem] {
+        let edit = ActionMenuOverlay.ActionItem(glyph: "edit", label: Choice.edit.rawValue)
+        let duplicate = ActionMenuOverlay.ActionItem(glyph: "copy", label: Choice.duplicate.rawValue)
+        let delete = ActionMenuOverlay.ActionItem(glyph: "trash-2", label: Choice.delete.rawValue, tone: .destructive)
+        return summary.kind == "cover" ? [edit, delete] : [edit, duplicate, delete]
+    }
 
     static let deleteConfirmTitle = "Delete activity?"
     static let deleteConfirmMessage = "It's removed from this lesson. This can't be undone."
@@ -25,9 +36,17 @@ enum ActivitySlideMenu {
         let title: String
         let message: String
         let action: ActionMenuOverlay.ActionItem
+        /// The dismiss row; a cover's confirm says Keep (lesson-cover D10).
+        var cancelLabel = "Cancel"
     }
 
     static func deleteConfirm(for summary: ActivitySummary) -> DeleteConfirm {
+        // lesson-cover D10: a cover's delete asks first, and deletes at once on Remove.
+        if summary.kind == "cover" {
+            return DeleteConfirm(title: LessonTitleEditModel.removeCoverTitle, message: LessonTitleEditModel.removeCoverBody,
+                                 action: .init(glyph: "", label: LessonTitleEditModel.removeCoverConfirm, tone: .destructive),
+                                 cancelLabel: LessonTitleEditModel.removeCoverKeep)
+        }
         guard let count = summary.responseCount, count > 0 else {
             return DeleteConfirm(title: deleteConfirmTitle, message: deleteConfirmMessage, action: deleteConfirmAction)
         }
@@ -91,7 +110,8 @@ enum ActivitySlideMenu {
         let draft = try await ops.draftActivities(lessonId)
         guard let source = draft.first(where: { $0.activityKey == activityKey }) else { throw MissingActivity() }
         let newId = try await ops.create(source.lessonVersionId, source.kind, source.title, source.document)
-        let ids = order(draft.map(\.id) + [newId], placing: newId, after: source.id)
+        let coverId = draft.first(where: { $0.kind == "cover" })?.id
+        let ids = ActivityOrder.coverFirst(order(draft.map(\.id) + [newId], placing: newId, after: source.id), coverId: coverId)
         try await ops.reorder(source.lessonVersionId, ids)
     }
 

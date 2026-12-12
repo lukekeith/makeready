@@ -148,4 +148,42 @@ describe('program export file, version 2', () => {
     const other = await request(app).get(`/api/programs/${program.id}/export-preview`).set('Authorization', bearer(w.outsider.token))
     expect(other.status).toBe(404)
   })
+
+  const coverDoc = {
+    schemaVersion: 1, kind: 'cover', background: { color: '#1C1C1E' }, actions: [], chrome: { topAction: 'none' },
+    fallback: { title: 'Day 1', body: 'Update the app to see this.' },
+    content: { type: 'cover', theme: 'middle', eyebrow: { text: null }, title: {}, subtitle: { text: '' } },
+  }
+
+  it('import refuses a cover activity and creates nothing', async () => {
+    const before = await prisma.studyProgram.count()
+    const res = await importFile({
+      version: 2,
+      program: { title: 'Cover import', description: null },
+      lessons: [{ position: 1, title: 'L', activities: [{ kind: 'cover', title: 'Cover sheet', document: coverDoc }] }],
+    })
+    expect(res.status).toBe(400)
+    expect(res.body.code).toBe('VALIDATION')
+    expect(res.body.error).toBe('lessons[position 1].activities[0]: kind "cover" can\'t be imported')
+    expect(await prisma.studyProgram.count()).toBe(before)
+  })
+
+  it('export and its preview skip covers', async () => {
+    const program = await prisma.studyProgram.create({
+      data: { name: 'Cover export', days: 1, creatorId: w.leader.userId, organizationId: w.orgId },
+    })
+    importedProgramIds.push(program.id)
+    const lesson = await prisma.lesson.create({ data: { programId: program.id, position: 1 } })
+    const draft = await prisma.lessonVersion.create({ data: { lessonId: lesson.id, number: 1, status: 'DRAFT', title: 'Day 1' } })
+    await prisma.contentActivity.createMany({ data: [
+      { lessonVersionId: draft.id, activityKey: 'ex-cover', position: 0, kind: 'cover', title: 'Cover sheet', document: coverDoc },
+      { lessonVersionId: draft.id, activityKey: 'ex-text', position: 1, kind: 'text', title: 'Page', document: doc('t') },
+    ] })
+    const file = await exportFile(program.id)
+    expect(file.lessons[0].activities.map((a: { kind: string }) => a.kind)).toEqual(['text'])
+    const preview = await request(app).get(`/api/programs/${program.id}/export-preview`).set('Authorization', bearer(w.leader.token))
+    expect(preview.status).toBe(200)
+    expect(preview.body.preview.counts.activities).toBe(1)
+    expect(preview.body.preview.counts.activityTypes.READ).toBe(1)
+  })
 })

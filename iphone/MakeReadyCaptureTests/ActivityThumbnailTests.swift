@@ -183,11 +183,11 @@ final class ActivityThumbnailTests: XCTestCase {
                         document: .write(WriteContent(title: title), background: "#FFFFFF"))
     }
 
-    /// write-activity D19: a write's slide is its write page; `renderVersion` is 7 since the flow page (D5).
+    /// write-activity D19: a write's slide is its write page; `renderVersion` is 8 since the cover (D20).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
         XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
-        XCTAssertEqual(ActivityThumbnail.renderVersion, 7)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 8)
     }
 
     /// D3/D19: the filled page and the zero state both render.
@@ -220,8 +220,44 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertEqual(ActivityThumbnail.kind(for: bare), .youtube)
         XCTAssertFalse(ActivityThumbnail.key(for: bare).isEmpty)
         XCTAssertNotEqual(ActivityThumbnail.key(for: bare), ActivityThumbnail.key(for: healed))
-        XCTAssertTrue(ActivityThumbnail.key(for: bare).contains("r=7"))
+        XCTAssertTrue(ActivityThumbnail.key(for: bare).contains("r=8"))
     }
+
+    // MARK: Cover (lesson-cover D20)
+
+    func testTheCoverKeyChangesWithTitleAndDay() {
+        let s = summary(kind: "cover", document: .cover(theme: .middle))
+        XCTAssertEqual(ActivityThumbnail.kind(for: s), .cover)
+        let k = ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2)
+        XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Mercy", day: 2))
+        XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 3))
+        XCTAssertTrue(k.contains("r=8"))
+    }
+
+    func testACoverRendersAtTheSlideSize() throws {
+        let image = try XCTUnwrap(ActivityThumbnail.renderCover(coverContent, background: .init(color: .black), lessonTitle: "Grace", day: 2))
+        XCTAssertEqual(image.size.width, 112, accuracy: 0.5)
+        XCTAssertEqual(image.size.height, 112 * 956 / 440, accuracy: 0.5)
+    }
+
+    func testSeedRendersACoverUnderItsTitleAndDayKey() async {
+        let cache = Ui2ImageCache.shared   // its init is private (d2m-owned MakeReadyUI); keys here are unique per test
+        let s = ActivitySummary(id: "cover-seed-1", activityKey: "k", position: 0, kind: "cover", title: "Cover sheet",
+                                document: .cover(theme: .bottom))
+        let landed = await ActivityThumbnail.seed([s], media: [:], lessonTitle: "Seeded Grace", day: 7, cache: cache)
+        XCTAssertTrue(landed)
+        XCTAssertNotNil(cache.image(for: URL(string: ActivityThumbnail.key(for: s, lessonTitle: "Seeded Grace", day: 7))!))
+        XCTAssertNil(cache.image(for: URL(string: ActivityThumbnail.key(for: s, lessonTitle: "Seeded Grace", day: 8))!))
+    }
+
+    func testTheSlideImageOfACoverCarriesTitleAndDay() {
+        let s = ActivitySummary(id: "cover-slide", activityKey: "k", position: 0, kind: "cover", title: "Cover sheet",
+                                document: .cover(theme: .top))
+        XCTAssertEqual(StudyProgramHomeMapper.slideImage(s, media: [:], lessonTitle: "Grace", day: 2),
+                       ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2))
+    }
+
+    private var coverContent: CoverContent { CoverContent(theme: .middle, eyebrowText: nil, subtitleText: "") }
 
     // MARK: Flow pages (D5)
 
@@ -232,7 +268,7 @@ final class ActivityThumbnailTests: XCTestCase {
     func testAFlowPageHasACanvasThumbnail() {
         let summary = summary(kind: "bible", document: ActivityViewerMapperTests.flowDoc)
         XCTAssertEqual(ActivityThumbnail.kind(for: summary), .canvas)
-        XCTAssertTrue(ActivityThumbnail.key(for: summary).contains("r=7"))
+        XCTAssertTrue(ActivityThumbnail.key(for: summary).contains("r=8"))
         XCTAssertEqual(ActivityThumbnail.objects(for: ActivityViewerMapperTests.flowDoc).map(\.text),
                        ["John 3:16", ActivityViewerMapperTests.v16, "A thought"])
     }

@@ -29,7 +29,8 @@ enum ActivityThumbnail {
     /// 5 = the new-poll zero state: white-20 icon, arrow below "Tap to edit" (owner 2026-12-03).
     /// 6 = a `youtube` activity's rail chip is its page (D19).
     /// 7 = a flow `bible` page is its block stack (D5).
-    static let renderVersion = 7
+    /// 8 = a `cover` page is its theme, and its key carries the lesson title and day (lesson-cover D20).
+    static let renderVersion = 8
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
@@ -43,6 +44,8 @@ enum ActivityThumbnail {
         case write
         /// A YouTube page drawn as C-170 with its cover, title and channel, or the zero state when empty (D10, D19).
         case youtube
+        /// A cover drawn as its page: the theme with the lesson's title and day (lesson-cover D20).
+        case cover
         /// Everything else: the poster / thumbnail / empty tile.
         case other
     }
@@ -54,6 +57,7 @@ enum ActivityThumbnail {
         case .poll: return .poll
         case .write: return .write
         case .youtube: return .youtube
+        case .cover: return .cover
         default: return .other
         }
     }
@@ -61,9 +65,11 @@ enum ActivityThumbnail {
     /// The cache key for a canvas-kind or poll activity's thumbnail; "" for any other kind. It changes with the
     /// document, so an edited activity renders again, and with `width` (a `w` query item for any width but the
     /// rail's), so the overlay's 220 pt render never replaces a rail image (lesson-sort D20).
-    static func key(for activity: ActivitySummary, width: CGFloat = railWidth) -> String {
+    /// A cover's key also carries `lessonTitle` (`t`) and `day` (`d`), so a rename or a re-sort renders it again (D20).
+    static func key(for activity: ActivitySummary, width: CGFloat = railWidth,
+                    lessonTitle: String? = nil, day: Int? = nil) -> String {
         switch kind(for: activity) {
-        case .canvas, .poll, .write, .youtube: break
+        case .canvas, .poll, .write, .youtube, .cover: break
         case .other: return ""
         }
         var components = URLComponents()
@@ -77,6 +83,10 @@ enum ActivityThumbnail {
             items.append(URLQueryItem(name: "cover", value: activity.youtube?.coverUrl ?? ""))
             items.append(URLQueryItem(name: "title", value: activity.youtube?.title ?? ""))
         }
+        if case .cover = kind(for: activity) {
+            items.append(URLQueryItem(name: "t", value: lessonTitle ?? ""))
+            items.append(URLQueryItem(name: "d", value: day.map(String.init) ?? ""))
+        }
         if width != railWidth { items.append(URLQueryItem(name: "w", value: String(Int(width)))) }
         components.queryItems = items
         return components.string ?? ""
@@ -84,14 +94,35 @@ enum ActivityThumbnail {
 
     /// Renders and caches each canvas-kind activity's thumbnail that is not cached yet, loading its background
     /// image first (a load that is cancelled or fails caches nothing, so a later seed retries). Returns whether any landed.
+    /// A cover is drawn with `lessonTitle` and `day` (D20), so a pass over one lesson's activities carries them.
     @MainActor
     static func seed(_ activities: [ActivitySummary], media: [String: MediaMapEntry], width: CGFloat = railWidth,
+                     lessonTitle: String? = nil, day: Int? = nil,
                      fetch: UI2ImageLoader.Fetch = UI2ImageLoader.live, cache: Ui2ImageCache? = nil) async -> Bool {
         // nil = the shared cache, resolved here on the main actor (a default argument is evaluated nonisolated).
         let cache = cache ?? .shared
         var seeded = false
         for activity in activities {
-            guard let url = URL(string: key(for: activity, width: width)), cache.image(for: url) == nil else { continue }
+            guard let url = URL(string: key(for: activity, width: width, lessonTitle: lessonTitle, day: day)),
+                  cache.image(for: url) == nil else { continue }
+            if case .cover(let content) = activity.document.renderable {
+                let background = ActivityViewerMapper.coverBackground(activity.document.background, media: media)
+                // C-091 reads the ground's picture from the shared cache by URL, so it is loaded into it first.
+                // A cover drawn without its picture must not be cached under the key (as a canvas page).
+                if let picture = background.image?.imageURL, Ui2ImageCache.shared.image(for: picture) == nil {
+                    do {
+                        Ui2ImageCache.shared.seed(try await fetch(picture, width == railWidth ? 600 : width * 3), for: picture)
+                    } catch {
+                        if UI2ImageLoader.isCancellation(error) { return seeded }
+                        continue
+                    }
+                }
+                guard let image = renderCover(content, background: background, lessonTitle: lessonTitle, day: day,
+                                              width: width) else { continue }
+                cache.seed(image, for: url)
+                seeded = true
+                continue
+            }
             if case .poll(let content) = activity.document.renderable {
                 guard let image = renderPoll(content, width: width) else { continue }
                 cache.seed(image, for: url)
@@ -177,6 +208,34 @@ enum ActivityThumbnail {
         let renderer = ImageRenderer(content: page)
         renderer.scale = 3
         return renderer.uiImage
+    }
+
+    /// The cover at the slide's size, as the player draws it but in `thumbnail` mode (a blank title shows its
+    /// placeholder): C-173 with the lesson's title and day (D8, D20), scaled from the 440:956 page.
+    @MainActor
+    static func renderCover(_ content: CoverContent, background: ActivityCanvas<AnyView>.Background,
+                            lessonTitle: String?, day: Int?, width: CGFloat = railWidth) -> UIImage? {
+        let size = size(width: width)
+        let scale = size.width / referenceWidth
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: lessonTitle, day: day, mode: .thumbnail,
+                                                    background: background)
+        let page = CoverPage(state: state)
+            .frame(width: referenceWidth, height: referenceHeight)
+            .clipped()
+            .scaleEffect(scale)
+            .frame(width: size.width, height: size.height)
+            .clipped()
+        let renderer = ImageRenderer(content: page)
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+
+    /// The lesson a cover is drawn for: its title and its 1-based position, the day (D20); nil for a lesson
+    /// `AppState` doesn't hold — the day is never invented.
+    @MainActor
+    static func lessonContext(_ lessonId: String) -> (title: String?, day: Int?) {
+        let lesson = AppState.shared.lessons[lessonId]
+        return (lesson?.title, lesson?.position)
     }
 
     /// The YouTube page at the slide's size, as the lesson editor draws it (`YoutubeActivityMapper`): C-170 with the

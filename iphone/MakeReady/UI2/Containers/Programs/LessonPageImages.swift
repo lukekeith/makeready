@@ -6,6 +6,8 @@ import Foundation
 @MainActor
 final class LessonPageImages {
     typealias Seed = (ActivitySummary) async -> Bool
+    /// The title and day of the lesson an activity is in, for a cover's key and drawing (lesson-cover D20).
+    typealias Context = (ActivitySummary) -> (title: String?, day: Int?)
 
     private var wanted: Set<URL> = []
     private var held: Set<URL> = []
@@ -19,11 +21,13 @@ final class LessonPageImages {
     /// Draws `activities`, in the order given, and keeps only their pages. `seed` draws one and says whether it
     /// landed; the default is the 220 pt render. `onLanded` runs after each page that landed and is still wanted.
     func show(_ activities: [ActivitySummary], media: [String: MediaMapEntry], seed: Seed? = nil,
-              onLanded: () -> Void) async {
+              context: @escaping Context = { _ in (nil, nil) }, onLanded: () -> Void) async {
         let seed = seed ?? { activity in
-            await ActivityThumbnail.seed([activity], media: media, width: ActivityThumbnail.pageWidth)
+            let lesson = context(activity)
+            return await ActivityThumbnail.seed([activity], media: media, width: ActivityThumbnail.pageWidth,
+                                                lessonTitle: lesson.title, day: lesson.day)
         }
-        let urls = activities.map { Self.url(for: $0) }
+        let urls = activities.map { Self.url(for: $0, lesson: context($0)) }
         wanted = Set(urls.compactMap { $0 })
         for url in held.subtracting(wanted) {
             cache.remove(for: url)
@@ -53,7 +57,8 @@ final class LessonPageImages {
         held = []
     }
 
-    private static func url(for activity: ActivitySummary) -> URL? {
-        URL(string: ActivityThumbnail.key(for: activity, width: ActivityThumbnail.pageWidth))
+    private static func url(for activity: ActivitySummary, lesson: (title: String?, day: Int?)) -> URL? {
+        URL(string: ActivityThumbnail.key(for: activity, width: ActivityThumbnail.pageWidth,
+                                          lessonTitle: lesson.title, day: lesson.day))
     }
 }

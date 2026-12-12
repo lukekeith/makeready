@@ -152,6 +152,61 @@ enum ActivityViewerMapper {
         return content
     }
 
+    /// lesson-cover D3: the cover page at `index`, if it is one — what the viewer hosts in the screen's slot. It is
+    /// page 1 because it is position 0; the mapper adds no ordering.
+    static func cover(at index: Int, in payload: LessonVersionPayload) -> CoverContent? {
+        let pages = pages(payload)
+        guard pages.indices.contains(index), case .activity(let activity) = pages[index],
+              case .cover(let content) = activity.document.renderable else { return nil }
+        return content
+    }
+
+    /// The pictures the pages draw as their ground, each once, in page order — the cover's included. C-091 reads them
+    /// cache-first and never fetches, so the viewer fetches these (agent walk round 1: a cover opened from the calendar
+    /// drew only its wash).
+    static func groundImageURLs(_ payload: LessonVersionPayload) -> [String] {
+        var seen: Set<String> = []
+        return pages(payload).compactMap { page -> String? in
+            guard case .activity(let activity) = page, let image = activity.document.background.image,
+                  let url = payload.media[image.mediaId]?.url, !url.isEmpty, seen.insert(url).inserted else { return nil }
+            return url
+        }
+    }
+
+    /// lesson-cover D7, D8, D20: C-173's state for a cover. The small line is the typed text or "DAY n"; the title is
+    /// the lesson's own, none when it is blank or "Day n" (`showsTitle`), so the player draws no title line. The
+    /// subtitle is the cover's; C-173 hides it in `player` while empty.
+    static func coverState(_ content: CoverContent, lessonTitle: String?, day: Int?, mode: CoverPage.Mode,
+                           background: ActivityCanvas<AnyView>.Background = .init(color: Token.layoutBackground))
+        -> CoverPage.State {
+        func style(_ style: CoverContent.Style) -> CoverPage.TextStyle { .init(font: style.font, color: style.color) }
+        return CoverPage.State(
+            theme: content.theme,
+            eyebrow: content.eyebrowLine(day: day),
+            title: CoverContent.showsTitle(lessonTitle) ? lessonTitle ?? "" : "",
+            subtitle: content.subtitleText,
+            eyebrowStyle: style(content.eyebrowStyle),
+            titleStyle: style(content.titleStyle),
+            subtitleStyle: style(content.subtitleStyle),
+            background: background,
+            mode: mode
+        )
+    }
+
+    /// The cover's ground as C-091's type — colour, gradient, picture with its focal point, and wash.
+    static func coverBackground(_ background: ActivityBackground, media: [String: MediaMapEntry])
+        -> ActivityCanvas<AnyView>.Background {
+        var ground = ActivityCanvas<AnyView>.Background(color: ActivityThumbnail.color(background.color))
+        ground.gradient = ActivityThumbnail.canvasGradient(background.gradient)
+        ground.image = background.image.flatMap { image in
+            media[image.mediaId].flatMap { URL(string: $0.url) }.map {
+                .init(imageURL: $0, focal: CGPoint(x: image.focal?.x ?? 0.5, y: image.focal?.y ?? 0.5))
+            }
+        }
+        ground.wash = background.wash.map { .init(color: ActivityThumbnail.color($0.color), opacity: $0.opacity) }
+        return ground
+    }
+
     /// write-activity D16: the write page at `index`, if it is one — what the viewer hosts in the screen's write slot.
     static func write(at index: Int, in payload: LessonVersionPayload) -> WriteContent? {
         let pages = pages(payload)
@@ -334,6 +389,11 @@ enum ActivityViewerMapper {
             s.appendPage(background: document.background, media: media)
         case .poll:
             // D19e: the screen draws the page's ground; the container hosts the poll itself in its `pollPage` slot.
+            s.pageKinds.append("poll")
+            s.appendPage(background: document.background, media: media)
+        case .cover:
+            // lesson-cover D3: the screen has no cover kind, so the cover takes the `poll` page's slot: the page's
+            // ground, and the container's C-173 (`ActivityViewerContainer.Model.coverPage`) filling it.
             s.pageKinds.append("poll")
             s.appendPage(background: document.background, media: media)
         case .fallback(let title, let body):
