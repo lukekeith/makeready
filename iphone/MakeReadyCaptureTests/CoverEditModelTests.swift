@@ -15,6 +15,19 @@ final class CoverEditModelTests: XCTestCase {
         return ActivityDocument(raw: raw)
     }
 
+    // MARK: cover-designs D1, D22 — legacy ids read the same here as in the decoder
+
+    func testThemeMapsLegacyIdsLikeTheDecoder() {
+        func themed(_ id: String) -> CoverEditModel {
+            var raw = ActivityDocument.cover().raw
+            raw[path: ["content", "theme"]] = .string(id)
+            return model(ActivityDocument(raw: raw))
+        }
+        XCTAssertEqual(themed("top").theme, .numeral)
+        XCTAssertEqual(themed("bottom").theme, .band)
+        XCTAssertEqual(themed("lighthouse").theme.rawValue, "lighthouse")
+    }
+
     // MARK: cover-designs D4-D6, D12
 
     func testApplyPhotoDesignWithoutImageUsesStarter() {

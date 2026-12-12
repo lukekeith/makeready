@@ -66,7 +66,7 @@ final class CoverEditModel {
 
     /// The design the cover draws with.
     var theme: CoverTheme {
-        if case .string(let id)? = document.raw[path: ["content", "theme"]] { return CoverTheme(rawValue: id) }
+        if case .string(let id)? = document.raw[path: ["content", "theme"]] { return CoverContent.theme(forStoredId: id) }
         return .middle
     }
 

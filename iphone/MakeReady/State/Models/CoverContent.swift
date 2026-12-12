@@ -57,10 +57,7 @@ struct CoverContent: Decodable, Hashable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let name = try c.decode(String.self, forKey: .theme)
-        // cover-designs D1: `top` and `bottom` are no longer designs — they read as `numeral` and `band`.
-        let legacy = ["top": CoverTheme.numeral, "bottom": .band]
-        // cover-designs D22: any other id is kept as given and draws as `middle`.
-        self.theme = legacy[name] ?? CoverTheme(rawValue: name)
+        self.theme = Self.theme(forStoredId: name)
         let eyebrow = try? c.decode(Text.self, forKey: .eyebrow)
         let title = try? c.decode(Text.self, forKey: .title)
         let subtitle = try? c.decode(Text.self, forKey: .subtitle)
@@ -73,6 +70,13 @@ struct CoverContent: Decodable, Hashable {
         eyebrowStyle = eyebrow.map { Style(font: $0.font, color: $0.color) } ?? Style()
         titleStyle = title?.style ?? Style()
         subtitleStyle = subtitle?.style ?? Style()
+    }
+
+    /// cover-designs D1: `top` and `bottom` are no longer designs — a stored one reads as `numeral` or `band`.
+    /// D22: any other id is kept as given and draws as `middle`. The one mapping the decoder and the edit model share.
+    static func theme(forStoredId id: String) -> CoverTheme {
+        let legacy: [String: CoverTheme] = ["top": .numeral, "bottom": .band]
+        return legacy[id] ?? CoverTheme(rawValue: id)
     }
 
     /// D8: the date line — nil when its switch is off or it is `day` with no lesson position. `date` is the lesson's
