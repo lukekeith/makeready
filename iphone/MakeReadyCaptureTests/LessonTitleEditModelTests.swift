@@ -118,4 +118,87 @@ final class LessonTitleEditModelTests: XCTestCase {
         XCTAssertFalse(m.coverOn)
         XCTAssertTrue(m.canSave("G"))
     }
+
+    // MARK: - StoredCover.from (D10: whether turning the cover off must ask)
+
+    /// A cover document as the server holds it, with `edit` applied to its `content` and its `background`.
+    private func coverActivity(kind: String = "cover", edit: (inout [String: JSONValue], inout [String: JSONValue]) -> Void = { _, _ in })
+        -> ContentActivity {
+        guard case .object(var doc) = ActivityDocument.cover(theme: .top).raw,
+              case .object(var content)? = doc["content"], case .object(var background)? = doc["background"] else { fatalError("cover shape") }
+        edit(&content, &background)
+        doc["content"] = .object(content)
+        doc["background"] = .object(background)
+        return ContentActivity(id: "c", lessonVersionId: "draft", activityKey: "k", position: 0, kind: kind, title: "Cover sheet",
+                               document: ActivityDocument(raw: .object(doc)), estimatedSeconds: nil)
+    }
+
+    func testAnUntouchedCoverReadsAsDefault() {
+        XCTAssertEqual(StoredCover.from([coverActivity()]), StoredCover(activityId: "c", theme: .top, isDefault: true))
+    }
+
+    func testAnyEditMakesTheCoverNonDefault() {
+        let edits: [(inout [String: JSONValue], inout [String: JSONValue]) -> Void] = [
+            { content, _ in content["subtitle"] = .object(["text": .string("Hope")]) },
+            { content, _ in content["eyebrow"] = .object(["text": .string("WEEK ONE")]) },
+            { _, bg in bg["color"] = .string("#FF0000") },
+            { _, bg in bg["image"] = .object(["mediaId": .string("m1")]) },
+            { content, _ in content["eyebrow"] = .object(["text": .null, "font": .string("serif")]) },
+            { content, _ in content["title"] = .object(["color": .string("#FFFFFF")]) },
+            { content, _ in content["subtitle"] = .object(["text": .string(""), "font": .string("mono")]) },
+            { content, _ in content["subtitle"] = .object(["text": .string(""), "color": .string("#00FF00")]) }
+        ]
+        for (n, edit) in edits.enumerated() {
+            XCTAssertEqual(StoredCover.from([coverActivity(edit: edit)])?.isDefault, false, "edit \(n)")
+        }
+    }
+
+    func testNoCoverOrAnUndecodableOneGivesNoDefault() {
+        XCTAssertNil(StoredCover.from([]))
+        let other = coverActivity(kind: "text")
+        XCTAssertNil(StoredCover.from([other]))
+        let broken = coverActivity { content, _ in content["theme"] = .string("nowhere") }
+        let stored = StoredCover.from([broken])
+        XCTAssertEqual(stored?.isDefault, false)
+        XCTAssertEqual(stored?.activityId, "c")
+    }
+
+    // MARK: - Retrying a partly saved Edit lesson
+
+    func testAFailedThemeUpdateRetriesOnlyTheThemeAfterTheRename() async {
+        var calls: [String] = []
+        var failTheme = true
+        let ops = LessonTitleEditModel.CoverOps(create: { _ in calls.append("create") },
+            setTheme: { _, t in calls.append("theme \(t.rawValue)"); if failTheme { throw URLError(.timedOut) } },
+            delete: { _ in calls.append("delete") })
+        let m = LessonTitleEditModel(stored: "Old", rename: { calls.append("rename \($0)") },
+                                     cover: .init(activityId: "c", theme: .top, isDefault: true), coverOps: ops)
+        m.setTheme(.bottom)
+        let first = await m.save("New")
+        XCTAssertEqual(first, .failed)
+        XCTAssertEqual(calls, ["rename New", "theme bottom"])
+        failTheme = false
+        let second = await m.save("New")
+        XCTAssertEqual(second, .saved)
+        XCTAssertEqual(calls, ["rename New", "theme bottom", "theme bottom"])
+        XCTAssertFalse(m.canSave("New"))
+    }
+
+    func testAFailedDeleteRetriesOnlyTheDeleteAfterTheRename() async {
+        var calls: [String] = []
+        var failDelete = true
+        let ops = LessonTitleEditModel.CoverOps(create: { _ in calls.append("create") }, setTheme: { _, _ in calls.append("theme") },
+            delete: { calls.append("delete \($0)"); if failDelete { throw URLError(.timedOut) } })
+        let m = LessonTitleEditModel(stored: "Old", rename: { calls.append("rename \($0)") },
+                                     cover: .init(activityId: "c", theme: .top, isDefault: true), coverOps: ops)
+        _ = m.setCover(false)
+        let first = await m.save("New")
+        XCTAssertEqual(first, .failed)
+        XCTAssertEqual(calls, ["rename New", "delete c"])
+        failDelete = false
+        let second = await m.save("New")
+        XCTAssertEqual(second, .saved)
+        XCTAssertEqual(calls, ["rename New", "delete c", "delete c"])
+        XCTAssertFalse(m.canSave("New"))
+    }
 }
