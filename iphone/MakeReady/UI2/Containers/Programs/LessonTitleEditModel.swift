@@ -105,11 +105,11 @@ final class LessonTitleEditModel {
         return s
     }
 
-    /// The page as the Edit lesson screen draws it: the title field, the cover toggle and the theme picker.
+    /// The page as the Edit lesson screen draws it: the title field and the cover toggle (no theme picker, D16).
     var lessonState: EditLessonScreen.State {
         var s = EditLessonScreen.State(title: "Edit lesson", label: "Title", placeholder: "", text: storedTitle,
                                        loadedValue: storedTitle, focused: false, saving: isSaving,
-                                       coverOn: coverOn, coverTheme: coverTheme)
+                                       coverOn: coverOn)
         s.coverToggleEnabled = isCoverLoaded
         s.errorMessage = errorText
         s.editable = true

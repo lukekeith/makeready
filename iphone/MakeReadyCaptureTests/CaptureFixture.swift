@@ -1790,14 +1790,16 @@ struct CaptureComponent: Codable {
     // Reused as-is: `title`, `label`, `placeholder`, `text`, `loadedValue`, `focused`, `saving`,
     // `errorMessage` (same names, same types).
     let coverOn: Bool?
-    let coverTheme: String?                    // CoverTheme raw value: middle | top | center | bottom
     let coverToggleEnabled: Bool?
     // ── preview props ──
     // C-173 CoverPage build 2026-12-11. Reused as-is under the contract's own names: `title`,
     // `subtitle`, `mode` (`String?`), `background` (C-091's payload) and the harness keys
     // `__frameWidth` / `__frameHeight`. Additive:
-    let theme: String?                         // C-173 — CoverTheme raw value: middle | top | center | bottom
-    let eyebrow: String?                       // C-173 — the small line, already resolved
+    let theme: String?                         // C-173 — CoverTheme raw value: one of the 18 designs (top/bottom read as numeral/band)
+    let eyebrow: String?                       // C-173 — the date line, already resolved
+    let eyebrowVisible: Bool?                  // C-173 — cover-designs D7; absent = true
+    let subtitleVisible: Bool?                 // C-173 — cover-designs D7; absent = true
+    let eyebrowIsDay: Bool?                    // C-173 — cover-designs D20c; `day` (above) is the lesson's day
     let eyebrowStyle: CaptureUI2CoverTextStyle?    // C-173 — `CoverPage.TextStyle`
     let titleStyle: CaptureUI2CoverTextStyle?
     let subtitleStyle: CaptureUI2CoverTextStyle?
@@ -1805,8 +1807,23 @@ struct CaptureComponent: Codable {
     // ── screen cover-editor ──
     // Reused as-is: `theme`, `eyebrow`, `title`, `subtitle`, the three styles, `background` and
     // `toolbarTone` and `editingSlot` (same names, same types).
-    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | theme | reset
+    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | design | elements | reset
     let sizeValue: Double?                     // cover-editor §3 — 0…1, 1 at the top; absent = no size rail
+    // ── preview props ──
+    // C-174 ThemeSheet build 2026-12-12. Reused as-is: `title`, `items` (`id` + `title` of each
+    // CaptureListItem) and `selectedID` (C-106's). Additive:
+    let card: CaptureUI2ThemeSheetCard?        // C-174 — the Card slot's sample: the lesson each C-173 card draws
+}
+
+/// C-174 §4 `card` — the sample lesson the capture case draws in every card (a C-173 CoverPage in
+/// the item's design, D3: this lesson's title, subtitle, date line and the cover's own image).
+struct CaptureUI2ThemeSheetCard: Codable {
+    let eyebrow: String?
+    let eyebrowIsDay: Bool?
+    let day: Int?
+    let title: String?
+    let subtitle: String?
+    let imageURL: String?
 }
 
 /// C-173 §4 `CoverPage.TextStyle` — a C-092 font key and a #rrggbb colour, both optional.

@@ -1040,15 +1040,16 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let keyboard: CGFloat = 370
         let covered = keyboard + ActivitiesEditorContainer.coverStripClearance
         let lift = ActivitiesEditorContainer.coverPageLift
-        XCTAssertEqual(lift(.bottom, .title, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
-        XCTAssertEqual(lift(.top, .eyebrow, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
+        // cover-designs D17: the anchor is the design recipe's.
+        XCTAssertEqual(lift(.band, .title, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
+        XCTAssertEqual(lift(.numeral, .title, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
         XCTAssertEqual(lift(.center, .eyebrow, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
         XCTAssertEqual(lift(.middle, .subtitle, keyboard), covered / 2)
         XCTAssertEqual(lift(.center, .title, keyboard), covered / 2)
-        XCTAssertEqual(lift(.top, .title, keyboard), 0)
-        XCTAssertEqual(lift(.bottom, .eyebrow, keyboard), 0)
-        XCTAssertEqual(lift(.bottom, .title, 0), 0)
-        XCTAssertEqual(lift(.bottom, nil, keyboard), 0)
+        XCTAssertEqual(lift(.whisper, .title, keyboard), 0)
+        XCTAssertEqual(lift(.band, .eyebrow, keyboard), 0)
+        XCTAssertEqual(lift(.band, .title, 0), 0)
+        XCTAssertEqual(lift(.band, nil, keyboard), 0)
     }
 
     /// The bar stands where a text page's Edit bar does: above the home indicator at rest, above the keyboard while a

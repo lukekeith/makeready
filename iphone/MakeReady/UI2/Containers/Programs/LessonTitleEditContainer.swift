@@ -32,8 +32,7 @@ struct LessonTitleEditContainer: View {
                          onSave: { text in Task { await save(text) } }, canSave: model.canSave,
                          onCoverToggle: { on in
                              if Self.toggleCover(on, model: model, dismissKeyboard: { UI2Keyboard.dismiss() }) { askingToRemoveCover = true }
-                         },
-                         onCoverTheme: { model.setTheme($0) })
+                         })
             .background(Token.layoutBackground.ignoresSafeArea())
             .task { await loadDraft() }
             .actionMenuPresentation(isPresented: askingToRemoveCover, onDismiss: { askingToRemoveCover = false }) {

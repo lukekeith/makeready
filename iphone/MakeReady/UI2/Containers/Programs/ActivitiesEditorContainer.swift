@@ -291,7 +291,7 @@ struct ActivitiesEditorContainer: View {
                     onFont: { Task { await model.selectCoverTool(.font) } },
                     onColour: { Task { await model.selectCoverTool(.colour) } },
                     onBackground: { Task { await model.selectCoverTool(.background) } },
-                    onTheme: { Task { await model.selectCoverTool(.theme) } },
+                    onDesign: { Task { await model.selectCoverTool(.design) } },
                     onReset: { Task { await model.openResetCover() } },
                     onDone: { Task { await model.coverDone() } },
                     onTapText: { slot in Task { await model.tapCoverText(slot) } },
@@ -373,12 +373,13 @@ struct ActivitiesEditorContainer: View {
     static func coverPageLift(theme: CoverTheme, slot: CoverPage.Slot?, keyboardOverlap: CGFloat) -> CGFloat {
         guard let slot, keyboardOverlap > 0 else { return 0 }
         let covered = keyboardOverlap + coverStripClearance
-        switch (theme, slot) {
-        case (.bottom, .title), (.bottom, .subtitle), (.top, .eyebrow), (.center, .eyebrow):
+        // cover-designs D17: the slot's anchor comes from the design's recipe.
+        switch CoverDesign.of(theme).slot(slot).anchor {
+        case .bottom:
             return max(0, covered - coverBottomTextInset)
-        case (.middle, _), (.center, _):
+        case .centre:
             return covered / 2
-        default:
+        case .top:
             return 0
         }
     }
@@ -2338,11 +2339,11 @@ struct ActivitiesEditorContainer: View {
         }
 
         /// cover-preview-mode: in Edit, a tap on one of the page's texts edits it in place, as a text page's text is
-        /// edited. A Font or Colour panel stays open and follows it; a Background or Theme panel closes.
+        /// edited. A Font or Colour panel stays open and follows it; a Background or Design panel closes.
         func tapCoverText(_ slot: CoverPage.Slot) async {
             guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
             if coverEditingSlot != nil, coverEditingSlot != slot { finishCoverText() }
-            if coverTool == .background || coverTool == .theme {
+            if coverTool == .background || coverTool == .design {
                 coverTool = nil
                 _ = await saveCover()
             }
@@ -2754,6 +2755,11 @@ extension ActivitiesEditorContainer {
         state.eyebrowStyle = page.eyebrowStyle
         state.titleStyle = page.titleStyle
         state.subtitleStyle = page.subtitleStyle
+        // cover-editor §3: C-173's visibility and date-line inputs, passed through as the mapper resolves them.
+        state.eyebrowVisible = page.eyebrowVisible
+        state.subtitleVisible = page.subtitleVisible
+        state.day = page.day
+        state.eyebrowIsDay = page.eyebrowIsDay
         let background = model.document.background
         state.toolbarTone = background.image == nil && CoverToolPanel.isLight(hex: background.color) ? .dark : .light
         state.selectedTool = model.coverTool
@@ -2833,10 +2839,10 @@ private struct CoverToolPanel: View {
                 swatchRow(selected: style.color) { hex in model.editCover { $0.setColor(hex, slot: slot) } }
             case .background:
                 backgroundTool
-            case .theme:
+            case .design:
                 CoverThemePicker(selected: state.theme, onSelect: { theme in model.editCover { $0.setTheme(theme) } })
-            case .reset:
-                // cover-editor §3: Reset opens no panel.
+            case .elements, .reset:
+                // cover-editor §3: Reset opens no panel; the Elements panel follows C-173's new inputs (OQ-cover-editor-7).
                 EmptyView()
             }
         }

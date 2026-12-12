@@ -58,7 +58,7 @@ final class ActivityViewerMapperTests: XCTestCase {
     }
 
     func testTheCoverStateCarriesTypedTextStylesAndMode() {
-        let c = CoverContent(theme: .top, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
+        let c = CoverContent(theme: .numeral, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
                              eyebrowStyle: .init(font: "serif", color: "#FF0000"), titleStyle: .init(color: "#00FF00"))
         let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 4, mode: .thumbnail)
         XCTAssertEqual(s.eyebrow, "WEEK ONE"); XCTAssertEqual(s.subtitle, "Begin here")

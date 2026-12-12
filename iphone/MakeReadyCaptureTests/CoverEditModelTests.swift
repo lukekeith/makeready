@@ -7,8 +7,8 @@ import XCTest
 final class CoverEditModelTests: XCTestCase {
     func testThemeSwitchKeepsEverythingElse() {
         let m = CoverEditModel(document: .cover(theme: .middle), lessonTitle: "G")
-        m.setSubtitle("Grace"); m.setColor("#FF0000", slot: .subtitle); m.setTheme(.bottom)
-        XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("bottom"))
+        m.setSubtitle("Grace"); m.setColor("#FF0000", slot: .subtitle); m.setTheme(.band)
+        XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("band"))
         XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "text"]], .string("Grace"))
         XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "color"]], .string("#FF0000"))
     }
@@ -36,7 +36,7 @@ final class CoverEditModelTests: XCTestCase {
     }
 
     func testResetLookKeepsWordsAndTheme() {
-        let m = CoverEditModel(document: .cover(theme: .bottom), lessonTitle: "G")
+        let m = CoverEditModel(document: .cover(theme: .band), lessonTitle: "G")
         m.setSubtitle("Grace"); m.setEyebrow("WEEK ONE"); m.setFont("serif", slot: .title)
         m.setColor("#FF0000", slot: .subtitle); m.setSize(50, slot: .title)
         var raw = m.document.raw
@@ -51,7 +51,7 @@ final class CoverEditModelTests: XCTestCase {
         XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "text"]], .string("Grace"))
         XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "glow"]], .bool(true))
         XCTAssertEqual(m.document.raw[path: ["content", "eyebrow", "text"]], .string("WEEK ONE"))
-        XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("bottom"))
+        XCTAssertEqual(m.document.raw[path: ["content", "theme"]], .string("band"))
     }
 
     func testCoverContentDecodesSize() {

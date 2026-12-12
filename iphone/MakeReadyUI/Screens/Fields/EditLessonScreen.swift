@@ -13,8 +13,8 @@
 import SwiftUI
 
 /// Edit lesson — a pushed page that edits a lesson's title and whether it opens with a cover
-/// sheet, and in which theme (§1). Composed only of §4's C-040, C-046 (→ C-045), C-164, C-172
-/// and C-048. Pure and prop-driven (§3): it holds only the live field's focus and typed text,
+/// sheet (§1). Composed only of §4's C-040, C-046 (→ C-045), C-164 and C-048 — no theme picker
+/// (cover-designs D16: the design is chosen in the cover editor's ThemeSheet). Pure and prop-driven (§3): it holds only the live field's focus and typed text,
 /// and reports every action; the container owns the draft, the Save rule, the confirm and the
 /// save.
 struct EditLessonScreen: View {
@@ -34,15 +34,12 @@ struct EditLessonScreen: View {
         var loadedValue: String
         /// §3 input sub-state: focused → C-046 `style=Focus`.
         var focused: Bool
-        /// §3 `saving`: the input is read-only, Save is disabled, the toggle and the picker
-        /// render `enabled: false`. No spinner.
+        /// §3 `saving`: the input is read-only, Save is disabled, the toggle renders
+        /// `enabled: false`. No spinner.
         var saving: Bool
-        /// §3 `cover-off` / `cover-on`: C-164's `on`; the picker is drawn only while true.
+        /// §3 `cover-off` / `cover-on`: C-164's `on`.
         var coverOn: Bool
-        /// §3: the thumbnail C-172 outlines.
-        var coverTheme: CoverTheme
-        /// §3 `toggle-locked`: false disables the toggle and the picker together
-        /// (OQ-edit-lesson-002).
+        /// §3 `toggle-locked`: false disables the toggle.
         var coverToggleEnabled: Bool = true
         /// §3: typed text beyond it is dropped silently.
         var maxLength: Int = 200
@@ -67,8 +64,6 @@ struct EditLessonScreen: View {
     var onTextChange: (String) -> Void = { _ in }
     /// §3: C-164's `onChange`, forwarded. The screen never flips the switch itself.
     var onCoverToggle: (Bool) -> Void = { _ in }
-    /// §3: C-172's `onSelect`, forwarded. The outline moves when a new `coverTheme` arrives.
-    var onCoverTheme: (CoverTheme) -> Void = { _ in }
 
     // §3: "it holds only the live text field's focus and typed text" — seeded from `State`.
     @SwiftUI.State private var text: String
@@ -80,8 +75,7 @@ struct EditLessonScreen: View {
         onSave: @escaping (String) -> Void = { _ in },
         canSave: ((String) -> Bool)? = nil,
         onTextChange: @escaping (String) -> Void = { _ in },
-        onCoverToggle: @escaping (Bool) -> Void = { _ in },
-        onCoverTheme: @escaping (CoverTheme) -> Void = { _ in }
+        onCoverToggle: @escaping (Bool) -> Void = { _ in }
     ) {
         self.state = state
         self.onBack = onBack
@@ -89,7 +83,6 @@ struct EditLessonScreen: View {
         self.canSave = canSave
         self.onTextChange = onTextChange
         self.onCoverToggle = onCoverToggle
-        self.onCoverTheme = onCoverTheme
         _text = SwiftUI.State(initialValue: state.text)
     }
 
@@ -146,29 +139,16 @@ struct EditLessonScreen: View {
         }
     }
 
-    /// §2.2.2: the cover block — gap 0 (OQ-edit-lesson-001): the toggle's own bottom padding is
-    /// the space between the helper text and the thumbnails.
+    /// §2.2.2: the cover block — one C-164 toggle, 90 tall on or off (no theme picker, D16).
     private var coverBlock: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ToggleField(
-                title: Self.coverTitle,
-                helper: Self.coverHelper,
-                on: state.coverOn,
-                enabled: coverEnabled,
-                onChange: onCoverToggle
-            )
-            .ui2Element("C-164 ToggleField")
-
-            // §2: drawn only while `coverOn`; off, it is not in the layout and takes no height.
-            if state.coverOn {
-                CoverThemePicker(
-                    selected: state.coverTheme,
-                    enabled: coverEnabled,
-                    onSelect: onCoverTheme
-                )
-                .ui2Element("C-172 CoverThemePicker")
-            }
-        }
+        ToggleField(
+            title: Self.coverTitle,
+            helper: Self.coverHelper,
+            on: state.coverOn,
+            enabled: coverEnabled,
+            onChange: onCoverToggle
+        )
+        .ui2Element("C-164 ToggleField")
     }
 
     /// §2.2.3: the action block — gap `space-element-gap`.
@@ -207,8 +187,7 @@ struct EditLessonScreen: View {
         )
     }
 
-    /// §3 Cover controls enablement (OQ-edit-lesson-002): the toggle and the picker are
-    /// disabled together.
+    /// §3 Cover toggle enablement: `coverToggleEnabled && !saving`.
     private var coverEnabled: Bool { state.coverToggleEnabled && !state.saving }
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -233,7 +212,7 @@ struct EditLessonScreen: View {
 
 /// The capture fixture for the screen's default state (d2m-edit-lesson.md, §3 `cover-off`).
 enum EditLessonFixture {
-    /// §3 `cover-off`: `coverOn` false, `coverTheme` `.middle`. The lesson title is
+    /// §3 `cover-off`: `coverOn` false. The lesson title is
     /// study-program-home's first sample lesson (§6: the screen this page is pushed from).
     static func state() -> EditLessonScreen.State {
         .init(
@@ -244,8 +223,7 @@ enum EditLessonFixture {
             loadedValue: "It is evident",
             focused: false,
             saving: false,
-            coverOn: false,
-            coverTheme: .middle
+            coverOn: false
         )
     }
 }
@@ -287,7 +265,6 @@ private extension EditLessonScreen.State {
     EditLessonScreen(state: .sample {
         $0.text = "In the beginning"
         $0.coverOn = true
-        $0.coverTheme = .center
         $0.errorMessage = "Couldn't save the title"
     })
         .padding(.top, 59)

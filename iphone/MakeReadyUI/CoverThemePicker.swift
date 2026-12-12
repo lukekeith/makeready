@@ -8,15 +8,8 @@
 
 import SwiftUI
 
-/// C-172 §4 `CoverTheme` — the four cover layouts, in picker order. The raw values are the wire
-/// values of a cover's `content.theme` (lesson-cover SPEC §Contract, D5). Top-level, not nested
-/// in the picker (§4): the Edit lesson screen's `State` and the cover page use the same type.
-enum CoverTheme: String, CaseIterable {
-    case middle
-    case top
-    case center
-    case bottom
-}
+// `CoverTheme` moved to CoverPage.swift (C-173, cover-designs D17). The picker keeps drawing its
+// four thumbnails; `top` and `bottom` are now `numeral` and `band` (cover-designs D1).
 
 /// C-172 CoverThemePicker — a row of four cover-theme thumbnails, one selected.
 ///
@@ -60,21 +53,26 @@ struct CoverThemePicker: View {
         let subtitle: CGPoint
     }
 
+    /// The four thumbnails, in picker order (the old middle · top · center · bottom).
+    static let themes: [CoverTheme] = [.middle, .numeral, .center, .band]
+
     /// GAP — C-172 §2 "Bar positions per theme": measured positions, no spacing token.
     private func layout(of theme: CoverTheme) -> BarLayout {
         switch theme {
         case .middle:
             return BarLayout(smallLine: CGPoint(x: 7, y: 32), title: CGPoint(x: 7, y: 37),
                              subtitle: CGPoint(x: 7, y: 55))
-        case .top:
+        case .numeral:
             return BarLayout(smallLine: CGPoint(x: 7, y: 87), title: CGPoint(x: 7, y: 8),
                              subtitle: CGPoint(x: 7, y: 26))
         case .center:
             return BarLayout(smallLine: CGPoint(x: 13, y: 88), title: CGPoint(x: 13, y: 36),
                              subtitle: CGPoint(x: 21, y: 54))
-        case .bottom:
+        case .band:
             return BarLayout(smallLine: CGPoint(x: 7, y: 7), title: CGPoint(x: 7, y: 65),
                              subtitle: CGPoint(x: 7, y: 83))
+        default:
+            return layout(of: .middle)
         }
     }
 
@@ -82,9 +80,10 @@ struct CoverThemePicker: View {
     private func label(of theme: CoverTheme) -> String {
         switch theme {
         case .middle: return "Middle theme"
-        case .top: return "Top theme"
+        case .numeral: return "Top theme"
         case .center: return "Center theme"
-        case .bottom: return "Bottom theme"
+        case .band: return "Bottom theme"
+        default: return "\(theme.rawValue.capitalized) theme"
         }
     }
 
@@ -96,7 +95,7 @@ struct CoverThemePicker: View {
         // §2 Row: fixed order middle, top, center, bottom. OQ-C-172-001 ruling: the gap is
         // `space-step-12`, not the 11 drawn.
         HStack(spacing: Token.Space.step12) {
-            ForEach(Array(CoverTheme.allCases.enumerated()), id: \.element) { index, theme in
+            ForEach(Array(Self.themes.enumerated()), id: \.element) { index, theme in
                 thumbnail(theme)
                     .ui2Element("Thumbnail \(index + 1)")
             }

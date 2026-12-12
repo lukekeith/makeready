@@ -40,7 +40,7 @@ final class ActivityDocumentTests: XCTestCase {
     func testACoverDecodesWithItsThemeAndTexts() throws {
         let doc = try decode(##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"chrome":{"topAction":"none"},"fallback":{"title":"x","body":"y"},"content":{"type":"cover","theme":"bottom","eyebrow":{"text":null},"title":{"font":"serif"},"subtitle":{"text":"Grace","color":"#FF0000"}}}"##)
         guard case .cover(let c) = doc.renderable else { return XCTFail("not a cover") }
-        XCTAssertEqual(c.theme, .bottom); XCTAssertNil(c.eyebrowText); XCTAssertEqual(c.subtitleText, "Grace")
+        XCTAssertEqual(c.theme, .band); XCTAssertNil(c.eyebrowText); XCTAssertEqual(c.subtitleText, "Grace")
         XCTAssertEqual(c.titleStyle.font, "serif"); XCTAssertEqual(c.subtitleStyle.color, "#FF0000")
     }
 
@@ -63,9 +63,9 @@ final class ActivityDocumentTests: XCTestCase {
     }
 
     func testANewCoverHasTheSpecDefaults() {
-        let raw = ActivityDocument.cover(theme: .top).raw
+        let raw = ActivityDocument.cover(theme: .numeral).raw
         XCTAssertEqual(raw[path: ["kind"]], .string("cover"))
-        XCTAssertEqual(raw[path: ["content", "theme"]], .string("top"))
+        XCTAssertEqual(raw[path: ["content", "theme"]], .string("numeral"))
         XCTAssertEqual(raw[path: ["background", "color"]], .string("#1C1C1E"))
         XCTAssertEqual(raw[path: ["content", "eyebrow", "text"]], .null)
         XCTAssertEqual(raw[path: ["content", "subtitle", "text"]], .string(""))
