@@ -109,8 +109,10 @@ is read only by the lesson editor.
 | D7 | Which modes get the dropdown | Only `.pickActivityBackground`. `.browse` (Media tab), `.pushed` (search) and `.pick(CoverOwner)` (program/group covers) keep their headers and behaviour unchanged. Rejected: adding it to program/group cover picking too — not asked for; a follow-up if wanted. | (assumed at brainstorm) 2026-12-12 |
 | D8 | The header dropdown component | d2m adds a title-menu to C-040 `PageHeader`: back glyph leading, then the title text left-aligned beside it with a `chevron.down` glyph; a tap opens a dropdown anchored under the title listing the items with a check on the current one; picking reports the item id. Requested through `request_project_change` as a general variant, not a media-only one. The container never hand-builds a header. Rejected: a container-drawn HStack header — breaks the component-reuse rule and d2m ownership of MakeReadyUI. | (assumed at brainstorm) 2026-12-12 |
 | D9 | The text/Bible pages' Image option | d2m changes `activities-editor` §54's Image option to D5's shape: no image → `onBackground(.moreImages)` + `onPickImage()` when Image is chosen; image set → Change image (reports `.moreImages`) then the wash. `.photoLibrary`, `.image(id)` and `.loadMoreImages` are no longer reported by the Image option; `photoUploading` now drives Change image's "Uploading…". Requested through `request_project_change`. | (assumed at spec) 2026-12-12 |
-| D10 | Photos delivery shape | `ActivityBackgroundPick` gains `deliver(photo: Data, for activityId:)`; `take(for:)` returns an enum `.media(id)` · `.photo(Data)`. The editor's `takeBackgroundPick` sets a media pick as today and passes a photo to `uploadBackgroundPhoto(_:)`. The editor's own system photo picker (`isPhotoPickerOpen` / `.photosPicker`) is removed. | (assumed at spec) 2026-12-12 |
+| D10 | Photos delivery shape | *Superseded 2026-12-12 (audit, F3):* ~~`deliver(photo: Data, …)`~~ — reading a photo's `Data` is async, so a chooser that popped at once would deliver after the editor's `onAppear` take and the pick would be lost. **Now:** `ActivityBackgroundPick` stores an enum `Pick` — `.media(String)` · `.photo(@MainActor () async throws -> Data)` — with `deliver(mediaId:for:)` unchanged and a new `deliver(photo:for:)` taking the loader (the chooser passes `{ try await item.loadTransferable(type: Data.self) ?? throw }`); `take(for:)` returns `Pick?` once. The chooser delivers and pops at once (D6). The editor's `takeBackgroundPick` sets `.media` as today and passes `.photo` to a new `uploadBackgroundPhoto(loading:)` that sets `isPhotoUploading = true` **before** reading, so Uploading… covers read + upload; a read that throws or returns nil banners "Couldn't read that photo" and leaves the background unchanged. `uploadBackgroundPhoto(_ data:)` stays for the retry. The editor's own system picker (`isPhotoPickerOpen`, `photoPick`, `.photosPicker`, `openPhotoLibrary()`) is removed. Rejected: the chooser waits for the data before popping — no feedback while an iCloud photo downloads, and a progress view on the page would be container-drawn UI. | auto (recommended) 2026-12-12 |
 | D11 | Header title wording | Title text is the selected source's name, **Photos** or **Media library** — "Choose image" is no longer shown in this mode. Accessibility label: "Image source, <name>". | (assumed at spec) 2026-12-12 |
+| D12 | Backing out of the chooser without a pick | When the chooser pops with no pick and the page has no background image, the panel keeps the Image option selected and shows one **Choose image** button (C-035 FilterChip, button type) that opens the chooser — no wash, no slider. While `isPhotoUploading`, that button reads **Uploading…** and is disabled, as Change image does (D6). Choosing Gradient or Colour leaves Image as today. Applies to the cover panel and to d2m's §54 (part of the D9 request). Rejected: snapping the option back to what the page holds — the leader loses their place and has to find Image again. | auto (recommended) 2026-12-12 |
+| D13 | The library rail's leftovers | With the rail gone, the editor removes what only fed it: `libraryThumbnail`, `pickLibraryImage`, `loadImages()` and its `.task`, `loadMoreImages()`, the `libraryImages`/`hasMoreImages` mapping into the screen state and its image seeding. `changeBackground` keeps compiling against whatever `BackgroundCommand` cases d2m leaves: a case the screen no longer sends is a no-op, never a crash. Rejected: keeping the library preload as a warm-up for the chooser — `MediaHomeContainer` loads the library itself, cache-first. | auto (recommended) 2026-12-12 |
 
 ## Contract
 
@@ -136,12 +138,12 @@ No schema change (established 2026-12-12).
 **Containers (MakeReady/UI2):**
 - `MediaHomeContainer`: in `.pickActivityBackground` mode only, the title-menu header (D2, D11); a
   `source` state seeded from `imageChooser.source` (D4); the body switches between `MediaHomeScreen`
-  and the inline `PhotosPicker` (D3); a Photos pick loads its `Data`, delivers it (D10) and pops.
-- `ActivityBackgroundPick`: the photo delivery and the `take` enum (D10).
+  and the inline `PhotosPicker` (D3); a Photos pick delivers its loader (D10) and pops at once; the inline picker's selection binding is the chooser's own `@State`.
+- `ActivityBackgroundPick`: the `Pick` enum, the photo loader delivery and the `take` enum (D10).
 - `ActivitiesEditorContainer`: `CoverToolPanel.imageRail` → D5 (Change image + wash; Image with no
-  image calls `pickImage()`); `takeBackgroundPick` handles `.photo` (D6, D10); the `.photosPicker`
-  modifier, `photoPick`, `isPhotoPickerOpen` and `openPhotoLibrary()` removed; `.photoLibrary` no
-  longer handled once d2m drops it.
+  image calls `pickImage()`); `takeBackgroundPick` handles `.photo` through `uploadBackgroundPhoto(loading:)` (D6, D10); the `.photosPicker`
+  modifier, `photoPick`, `isPhotoPickerOpen` and `openPhotoLibrary()` removed; the back-out state's Choose image
+  button (D12); the rail's leftovers removed (D13).
 
 **House rules:** the chooser is a pushed page already (`chooseActivityBackground`), so no new Route;
 the inline `PhotosPicker` is a view, not a presentation (no `.sheet` / `.fullScreenCover`); errors
@@ -150,7 +152,10 @@ through `recordError` (`/ios-error-surface`); new strings and tokens through d2m
 ## Testing
 
 **Per app — iphone (XCTest, `MakeReadyCaptureTests`):**
-- `ActivityBackgroundPick` delivers and takes a photo once; a media pick still round-trips.
+- `ActivityBackgroundPick` delivers and takes a photo loader once; a media pick still round-trips.
+- Editor: a `.photo` pick sets `isPhotoUploading` before the loader returns; a loader that throws or
+  returns nil leaves the background unchanged and records "Couldn't read that photo".
+- Cover panel: Image selected with no image after a back-out shows Choose image (D12), disabled while uploading.
 - Editor: a `.photo` pick uploads (`isPhotoUploading` true during, false after) and sets
   `background.image.mediaId`; a failed upload leaves the background unchanged (existing tests,
   re-pointed at the mailbox path).
@@ -187,4 +192,10 @@ Photos pick on the phone too, for the real camera roll.
 | # | Finding | Resolution |
 |---|---|---|
 | F1 | The inline `PhotosPicker` is drawn by iOS; its grid cannot be styled to match the library grid, and its hidden-chrome options are limited. | accepted at brainstorm (D3); judged on the walk |
+| F3 | contract (in-app): the spec's D10 handed `Data` through the mailbox and D6 popped at once — but `PhotosPickerItem.loadTransferable` is async and the editor takes the pick only in `onAppear` (ActivitiesEditorContainer.swift:127), so the delivery would land after the take and be lost. | D10 superseded: the chooser delivers a loader; the editor reads and uploads under Uploading… |
+| F4 | Backing out of the chooser with no image set left the panel undefined (D5 covered only "while the chooser is up"). | D12 |
+| F5 | The library rail's feeders (`loadImages`, `loadMoreImages`, `pickLibraryImage`, `libraryImages` seeding — ActivitiesEditorContainer.swift:147, 189, 566, 1360–1388, 2876–2915) become dead with the rail. | D13 |
+| F6 | `build-time risk` — the inline `PhotosPicker` is an out-of-process view; XCUITest may not reach its cells on the agent walk's simulator, so walk step 4's Photos pick may be UNVERIFIABLE by agents. | settled by the walk task: if unreachable, the Photos-pick leg is `owed to a real iPhone` and the loader path stands on its unit tests |
+| F7 | Deployment target is iOS 26.0 (project.pbxproj:6303), so `.photosPickerStyle(.inline)`, `.photosPickerDisabledCapabilities` and `.photosPickerAccessoryVisibility` (iOS 17) need no availability guard. | no action |
+| F8 | §Apps ⬜ rows re-derived: server — `MediaActions.uploadPhoto` and the library list are called unchanged; client — the web editors (`block-style-editor.vue`, leader-app activity panes) set images their own way and share no code or wire with this chooser. Both ⬜ stand. The activity-behaviour rules (iphone CLAUDE.md) are untouched: the Background panel is Edit-mode tooling and the chooser is a pushed page. No UI 2.0 screen is newly wired, so no fixture is owed. | no action |
 | F2 | cover-editor-polish (state: built, unwalked) carries the Photos chip and rail from its 2026-12-12 walk fix (460c093c); this feature supersedes that UI. | its walk should be read against this feature once it lands, or walked first and this replaces the rail after |

@@ -1,9 +1,9 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/image-source-picker
-head: ce27f94c
+head: 4bc43304
 ticket: none
-branch: main
+branch: builder/image-source-picker
 pr: none
 apps: iphone
 contract: none
@@ -15,4 +15,5 @@ walk: none
 verify: none
 ready: none
 ui2: none
-auto: off
+auto: on 2026-12-12
+agent-walk: on 2026-12-12
