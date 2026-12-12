@@ -259,9 +259,9 @@ struct CoverDesign {
         case .summit:
             return CoverDesign(
                 family: .lineArt,
-                eyebrow: s("sans", .bold, 12, "#E8D9A8", .top),
-                title: s("serif", .medium, 40, white, .top, lh: 1.05),
-                subtitle: s("serif", .regular, 16, "#D7E0EA", .top, italic: true),
+                eyebrow: s("sans", .bold, 12, "#E8D9A8", .bottom),
+                title: s("serif", .medium, 40, white, .bottom, lh: 1.05),
+                subtitle: s("serif", .regular, 16, "#D7E0EA", .bottom, italic: true),
                 wash: ("#1C2A4A", 0.82), starterStockId: "river", solidColor: nil, baseColor: nil)
         case .stillwaters:
             return CoverDesign(
@@ -280,9 +280,9 @@ struct CoverDesign {
         case .doorway:
             return CoverDesign(
                 family: .lineArt,
-                eyebrow: s("sans", .bold, 12, "#F2C48D", .top),
-                title: s("classic", .medium, 34, white, .top, lh: 1.05),
-                subtitle: s("sans", .medium, 14, "#EBD9E6", .top),
+                eyebrow: s("sans", .bold, 12, "#F2C48D", .bottom),
+                title: s("classic", .medium, 34, white, .bottom, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#EBD9E6", .bottom),
                 wash: ("#3A163E", 0.84), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
         case .vine:
             return CoverDesign(
@@ -294,9 +294,9 @@ struct CoverDesign {
         case .northstar:
             return CoverDesign(
                 family: .lineArt,
-                eyebrow: s("sans", .bold, 12, "#FFD98A", .top),
-                title: s("display", .bold, 36, white, .top, lh: 1.05),
-                subtitle: s("sans", .medium, 14, "#D9DCF2", .top),
+                eyebrow: s("sans", .bold, 12, "#FFD98A", .bottom),
+                title: s("display", .bold, 36, white, .bottom, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#D9DCF2", .bottom),
                 wash: ("#0E122C", 0.86), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
         default:
             // D22: an id this build does not know draws exactly as `middle`.

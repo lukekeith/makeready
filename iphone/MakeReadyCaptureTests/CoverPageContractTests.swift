@@ -48,4 +48,18 @@ final class CoverPageContractTests: XCTestCase {
         XCTAssertEqual(CoverDesign.of(.tint).wash?.opacity, 0.80)
         XCTAssertEqual(CoverDesign.of(.halo).wash?.opacity, 0.82)
     }
+
+    /// A line-art design whose text block sits in the lower half anchors every slot `.bottom`, so the
+    /// editor's keyboard lift (which reads the recipe anchor) clears it; upper-half designs stay `.top`.
+    func testLowTextLineArtDesignsAnchorBottomAndHighOnesTop() {
+        for theme in [CoverTheme.summit, .doorway, .northstar, .pathway] {
+            let d = CoverDesign.of(theme)
+            XCTAssertEqual(d.slot(.eyebrow).anchor, .bottom, theme.rawValue)
+            XCTAssertEqual(d.slot(.title).anchor, .bottom, theme.rawValue)
+            XCTAssertEqual(d.slot(.subtitle).anchor, .bottom, theme.rawValue)
+        }
+        for theme in [CoverTheme.vine, .stillwaters] {
+            XCTAssertEqual(CoverDesign.of(theme).slot(.title).anchor, .top, theme.rawValue)
+        }
+    }
 }
