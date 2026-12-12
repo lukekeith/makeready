@@ -52,8 +52,8 @@ final class ActivityViewerMapperTests: XCTestCase {
 
     func testTheCoverStateResolvesDayAndTitle() {
         let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "")
-        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Day 2", day: 2, mode: .player)
-        XCTAssertEqual(s.eyebrow, "Day 2"); XCTAssertEqual(s.title, ""); XCTAssertEqual(s.theme, .center)
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "DAY 2", day: 2, mode: .player)
+        XCTAssertEqual(s.eyebrow, "DAY 2"); XCTAssertEqual(s.title, ""); XCTAssertEqual(s.theme, .center)
         XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player).title, "Grace")
     }
 
@@ -64,16 +64,16 @@ final class ActivityViewerMapperTests: XCTestCase {
     }
 
     func testTheCoverStateFormatsTheDateLineFromItsDate() {
-        let date = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 6, day: 5).date!
+        let date = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 3, day: 1).date!
         let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "", eyebrowFormat: .monthDay)
-        XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "G", day: 2, date: date, mode: .player).eyebrow, "Jun 5")
+        XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "G", day: 2, date: date, mode: .player).eyebrow, "MAR 1")
     }
 
     func testTheCoverStateCarriesTypedTextStylesAndMode() {
         let c = CoverContent(theme: .numeral, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
                              eyebrowStyle: .init(font: "serif", color: "#FF0000"), titleStyle: .init(color: "#00FF00"))
         let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 4, mode: .thumbnail)
-        XCTAssertEqual(s.eyebrow, "Day 4"); XCTAssertEqual(s.subtitle, "Begin here")
+        XCTAssertEqual(s.eyebrow, "DAY 4"); XCTAssertEqual(s.subtitle, "Begin here")
         XCTAssertEqual(s.eyebrowStyle.font, "serif"); XCTAssertEqual(s.eyebrowStyle.color, "#FF0000")
         XCTAssertEqual(s.titleStyle.color, "#00FF00"); XCTAssertNil(s.subtitleStyle.font)
         XCTAssertEqual(s.mode, .thumbnail)

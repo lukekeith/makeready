@@ -184,8 +184,8 @@ enum ActivityViewerMapper {
         }
         return CoverPage.State(
             theme: content.theme,
-            // The design sets the case (CoverPage upper-cases where it must), so the line is resolved as written.
-            eyebrow: content.dateLine(day: day, date: date, uppercase: false) ?? "",
+            // The proof draws the date line in caps in every design (D8), and no recipe sets the case itself.
+            eyebrow: content.dateLine(day: day, date: date, uppercase: true) ?? "",
             title: CoverContent.showsTitle(lessonTitle) ? lessonTitle ?? "" : "",
             subtitle: content.subtitleVisible ? content.subtitleText : "",
             eyebrowStyle: style(content.eyebrowStyle),
