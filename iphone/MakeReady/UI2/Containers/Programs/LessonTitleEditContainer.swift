@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// lesson-polish D8: the `.editLessonTitle` destination — EditTextSingleFieldScreen over one lesson's title.
-/// The model owns the Save rule and the saving and error state; this joins it to the store, the navigator and
-/// sign-out. Back discards silently: the typed text lives only in the screen.
+/// lesson-polish D8, lesson-cover D1/D10/D11: the `.editLessonTitle` destination — EditLessonScreen over one lesson's
+/// title, cover toggle and cover theme. The model owns the Save rule and the saving and error state; this joins it
+/// to the store, the navigator and sign-out. Back discards all three silently: the typed text lives only in the
+/// screen and the toggle and theme only in the model.
 struct LessonTitleEditContainer: View {
     let programId: String
     let lessonId: String
@@ -10,6 +11,8 @@ struct LessonTitleEditContainer: View {
     @Environment(AuthManager.self) private var authManager
     @Environment(\.ui2Navigator) private var navigator
     @State private var model: LessonTitleEditModel
+    /// D10: the "Remove the cover sheet?" confirm is up.
+    @State private var askingToRemoveCover = false
 
     init(programId: String, lessonId: String) {
         self.programId = programId
@@ -18,13 +21,49 @@ struct LessonTitleEditContainer: View {
             stored: AppState.shared.lessons[lessonId]?.title,
             rename: { title in
                 try await ProgramActions().updateLessonTitle(programId: programId, lessonId: lessonId, title: title)
-            }))
+            },
+            cover: Self.storedCover(lessonId: lessonId),
+            coverOps: .live(lessonId: lessonId),
+            coverLoaded: AppState.shared.draftVersionId(forLesson: lessonId).map { AppState.shared.lessonVersions[$0] != nil } ?? false))
     }
 
     var body: some View {
-        EditTextSingleFieldScreen(state: model.state, onBack: { navigator.pop() },
-                                  onSave: { text in Task { await save(text) } }, canSave: model.canSave)
+        EditLessonScreen(state: model.lessonState, onBack: { navigator.pop() },
+                         onSave: { text in Task { await save(text) } }, canSave: model.canSave,
+                         onCoverToggle: { on in if model.setCover(on) { askingToRemoveCover = true } },
+                         onCoverTheme: { model.setTheme($0) })
             .background(Token.layoutBackground.ignoresSafeArea())
+            .task { await loadDraft() }
+            .actionMenuPresentation(isPresented: askingToRemoveCover, onDismiss: { askingToRemoveCover = false }) {
+                ActionMenuOverlay(
+                    title: LessonTitleEditModel.removeCoverTitle,
+                    message: LessonTitleEditModel.removeCoverBody,
+                    actions: [.init(glyph: "", label: LessonTitleEditModel.removeCoverConfirm, tone: .destructive)],
+                    doneLabel: LessonTitleEditModel.removeCoverKeep,
+                    onSelect: { _ in
+                        model.confirmRemoveCover()
+                        askingToRemoveCover = false
+                    },
+                    onDone: { askingToRemoveCover = false })
+            }
+    }
+
+    /// The lesson's cover in the draft the store already holds; nil when it has none or the draft is not loaded.
+    private static func storedCover(lessonId: String) -> StoredCover? {
+        AppState.shared.draftVersionId(forLesson: lessonId).flatMap { StoredCover.from(AppState.shared.activities(forVersion: $0)) }
+    }
+
+    /// The toggle waits for the draft: its cover decides whether the toggle starts on.
+    @MainActor
+    private func loadDraft() async {
+        guard !model.isCoverLoaded else { return }
+        do {
+            try await ActivityActions().loadDraft(lessonId: lessonId)
+            model.adoptStoredCover(Self.storedCover(lessonId: lessonId))
+        } catch {
+            // A failed read leaves the toggle locked rather than guessing; the leader can still rename (console only).
+            AppState.shared.recordError(error, context: "LessonTitleEditContainer.loadDraft", surface: false)
+        }
     }
 
     @MainActor
@@ -55,5 +94,33 @@ struct LessonTitleEditContainer: View {
         case .cancelled, .ignored:
             break
         }
+    }
+}
+
+/// The cover to change is not in the store (it was deleted elsewhere); the save fails and says so.
+private struct MissingCover: Error {}
+
+extension LessonTitleEditModel.CoverOps {
+    /// The cover writes on the lesson's draft, loaded first when it is not in state (as the New Activity page does).
+    static func live(lessonId: String) -> Self {
+        let drafts = ActivityNewContainer.Actions.live
+        return Self(
+            create: { theme in
+                let versionId = try await drafts.draftVersionId(lessonId)
+                try await ActivityActions().create(versionId: versionId, kind: "cover", title: ActivityDocument.coverTitle,
+                                                   document: .cover(theme: theme))
+                // The server put the cover first and shifted the rest; the store follows.
+                do { _ = try await ActivityActions().reloadVersion(id: versionId) } catch {
+                    AppState.shared.recordError(error, context: "LessonTitleEditContainer.createCover", surface: false)
+                }
+            },
+            setTheme: { activityId, theme in
+                guard let activity = AppState.shared.activities[activityId] else { throw MissingCover() }
+                let document = activity.document.updating { $0[path: ["content", "theme"]] = .string(theme.rawValue) }
+                try await ActivityActions().save(activityId: activityId, title: nil, document: document)
+            },
+            delete: { activityId in
+                try await ActivityActions().delete(activityId: activityId)
+            })
     }
 }

@@ -44,7 +44,7 @@ final class LessonTitleEditModelTests: XCTestCase {
         let m = LessonTitleEditModel(stored: "Day 1", rename: { _ in if let error { throw error } })
         let failed = await m.save("Grace")
         XCTAssertEqual(failed, .failed)
-        XCTAssertEqual(m.state.errorMessage, "Couldn't save the title")
+        XCTAssertEqual(m.state.errorMessage, "Couldn't save the lesson")
         error = nil
         let saved = await m.save("Grace")
         XCTAssertEqual(saved, .saved)
@@ -62,5 +62,60 @@ final class LessonTitleEditModelTests: XCTestCase {
             XCTAssertEqual(m.errorText, "")
         }
         XCTAssertEqual(LessonTitleEditModel.goneMessage, "This lesson is no longer available")
+    }
+
+    // MARK: - lesson-cover D1, D9, D10, D11, D13
+
+    func testSaveIsOnWhenOnlyTheToggleChanges() {
+        let m = LessonTitleEditModel(stored: "Grace", rename: { _ in }, cover: nil, coverOps: .noop)
+        XCTAssertFalse(m.canSave("Grace"))
+        _ = m.setCover(true)
+        XCTAssertTrue(m.canSave("Grace")); XCTAssertEqual(m.coverTheme, .middle)
+    }
+
+    func testTurningOffAnEditedCoverAsksFirst() {
+        let edited = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: .init(activityId: "c", theme: .top, isDefault: false), coverOps: .noop)
+        XCTAssertTrue(edited.setCover(false))
+        let fresh = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: .init(activityId: "c", theme: .top, isDefault: true), coverOps: .noop)
+        XCTAssertFalse(fresh.setCover(false))
+        XCTAssertEqual(LessonTitleEditModel.removeCoverTitle, "Remove the cover sheet?")
+    }
+
+    func testSaveRunsTitleThenCoverAndRetriesOnlyWhatFailed() async {
+        var calls: [String] = []
+        var failCreate = true
+        let ops = LessonTitleEditModel.CoverOps(
+            create: { theme in calls.append("create \(theme.rawValue)"); if failCreate { throw URLError(.timedOut) } },
+            setTheme: { _, _ in calls.append("theme") }, delete: { _ in calls.append("delete") })
+        let m = LessonTitleEditModel(stored: "Old", rename: { calls.append("rename \($0)") }, cover: nil, coverOps: ops)
+        _ = m.setCover(true); m.setTheme(.bottom)
+        let first = await m.save("New")
+        XCTAssertEqual(first, .failed)
+        XCTAssertEqual(calls, ["rename New", "create bottom"])
+        XCTAssertEqual(m.errorText, "Couldn't save the lesson")
+        failCreate = false
+        let second = await m.save("New")
+        XCTAssertEqual(second, .saved)
+        XCTAssertEqual(calls, ["rename New", "create bottom", "create bottom"])
+    }
+
+    func testATurnedOffCoverIsDeletedAndAThemeChangeIsUpdated() async {
+        var calls: [String] = []
+        let ops = LessonTitleEditModel.CoverOps(create: { _ in calls.append("create") },
+            setTheme: { id, t in calls.append("theme \(id) \(t.rawValue)") }, delete: { calls.append("delete \($0)") })
+        let a = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: .init(activityId: "c", theme: .top, isDefault: true), coverOps: ops)
+        a.setTheme(.center); _ = await a.save("G")
+        let b = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: .init(activityId: "c", theme: .top, isDefault: true), coverOps: ops)
+        _ = b.setCover(false); _ = await b.save("G")
+        XCTAssertEqual(calls, ["theme c center", "delete c"])
+    }
+
+    func testKeepLeavesAnEditedCoverOnAndRemoveTurnsItOff() {
+        let m = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: .init(activityId: "c", theme: .top, isDefault: false), coverOps: .noop)
+        XCTAssertTrue(m.setCover(false))
+        XCTAssertTrue(m.coverOn)
+        m.confirmRemoveCover()
+        XCTAssertFalse(m.coverOn)
+        XCTAssertTrue(m.canSave("G"))
     }
 }
