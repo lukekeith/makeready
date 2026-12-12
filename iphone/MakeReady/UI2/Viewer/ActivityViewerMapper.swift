@@ -179,7 +179,9 @@ enum ActivityViewerMapper {
     static func coverState(_ content: CoverContent, lessonTitle: String?, day: Int?, mode: CoverPage.Mode,
                            background: ActivityCanvas<AnyView>.Background = .init(color: Token.layoutBackground))
         -> CoverPage.State {
-        func style(_ style: CoverContent.Style) -> CoverPage.TextStyle { .init(font: style.font, color: style.color) }
+        func style(_ style: CoverContent.Style) -> CoverPage.TextStyle {
+            .init(font: style.font, color: style.color, size: style.size.map { CGFloat($0) })
+        }
         return CoverPage.State(
             theme: content.theme,
             eyebrow: content.eyebrowLine(day: day),

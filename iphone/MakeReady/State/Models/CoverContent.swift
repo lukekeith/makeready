@@ -3,14 +3,16 @@ import Foundation
 /// lesson-cover D2: a `cover` page's content — the theme, the small line and the subtitle. It stores no title
 /// (D8): the page shows the lesson's own. A page whose content this can't read is the fallback page, as any kind is.
 struct CoverContent: Decodable, Hashable {
-    /// A text's face and colour; nil means the theme's own.
+    /// A text's face, colour and (title and subtitle only, cover-editor-polish D4) point size; nil means the theme's own.
     struct Style: Hashable {
         var font: String?
         var color: String?
+        var size: Int?
 
-        init(font: String? = nil, color: String? = nil) {
+        init(font: String? = nil, color: String? = nil, size: Int? = nil) {
             self.font = font
             self.color = color
+            self.size = size
         }
     }
 
@@ -36,7 +38,8 @@ struct CoverContent: Decodable, Hashable {
         var text: String?
         var font: String?
         var color: String?
-        var style: Style { Style(font: font, color: color) }
+        var size: Double?
+        var style: Style { Style(font: font, color: color, size: size.map { Int($0.rounded()) }) }
     }
 
     private enum CodingKeys: String, CodingKey { case theme, eyebrow, title, subtitle }
@@ -53,7 +56,8 @@ struct CoverContent: Decodable, Hashable {
         let subtitle = try? c.decode(Text.self, forKey: .subtitle)
         eyebrowText = eyebrow?.text
         subtitleText = subtitle?.text ?? ""
-        eyebrowStyle = eyebrow?.style ?? Style()
+        // cover-editor-polish D4: the small line has no size.
+        eyebrowStyle = eyebrow.map { Style(font: $0.font, color: $0.color) } ?? Style()
         titleStyle = title?.style ?? Style()
         subtitleStyle = subtitle?.style ?? Style()
     }

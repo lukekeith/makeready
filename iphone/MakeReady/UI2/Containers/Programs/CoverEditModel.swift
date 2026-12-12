@@ -49,6 +49,45 @@ final class CoverEditModel {
         write(["content", .key(Self.key(of: slot)), "color"], .string(hex))
     }
 
+    /// cover-editor-polish D5: a title or subtitle size in whole points, clamped into the text's range; the small line
+    /// has none, so it is ignored there.
+    func setSize(_ points: Int, slot: CoverPage.Slot) {
+        guard let range = Self.sizeRange(of: slot) else { return }
+        write(["content", .key(Self.key(of: slot)), "size"], .number(Double(min(max(points, range.lowerBound), range.upperBound))))
+    }
+
+    /// cover-editor-polish D11: the look goes back to a new cover's — a solid #1C1C1E ground, and every text's font,
+    /// colour and size removed. The theme, the small line's and the subtitle's words, and any other key stay.
+    func resetLook() {
+        var raw = document.raw
+        raw[path: ["background"]] = .object(["color": .string(Self.defaultGround)])
+        for slot in ["eyebrow", "title", "subtitle"] {
+            for key in ["font", "color", "size"] { raw[path: ["content", .key(slot), .key(key)]] = nil }
+        }
+        document = ActivityDocument(raw: raw)
+    }
+
+    /// cover-editor-polish D5: the sizes a title or subtitle may take (the server enforces the same); nil for the small line.
+    static func sizeRange(of slot: CoverPage.Slot) -> ClosedRange<Int>? {
+        switch slot {
+        case .eyebrow: return nil
+        case .title: return 24...56
+        case .subtitle: return 12...28
+        }
+    }
+
+    /// C-173 §2: the size a text draws at when it stores none.
+    static func defaultSize(of slot: CoverPage.Slot) -> Int {
+        switch slot {
+        case .eyebrow: return 13
+        case .title: return 40
+        case .subtitle: return 18
+        }
+    }
+
+    /// lesson-cover D13: a new cover's ground.
+    static let defaultGround = "#1C1C1E"
+
     /// D9: only `content.theme` changes; texts, fonts, colours and the background are kept.
     func setTheme(_ theme: CoverTheme) {
         write(["content", "theme"], .string(theme.rawValue))
