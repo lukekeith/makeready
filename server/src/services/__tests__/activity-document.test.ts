@@ -536,6 +536,28 @@ describe('cover kind', () => {
     expect(parseActivityDocument(withAction, 'cover')).toMatchObject({ ok: false, code: 'VALIDATION', error: 'actions: a cover has no actions' })
   })
 
+  it('cover title and subtitle sizes validate at their range ends', () => {
+    for (const size of [24, 56]) expect(parseActivityDocument(cover({ title: { size } }), 'cover').ok).toBe(true)
+    for (const size of [12, 28]) expect(parseActivityDocument(cover({ subtitle: { text: '', size } }), 'cover').ok).toBe(true)
+    expect(parseActivityDocument(cover(), 'cover').ok).toBe(true)
+  })
+
+  it('cover sizes outside the range or fractional are refused with the path', () => {
+    for (const size of [23, 57, 40.5]) {
+      const r: any = parseActivityDocument(cover({ title: { size } }), 'cover')
+      expect(r.ok).toBe(false); expect(r.code).toBe('VALIDATION'); expect(r.error).toMatch(/^content\.title\.size/)
+    }
+    for (const size of [11, 29]) {
+      const r: any = parseActivityDocument(cover({ subtitle: { text: '', size } }), 'cover')
+      expect(r.ok).toBe(false); expect(r.error).toMatch(/^content\.subtitle\.size/)
+    }
+  })
+
+  it('an eyebrow size passes through unvalidated', () => {
+    const r: any = parseActivityDocument(cover({ eyebrow: { text: null, size: 99 } }), 'cover')
+    expect(r.ok && r.document.content.eyebrow.size).toBe(99)
+  })
+
   it('a cover keeps unknown keys', () => {
     const r: any = parseActivityDocument(cover({ extra: 1, subtitle: { text: 'S', glow: true } }), 'cover')
     expect(r.ok && r.document.content.extra).toBe(1)

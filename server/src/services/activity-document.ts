@@ -313,8 +313,11 @@ const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
       eyebrow: z
         .object({ text: z.string().min(1).max(60).nullable(), font: fontKey.optional(), color: hex.optional() })
         .passthrough(),
-      title: z.object({ font: fontKey.optional(), color: hex.optional() }).passthrough(),
-      subtitle: z.object({ text: z.string().max(160), font: fontKey.optional(), color: hex.optional() }).passthrough(),
+      // cover-editor-polish D13: an optional whole-point size per text, bounded per text; the small line has none.
+      title: z.object({ font: fontKey.optional(), color: hex.optional(), size: z.number().int().min(24).max(56).optional() }).passthrough(),
+      subtitle: z
+        .object({ text: z.string().max(160), font: fontKey.optional(), color: hex.optional(), size: z.number().int().min(12).max(28).optional() })
+        .passthrough(),
     })
     .passthrough(),
 }
