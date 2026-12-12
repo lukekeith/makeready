@@ -87,25 +87,25 @@ styles; decorations need the theme id (renderVersion bump). Lesson copy/export c
 | D7 | Controls on a themed page | Font (family, size) and Colour stay, starting on the theme's values and stored as object overrides; a size override stops the tier from resizing that object. Alignment, Highlight and Actions stay (they are content, not styling). Moving, rotating, scaling, effects and animation are not offered while a theme is set. Choosing Blank slate brings every tool back | Luke 2026-12-12 (P2; the list assumed at spec) |
 | D8 | Decorations | Drawn by the renderer from the theme id under the text (rule, side bar, frame, quote mark, ring, dots, ruled lines + margin, corners, cross, tab, split panel, arch window, card panel), positions in design units on the 393-wide reference, scaled to the device (cover-designs D14) | (assumed at spec) 2026-12-12 |
 | D9 | Saved styles | On every save of a themed page the resolved font, weight, size, colour, alignment and transform are written into each object | Luke 2026-12-12 (P5) |
+| D10 | An open theme catalogue | The server checks `theme.id` by form only (`^[a-z][a-z0-9-]{1,39}$`); the app's theme catalogue is the list and the sheet shows every theme the build knows. Adding a theme is app-only work. A build that doesn't know an id draws the page from its saved resolved styles and background (D9), without decorations, keeps the id, and selects no card. Rejected: a server list — every new theme would need a server deploy | Luke 2026-12-12 |
 
 ## Contract
 
 | Contract | Producer | Consumers | Auth | Request | Response | Errors |
 |---|---|---|---|---|---|---|
-| Activity document envelope `theme` | server | iphone, member viewer (member-experience) | existing activity save | `theme?: {id: string}` on kinds `text` and `bible`; `id` ∈ the kind's theme list | stored as sent | 400 `theme.id` unknown for the kind |
+| Activity document envelope `theme` | server | iphone, member viewer (member-experience) | existing activity save | `theme?: {id: string}` on kinds `text` and `bible`; `id` matches `^[a-z][a-z0-9-]{1,39}$` — the app owns the catalogue (D10) | stored as sent | 400 `theme.id` malformed |
 
 ## Schema & API changes
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | activity document `theme {id}` (text: 24 ids + absent; bible: child 3's list) | additive | D2 | ⬜ |
+| SC1 | ADD | activity document `theme {id}` on `text` and `bible` (any well-formed id, D10) | additive | D2, D10 | ⬜ |
 
 **Data plan:** additive JSON field, no migration; existing pages stay unthemed.
 
 ## server
 
-- `activity-document.ts`: envelope `theme` per §Contract; the text id list beside the cover list;
-  the Bible list is added by child 3 (until then `bible` rejects `theme`).
+- `activity-document.ts`: envelope `theme` per §Contract on `text` and `bible` — form-validated only, no id list (D10).
 
 ## iphone
 
@@ -118,8 +118,7 @@ styles; decorations need the theme id (renderVersion bump). Lesson copy/export c
 
 ## Testing
 
-**server (vitest):** `theme` accepted with a text id; unknown id 400; absent stays valid; bible
-rejects until child 3.
+**server (vitest):** `theme` accepted with any well-formed id on `text` and `bible`; malformed ids 400; absent stays valid.
 
 **iphone (XCTest):** tier thresholds at 120/121 and 350/351; resolved styles per tier for three
 themes; apply resets styles and transforms; Blank slate; a size override pins the size; re-resolve
