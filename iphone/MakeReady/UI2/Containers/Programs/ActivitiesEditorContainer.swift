@@ -1026,6 +1026,13 @@ struct ActivitiesEditorContainer: View {
             // stays on the page with the alert, so the edits are not lost.
             guard editingIndex >= 0 else {
                 guard phase == .ready else { return }
+                // Owner 2026-12-12 (supersedes 2026-12-10's "Done leaves"): on a text or Bible page in Edit, Done ends
+                // Edit — back to Preview, saved — and stays in the editor, as the cover's does (cover-editor-polish D7).
+                if hasPageModes && pageMode == .edit {
+                    await exitEdit()
+                    _ = await saveIfChanged()
+                    return
+                }
                 // cover-editor-polish D7: in cover Edit, Done finishes the cover — Preview, saved — and stays.
                 if canvasContent == .cover, coverPageMode == .edit { return await coverDone() }
                 // lesson-cover: Done saves the cover and its renamed lesson, then leaves (D8: in Preview, unchanged).
@@ -1033,11 +1040,7 @@ struct ActivitiesEditorContainer: View {
                     if await leave() { navigator?.pop() }
                     return
                 }
-                // Owner 2026-12-10: in page Edit mode Done is live with nothing to save — it just leaves.
-                if document == savedDocument {
-                    if hasPageModes && pageMode == .edit { navigator?.pop() }
-                    return
-                }
+                guard document != savedDocument else { return }
                 guard await saveIfChanged() else { return }
                 navigator?.pop()
                 return

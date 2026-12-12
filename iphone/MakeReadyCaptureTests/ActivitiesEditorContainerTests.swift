@@ -94,20 +94,23 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(model.document, starter)
     }
 
-    /// Owner 2026-11-08: the Idle Done saves the unsaved change, then leaves the editor.
-    func testIdleDoneSavesThenLeaves() async {
-        let actions = ScriptedActivityActions(save: [.success, .success])
+    /// Owner 2026-12-12 (supersedes 2026-12-10): on a page in Edit, header Done ends Edit — saved, back to Preview —
+    /// and stays in the editor; only in Preview does Done (with a change to save) save and leave (2026-11-08).
+    func testDoneInEditReturnsToPreviewAndStaysThenPreviewDoneLeaves() async {
+        let actions = ScriptedActivityActions(save: [.success, .success, .success])
         let nav = RecordingEditorNavigator()
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", actions: actions)
         model.navigator = nav
         model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Hello"))
         await model.done()                                  // ends the text edit, saves
-        XCTAssertEqual(nav.pops, 0)
+        XCTAssertEqual(nav.pops, 0); XCTAssertEqual(model.pageMode, .edit)
         model.changeBackground(.colour("#FF0000"))
-        await model.done()                                  // Idle: saves the change, then leaves
+        await model.done()                                  // Edit: saves, back to Preview, stays
         XCTAssertEqual(actions.savedIds, ["a1", "a1"])
-        XCTAssertEqual(nav.pops, 1)
+        XCTAssertEqual(model.pageMode, .preview); XCTAssertEqual(nav.pops, 0)
+        await model.done()                                  // Preview, nothing to save: stays
+        XCTAssertEqual(nav.pops, 0)
     }
 
     /// The Idle Done with nothing to save does nothing; a failed save stays on the page.
