@@ -575,6 +575,140 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(nav.pushed, [.pollEditor(activityId: "p1")])
     }
 
+    // MARK: cover-preview-mode (owner 2026-12-12): the cover opens in Preview and edits like a text page
+
+    private func coverModel(eyebrow: String? = nil, subtitle: String = "John 10") -> (ActivitiesEditorContainer.Model, AppState) {
+        let app = appWithLesson([("a1", "text")])
+        var raw = ActivityDocument.cover(theme: .middle).raw
+        raw[path: ["content", "eyebrow", "text"]] = eyebrow.map { .string($0) } ?? .null
+        raw[path: ["content", "subtitle", "text"]] = .string(subtitle)
+        app.activities.upsert(ContentActivity(id: "c1", lessonVersionId: "v1", activityKey: "k-c1", position: 0,
+                                              kind: "cover", title: "Cover sheet", document: ActivityDocument(raw: raw),
+                                              estimatedSeconds: nil))
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
+                                                    document: app.activities["a1"]!.document, actions: ScriptedActivityActions())
+        model.open(app.activities["c1"]!)
+        return (model, app)
+    }
+
+    private func coverContent(_ model: ActivitiesEditorContainer.Model) -> CoverContent? {
+        guard case .cover(let content) = model.document.renderable else { return nil }
+        return content
+    }
+
+    func testACoverOpensInPreview() {
+        let (model, app) = coverModel()
+        XCTAssertEqual(model.canvasContent, .cover)
+        XCTAssertEqual(model.coverPageMode, .preview)
+        XCTAssertNil(model.coverEditingSlot)
+        XCTAssertNil(model.coverTool)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPreviewState(model, app: app)?.mode, .player)
+    }
+
+    func testATapOnTheCoverInPreviewEntersEditWithNothingBeingEdited() {
+        let (model, app) = coverModel()
+        model.enterCoverEdit()
+        XCTAssertEqual(model.coverPageMode, .edit)
+        XCTAssertNil(ActivitiesEditorContainer.coverState(model, app: app)?.editingSlot)
+    }
+
+    func testATapOnACoverTextInPreviewDoesNotEditIt() async {
+        let (model, _) = coverModel()
+        await model.tapCoverText(.subtitle)
+        XCTAssertNil(model.coverEditingSlot)
+        XCTAssertEqual(model.coverPageMode, .preview)
+    }
+
+    func testTappingACoverTextInEditEditsItInPlace() async {
+        let (model, app) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        XCTAssertEqual(model.coverEditingSlot, .subtitle)
+        XCTAssertNil(model.coverTool)
+        XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.editingSlot, .subtitle)
+        XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.subtitle, "John 10")
+    }
+
+    func testTypingKeepsWhatWasTypedOnThePageAndWritesTheCover() async {
+        let (model, app) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        model.changeCoverText(.subtitle, "Grace ")
+        XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.subtitle, "Grace ")
+        XCTAssertEqual(coverContent(model)?.subtitleText, "Grace")
+    }
+
+    func testTypingIntoATextThatIsNotBeingEditedIsIgnored() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        model.changeCoverText(.eyebrow, "WEEK ONE")
+        XCTAssertNil(coverContent(model)?.eyebrowText)
+    }
+
+    func testTheCheckEndsTheTextEditFirstThenReturnsToPreview() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        await model.selectCoverTool(.colour)
+        await model.coverDone()
+        XCTAssertNil(model.coverEditingSlot)
+        XCTAssertNil(model.coverTool)
+        XCTAssertEqual(model.coverPageMode, .edit)
+        await model.coverDone()
+        XCTAssertEqual(model.coverPageMode, .preview)
+    }
+
+    func testFontAndColourApplyToTheTextBeingEdited() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        await model.selectCoverTool(.font)
+        XCTAssertEqual(model.coverTool, .font)
+        XCTAssertEqual(model.coverSlot, .subtitle)
+        model.editCover { $0.setFont("serif", slot: model.coverSlot) }
+        XCTAssertEqual(coverContent(model)?.subtitleStyle.font, "serif")
+    }
+
+    func testTappingAnotherTextMovesTheEditAndKeepsAFontOrColourPanelOpen() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        await model.selectCoverTool(.colour)
+        await model.tapCoverText(.eyebrow)
+        XCTAssertEqual(model.coverEditingSlot, .eyebrow)
+        XCTAssertEqual(model.coverSlot, .eyebrow)
+        XCTAssertEqual(model.coverTool, .colour)
+    }
+
+    /// lesson-cover D7: an automatic small line tapped and left as it was stays automatic.
+    func testAnAutomaticSmallLineLeftUnchangedStaysAutomatic() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.eyebrow)
+        await model.coverDone()
+        XCTAssertNil(coverContent(model)?.eyebrowText)
+    }
+
+    func testASmallLineTypedInPlaceIsStored() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.eyebrow)
+        model.changeCoverText(.eyebrow, "WEEK ONE")
+        await model.coverDone()
+        XCTAssertEqual(coverContent(model)?.eyebrowText, "WEEK ONE")
+    }
+
+    func testOpeningAnotherActivityAndBackReturnsTheCoverToPreview() async {
+        let (model, app) = coverModel()
+        model.enterCoverEdit()
+        await model.tapCoverText(.subtitle)
+        model.open(app.activities["a1"]!)
+        model.open(app.activities["c1"]!)
+        XCTAssertEqual(model.coverPageMode, .preview)
+        XCTAssertNil(model.coverEditingSlot)
+    }
+
     /// youtube-activity D10/D17: a YouTube activity opens as the YouTube page, and its edit pushes `youtube-editor`.
     func testTappingAYoutubeSlideOpensItsPageAndEditPushesTheEditor() {
         let app = appWithLesson([("a1", "text")])

@@ -241,7 +241,18 @@ struct ActivitiesEditorContainer: View {
     /// lesson-cover D6: the cover rides the poll slot — the screen has no cover kind, so its header and chips stay and
     /// this page (C-173 in `editor` mode, under the five-tool strip) fills the area between, as in the player (D3).
     @ViewBuilder private var coverPage: some View {
-        if model.canvasContent == .cover, let state = Self.coverState(model, app: AppState.shared) {
+        if model.canvasContent == .cover, model.coverPageMode == .preview,
+           let preview = Self.coverPreviewState(model, app: AppState.shared) {
+            // cover-preview-mode: Preview draws the cover as the player does (C-173 `player`: no strip, no
+            // placeholders, no text taps); a tap anywhere enters Edit, as on a text page (activity-preview-edit D2).
+            CoverPage(state: preview)
+                .ignoresSafeArea(.container)
+                .contentShape(Rectangle())
+                .onTapGesture { model.enterCoverEdit() }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Edit the cover")
+                .ui2Element("Cover preview")
+        } else if model.canvasContent == .cover, let state = Self.coverState(model, app: AppState.shared) {
             ZStack(alignment: .bottom) {
                 CoverEditorScreen(
                     state: state,
@@ -249,7 +260,9 @@ struct ActivitiesEditorContainer: View {
                     onColour: { Task { await model.selectCoverTool(.colour) } },
                     onBackground: { Task { await model.selectCoverTool(.background) } },
                     onTheme: { Task { await model.selectCoverTool(.theme) } },
-                    onTapText: { slot in Task { await model.tapCoverText(slot) } })
+                    onDone: { Task { await model.coverDone() } },
+                    onTapText: { slot in Task { await model.tapCoverText(slot) } },
+                    onChangeText: { slot, text in model.changeCoverText(slot, text) })
                 if model.coverTool == .background, model.document.background.image != nil {
                     CoverFocalDragLayer(model: model)
                         .padding(.bottom, Self.coverPanelBottomInset)
@@ -1945,9 +1958,16 @@ struct ActivitiesEditorContainer: View {
 
         /// The cover's working copy and what each tool writes; set while `canvasContent` is `.cover`.
         private(set) var cover: CoverEditModel?
-        /// The tool whose panel is open, and the text a font, colour or Text change applies to.
-        private(set) var coverTool: CoverPanel?
+        /// The tool whose panel is open, and the text a font or colour change applies to (the one being edited).
+        private(set) var coverTool: CoverEditorScreen.Tool?
         private(set) var coverSlot: CoverPage.Slot = .title
+        /// cover-preview-mode (owner 2026-12-12): the cover opens in Preview, as a text page does; a tap enters Edit.
+        private(set) var coverPageMode: PageMode = .preview
+        /// The text being edited in place on the page, or nil when none is.
+        private(set) var coverEditingSlot: CoverPage.Slot?
+        /// What the leader has typed into the text being edited, exactly as typed. The cover model trims as it writes,
+        /// so the page shows this instead, or a typed space would vanish under the caret.
+        private(set) var coverDraft = ""
         /// D10: the "Remove the cover sheet?" confirm is up.
         private(set) var isRemoveCoverOpen = false
         /// Renames the lesson (D8); tests swap in their own.
@@ -1957,6 +1977,9 @@ struct ActivitiesEditorContainer: View {
 
         private func adoptCoverModel() {
             coverTool = nil
+            coverPageMode = .preview
+            coverEditingSlot = nil
+            coverDraft = ""
             isRemoveCoverOpen = false
             guard canvasContent == .cover else { cover = nil; return }
             cover = CoverEditModel(document: document, lessonTitle: ActivityThumbnail.lessonContext(lessonId).title ?? "")
@@ -1972,25 +1995,81 @@ struct ActivitiesEditorContainer: View {
         var hasUnsavedCoverTitle: Bool { canvasContent == .cover && pendingCoverTitle != nil }
 
         /// A tool tap opens its panel, or closes it when it is the open one; the panel being left saves.
-        func selectCoverTool(_ tool: CoverPanel) async {
-            guard canvasContent == .cover, phase == .ready else { return }
+        func selectCoverTool(_ tool: CoverEditorScreen.Tool) async {
+            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
             let previous = coverTool
             coverTool = previous == tool ? nil : tool
             if previous != nil { _ = await saveCover() }
         }
 
-        /// A tap on one of the page's texts opens the Text panel on it.
+        /// cover-preview-mode: a tap on the cover in Preview enters Edit with nothing being edited.
+        func enterCoverEdit() {
+            guard canvasContent == .cover, phase == .ready, coverPageMode == .preview else { return }
+            coverPageMode = .edit
+        }
+
+        /// cover-preview-mode: in Edit, a tap on one of the page's texts edits it in place, as a text page's text is
+        /// edited. A Font or Colour panel stays open and follows it; a Background or Theme panel closes.
         func tapCoverText(_ slot: CoverPage.Slot) async {
-            guard canvasContent == .cover, phase == .ready else { return }
+            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
+            if coverEditingSlot != nil, coverEditingSlot != slot { finishCoverText() }
+            if coverTool == .background || coverTool == .theme {
+                coverTool = nil
+                _ = await saveCover()
+            }
             coverSlot = slot
-            if coverTool != .text {
-                let previous = coverTool
-                coverTool = .text
-                if previous != nil { _ = await saveCover() }
+            coverEditingSlot = slot
+            coverDraft = coverText(of: slot)
+        }
+
+        /// An edit of the text being edited: the page shows it as typed, the cover stores it (lesson-cover D7, D8).
+        func changeCoverText(_ slot: CoverPage.Slot, _ text: String) {
+            guard canvasContent == .cover, coverEditingSlot == slot else { return }
+            coverDraft = text
+            editCover { cover in
+                switch slot {
+                case .eyebrow: cover.setEyebrow(text)
+                case .title: cover.setTitle(text)
+                case .subtitle: cover.setSubtitle(text)
+                }
             }
         }
 
-        func selectCoverSlot(_ slot: CoverPage.Slot) { coverSlot = slot }
+        /// The ✓: with a text being edited it ends that edit, as the ✓ on a text page's bar does; with none, it
+        /// returns the cover to Preview. Either way the cover saves.
+        func coverDone() async {
+            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
+            if coverEditingSlot != nil {
+                finishCoverText()
+            } else {
+                coverPageMode = .preview
+            }
+            coverTool = nil
+            UI2Keyboard.dismiss()
+            _ = await saveCover()
+        }
+
+        /// The text a slot starts editing from. An automatic small line starts from what the page shows ("DAY n").
+        private func coverText(of slot: CoverPage.Slot) -> String {
+            guard case .cover(let content) = document.renderable else { return "" }
+            switch slot {
+            case .eyebrow: return content.eyebrowLine(day: ActivityThumbnail.lessonContext(lessonId).day)
+            case .title: return cover?.lessonTitle ?? ""
+            case .subtitle: return content.subtitleText
+            }
+        }
+
+        /// Ends the text being edited. lesson-cover D7: a small line left as the automatic "DAY n" stays automatic,
+        /// so it keeps following re-sorts.
+        private func finishCoverText() {
+            if coverEditingSlot == .eyebrow,
+               let day = ActivityThumbnail.lessonContext(lessonId).day,
+               coverDraft.trimmingCharacters(in: .whitespacesAndNewlines) == "DAY \(day)" {
+                editCover { $0.setEyebrow("") }
+            }
+            coverEditingSlot = nil
+            coverDraft = ""
+        }
 
         /// Runs one cover tool's write on the working copy (current with the buffer) and takes the result as the buffer.
         func editCover(_ change: (CoverEditModel) -> Void) {
@@ -2265,23 +2344,6 @@ struct ActivitiesEditorContainer: View {
 // MARK: - Cover mode (lesson-cover D6-D9)
 
 extension ActivitiesEditorContainer {
-    /// The panel the container has open over the cover. The screen's strip has no Text tool (cover-editor §3, owner
-    /// 2026-12-12), so the Text panel a tap on a cover text opens is the container's own.
-    enum CoverPanel {
-        case text, font, colour, background, theme
-
-        /// The strip tool that draws selected while this panel is open; the Text panel has none.
-        var stripTool: CoverEditorScreen.Tool? {
-            switch self {
-            case .text: return nil
-            case .font: return .font
-            case .colour: return .colour
-            case .background: return .background
-            case .theme: return .theme
-            }
-        }
-    }
-
     /// The cover editor's props: C-173's state resolved as the player resolves it (D7, D8), plus the strip's tone
     /// (light ground → dark glyphs) and the open tool.
     @MainActor
@@ -2298,26 +2360,41 @@ extension ActivitiesEditorContainer {
         state.subtitleStyle = page.subtitleStyle
         let background = model.document.background
         state.toolbarTone = background.image == nil && CoverToolPanel.isLight(hex: background.color) ? .dark : .light
-        state.selectedTool = model.coverTool?.stripTool
+        state.selectedTool = model.coverTool
+        // cover-preview-mode: the text being edited shows what was typed, exactly; the cover model trims as it stores.
+        if let slot = model.coverEditingSlot {
+            state.editingSlot = slot
+            switch slot {
+            case .eyebrow: state.eyebrow = model.coverDraft
+            case .title: state.title = model.coverDraft
+            case .subtitle: state.subtitle = model.coverDraft
+            }
+        }
         return state
+    }
+
+    /// cover-preview-mode: the cover as Preview draws it — C-173 in `player` mode, resolved as the player resolves it.
+    @MainActor
+    static func coverPreviewState(_ model: Model, app: AppState) -> CoverPage.State? {
+        guard case .cover(let content) = model.document.renderable else { return nil }
+        let context = ActivityThumbnail.lessonContext(model.lessonId)
+        return ActivityViewerMapper.coverState(
+            content, lessonTitle: model.cover?.lessonTitle ?? context.title, day: context.day, mode: .player,
+            background: ActivityViewerMapper.coverBackground(model.document.background, media: app.mediaMap))
     }
 }
 
-/// D6: the panel a cover tool opens over the page — Text, Font, Colour, Background or Theme. It writes only through
-/// the model's cover tools; the tools it offers are the five and nothing else (no size, weight, effect or drag).
+/// D6: the panel a cover tool opens over the page — Font, Colour, Background or Theme. It writes only through the
+/// model's cover tools (no size, weight, effect or drag). cover-preview-mode: texts are typed in place on the page, so
+/// there is no Text panel, and Font and Colour act on the text being edited.
 private struct CoverToolPanel: View {
-    let tool: ActivitiesEditorContainer.CoverPanel
+    let tool: CoverEditorScreen.Tool
     let model: ActivitiesEditorContainer.Model
     let state: CoverEditorScreen.State
 
-    /// The Text tool's typed words, kept apart from the stored text, which the model trims as it writes.
-    @SwiftUI.State private var draft = ""
     /// The Background option the leader picked, until the document follows it (Image with no image yet stays Image).
     @SwiftUI.State private var pickedOption: String?
 
-    private static let slots: [ChipStrip.Item] = [
-        .init(id: "eyebrow", label: "Small line"), .init(id: "title", label: "Title"), .init(id: "subtitle", label: "Subtitle")
-    ]
     private static let fonts: [ChipStrip.Item] = [
         .init(id: "display", label: "Poppins", font: .display), .init(id: "sans", label: "Inter", font: .sans),
         .init(id: "serif", label: "Source Serif 4", font: .serif), .init(id: "mono", label: "Courier Prime", font: .mono),
@@ -2341,20 +2418,11 @@ private struct CoverToolPanel: View {
     var body: some View {
         VStack(spacing: Token.Space.elementGap) {
             switch tool {
-            case .text:
-                slotStrip
-                TextInput(text: draft, placeholder: placeholder, kind: .single, focused: false,
-                          onChange: { write($0) },
-                          // Return ends typing, which brings the tool strip back from under the keyboard.
-                          editing: TextInput.Editing(autocapitalization: slot == .eyebrow ? .characters : .sentences, focusOnAppear: true,
-                                                     onSubmit: { UI2Keyboard.dismiss() }))
             case .font:
-                slotStrip
                 ChipStrip(items: Self.fonts, selectedID: style.font ?? "sans", onSelect: { id in
                     model.editCover { $0.setFont(id, slot: slot) }
                 }, chipMaterial: true, toolbarTone: state.toolbarTone)
             case .colour:
-                slotStrip
                 swatchRow(selected: style.color) { hex in model.editCover { $0.setColor(hex, slot: slot) } }
             case .background:
                 backgroundTool
@@ -2366,38 +2434,10 @@ private struct CoverToolPanel: View {
         .background { RoundedRectangle(cornerRadius: Token.Radius.cardSm).fill(.ultraThinMaterial) }
         .padding(.horizontal, Token.Space.pageMargin)
         .environment(\.colorScheme, state.toolbarTone == .dark ? .light : .dark)
-        .onAppear { draft = Self.text(of: model, slot: slot) }
-        .onChange(of: model.coverSlot) { draft = Self.text(of: model, slot: model.coverSlot) }
         .ui2Element("Cover tool panel")
     }
 
     private var slot: CoverPage.Slot { model.coverSlot }
-
-    private var slotStrip: some View {
-        ChipStrip(items: Self.slots, selectedID: Self.id(of: slot), onSelect: { id in
-            model.selectCoverSlot(Self.slot(id))
-        }, chipMaterial: true, toolbarTone: state.toolbarTone)
-    }
-
-    private var placeholder: String {
-        switch slot {
-        case .eyebrow: return "Small line (automatic DAY n)"
-        case .title: return "Title"
-        case .subtitle: return "Subtitle"
-        }
-    }
-
-    /// D7, D8: the small line and subtitle go to the document, the title renames the lesson.
-    private func write(_ text: String) {
-        draft = text
-        model.editCover { cover in
-            switch slot {
-            case .eyebrow: cover.setEyebrow(text)
-            case .title: cover.setTitle(text)
-            case .subtitle: cover.setSubtitle(text)
-            }
-        }
-    }
 
     private var style: CoverContent.Style {
         guard case .cover(let content) = model.document.renderable else { return CoverContent.Style() }
@@ -2550,26 +2590,6 @@ private struct CoverToolPanel: View {
                              onPick(hex)
                          },
                          showsWell: false, toolbarTone: state.toolbarTone)
-    }
-
-    private static func slot(_ id: String) -> CoverPage.Slot {
-        switch id {
-        case "eyebrow": return .eyebrow
-        case "subtitle": return .subtitle
-        default: return .title
-        }
-    }
-
-    private static func id(of slot: CoverPage.Slot) -> String {
-        switch slot {
-        case .eyebrow: return "eyebrow"
-        case .title: return "title"
-        case .subtitle: return "subtitle"
-        }
-    }
-
-    private static func text(of model: ActivitiesEditorContainer.Model, slot: CoverPage.Slot) -> String {
-        model.cover?.text(of: slot) ?? ""
     }
 
     /// A stored `#RRGGBB` as a colour; nil for any other string.
