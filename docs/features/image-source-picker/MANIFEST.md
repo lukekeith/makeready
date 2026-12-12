@@ -1,7 +1,7 @@
 size: md
-state: building
-next: /builder:resume --path docs/features/image-source-picker
-head: 605ef56b
+state: built
+next: /builder:agent-walk --path docs/features/image-source-picker
+head: d84a3738
 ticket: none
 branch: builder/image-source-picker
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-12 d84a3738
 ui2: none
 auto: on 2026-12-12
 agent-walk: on 2026-12-12
