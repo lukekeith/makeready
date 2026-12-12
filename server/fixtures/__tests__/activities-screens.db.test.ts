@@ -52,6 +52,16 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
     expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write']))
   }, 180_000)
 
+  it('the Cover Samples lesson starts with a valid styled cover then a text page', async () => {
+    await runScenario('activities-editor', 'full')
+    const acts = await db.prisma.contentActivity.findMany({
+      where: { lessonVersionId: ids.activitiesEditor.coverLessonVersionId }, orderBy: { position: 'asc' },
+    })
+    expect(acts.map((a) => a.kind)).toEqual(['cover', 'text'])
+    expect(parseActivityDocument(acts[0].document, 'cover')).toMatchObject({ ok: true })
+    expect((acts[0].document as any).content.title.size).toBe(52)
+  }, 180_000)
+
   it('the editor draft ends with a posterless, draft-only video', async () => {
     await runScenario('activities-editor', 'full')
     const acts = await db.prisma.contentActivity.findMany({

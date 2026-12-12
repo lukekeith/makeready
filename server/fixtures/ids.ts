@@ -113,6 +113,9 @@ export const ACTIVITIES_EDITOR_IDS = {
   programId: fixtureId('program', 210),
   lessonId: fixtureId('lesson', 210_001),
   lessonVersionId: fixtureId('lessonVersion', 210_001),
+  /** cover-editor-polish D16: the second lesson, "Cover Samples" — a styled cover, then one text page. */
+  coverLessonId: fixtureId('lesson', 210_002),
+  coverLessonVersionId: fixtureId('lessonVersion', 210_002),
 }
 export const ACTIVITIES_PLAYER_IDS = {
   programId: fixtureId('program', 211),

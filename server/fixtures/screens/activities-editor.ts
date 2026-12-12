@@ -2,6 +2,8 @@
  * activities-editor layer (text-activity Task 17): the lesson the iPhone editor opens. "Activity Editor Samples"
  * (program 210, unpublished) has one lesson holding a draft version with the sample activities — every kind, a
  * long page, a background image, an inline and a pinned action (activity-samples.ts). `ids.activitiesEditor` names it.
+ * cover-editor-polish D16: a second lesson, "Cover Samples", opens on a styled cover (typed subtitle, title font,
+ * colour and size, an image with a wash) followed by one text page, so the cover's swipe, size and Reset can be walked.
  * Reads only base ids, never touches ctx.rand, creates no org, user or group.
  */
 import { lessonId } from '../base.js'
@@ -15,12 +17,36 @@ const MEDIA_BASE = 2_100_000
 const ACTIVITY_BASE = 2_100_000
 const VIDEO_2_BASE = 2_100_010
 const VIDEO_2_KEY = 'fixture-editor-8'
+const COVER_BASE = 2_100_020
 
 /**
  * A second video in the draft with no poster: its page shows the video's still (D8), and the draft is its only use,
  * so both counts are 1 and Delete video everywhere is enabled (D11). The `ACTIVITY` usage row is keyed by the
  * activity key, as the app writes it.
  */
+/** D16: the Cover Samples draft — a cover (first, as every cover is), then the first text sample. */
+export function coverSampleActivities(media: { backgroundId: string }, text: ActivitySeed): ActivitySeed[] {
+  const cover = {
+    schemaVersion: 1,
+    kind: 'cover',
+    background: { color: '#1C1C1E', image: { mediaId: media.backgroundId, focal: { x: 0.5, y: 0.4 } }, wash: { color: '#000000', opacity: 0.4 } },
+    actions: [],
+    chrome: { topAction: 'none' },
+    fallback: { title: 'The Good Shepherd', body: 'Update the app to see this.' },
+    content: {
+      type: 'cover',
+      theme: 'middle',
+      eyebrow: { text: null },
+      title: { font: 'serif', color: '#F6CB61', size: 52 },
+      subtitle: { text: 'John 10:1-18' },
+    },
+  }
+  return [
+    { id: fixtureId('contentActivity', COVER_BASE + 1), activityKey: 'fixture-editor-cover-1', kind: 'cover', title: 'Cover sheet', document: cover },
+    { ...text, id: fixtureId('contentActivity', COVER_BASE + 2), activityKey: 'fixture-editor-cover-2' },
+  ]
+}
+
 async function seedPosterlessVideo(ctx: FixtureContext): Promise<ActivitySeed> {
   const videoId = fixtureId('video', VIDEO_2_BASE)
   const mediaId = fixtureId('media', VIDEO_2_BASE + 3)
@@ -69,7 +95,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
     data: {
       id: IDS.programId,
       name: 'Activity Editor Samples',
-      days: 1,
+      days: 2,
       creatorId: FIXTURE_USER_ID,
       leaderId: FIXTURE_USER_ID,
       organizationId: FIXTURE_ORG_ID,
@@ -77,6 +103,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
     },
   })
   await prisma.lesson.create({ data: { id: lessonId(210, 1), programId: IDS.programId, position: 1 } })
+  await prisma.lesson.create({ data: { id: IDS.coverLessonId, programId: IDS.programId, position: 2 } })
   const media = await seedSampleMedia(ctx, MEDIA_BASE)
   const video2 = await seedPosterlessVideo(ctx)
   await writeVersions(
@@ -90,6 +117,15 @@ export async function full(ctx: FixtureContext): Promise<void> {
         title: 'Day 1',
         estimatedSeconds: 600,
         activities: [...sampleActivities(media, ACTIVITY_BASE, 'fixture-editor'), video2],
+      },
+      {
+        id: IDS.coverLessonVersionId,
+        lessonId: IDS.coverLessonId,
+        number: 1,
+        status: 'DRAFT',
+        title: 'The Good Shepherd',
+        estimatedSeconds: 60,
+        activities: coverSampleActivities(media, sampleActivities(media, ACTIVITY_BASE, 'fixture-editor')[0]),
       },
     ],
     ctx.daysAgo(1)
