@@ -5105,7 +5105,7 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
     let selectedTool: MakeReadyUI.CoverEditorScreen.Tool?
     if let raw = c.selectedTool {
         guard let named = MakeReadyUI.CoverEditorScreen.Tool(rawValue: raw) else {
-            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.selectedTool must be font, colour, background or theme")
+            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.selectedTool must be font, colour, background, theme or reset")
         }
         selectedTool = named
     } else {
@@ -5140,7 +5140,8 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
             background: try c.background.map(ui2C173Background) ?? sample.background,
             editingSlot: editingSlot,
             toolbarTone: c.toolbarTone.flatMap(MakeReadyUI.ToolbarTone.init(rawValue:)) ?? sample.toolbarTone,
-            selectedTool: selectedTool
+            selectedTool: selectedTool,
+            sizeValue: c.sizeValue.map { CGFloat($0) }
         )
     )
     .safeAreaPadding(.top, device.safeArea.top)
@@ -6104,6 +6105,9 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             videoScrubberVisible: c.videoScrubberVisible ?? sample.videoScrubberVisible,
             reviewSaving: c.reviewSaving ?? sample.reviewSaving,
             coverTextEditing: c.coverTextEditing ?? sample.coverTextEditing,
+            coverPreview: c.coverPreview ?? sample.coverPreview,
+            previousIsCover: c.previousIsCover ?? sample.previousIsCover,
+            coverEditing: c.coverEditing ?? sample.coverEditing,
             snapIndex: c.snapIndex ?? sample.snapIndex,
             objectIDs: c.objectIDs ?? sample.objectIDs,
             highlightingObjectID: c.highlightingObjectID ?? sample.highlightingObjectID,
@@ -6162,6 +6166,15 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             ZStack {
                 MakeReadyUI.Token.backgroundAlt
                 Text(verbatim: "YouTube page")
+                    .font(.headline)
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        },
+        // §51.2: a stand-in for the container's cover, drawn as the incoming previous page.
+        coverNeighbour: {
+            ZStack {
+                MakeReadyUI.Token.backgroundAlt
+                Text(verbatim: "Cover")
                     .font(.headline)
                     .foregroundStyle(.white.opacity(0.6))
             }

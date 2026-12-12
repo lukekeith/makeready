@@ -1206,6 +1206,10 @@ struct CaptureComponent: Codable {
     let previewSwipeOffset: Double?            // wu, negative = towards the next page
     // activities-editor §50 (chat change 2026-12-12, cover text header). Additive:
     let coverTextEditing: Bool?                // the header shows Cancel and the C-159 check
+    // activities-editor §51 (chat change 2026-12-12, the hosted cover behaves like a page). Additive:
+    let coverPreview: Bool?                    // the hosted cover swipes as §47
+    let previousIsCover: Bool?                 // the previous neighbour draws `coverNeighbour`
+    let coverEditing: Bool?                    // the Idle header's Done enabled whatever `canSave`
     let showsEffectsTool: Bool?
     let showsEyedropper: Bool?
     let showsWell: Bool?                       // C-094 TextColorPalette
@@ -1798,7 +1802,8 @@ struct CaptureComponent: Codable {
     // ── screen cover-editor ──
     // Reused as-is: `theme`, `eyebrow`, `title`, `subtitle`, the three styles, `background` and
     // `toolbarTone` and `editingSlot` (same names, same types).
-    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | theme
+    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | theme | reset
+    let sizeValue: Double?                     // cover-editor §3 — 0…1, 1 at the top; absent = no size rail
 }
 
 /// C-173 §4 `CoverPage.TextStyle` — a C-092 font key and a #rrggbb colour, both optional.

@@ -2517,6 +2517,9 @@ private struct CoverToolPanel: View {
                 backgroundTool
             case .theme:
                 CoverThemePicker(selected: state.theme, onSelect: { theme in model.editCover { $0.setTheme(theme) } })
+            case .reset:
+                // cover-editor §3: Reset opens no panel.
+                EmptyView()
             }
         }
         .padding(Token.Space.elementGap)

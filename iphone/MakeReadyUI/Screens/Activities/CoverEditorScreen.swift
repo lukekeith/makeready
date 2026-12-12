@@ -12,18 +12,21 @@
 import SwiftUI
 
 /// cover-editor — the leader editor's cover mode: C-173 CoverPage in `editor` mode, filling the
-/// whole screen, under a floating strip of three C-102 IconButtons — Background · Theme · ✓ when
-/// nothing is being edited, Font · Colour · ✓ while a text is.
+/// whole screen, under a floating control bar laid out as the Bible page control bar — C-102
+/// IconButtons, Background · Theme · Reset when nothing is being edited, Font · Colour while a text
+/// is, against the left margin, and the ✓ alone against the right — and, while `sizeValue` is set,
+/// the C-093 size rail on the trailing edge.
 ///
 /// §3: pure and prop-driven. It holds no state, performs no side effect and reports every action;
-/// the container owns the cover document, the lesson title, every panel a tool opens, and saving.
+/// the container owns the cover document, the lesson title, every panel a tool opens, the reset,
+/// and saving.
 /// §2 No chrome (OQ-cover-editor-003): no header, back control, rail or chips strip — the app's
 /// editor keeps its own around it. The status bar and home indicator are the system's (§1
 /// deviation 4).
 struct CoverEditorScreen: View {
-    /// §3 `Tool` — the strip's tools; the raw values are the tool ids.
+    /// §3 `Tool` — the bar's tools; the raw values are the tool ids.
     enum Tool: String, CaseIterable {
-        case font, colour, background, theme
+        case font, colour, background, theme, reset
     }
 
     /// One §3 state's inputs. Every §3 state is reachable by these alone.
@@ -40,23 +43,26 @@ struct CoverEditorScreen: View {
         var subtitleStyle = CoverPage.TextStyle()
         var background: ActivityCanvas<AnyView>.Background
         /// §3: the text being edited, or nil when nothing is. Passed to C-173 unchanged, and it
-        /// picks the strip state: nil → idle (Background · Theme · ✓), non-nil → editing
-        /// (Font · Colour · ✓).
+        /// picks the bar state: nil → idle (Background · Theme · Reset | ✓), non-nil → editing
+        /// (Font · Colour | ✓).
         var editingSlot: CoverPage.Slot?
         /// §3: `.dark` draws every tool glyph in `color-black` for a light ground; the container
         /// computes it from the background (relative luminance ≥ 0.5 gives `.dark`).
         var toolbarTone: ToolbarTone = .light
         /// §3 (OQ-cover-editor-002): the tool whose panel the container has open draws C-102's
-        /// `selected` look; nil draws all unselected. The ✓ is never selected.
+        /// `selected` look; nil draws all unselected. The ✓ and Reset are never selected.
         var selectedTool: Tool?
         /// §3 (cover-preview-mode, owner walk 2026-12-12): how far the page layer is drawn moved up,
-        /// in points, so the container can lift the text being edited above the keyboard. The strip
-        /// stays where it is. 0 draws the page in place.
+        /// in points, so the container can lift the text being edited above the keyboard. The bar
+        /// and the size rail stay where they are. 0 draws the page in place.
         var pageLift: CGFloat = 0
-        /// §3 (cover-preview-mode, owner walk 2026-12-12): how far the strip is drawn moved up, in
+        /// §3 (cover-preview-mode, owner walk 2026-12-12): how far the bar is drawn moved up, in
         /// points, so the container can seat it on the keyboard's top while a text is typed, as a
-        /// text page's tool bar rides the keyboard. 0 draws it in place.
+        /// text page's control bar rides the keyboard. 0 draws it in place.
         var stripLift: CGFloat = 0
+        /// §3: the size of the text being edited, 0…1 with 1 at the top (largest). Non-nil draws
+        /// the C-093 size rail (§2 layer 3); nil hides it.
+        var sizeValue: CGFloat?
     }
 
     let state: State
@@ -66,6 +72,8 @@ struct CoverEditorScreen: View {
     var onColour: () -> Void = {}
     var onBackground: () -> Void = {}
     var onTheme: () -> Void = {}
+    /// §3: fired by Reset. The container returns the cover to its defaults.
+    var onReset: () -> Void = {}
     /// §3: fired by the ✓. The container ends the edit and returns the page to Preview.
     var onDone: () -> Void = {}
     /// §3: a tap on a text of the page, placeholder included, forwarded from C-173 unchanged.
@@ -74,8 +82,12 @@ struct CoverEditorScreen: View {
     var onChangeText: (CoverPage.Slot, String) -> Void = { _, _ in }
     /// §3: a tap on the page that is not on a text, forwarded from C-173 unchanged.
     var onTapPage: () -> Void = {}
+    /// §3: every movement of the size rail, forwarded from C-093 (0…1, 1 at the top).
+    var onSizeChange: (CGFloat) -> Void = { _ in }
+    /// §3: the finger lifts off the size rail, forwarded from C-093.
+    var onSizeEnded: () -> Void = {}
 
-    /// §2's strip geometry — the container `activities-editor` §15.1 draws.
+    /// §2's bar geometry — the containers `activities-editor` §15.1 draws.
     private enum Strip {
         /// FLAGGED LITERAL — cover-editor §1 deviation 3: padding 4 on every side, no token.
         static let padding: CGFloat = 4
@@ -86,10 +98,23 @@ struct CoverEditorScreen: View {
         /// FLAGGED LITERAL — cover-editor §2: the 32 tool size (C-102's plain size as the tool
         /// row uses it).
         static let toolSize: CGFloat = 32
+        /// The bar's height: 32 + 2 × 4 padding.
+        static var height: CGFloat { toolSize + 2 * padding }
+    }
+
+    /// §2 layer 3: the size rail, placed as `activities-editor`'s `sizeLine` places it.
+    private enum Rail {
+        /// FLAGGED LITERAL — activities-editor §2 item 3 / video-polish D11: `sliderInset`, C-093's
+        /// frame 11 from the trailing edge.
+        static let inset: CGFloat = 11
+        /// FLAGGED LITERAL — cover-editor §2: the rail up to 263.5 long.
+        static let maxLength: CGFloat = 263.5
+        /// FLAGGED LITERAL — cover-editor §2 (C-093 §4): `min(263.5, free − 32)`.
+        static let clearance: CGFloat = 32
     }
 
     var body: some View {
-        // §2: two layers — the page, then the strip above it in hit order.
+        // §2: three layers — the page, the size rail, then the bar above both in hit order.
         ZStack(alignment: .bottom) {
             // §2 layer 1: the page is exactly the viewport, under the status bar and the home
             // indicator. It paints its own ground, so the screen paints none.
@@ -114,26 +139,65 @@ struct CoverEditorScreen: View {
             .ignoresSafeArea(.container)
             .offset(y: -state.pageLift)
 
-            // §2 layer 2: centred, hugging its tools, its bottom edge `space-page-margin` above
-            // the bottom safe area.
-            strip
+            // §2 layer 3: the size rail, only while `sizeValue` is set. It never moves with
+            // `pageLift`.
+            if let sizeValue = state.sizeValue {
+                sizeRail(sizeValue)
+            }
+
+            // §2 layer 2: tools against the left page margin, the ✓ against the right, their
+            // bottom edge `space-page-margin` above the bottom safe area.
+            bar
+                .padding(.horizontal, Token.Space.pageMargin)
                 .padding(.bottom, Token.Space.pageMargin)
                 .offset(y: -state.stripLift)
         }
     }
 
-    // MARK: - §2 layer 2: the cover tool strip
+    // MARK: - §2 layer 3: the size rail
 
-    /// §2: one container — 3 tools × 32 + 2 gaps × 16 + 2 × 4 padding = 136 × 40, in both strip
-    /// states. Idle: Background · Theme · ✓. Editing: Font · Colour · ✓. The ✓ is last in both.
-    private var strip: some View {
+    /// §2: C-093 on the trailing edge, `sliderInset` from the right, centred in the free height
+    /// between the top of the screen content and the top of the bar (after `stripLift`), length
+    /// `min(263.5, free − 32)`.
+    private func sizeRail(_ value: CGFloat) -> some View {
+        GeometryReader { proxy in
+            let free = max(proxy.size.height - Token.Space.pageMargin - Strip.height - state.stripLift, 0)
+            TextSizeSlider(value: value,
+                           length: max(min(Rail.maxLength, free - Rail.clearance), 0),
+                           onChange: onSizeChange, onEnded: onSizeEnded)
+                .ui2Element("C-093 TextSizeSlider")
+                .padding(.trailing, Rail.inset)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .frame(height: free)
+        }
+    }
+
+    // MARK: - §2 layer 2: the cover control bar
+
+    /// §2: the Bible page control bar's layout (`activities-editor` §41.5 `pageControlBar`) — the
+    /// tools container leading (idle 136 × 40, editing 88 × 40), the ✓ alone in the done container
+    /// trailing (40 × 40).
+    private var bar: some View {
+        HStack(spacing: Token.Space.elementGap) {
+            toolsContainer
+                .frame(maxWidth: .infinity, alignment: .leading)
+            doneContainer
+        }
+        // §3 Accessibility: the tools read left to right, after the page.
+        .accessibilityElement(children: .contain)
+        .ui2Element("Cover control bar")
+    }
+
+    /// §2: Idle: Background · Theme · Reset. Editing: Font · Colour.
+    private var toolsContainer: some View {
         HStack(spacing: Strip.gap) {
             ForEach(Array(Self.tools(editing: state.editingSlot != nil).enumerated()), id: \.element) { index, tool in
                 IconButton(
                     glyph: Self.glyph(of: tool),
                     tone: .default,
                     style: .plain,
-                    selected: state.selectedTool == tool,
+                    // §3: Reset is never selected.
+                    selected: tool != .reset && state.selectedTool == tool,
                     accessibilityLabel: Self.label(of: tool),
                     isDisabled: false,
                     toolbarTone: state.toolbarTone,
@@ -142,6 +206,13 @@ struct CoverEditorScreen: View {
                 .frame(width: Strip.toolSize, height: Strip.toolSize)
                 .ui2Element(index == 0 ? "C-102 IconButton" : "C-102 IconButton \(index + 1)")
             }
+        }
+        .modifier(BarContainer(tone: state.toolbarTone))
+    }
+
+    /// §2: the ✓ alone in its own container, against the right page margin.
+    private var doneContainer: some View {
+        Group {
             // §2: the ✓ — the text page control bar's `checkmarkCarbon` control; never selected.
             IconButton(
                 glyph: .checkmarkCarbon,
@@ -154,21 +225,29 @@ struct CoverEditorScreen: View {
                 onTap: onDone
             )
             .frame(width: Strip.toolSize, height: Strip.toolSize)
-            .ui2Element("C-102 IconButton 3")
+            .ui2Element("C-102 IconButton \(Self.tools(editing: state.editingSlot != nil).count + 1)")
         }
-        .padding(Strip.padding)
-        .background {
-            // FLAGGED LITERAL — cover-editor §1 deviation 3: the system ultra-thin material; no
-            // `material` token family exists. The container is `activities-editor` §15.1's, so
-            // its scheme follows the tone as that container's does (§26.3): the dark material
-            // under `.light` glyphs, the light one under `.dark` glyphs.
-            RoundedRectangle(cornerRadius: Strip.radius)
-                .fill(.ultraThinMaterial)
-                .environment(\.colorScheme, state.toolbarTone == .dark ? .light : .dark)
+        .modifier(BarContainer(tone: state.toolbarTone))
+        .ui2Element("Done editing")
+    }
+
+    /// §2: one floating container's surface — padding 4, radius 8.
+    private struct BarContainer: ViewModifier {
+        let tone: ToolbarTone
+
+        func body(content: Content) -> some View {
+            content
+                .padding(Strip.padding)
+                .background {
+                    // FLAGGED LITERAL — cover-editor §1 deviation 3: the system ultra-thin material;
+                    // no `material` token family exists. The container is `activities-editor`
+                    // §15.1's, so its scheme follows the tone as that container's does (§26.3):
+                    // the dark material under `.light` glyphs, the light one under `.dark` glyphs.
+                    RoundedRectangle(cornerRadius: Strip.radius)
+                        .fill(.ultraThinMaterial)
+                        .environment(\.colorScheme, tone == .dark ? .light : .dark)
+                }
         }
-        // §3 Accessibility: the tools read left to right, after the page.
-        .accessibilityElement(children: .contain)
-        .ui2Element("Cover tool strip")
     }
 
     /// §3: a tool tap calls that tool's callback, once, and changes nothing the screen draws.
@@ -178,6 +257,7 @@ struct CoverEditorScreen: View {
         case .colour: onColour()
         case .background: onBackground()
         case .theme: onTheme()
+        case .reset: onReset()
         }
     }
 
@@ -188,6 +268,7 @@ struct CoverEditorScreen: View {
         case .colour: return .colorSphere
         case .background: return .image
         case .theme: return .layoutDashboard
+        case .reset: return .rotateCcw
         }
     }
 
@@ -198,6 +279,7 @@ struct CoverEditorScreen: View {
         case .colour: return "Colour"
         case .background: return "Background"
         case .theme: return "Theme"
+        case .reset: return "Reset"
         }
     }
 
@@ -206,15 +288,15 @@ struct CoverEditorScreen: View {
     /// §3: the ✓'s id in `CoverToolStripFixture.toolIds`.
     fileprivate static let doneID = "done"
 
-    /// §2: the strip's tools before the ✓ — idle Background · Theme, editing Font · Colour.
+    /// §2: the bar's tools before the ✓ — idle Background · Theme · Reset, editing Font · Colour.
     fileprivate static func tools(editing: Bool) -> [Tool] {
-        editing ? [.font, .colour] : [.background, .theme]
+        editing ? [.font, .colour] : [.background, .theme, .reset]
     }
 }
 
-/// d2m's capture fixture for the cover tool strip (d2m-cover-page.md; §3).
+/// d2m's capture fixture for the cover control bar (d2m-cover-page.md; §3).
 enum CoverToolStripFixture {
-    /// The ids of the strip as drawn, in strip order: idle `["background", "theme", "done"]`,
+    /// The ids of the bar as drawn, in bar order: idle `["background", "theme", "reset", "done"]`,
     /// editing `["font", "colour", "done"]`.
     static func toolIds(editing: Bool = false) -> [String] {
         CoverEditorScreen.tools(editing: editing).map(\.rawValue) + [CoverEditorScreen.doneID]
@@ -286,8 +368,20 @@ extension CoverEditorScreen.State {
     /// §3 `tool-selected`: `selectedTool = .theme`.
     static let toolSelected = sample { $0.selectedTool = .theme }
 
-    /// §3 `editing`: `editingSlot = .title` — the strip shows Font · Colour · ✓.
+    /// §3 `editing` (kept from the earlier build; no longer a §3 state): `editingSlot = .title`.
     static let editing = sample { $0.editingSlot = .title }
+
+    /// §3 `idle`: the default idle bar with Reset shown.
+    static let idle = middle
+
+    /// §3 `typing-title`: `editingSlot = .title`, `sizeValue = 0.5` — Font · Colour | ✓ and the rail.
+    static let typingTitle = sample {
+        $0.editingSlot = .title
+        $0.sizeValue = 0.5
+    }
+
+    /// §3 `typing-eyebrow`: `editingSlot = .eyebrow`, `sizeValue = nil` — Font · Colour | ✓, no rail.
+    static let typingEyebrow = sample { $0.editingSlot = .eyebrow }
 }
 
 // The device canvas (D22): iphone-16-pro-max, 440 × 956, top inset 59, bottom inset 34. The page
@@ -351,6 +445,27 @@ extension CoverEditorScreen.State {
 
 #Preview("editing") {
     CoverEditorScreen(state: .editing)
+        .safeAreaPadding(.top, 59)
+        .safeAreaPadding(.bottom, 34)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("idle") {
+    CoverEditorScreen(state: .idle)
+        .safeAreaPadding(.top, 59)
+        .safeAreaPadding(.bottom, 34)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("typing-title") {
+    CoverEditorScreen(state: .typingTitle)
+        .safeAreaPadding(.top, 59)
+        .safeAreaPadding(.bottom, 34)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("typing-eyebrow") {
+    CoverEditorScreen(state: .typingEyebrow)
         .safeAreaPadding(.top, 59)
         .safeAreaPadding(.bottom, 34)
         .frame(width: 440, height: 956, alignment: .top)

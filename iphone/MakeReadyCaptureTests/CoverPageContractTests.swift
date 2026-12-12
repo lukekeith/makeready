@@ -16,7 +16,7 @@ final class CoverPageContractTests: XCTestCase {
     }
 
     func testTheToolStripOffersItsTwoStates() {
-        XCTAssertEqual(CoverToolStripFixture.toolIds(), ["background", "theme", "done"])
+        XCTAssertEqual(CoverToolStripFixture.toolIds(), ["background", "theme", "reset", "done"])
         XCTAssertEqual(CoverToolStripFixture.toolIds(editing: true), ["font", "colour", "done"])
     }
 }

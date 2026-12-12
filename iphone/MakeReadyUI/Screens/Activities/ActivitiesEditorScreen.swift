@@ -186,6 +186,15 @@ struct ActivitiesEditorScreen: View {
         /// §50.1: a cover text is being edited in the cover's slot (the `poll` hosted page, §37) —
         /// the header shows Cancel and the C-159 check. `false` is the header as before.
         var coverTextEditing: Bool = false
+        /// §51.1: the page hosted in the poll slot (the container's cover Preview) follows a sideways
+        /// swipe exactly as §47 moves the canvas page. `false` is the poll slot as before (no swipe).
+        var coverPreview: Bool = false
+        /// §51.2: the previous page is the cover — the incoming page on that side is the container's
+        /// `coverNeighbour` view, not the blank ground of §47.6.
+        var previousIsCover: Bool = false
+        /// §51.3: the cover is being edited — the Idle `backAndLink` header's Done is enabled whatever
+        /// `canSave` says and fires `onDone`. `coverTextEditing` (§50) still wins while a text is typed.
+        var coverEditing: Bool = false
         /// §35.1 `videoRecorder` (video-recorder P3): the header and the chips fade out while the
         /// inline recorder records; the layout keeps its place.
         var videoRecorderHidesChrome: Bool = false
@@ -493,6 +502,9 @@ struct ActivitiesEditorScreen: View {
     /// screen's page, with its own Done check and focus) — this screen never draws it and reads
     /// nothing from it; the editor's header and chips rail stay around it.
     private let youtubePage: AnyView
+    /// §51.2: the cover drawn as the incoming page when `previousIsCover` — the container's view;
+    /// this screen reads nothing from it.
+    private let coverNeighbour: AnyView
     /// §39.4: whether the caller supplied a `youtubePage`; without one, `youtube` keeps the §14
     /// read-only page.
     private let hasYoutubePage: Bool
@@ -623,7 +635,7 @@ struct ActivitiesEditorScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
-    init<Recorder: View, PollPage: View, WritePage: View, YoutubePage: View>(
+    init<Recorder: View, PollPage: View, WritePage: View, YoutubePage: View, CoverNeighbour: View>(
         state: State,
         onBack: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
@@ -671,7 +683,8 @@ struct ActivitiesEditorScreen: View {
         @ViewBuilder videoRecorder: () -> Recorder = { EmptyView() },
         @ViewBuilder pollPage: () -> PollPage = { EmptyView() },
         @ViewBuilder writePage: () -> WritePage = { EmptyView() },
-        @ViewBuilder youtubePage: () -> YoutubePage = { EmptyView() }
+        @ViewBuilder youtubePage: () -> YoutubePage = { EmptyView() },
+        @ViewBuilder coverNeighbour: () -> CoverNeighbour = { EmptyView() }
     ) {
         self.state = state
         self.onBack = onBack
@@ -721,6 +734,7 @@ struct ActivitiesEditorScreen: View {
         self.pollPage = AnyView(pollPage())
         self.writePage = AnyView(writePage())
         self.youtubePage = AnyView(youtubePage())
+        self.coverNeighbour = AnyView(coverNeighbour())
         self.hasYoutubePage = YoutubePage.self != EmptyView.self
         _videoOverlay = SwiftUI.State(initialValue: state.replaceVideoMenuOpen ? .menu : state.videoOverlaySeed)
         _shownObjects = SwiftUI.State(initialValue: Self.committedObjects(state))
@@ -808,6 +822,12 @@ struct ActivitiesEditorScreen: View {
 
     private var isPreview: Bool { isPaged && state.pageMode == "preview" }
 
+    /// §51.1: the cover hosted in the poll slot swipes like a Preview page.
+    private var isCoverPreview: Bool { state.coverPreview && state.canvasContent == "poll" && !state.loadFailed }
+
+    /// §47 / §51.1: the page shown follows a sideways swipe.
+    private var swipes: Bool { isPreview || isCoverPreview }
+
     /// §41.8: a Bible page drawn from `State.blocks` — the objects and the canvas-wide
     /// recognizers take no part in it.
     private var isBlockPage: Bool { isPaged && state.blockPage }
@@ -880,6 +900,12 @@ struct ActivitiesEditorScreen: View {
                 } else if state.canvasContent == "videoPending" {
                     videoPendingPage
                         .ignoresSafeArea(.container)
+                } else if isCoverPreview {
+                    // §51.1: the next page slides in beside the hosted cover, under the header and rail.
+                    GeometryReader { proxy in
+                        swipedInPage(unit: proxy.size.width / Self.referenceWidth, safeTop: screen.safeAreaInsets.top)
+                    }
+                    .ignoresSafeArea(.container)
                 }
                 if showsActivity && isImageRailOpen {
                     focalDragLayer
@@ -1009,6 +1035,12 @@ struct ActivitiesEditorScreen: View {
                 pollPage
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ui2Element("Poll page")
+                    // §51.1: the hosted cover follows a sideways swipe as §47 moves the canvas page;
+                    // its taps still reach it and a vertical drag never swipes (§47.2).
+                    .offset(x: isCoverPreview ? swipeOffset * unit : 0)
+                    .horizontalPan(isEnabled: isCoverPreview && swipeTarget == nil, dominance: Self.swipeDominance,
+                                   onChanged: { swipe($0, width: unit * Self.referenceWidth) },
+                                   onEnded: { endSwipe($0, width: unit * Self.referenceWidth) })
             } else if state.canvasContent == "write" {
                 // §38.2: the container's write page fills the page area between the header and the
                 // chips rail, which both stay; its taps and scrolling are its own (§38.3).
@@ -1318,7 +1350,8 @@ struct ActivitiesEditorScreen: View {
             trailingLabel: state.coverTextEditing ? "" : Self.doneLabel,
             // Owner 2026-12-10: in page Edit mode Done is always live (it leaves the editor), even
             // with nothing to save — the bar's ✓ only returns to Preview.
-            trailingEnabled: isToolMode || state.canSave || (isPaged && state.pageMode == "edit"),
+            // §51.3: while the cover is edited, Done is live whatever `canSave` says.
+            trailingEnabled: isToolMode || state.canSave || (isPaged && state.pageMode == "edit") || state.coverEditing,
             onLeading: onBack,
             onCancel: onCancel,
             // §20.2: Done ends the highlighting mode of an object.
@@ -2196,7 +2229,7 @@ struct ActivitiesEditorScreen: View {
 
     /// §47.1: the chip drawn active — the activity letting go here would land on.
     private var shownActiveID: String {
-        guard isPreview else { return state.activeID }
+        guard swipes else { return state.activeID }
         if let swipeTarget { return swipeTarget }
         guard abs(swipeOffset) > Self.referenceWidth * Self.swipeCommitFraction else { return state.activeID }
         return neighbourID(Self.swipeSide(of: swipeOffset)) ?? state.activeID
@@ -2204,7 +2237,7 @@ struct ActivitiesEditorScreen: View {
 
     /// §47.1: the page under the finger, 1:1 — with resistance past the first and the last (§47.4).
     private func swipe(_ pan: HorizontalPanValue, width: CGFloat) {
-        guard isPreview, swipeTarget == nil, width > 0 else { return }
+        guard swipes, swipeTarget == nil, width > 0 else { return }
         let travel = pan.translation * Self.referenceWidth / width
         let side = Self.swipeSide(of: travel)
         if side != 0 { swipeSide = side }
@@ -2217,7 +2250,7 @@ struct ActivitiesEditorScreen: View {
     private func endSwipe(_ pan: HorizontalPanValue, width: CGFloat) {
         guard swipeTarget == nil else { return }
         let side = Self.swipeSide(of: pan.translation)
-        guard isPreview, let target = neighbourID(side),
+        guard swipes, let target = neighbourID(side),
               Self.swipeCommits(translation: pan.translation, velocity: pan.velocity, width: width) else {
             return springBack()
         }
@@ -2272,12 +2305,20 @@ struct ActivitiesEditorScreen: View {
     /// §47.6: the neighbour coming in, one page width beside the page. Nothing past the ends.
     @ViewBuilder
     private func swipedInPage(unit: CGFloat, safeTop: CGFloat) -> some View {
-        if isPreview, neighbourID(swipeSide) != nil {
+        if swipes, neighbourID(swipeSide) != nil {
             let page = (swipeSide > 0 ? state.nextPage : state.previousPage).first
                 .map { ActivitiesEditorScreen(neighbour: $0, safeTop: safeTop) }
             Group {
-                // A kind the container hosts (poll, write, youtube, a video) is not drawn twice.
-                if let page, page.isPreview {
+                if swipeSide < 0 && state.previousIsCover {
+                    // §51.2: the cover comes in as the container draws it, in the page area between
+                    // the header and the chips rail, as it sits when hosted.
+                    coverNeighbour
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.top, safeTop + Self.headerHeight)
+                        .padding(.bottom, containerHeight)
+                        .background(Token.layoutBackground)
+                } else if let page, page.isPreview {
+                    // A kind the container hosts (poll, write, youtube, a video) is not drawn twice.
                     page
                 } else {
                     Token.backgroundAlt                     // §2 item 3: an empty page's ground
@@ -4143,7 +4184,8 @@ struct ActivitiesEditorScreen: View {
     /// C-094 `swatches` (§19.6, D35; supersedes §17's one page): six pages, so C-097 draws six
     /// dots and the row pages. The outlined swatch is the one whose hex equals the current colour
     /// (§9.2); a colour not on the shown page outlines none there.
-    private static let palettePages: [[TextColorPalette.NamedColor]] = swatchPresetPages.map { page in
+    /// §51.4: internal, so the container offers a cover text the same colour options.
+    static let palettePages: [[TextColorPalette.NamedColor]] = swatchPresetPages.map { page in
         page.map { TextColorPalette.NamedColor(name: $0.name, color: hexColor($0.hex) ?? Token.textPrimary) }
     }
 
