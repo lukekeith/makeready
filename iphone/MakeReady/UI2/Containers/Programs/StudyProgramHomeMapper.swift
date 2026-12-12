@@ -45,7 +45,7 @@ enum StudyProgramHomeMapper {
             lessonTitles: lessons.map { $0.title ?? "" },
             lessonDurations: lessons.map { lessonDuration(minutes(fromSeconds: $0.estimatedSeconds)) },
             lessonSlideImages: lessons.map { lesson in
-                lesson.activities.sorted { $0.position < $1.position }.map { slideImage($0, media: input.media) }
+                lesson.activities.sorted { $0.position < $1.position }.map { slideImage($0, media: input.media, lessonTitle: lesson.title, day: lesson.position) }
             },
             lessonSlideLabels: lessons.map { $0.activities.sorted { $0.position < $1.position }.map(\.title) },
             // activity-slide-type-icon (owner 2026-11-09): a picture-less slide shows its kind's C-086 glyph, and
@@ -82,8 +82,10 @@ enum StudyProgramHomeMapper {
 
     /// A slide's thumbnail URL: a canvas kind's rendered page or a poll's page — C-163, or C-162 when empty (D26/D19g, owner 2026-12-03; the `ActivityThumbnail` key), else a video's
     /// poster, else a YouTube clip's thumbnail; "" = the themed placeholder.
-    static func slideImage(_ activity: ActivitySummary, media: [String: MediaMapEntry]) -> String {
-        let rendered = ActivityThumbnail.key(for: activity)
+    /// A cover's key also carries the lesson's title and day (lesson-cover D20).
+    static func slideImage(_ activity: ActivitySummary, media: [String: MediaMapEntry],
+                           lessonTitle: String? = nil, day: Int? = nil) -> String {
+        let rendered = ActivityThumbnail.key(for: activity, lessonTitle: lessonTitle, day: day)
         if !rendered.isEmpty { return rendered }
         switch activity.document.renderable {
         case .video(let video):

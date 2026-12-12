@@ -62,7 +62,9 @@ struct ActivityNewContainer: View {
         .task(id: chipImageKey) {
             let app = AppState.shared
             let activities = app.lessons[lessonId]?.activities ?? []
-            var seeded = await ActivityThumbnail.seed(activities, media: app.mediaMap)
+            let context = ActivityThumbnail.lessonContext(lessonId)
+            var seeded = await ActivityThumbnail.seed(activities, media: app.mediaMap,
+                                                      lessonTitle: context.title, day: context.day)
             if await UI2ImageLoader.seed(chipImageKey.filter { $0.hasPrefix("http") }, context: "ActivityNewContainer.chips") {
                 seeded = true
             }
@@ -466,7 +468,9 @@ enum ActivityNewMapper {
             slideIDs: activities.map(\.id) + [placeholderID],
             slideLabels: activities.map(\.title) + [placeholderLabel],
             // The existing chips show their screenshots, by the program-home rail's rule; the placeholder has none.
-            slideImages: activities.map { StudyProgramHomeMapper.slideImage($0, media: media) } + [""],
+            slideImages: activities.map {
+                StudyProgramHomeMapper.slideImage($0, media: media, lessonTitle: lesson?.title, day: lesson?.position)
+            } + [""],
             activeID: placeholderID,
             pendingType: pendingType,
             unavailableTypes: ActivityNewContainer.unavailableTypes,

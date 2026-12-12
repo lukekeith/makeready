@@ -256,8 +256,10 @@ struct StudyProgramHomeContainer: View {
         }
         // text-activity D26: canvas-kind rail slides render their document once and cache it under the slide's key.
         .task(id: mapped.lessonSlideImages.flatMap { $0 }) {
-            let slides = app.lessonsFor(programId: programId).flatMap(\.activities)
-            if await ActivityThumbnail.seed(slides, media: app.mediaMap) { imagesSeeded += 1 }
+            for lesson in app.lessonsFor(programId: programId) {
+                if await ActivityThumbnail.seed(lesson.activities, media: app.mediaMap,
+                                                lessonTitle: lesson.title, day: lesson.position) { imagesSeeded += 1 }
+            }
         }
         .task(id: mapped.enrollmentPhotoURLs) {
             if await CoverImageLoader.seedList(mapped.enrollmentPhotoURLs) { imagesSeeded += 1 }

@@ -48,6 +48,70 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertFalse(model.hasWritePage(at: 2))
     }
 
+    // MARK: Cover (lesson-cover D3, D7, D8, D20)
+
+    func testTheCoverStateResolvesDayAndTitle() {
+        let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "")
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Day 2", day: 2, mode: .player)
+        XCTAssertEqual(s.eyebrow, "DAY 2"); XCTAssertEqual(s.title, ""); XCTAssertEqual(s.theme, .center)
+        XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player).title, "Grace")
+    }
+
+    func testTheCoverStateCarriesTypedTextStylesAndMode() {
+        let c = CoverContent(theme: .top, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
+                             eyebrowStyle: .init(font: "serif", color: "#FF0000"), titleStyle: .init(color: "#00FF00"))
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 4, mode: .thumbnail)
+        XCTAssertEqual(s.eyebrow, "WEEK ONE"); XCTAssertEqual(s.subtitle, "Begin here")
+        XCTAssertEqual(s.eyebrowStyle.font, "serif"); XCTAssertEqual(s.eyebrowStyle.color, "#FF0000")
+        XCTAssertEqual(s.titleStyle.color, "#00FF00"); XCTAssertNil(s.subtitleStyle.font)
+        XCTAssertEqual(s.mode, .thumbnail)
+    }
+
+    func testACoverIsTheFirstPage() {
+        let payload = LessonVersionPayload.fixture(kinds: ["cover", "text"])
+        guard case .activity(let first)? = ActivityViewerMapper.pages(payload).first,
+              case .cover = first.document.renderable else { return XCTFail("cover not first") }
+    }
+
+    /// The cover is hosted at its own index only, and reads its day from the lesson in `AppState`.
+    func testTheCoverPageIsHostedAtItsIndexOnly() {
+        let payload = LessonVersionPayload.fixture(kinds: ["cover", "text"])
+        let app = AppState.shared
+        app.lessonVersions.upsert(payload.version)
+        payload.activities.forEach { app.activities.upsert($0) }
+        defer {
+            payload.activities.forEach { _ = app.activities.remove($0.id) }
+            _ = app.lessonVersions.remove(payload.version.id)
+        }
+        let model = ActivityViewerContainer.Model(lessonVersionId: payload.version.id, activityId: "a0")
+        XCTAssertTrue(model.hasCoverPage(at: 0))
+        XCTAssertFalse(model.hasCoverPage(at: 1))
+        XCTAssertNotNil(ActivityViewerMapper.cover(at: 0, in: payload))
+        XCTAssertNil(ActivityViewerMapper.cover(at: 1, in: payload))
+    }
+
+    /// The day is never invented: a lesson that `AppState` doesn't hold has none (F11).
+    func testTheDayIsTheLessonsPositionOrNothing() {
+        let lesson = try! JSONDecoder.apiDecoder.decode(Lesson.self, from: Data(
+            ##"{"id":"lday","position":3,"activities":[],"createdAt":"2026-12-01T00:00:00Z","updatedAt":"2026-12-01T00:00:00Z"}"##.utf8))
+        AppState.shared.lessons.upsert(lesson)
+        defer { _ = AppState.shared.lessons.remove("lday") }
+        XCTAssertEqual(ActivityViewerContainer.Model.day(ofLesson: "lday"), 3)
+        XCTAssertNil(ActivityViewerContainer.Model.day(ofLesson: "not-in-app-state"))
+    }
+
+    func testTheCoverBackgroundCarriesColourImageAndWash() {
+        let json = ##"{"color":"#0E4A4D","image":{"mediaId":"m1","focal":{"x":0.2,"y":0.8}},"wash":{"color":"#000000","opacity":0.4}}"##
+        let background = try! JSONDecoder.apiDecoder.decode(ActivityBackground.self, from: Data(json.utf8))
+        let media = ["m1": MediaMapEntry(url: "https://cdn/m1.jpg", width: nil, height: nil, kind: "image",
+                                         playbackUrl: nil, posterUrl: nil, durationSeconds: nil, uploaderName: nil)]
+        let b = ActivityViewerMapper.coverBackground(background, media: media)
+        XCTAssertEqual(b.image?.imageURL.absoluteString, "https://cdn/m1.jpg")
+        XCTAssertEqual(b.image?.focal, CGPoint(x: 0.2, y: 0.8))
+        XCTAssertEqual(b.wash?.opacity, 0.4)
+        XCTAssertNil(ActivityViewerMapper.coverBackground(background, media: [:]).image)
+    }
+
     /// §iphone "Viewer": the active page and one neighbour each side are mounted.
     func testOnlyActiveAndNeighboursMount() {
         XCTAssertEqual(ActivityViewerMapper.mountedPages(active: 3, count: 8), [2, 3, 4])
@@ -429,6 +493,9 @@ private extension LessonVersionPayload {
             return .object(["type": .string("poll"), "prompt": .object(["text": .string("Which?")]),
                             "options": .array([.object(["id": .string("a"), "label": .string("A")]),
                                                .object(["id": .string("b"), "label": .string("B")])])])
+        case "cover":
+            return .object(["type": .string("cover"), "theme": .string("middle"), "eyebrow": .object(["text": .null]),
+                            "title": .object([:]), "subtitle": .object(["text": .string("")])])
         default:
             return .object(["type": .string(kind)])
         }

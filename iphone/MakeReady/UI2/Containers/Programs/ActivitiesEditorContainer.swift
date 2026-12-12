@@ -104,8 +104,11 @@ struct ActivitiesEditorContainer: View {
         .task(id: chipImageKey) {
             let app = AppState.shared
             let slides = app.activities(forVersion: model.lessonVersionId)
-            var seeded = await ActivityThumbnail.seed(ActivitiesEditorMapper.slideSummaries(slides), media: app.mediaMap)
-            let others = ActivitiesEditorMapper.slideImages(slides, media: app.mediaMap).filter { $0.hasPrefix("http") }
+            let context = ActivityThumbnail.lessonContext(model.lessonId)
+            var seeded = await ActivityThumbnail.seed(ActivitiesEditorMapper.slideSummaries(slides), media: app.mediaMap,
+                                                      lessonTitle: context.title, day: context.day)
+            let others = ActivitiesEditorMapper.slideImages(slides, media: app.mediaMap,
+                                                            lessonTitle: context.title, day: context.day).filter { $0.hasPrefix("http") }
             if await UI2ImageLoader.seed(others, context: "ActivitiesEditorContainer.chips") { seeded = true }
             if seeded { imagesSeeded += 1 }
         }
@@ -331,8 +334,9 @@ struct ActivitiesEditorContainer: View {
 
     /// Changes whenever a chip's screenshot could: a saved document, an added activity, a new poster.
     private var chipImageKey: [String] {
-        ActivitiesEditorMapper.slideImages(AppState.shared.activities(forVersion: model.lessonVersionId),
-                                           media: AppState.shared.mediaMap)
+        let context = ActivityThumbnail.lessonContext(model.lessonId)
+        return ActivitiesEditorMapper.slideImages(AppState.shared.activities(forVersion: model.lessonVersionId),
+                                                  media: AppState.shared.mediaMap, lessonTitle: context.title, day: context.day)
     }
 
     /// D37: the chips with the new activity's empty placeholder right after `after` (at the end when it is not a
@@ -350,9 +354,11 @@ struct ActivitiesEditorContainer: View {
     /// The screen's state: the buffer mapped over the version's slides, plus the mode and flags.
     @MainActor
     static func screenState(_ model: Model, app: AppState) -> ActivitiesEditorScreen.State {
+        let context = ActivityThumbnail.lessonContext(model.lessonId)
         var state = ActivitiesEditorMapper.state(document: model.document, media: app.mediaMap,
                                                  slides: app.activities(forVersion: model.lessonVersionId),
-                                                 activeID: model.activityId, kind: model.kind)
+                                                 activeID: model.activityId, kind: model.kind,
+                                                 lessonTitle: context.title, day: context.day)
         state = ActivitiesEditorMapper.withBackgroundRail(state, document: model.document, library: app.mediaLibrary.all,
                                                           hasMoreImages: app.mediaLibrary.count < app.mediaLibraryTotal)
         state.editorMode = model.editingIndex >= 0 ? "editing" : "idle"

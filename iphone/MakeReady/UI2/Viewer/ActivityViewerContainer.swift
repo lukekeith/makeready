@@ -49,7 +49,8 @@ struct ActivityViewerContainer: View {
                 onSheetBodyTextChange: { model.sheet?.body = $0 },
                 onLoadFailed: { Self.surfaceLoadFailure($0) },
                 // D19e: C-163, read-only (no `onEdit`), below the chrome's close button.
-                pollPage: { index in model.pollPage(index, topInset: insets.top) },
+                // lesson-cover D3: the cover takes the same slot (`ActivityViewerMapper` gives it the poll kind).
+                pollPage: { index in model.hasCoverPage(at: index) ? model.coverPage(index) : model.pollPage(index, topInset: insets.top) },
                 // write-activity D16: C-166 / C-162, read-only (no `onEdit`), below the chrome's close button.
                 writePage: { index in model.writePage(index, topInset: insets.top) }
             )
@@ -255,6 +256,31 @@ struct ActivityViewerContainer: View {
             guard let payload, let content = ActivityViewerMapper.poll(at: index, in: payload) else { return AnyView(EmptyView()) }
             return AnyView(PollActivityScreen(state: PollActivityMapper.state(content))
                 .padding(.top, topInset + Self.chromeCircle))
+        }
+
+        /// lesson-cover D3: whether page `index` is the cover the viewer hosts (the test seam).
+        func hasCoverPage(at index: Int) -> Bool {
+            guard let payload else { return false }
+            return ActivityViewerMapper.cover(at: index, in: payload) != nil
+        }
+
+        /// lesson-cover D3, D8, D20: the cover on page `index` as C-173 in `player` mode, with the lesson's title and
+        /// day; nothing on any other page. It fills the page — its own texts clear the chrome (C-173 §2).
+        func coverPage(_ index: Int) -> AnyView {
+            guard let payload else { return AnyView(EmptyView()) }
+            let pages = ActivityViewerMapper.pages(payload)
+            guard pages.indices.contains(index), case .activity(let activity) = pages[index],
+                  case .cover(let content) = activity.document.renderable else { return AnyView(EmptyView()) }
+            let background = ActivityViewerMapper.coverBackground(activity.document.background, media: payload.media)
+            let state = ActivityViewerMapper.coverState(content, lessonTitle: payload.version.title,
+                                                        day: Self.day(ofLesson: payload.version.lessonId),
+                                                        mode: .player, background: background)
+            return AnyView(CoverPage(state: state))
+        }
+
+        /// D20: a lesson's day is its 1-based `position` in `AppState`; nil when it isn't there — never invented (F11).
+        static func day(ofLesson lessonId: String) -> Int? {
+            AppState.shared.lessons[lessonId]?.position
         }
 
         /// write-activity D16: whether page `index` is a write the viewer hosts (the test seam).
