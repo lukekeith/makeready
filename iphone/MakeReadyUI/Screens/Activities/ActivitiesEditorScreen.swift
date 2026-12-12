@@ -3166,10 +3166,7 @@ struct ActivitiesEditorScreen: View {
                       onSelect: selectAnimation, chipMaterial: true, toolbarTone: state.toolbarTone)
                 .ui2Element("C-106 ChipStrip")
         case .background:
-            // §10.3: Gradient · Colour · Image; the selected option is derived.
-            ChipStrip(items: Self.backgroundItems, selectedID: backgroundOption, onSelect: selectBackgroundOption,
-                      chipMaterial: true, toolbarTone: state.toolbarTone)
-                .ui2Element("C-106 ChipStrip")
+            backgroundOptionRow
         case .actions:
             // §10.4: the page's actions, then + Add.
             ChipStrip(items: actionItems, selectedID: selectedActionID ?? "", onSelect: selectAction, chipMaterial: true, toolbarTone: state.toolbarTone)
@@ -3318,21 +3315,24 @@ struct ActivitiesEditorScreen: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gradientRailWidth = $0 }
         case "image":
             VStack(alignment: .leading, spacing: 0) {
-                // §55.1 / §55.2: one chip — "Choose image" with no image set, "Change image" once one
-                // is; it reports `.moreImages` and asks the container for the chooser. §55.3: it reads
-                // "Uploading…" and is inert while a photo uploads.
-                FilterChip(type: .button, active: false, label: imageChipLabel, onSelect: {
-                    guard !state.photoUploading else { return }
-                    onBackground(.moreImages)
-                    onPickImage()
-                }, toolbarTone: state.toolbarTone)                         // §55.5 / §27.2 (D38)
-                // §55.5 / §15.1: the blur behind the chip (C-035's `radius-card`).
-                .floatingControlMaterial(cornerRadius: Token.Radius.card)
-                // §55.3: `.disabled` carries the disabled accessibility trait.
-                .disabled(state.photoUploading)
-                .ui2Element("C-035 FilterChip")
-                .padding(.horizontal, Token.Space.pageMargin)
-                .padding(.vertical, Token.Space.elementGap)
+                // §55.1: "Choose image" with no image set; it reports `.moreImages` and asks the
+                // container for the chooser. §55.3: it reads "Uploading…" and is inert while a photo
+                // uploads. §56: once an image is set the thumbnail beside the Image option replaces
+                // the old "Change image" chip, so this chip is drawn only with no image.
+                if state.pageImageURL.isEmpty {
+                    FilterChip(type: .button, active: false, label: imageChipLabel, onSelect: {
+                        guard !state.photoUploading else { return }
+                        onBackground(.moreImages)
+                        onPickImage()
+                    }, toolbarTone: state.toolbarTone)                     // §55.5 / §27.2 (D38)
+                    // §55.5 / §15.1: the blur behind the chip (C-035's `radius-card`).
+                    .floatingControlMaterial(cornerRadius: Token.Radius.card)
+                    // §55.3: `.disabled` carries the disabled accessibility trait.
+                    .disabled(state.photoUploading)
+                    .ui2Element("C-035 FilterChip")
+                    .padding(.horizontal, Token.Space.pageMargin)
+                    .padding(.vertical, Token.Space.elementGap)
+                }
                 if !state.pageImageURL.isEmpty {
                     // §10.3: the wash colour (C-094, swatches only) and opacity (system Slider).
                     TextColorPalette(currentColor: washColor, swatches: Self.palettePages,
@@ -3426,10 +3426,69 @@ struct ActivitiesEditorScreen: View {
         .ui2Element("Palette chip \(index + 1)")
     }
 
-    /// §55.1–§55.3: the Image option's one chip label.
+    /// §55.1 / §55.3: the "Choose image" chip's label (§56: drawn only with no image set).
     private var imageChipLabel: String {
-        if state.photoUploading { return Self.photoUploadingLabel }
-        return state.pageImageURL.isEmpty ? Self.chooseImageLabel : Self.changeImageLabel
+        state.photoUploading ? Self.photoUploadingLabel : Self.chooseImageLabel
+    }
+
+    /// §10.3: Gradient · Colour · Image; the selected option is derived. §56.1: with Image selected
+    /// and an image set, the image thumbnail sits immediately right of the Image chip, and the
+    /// row (strip + thumbnail) stays centred as C-106 centres a fitting row.
+    @ViewBuilder private var backgroundOptionRow: some View {
+        let strip = ChipStrip(items: Self.backgroundItems, selectedID: backgroundOption,
+                              onSelect: selectBackgroundOption,
+                              chipMaterial: true, toolbarTone: state.toolbarTone)
+            .ui2Element("C-106 ChipStrip")
+        if isImageRailOpen {
+            // The strip hugs its chips (its 16pt content margins included), so the thumbnail
+            // lands `space-element-gap` after the Image chip; the trailing margin balances the
+            // strip's leading one.
+            HStack(spacing: Token.Space.elementGap - Token.Space.pageMargin) {
+                strip.fixedSize(horizontal: true, vertical: false)
+                imageThumbnail
+            }
+            .padding(.trailing, Token.Space.pageMargin)
+            .frame(maxWidth: .infinity)
+        } else {
+            strip
+        }
+    }
+
+    /// §56.1–§56.4: a square thumbnail of the set image, the Image chip's height, 1pt
+    /// `color-white-100` border (`color-black` in `.dark`, §56.5). Tap = what Change image did
+    /// (§56.2). While a photo uploads it is disabled, dimmed, with a C-076 spinner over it (§56.4).
+    private var imageThumbnail: some View {
+        let shape = RoundedRectangle(cornerRadius: Token.Radius.card)
+        return SwiftUI.Button(action: {
+            guard !state.photoUploading else { return }
+            onBackground(.moreImages)
+            onPickImage()
+        }) {
+            ZStack {
+                if let url = URL(string: state.pageImageURL),
+                   let picture = Ui2ImageCache.shared.image(for: url) {
+                    Image(uiImage: picture)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: Self.imageThumbnailSide, height: Self.imageThumbnailSide)
+                }
+                if state.photoUploading {
+                    // §56.4: dimmed so the spinner reads; the dim is the tone's opposite.
+                    (toneInk == nil ? Token.black50 : Token.white50)
+                    ActivitySpinner(size: Self.imageThumbnailSpinnerSize, color: toneInk ?? Token.white100)
+                        .ui2Element("C-076 ActivitySpinner")
+                }
+            }
+            .frame(width: Self.imageThumbnailSide, height: Self.imageThumbnailSide)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(toneInk ?? Token.white100, lineWidth: Self.hairline) }
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        // §56.4: `.disabled` carries the disabled accessibility trait.
+        .disabled(state.photoUploading)
+        .accessibilityLabel(Self.changeImageLabel)
+        .ui2Element("Image thumbnail")
     }
 
     /// §10.3: the option the rail shows — the rail's own pick until the document follows it.
@@ -4406,6 +4465,12 @@ struct ActivitiesEditorScreen: View {
     private static let playDisc: CGFloat = 64
     /// C-076's own default size.
     private static let uploadingSpinnerSize: CGFloat = 24
+    // FLAGGED LITERAL — §56.1: the thumbnail is the Image chip's height — C-035 `Font`'s
+    // 8 + 18 + 8 = 34 (C-035 keeps its geometry private).
+    private static let imageThumbnailSide: CGFloat = 34
+    // FLAGGED LITERAL — §56.4: no size is drawn for the thumbnail's spinner; C-076 at 16 fits
+    // inside the 34pt square.
+    private static let imageThumbnailSpinnerSize: CGFloat = 16
     /// §35.3: FLAGGED — the row's glyph is undrawn; `film` until the container's d2m request picks one.
     private static let replaceVideoAction = ActionMenuOverlay.ActionItem(
         glyph: GlyphName.film.rawValue, label: "Replace")
@@ -4864,7 +4929,7 @@ extension ActivitiesEditorScreen.State {
         s.pageColorHex = "#509CEF"
         return s
     }()
-    /// §10.9 background-image — Change image, then the wash (C-094 + opacity) (§55.2).
+    /// §10.9 background-image — the image thumbnail beside Image (§56), then the wash (C-094 + opacity) (§55.2).
     static let backgroundImage: Self = {
         var s = pageRail("background", option: "image")
         s.pageImageURL = "http://localhost:5961/api/projects/makeready/images/genesis-abram-stars"
