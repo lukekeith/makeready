@@ -1,7 +1,7 @@
 size: md
-state: building
-next: /builder:resume --path docs/features/lesson-cover
-head: 18428255
+state: built
+next: /builder:agent-walk --path docs/features/lesson-cover
+head: 42568952
 ticket: none
 branch: builder/lesson-cover
 pr: none
@@ -13,6 +13,6 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-11 42568952
 auto: on 2026-12-11
 agent-walk: on 2026-12-11
