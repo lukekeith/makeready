@@ -99,6 +99,28 @@ final class LessonTitleEditModelTests: XCTestCase {
         XCTAssertEqual(calls, ["rename New", "create bottom", "create bottom"])
     }
 
+    /// A create whose response was lost leaves the cover on the server: the next create answers 409 COVER_EXISTS.
+    /// That is success — the model adopts the cover the draft holds, and a theme that differs is then set on it.
+    func testACreateTheServerAlreadyHasIsAdoptedNotRetriedForever() async {
+        var calls: [String] = []
+        let exists = APIHTTPError(status: 409, message: "This lesson already has a cover sheet", details: ["code": "COVER_EXISTS"])
+        let ops = LessonTitleEditModel.CoverOps(
+            create: { _ in calls.append("create"); throw exists },
+            setTheme: { id, theme in calls.append("theme \(id) \(theme.rawValue)") }, delete: { _ in },
+            existing: { calls.append("reload"); return StoredCover(activityId: "c9", theme: .middle, isDefault: true) })
+        let m = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: nil, coverOps: ops)
+        _ = m.setCover(true); m.setTheme(.bottom)
+        let outcome = await m.save("G")
+        XCTAssertEqual(outcome, .saved)
+        XCTAssertEqual(calls, ["create", "reload", "theme c9 bottom"])
+        XCTAssertEqual(m.errorText, "")
+        let again = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: nil,
+                                         coverOps: .init(create: { _ in throw exists }, setTheme: { _, _ in }, delete: { _ in }))
+        _ = again.setCover(true)
+        let unresolved = await again.save("G")
+        XCTAssertEqual(unresolved, .failed)
+    }
+
     func testATurnedOffCoverIsDeletedAndAThemeChangeIsUpdated() async {
         var calls: [String] = []
         let ops = LessonTitleEditModel.CoverOps(create: { _ in calls.append("create") },

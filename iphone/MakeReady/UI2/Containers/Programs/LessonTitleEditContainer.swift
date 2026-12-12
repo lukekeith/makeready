@@ -121,6 +121,10 @@ extension LessonTitleEditModel.CoverOps {
             },
             delete: { activityId in
                 try await ActivityActions().delete(activityId: activityId)
+            },
+            existing: {
+                let versionId = try await drafts.draftVersionId(lessonId)
+                return StoredCover.from(try await ActivityActions().reloadVersion(id: versionId))
             })
     }
 }

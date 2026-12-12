@@ -41,6 +41,8 @@ final class LessonTitleEditModel {
         var create: @MainActor (_ theme: CoverTheme) async throws -> Void
         var setTheme: @MainActor (_ activityId: String, _ theme: CoverTheme) async throws -> Void
         var delete: @MainActor (_ activityId: String) async throws -> Void
+        /// Reloads the lesson's draft and returns the cover it holds. Read when a create answers 409 `COVER_EXISTS`.
+        var existing: @MainActor () async throws -> StoredCover? = { nil }
 
         static let noop = CoverOps(create: { _ in }, setTheme: { _, _ in }, delete: { _ in })
     }
@@ -186,9 +188,20 @@ final class LessonTitleEditModel {
     private func saveCover() async throws {
         switch (storedCover, coverOn) {
         case (nil, true):
-            try await coverOps.create(coverTheme)
-            // The created cover's id is only needed by a later edit page, which reads it from the draft.
-            storedCover = StoredCover(activityId: "", theme: coverTheme, isDefault: true)
+            do {
+                try await coverOps.create(coverTheme)
+                // The created cover's id is only needed by a later edit page, which reads it from the draft.
+                storedCover = StoredCover(activityId: "", theme: coverTheme, isDefault: true)
+            } catch let error as APIHTTPError where error.status == 409 && error.details["code"] == "COVER_EXISTS" {
+                // An earlier create reached the server but its answer was lost: the cover is there. Take it, and give
+                // it the chosen theme; with no cover found the conflict is a failure like any other.
+                guard let found = try await coverOps.existing() else { throw error }
+                storedCover = found
+                if found.theme != coverTheme {
+                    try await coverOps.setTheme(found.activityId, coverTheme)
+                    storedCover?.theme = coverTheme
+                }
+            }
         case (let stored?, false):
             try await coverOps.delete(stored.activityId)
             storedCover = nil

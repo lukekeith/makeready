@@ -248,6 +248,10 @@ struct ActivitiesEditorContainer: View {
                     onBackground: { Task { await model.selectCoverTool(.background) } },
                     onTheme: { Task { await model.selectCoverTool(.theme) } },
                     onTapText: { slot in Task { await model.tapCoverText(slot) } })
+                if model.coverTool == .background, model.document.background.image != nil {
+                    CoverFocalDragLayer(model: model)
+                        .padding(.bottom, Self.coverPanelBottomInset)
+                }
                 if let tool = model.coverTool {
                     CoverToolPanel(tool: tool, model: model, state: state)
                         .padding(.bottom, Self.coverPanelBottomInset)
@@ -2266,6 +2270,8 @@ private struct CoverToolPanel: View {
 
     /// The Text tool's typed words, kept apart from the stored text, which the model trims as it writes.
     @SwiftUI.State private var draft = ""
+    /// The Background option the leader picked, until the document follows it (Image with no image yet stays Image).
+    @SwiftUI.State private var pickedOption: String?
 
     private static let slots: [ChipStrip.Item] = [
         .init(id: "eyebrow", label: "Small line"), .init(id: "title", label: "Title"), .init(id: "subtitle", label: "Subtitle")
@@ -2275,8 +2281,20 @@ private struct CoverToolPanel: View {
         .init(id: "serif", label: "Source Serif 4", font: .serif), .init(id: "mono", label: "Courier Prime", font: .mono),
         .init(id: "classic", label: "Playfair Display", font: .classic)
     ]
-    private static let backgroundActions: [ChipStrip.Item] = [.init(id: "image", label: "Image…")]
-    private static let overlayAction = ChipStrip.Item(id: "overlay", label: "Overlay")
+    /// The editor's Background tool, as the text pages offer it (§10.3): Gradient, Colour or Image.
+    private static let backgroundOptions: [ChipStrip.Item] = [
+        .init(id: "gradient", label: "Gradient"), .init(id: "colour", label: "Colour"), .init(id: "image", label: "Image")
+    ]
+    /// The wash a first colour pick lays over the image, until the slider sets it.
+    private static let firstWashOpacity = 0.4
+    private static let defaultWashHex = "#000000"
+    /// The palette chip's size and the library thumbnail's, as the editor's rail draws them.
+    private static let paletteTile = CGSize(width: 33, height: 44)
+    private static let thumbnailSize: CGFloat = 44
+    /// The blob layout a palette chip draws, as fractions of the chip's width (the editor rail's own).
+    private static let tileBlobs: [(x: Double, y: Double, r: Double)] = [
+        (0.15, 0.25, 0.95), (0.9, 0.55, 0.9), (0.25, 1.1, 0.9), (0.85, 1.3, 0.85), (0.5, 0.7, 0.6)
+    ]
     /// FLAGGED LITERAL: the Text-panel swatches — the editor's "General" page (no colour token carries a hue).
     private static let swatches: [(name: String, hex: String)] = [
         ("White", "#FFFFFF"), ("Black", "#000000"), ("Blue", "#509CEF"), ("Green", "#76C257"), ("Yellow", "#F6CB61"),
@@ -2300,13 +2318,7 @@ private struct CoverToolPanel: View {
                 slotStrip
                 swatchRow(selected: style.color) { hex in model.editCover { $0.setColor(hex, slot: slot) } }
             case .background:
-                swatchRow(selected: model.document.background.image == nil ? model.document.background.color : nil) { hex in
-                    model.changeBackground(.colour(hex))
-                }
-                ChipStrip(items: Self.backgroundActions + (model.document.background.image == nil ? [] : [Self.overlayAction]),
-                          selectedID: model.document.background.wash == nil ? "" : "overlay", onSelect: { id in
-                    model.changeBackground(id == "image" ? .moreImages : overlayCommand)
-                }, chipMaterial: true, toolbarTone: state.toolbarTone)
+                backgroundTool
             case .theme:
                 CoverThemePicker(selected: state.theme, onSelect: { theme in model.editCover { $0.setTheme(theme) } })
             }
@@ -2357,9 +2369,136 @@ private struct CoverToolPanel: View {
         }
     }
 
-    /// The overlay chip: a dark wash over the image, or none when one is on.
-    private var overlayCommand: ActivitiesEditorScreen.BackgroundCommand {
-        model.document.background.wash == nil ? .wash(color: "#000000", opacity: 0.4) : .wash(color: "", opacity: 0)
+    // MARK: The Background tool — the editor's own commands (`BackgroundCommand`), the same buffer writes
+
+    /// The option the tool shows: the leader's pick until the document follows it, else what the document holds.
+    private var backgroundOption: String {
+        if let pickedOption { return pickedOption }
+        switch ActivitiesEditorMapper.backgroundOption(of: model.document) {
+        case .gradient: return "gradient"
+        case .colour: return "colour"
+        case .image: return "image"
+        }
+    }
+
+    @ViewBuilder private var backgroundTool: some View {
+        ChipStrip(items: Self.backgroundOptions, selectedID: backgroundOption, onSelect: { id in
+            pickedOption = id
+            guard id != currentOption else { return }
+            if id == "gradient" { model.changeBackground(.gradient) }
+            if id == "colour" { model.changeBackground(.colour(nil)) }
+        }, chipMaterial: true, toolbarTone: state.toolbarTone)
+        switch backgroundOption {
+        case "gradient": gradientRail
+        case "image": imageRail
+        default:
+            swatchRow(selected: model.document.background.image == nil ? model.document.background.color : nil) { hex in
+                model.changeBackground(.colour(hex))
+            }
+        }
+    }
+
+    private var currentOption: String {
+        switch ActivitiesEditorMapper.backgroundOption(of: model.document) {
+        case .gradient: return "gradient"
+        case .colour: return "colour"
+        case .image: return "image"
+        }
+    }
+
+    /// Gradient: shuffle, then one chip per palette — the palette the page holds outlined.
+    private var gradientRail: some View {
+        let palettes = ActivityBackgroundPalettes.all.map { palette -> [String] in
+            let base = ActivityBackgroundPalettes.darkest(palette)
+            return [base] + palette.filter { $0 != base }
+        }
+        let held = model.document.background.gradient.map { Set(ActivitiesEditorMapper.paletteColours(of: $0).map { $0.uppercased() }) }
+        return HorizontalRail(showsIndicators: false) {
+            HStack(spacing: Token.Space.elementGap) {
+                SwiftUI.Button(action: { model.changeBackground(.shuffle) }) {
+                    Image(systemName: "shuffle")
+                        .frame(width: Self.paletteTile.width, height: Self.paletteTile.height)
+                        .contentShape(RoundedRectangle(cornerRadius: Token.Radius.card))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Shuffle")
+                ForEach(Array(palettes.enumerated()), id: \.offset) { index, palette in
+                    paletteChip(palette, selected: held == Set(palette.map { $0.uppercased() })) {
+                        model.changeBackground(.palette(index))
+                    }
+                }
+            }
+            .padding(.vertical, Token.Space.elementGap)
+        }
+    }
+
+    private func paletteChip(_ palette: [String], selected: Bool, onTap: @escaping () -> Void) -> some View {
+        let colours = palette.dropFirst().compactMap { Self.color(hex: $0) }
+        let blobs = Self.tileBlobs.indices.compactMap { index -> ActivityCanvasGradient.Blob? in
+            guard !colours.isEmpty else { return nil }
+            let place = Self.tileBlobs[index]
+            return .init(x: place.x, y: place.y, r: place.r, color: colours[index % colours.count])
+        }
+        let base = Self.color(hex: palette.first ?? "") ?? Token.activitySlidePlaceholder
+        return SwiftUI.Button(action: onTap) {
+            ZStack(alignment: .topLeading) {
+                base
+                ActivityBlobGradient(gradient: .init(base: base, hidden: false, blobs: blobs), pageSize: Self.paletteTile)
+            }
+            .frame(width: Self.paletteTile.width, height: Self.paletteTile.height)
+            .clipShape(RoundedRectangle(cornerRadius: Token.Radius.card))
+            .overlay {
+                if selected { RoundedRectangle(cornerRadius: Token.Radius.card).strokeBorder(Token.white100, lineWidth: 1) }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Palette")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// Image: the library's photos then More…, and once an image is set its wash colour and opacity. The focal
+    /// point moves by dragging the page (`CoverFocalDragLayer`).
+    private var imageRail: some View {
+        let app = AppState.shared
+        let photos = app.mediaLibrary.all.filter { $0.type == "photo" }.sorted { $0.createdAt > $1.createdAt }
+        let hasMore = app.mediaLibrary.count < app.mediaLibraryTotal
+        let wash = model.document.background.wash
+        return VStack(alignment: .leading, spacing: Token.Space.elementGap) {
+            HorizontalRail(showsIndicators: false) {
+                HStack(spacing: Token.Space.elementGap) {
+                    ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
+                        libraryThumbnail(photo)
+                            .onAppear { if index == photos.count - 1, hasMore { model.changeBackground(.loadMoreImages) } }
+                    }
+                    FilterChip(type: .button, active: false, label: "More…", onSelect: { model.changeBackground(.moreImages) },
+                               toolbarTone: state.toolbarTone)
+                }
+            }
+            if model.document.background.image != nil {
+                swatchRow(selected: wash?.color) { hex in
+                    model.changeBackground(.wash(color: hex, opacity: wash?.opacity ?? Self.firstWashOpacity))
+                }
+                SwiftUI.Slider(value: Binding(get: { wash?.opacity ?? 0 },
+                                              set: { model.changeBackground(.wash(color: wash?.color ?? Self.defaultWashHex, opacity: $0)) }),
+                               in: 0...1)
+                    .accessibilityLabel("Wash opacity")
+            }
+        }
+    }
+
+    private func libraryThumbnail(_ photo: MediaLibraryItem) -> some View {
+        SwiftUI.Button(action: { model.changeBackground(.image(photo.id)) }) {
+            ZStack {
+                Token.activitySlidePlaceholder
+                if let url = URL(string: photo.thumbnailUrl ?? photo.url), let picture = Ui2ImageCache.shared.image(for: url) {
+                    SwiftUI.Image(uiImage: picture).resizable().scaledToFill()
+                }
+            }
+            .frame(width: Self.thumbnailSize, height: Self.thumbnailSize)
+            .clipShape(RoundedRectangle(cornerRadius: Token.Radius.card))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Library image")
     }
 
     private func swatchRow(selected: String?, onPick: @escaping (String) -> Void) -> some View {
@@ -2407,6 +2546,32 @@ private struct CoverToolPanel: View {
         let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
         guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
         return (Double((value >> 16) & 0xFF) / 255, Double((value >> 8) & 0xFF) / 255, Double(value & 0xFF) / 255)
+    }
+}
+
+/// The Background tool's focal point: while an image is set, a drag on the cover page moves it, as on a text page.
+private struct CoverFocalDragLayer: View {
+    let model: ActivitiesEditorContainer.Model
+    @SwiftUI.State private var base: CGPoint?
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(
+                    // pan-ok: moves the focal point on both axes, so a vertical drag must not scroll
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { drag in
+                            let focal = model.document.background.image?.focal
+                            let start = base ?? CGPoint(x: focal?.x ?? 0.5, y: focal?.y ?? 0.5)
+                            base = start
+                            model.changeBackground(.focal(
+                                x: min(max(start.x - drag.translation.width / max(proxy.size.width, 1), 0), 1),
+                                y: min(max(start.y - drag.translation.height / max(proxy.size.height, 1), 0), 1)))
+                        }
+                        .onEnded { _ in base = nil })
+                .accessibilityHidden(true)
+        }
     }
 }
 
