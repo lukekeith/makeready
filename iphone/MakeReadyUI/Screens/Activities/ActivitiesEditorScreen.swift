@@ -192,6 +192,9 @@ struct ActivitiesEditorScreen: View {
         /// §51.2: the previous page is the cover — the incoming page on that side is the container's
         /// `coverNeighbour` view, not the blank ground of §47.6.
         var previousIsCover: Bool = false
+        /// §53.1: the hosted YouTube page (`canvasContent == "youtube"`, §39) follows a sideways swipe
+        /// exactly as §47.1 / §51.1 move a page. `false` is the YouTube slot as before (no swipe).
+        var youtubePreview: Bool = false
         /// §51.3: the cover is being edited — the Idle `backAndLink` header's Done is enabled whatever
         /// `canSave` says and fires `onDone`. `coverTextEditing` (§50) still wins while a text is typed.
         var coverEditing: Bool = false
@@ -840,8 +843,11 @@ struct ActivitiesEditorScreen: View {
             && (state.coverPreview || state.coverEditing || state.coverTextEditing)
     }
 
-    /// §47 / §51.1: the page shown follows a sideways swipe.
-    private var swipes: Bool { isPreview || isCoverPreview }
+    /// §53.1: the hosted YouTube page swipes like a Preview page.
+    private var isYoutubePreview: Bool { state.youtubePreview && showsYoutubePage && !state.loadFailed }
+
+    /// §47 / §51.1 / §53.1: the page shown follows a sideways swipe.
+    private var swipes: Bool { isPreview || isCoverPreview || isYoutubePreview }
 
     /// §41.8: a Bible page drawn from `State.blocks` — the objects and the canvas-wide
     /// recognizers take no part in it.
@@ -932,8 +938,9 @@ struct ActivitiesEditorScreen: View {
                                            onEnded: { endSwipe($0, width: proxy.size.width) })
                     }
                     .ignoresSafeArea(.container)
-                } else if isCoverPreview {
-                    // §51.1: the next page slides in beside the hosted cover, under the header and rail.
+                } else if isCoverPreview || isYoutubePreview {
+                    // §51.1 / §53.2: the next page slides in beside the hosted cover or YouTube page,
+                    // under the header and rail.
                     GeometryReader { proxy in
                         swipedInPage(unit: proxy.size.width / Self.referenceWidth, safeTop: screen.safeAreaInsets.top)
                     }
@@ -1089,6 +1096,12 @@ struct ActivitiesEditorScreen: View {
                 youtubePage
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .ui2Element("YouTube page")
+                    // §53.1 / §53.3: the hosted YouTube page follows a sideways swipe as §47 moves the
+                    // canvas page; its taps still reach it and a vertical drag never swipes (§47.2).
+                    .offset(x: isYoutubePreview ? swipeOffset * unit : 0)
+                    .horizontalPan(isEnabled: isYoutubePreview && swipeTarget == nil, dominance: Self.swipeDominance,
+                                   onChanged: { swipe($0, width: unit * Self.referenceWidth) },
+                                   onEnded: { endSwipe($0, width: unit * Self.referenceWidth) })
             } else {
                 Spacer(minLength: 0)
             }

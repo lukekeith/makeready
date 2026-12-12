@@ -5966,6 +5966,13 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
     // single-sourced on the screen's State.
     let sample = MakeReadyUI.ActivitiesEditorScreen.State.idleEmpty
     let pageImageURL = c.pageImageURL ?? sample.pageImageURL
+    // §53.6: the filled YouTube page's cover, by URL — seeded the same way.
+    let ui2ActivitiesEditorYoutubeCoverURL = c.coverURL ?? ""
+    if let url = URL(string: ui2ActivitiesEditorYoutubeCoverURL), url.scheme != nil,
+       MakeReadyUI.Ui2ImageCache.shared.image(for: url) == nil,
+       let data = try? Data(contentsOf: url), let image = UIImage(data: data) {
+        MakeReadyUI.Ui2ImageCache.shared.seed(image, for: url)
+    }
     // Seed the page image synchronously so the snapshot's single layout pass can render it — the
     // C-091 case's mechanism. An unreachable URL leaves C-091 on its §2 placeholder base.
     if let url = URL(string: pageImageURL), url.scheme?.hasPrefix("http") == true,
@@ -6107,6 +6114,7 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             coverTextEditing: c.coverTextEditing ?? sample.coverTextEditing,
             coverPreview: c.coverPreview ?? sample.coverPreview,
             previousIsCover: c.previousIsCover ?? sample.previousIsCover,
+            youtubePreview: c.youtubePreview ?? sample.youtubePreview,
             coverEditing: c.coverEditing ?? sample.coverEditing,
             snapIndex: c.snapIndex ?? sample.snapIndex,
             objectIDs: c.objectIDs ?? sample.objectIDs,
@@ -6163,11 +6171,22 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
         // §39.6 `youtube-page`: a stand-in in the slot — the real page is the container's (the
         // `youtube-editor` screen); the editor's own header draws over it, as for poll and write.
         youtubePage: {
-            ZStack {
-                MakeReadyUI.Token.backgroundAlt
-                Text(verbatim: "YouTube page")
-                    .font(.headline)
-                    .foregroundStyle(.white.opacity(0.6))
+            if c.youtubePreview == true {
+                // §53.6 `youtube-swipe-mid` / `-filled`: the container's real page — C-162's zero
+                // state ("New YouTube", empty title) or a filled C-167 — from the shared fields.
+                MakeReadyUI.YoutubeActivityScreen(state: .init(
+                    title: c.title ?? "",
+                    channel: c.channel ?? "",
+                    duration: c.duration?.stringValue ?? "",
+                    coverURL: ui2ActivitiesEditorYoutubeCoverURL
+                ))
+            } else {
+                ZStack {
+                    MakeReadyUI.Token.backgroundAlt
+                    Text(verbatim: "YouTube page")
+                        .font(.headline)
+                        .foregroundStyle(.white.opacity(0.6))
+                }
             }
         },
         // §51.2: a stand-in for the container's cover, drawn as the incoming previous page.

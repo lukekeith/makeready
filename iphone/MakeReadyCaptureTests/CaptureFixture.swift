@@ -1210,6 +1210,9 @@ struct CaptureComponent: Codable {
     let coverPreview: Bool?                    // the hosted cover swipes as §47
     let previousIsCover: Bool?                 // the previous neighbour draws `coverNeighbour`
     let coverEditing: Bool?                    // the Idle header's Done enabled whatever `canSave`
+    // activities-editor §53 (chat change 2026-12-12, the hosted YouTube page swipes). Additive:
+    let youtubePreview: Bool?                  // the hosted YouTube page swipes as §47; the slot draws
+                                               // the real C-162/C-167 page from title/channel/duration/coverURL
     let showsEffectsTool: Bool?
     let showsEyedropper: Bool?
     let showsWell: Bool?                       // C-094 TextColorPalette
