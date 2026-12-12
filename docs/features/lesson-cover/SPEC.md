@@ -251,3 +251,10 @@ The plan, task by task: `docs/features/lesson-cover/PLAN.md` (§PLAN.md).
 - Phase 3 · Task 9 · Sort, insert and duplicate keep the cover first
 - Phase 4 · Task 10 · the cover in the player, rail and sort cards
 - Phase 4 · Task 11 · the editor's cover mode
+
+## Fixes
+
+- [ ] iphone: Edit lesson → toggle Cover sheet off on an edited cover (walk items 2, E6; D10) — expected the "Remove the cover sheet?" confirm readable and its Remove / Keep tappable, then Save removes the cover; saw the title field focused on open with a keyboard that neither Return nor an empty-area tap dismisses, and the confirm drawn under it (confirm y=732–894, keyboard y=655–898) so a tap on Remove types into the title (agent walk round 1)
+- [ ] iphone: cover editor Text tool (walk item 7; D4, D6) — expected the panel's text field and slot chips visible while typing and the tool strip reachable afterwards; saw the panel (chips y≈634, field y≈698) and the tool strip (y≈749) under the keyboard (y=655–898), which survives Return, a canvas tap and a swipe down — only Back / Done leave, and taps on the hidden strip type into the field (agent walk round 1)
+- [ ] iphone: cover editor Background wash colours (walk item 7; D9) — expected tapping a swatch to set that colour (Black → `#000000`); saw the swatch one to the right selected and saved (Black → Blue `#509CEF`, White → Black) although drawn positions match the tap frames (agent walk round 1)
+- [ ] iphone: player page 1 on a cover with a background image (walk item 3; D9) — expected the cover's photo drawn under its wash as in the editor and the rail; saw only the flat wash colour, still missing after 20 s and paging away and back, though the version payload carries the media — the viewer container likely never loads the cover's ground image into the cache the cover page reads (agent walk round 1)
