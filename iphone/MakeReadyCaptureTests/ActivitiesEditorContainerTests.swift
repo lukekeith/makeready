@@ -836,6 +836,36 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorContainer.previousCover(model, app: app)?.id, "c1")
     }
 
+    /// Owner 2026-12-12 ("Every activity behaves the same outside Edit" rule 2): a poll, write or YouTube page sliding
+    /// in is drawn as the container hosts it, never a blank ground — the screen is told which side is hosted and the
+    /// container hands it that neighbour's activity.
+    func testAHostedNeighbourIsDrawnAsTheContainerHostsIt() {
+        let (model, app) = coverModel()
+        app.activities.upsert(ContentActivity(id: "y1", lessonVersionId: "v1", activityKey: "k-y1", position: 1,
+                                              kind: "youtube", title: "YouTube", document: ActivityNewContainer.youtubeDocument(),
+                                              estimatedSeconds: nil))
+        model.open(app.activities["a1"]!)
+        let state = ActivitiesEditorContainer.screenState(model, app: app)
+        XCTAssertTrue(state.nextHosted)
+        XCTAssertFalse(state.previousHosted)                  // the cover keeps its own neighbour
+        XCTAssertTrue(state.nextPage.isEmpty)
+        XCTAssertEqual(ActivitiesEditorContainer.neighbourActivity(model, side: 1, app: app)?.id, "y1")
+        XCTAssertEqual(ActivitiesEditorContainer.neighbourActivity(model, side: -1, app: app)?.id, "c1")
+
+        model.open(app.activities["y1"]!)
+        let back = ActivitiesEditorContainer.screenState(model, app: app)
+        XCTAssertFalse(back.previousHosted)                   // a text page is the screen's own Preview page
+        XCTAssertEqual(back.previousPage.count, 1)
+    }
+
+    func testOnlyPollWriteAndYouTubeAreHostedKinds() {
+        typealias Container = ActivitiesEditorContainer
+        XCTAssertEqual(Container.hostedKind(of: "poll"), .poll)
+        XCTAssertEqual(Container.hostedKind(of: "write"), .write)
+        XCTAssertEqual(Container.hostedKind(of: "youtube"), .youtube)
+        for kind in ["text", "bible", "cover", "video", ""] { XCTAssertNil(Container.hostedKind(of: kind), kind) }
+    }
+
     // cover-editor-polish D5: the right-edge size rail for the title and subtitle
 
     func testCoverSizeRailShowsOnlyForTitleAndSubtitleAndWritesOnLift() async {
