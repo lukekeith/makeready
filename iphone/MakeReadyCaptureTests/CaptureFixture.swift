@@ -1792,6 +1792,7 @@ struct CaptureComponent: Codable {
     let eyebrowStyle: CaptureUI2CoverTextStyle?    // C-173 — `CoverPage.TextStyle`
     let titleStyle: CaptureUI2CoverTextStyle?
     let subtitleStyle: CaptureUI2CoverTextStyle?
+    let editingSlot: String?                   // C-173 — eyebrow | title | subtitle; absent = none
     // ── screen cover-editor ──
     // Reused as-is: `theme`, `eyebrow`, `title`, `subtitle`, the three styles, `background` and
     // `toolbarTone` (same names, same types).

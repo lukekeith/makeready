@@ -25,8 +25,12 @@ import SwiftUI
 /// Controlled and stateless (R-01, R-02, R-04): the caller resolves every string (the automatic
 /// "DAY n" included) and the background; a tap on a text in `editor` leaves through `onTapText`.
 ///
-/// OQ-C-173-004 (owner, 2026-12-11) overrides R-05 for this row: the nine values arrive in one
-/// `State` struct, with `onTapText` beside it.
+/// §2 Editing in place (owner ruling 2026-12-12; `editor` only): the text `editingSlot` names is
+/// drawn in C-092's editing state, in the place its theme draws it, and each edit leaves through
+/// `onChangeText`; the caller stores the string and passes it back as the text prop.
+///
+/// OQ-C-173-004 (owner, 2026-12-11) overrides R-05 for this row: the §4 values arrive in one
+/// `State` struct, with `onChangeText` and `onTapText` beside it.
 struct CoverPage: View {
     /// §4 `mode` (R-06, nested per R-36).
     enum Mode {
@@ -57,7 +61,7 @@ struct CoverPage: View {
         }
     }
 
-    /// §4's nine values, in the contract's order (OQ-C-173-004).
+    /// §4's values, in the contract's order (OQ-C-173-004).
     struct State {
         /// §4 `theme` — which of the four layouts to draw. C-172 declares the enum.
         var theme: CoverTheme
@@ -75,14 +79,21 @@ struct CoverPage: View {
         var background: ActivityCanvas<AnyView>.Background
         /// §4 `mode`.
         var mode: Mode
+        /// §4 `editingSlot` — controlled: the one text being edited in place, or nil for none.
+        /// Only honoured in `editor`; ignored in `player` and `thumbnail` (R-01, R-02).
+        var editingSlot: Slot?
     }
 
     /// §4 Statics.
     static let titlePlaceholder = "Title"
     static let subtitlePlaceholder = "Subtitle"
 
-    /// OQ-C-173-004: the nine §4 values.
+    /// OQ-C-173-004: the §4 values.
     let state: State
+    /// §4 `onChangeText` — the slot being edited and its new full string, on every edit (R-03,
+    /// R-33). Never fires outside `editor` or for a slot that is not `editingSlot`. No render
+    /// effect; defaulted to a no-op.
+    var onChangeText: (Slot, String) -> Void = { _, _ in }
     /// §4 `onTapText` — a tap on a text in `editor`, with its slot (R-03, R-33). Never fires in
     /// `player` or `thumbnail`. No render effect; defaulted to a no-op.
     var onTapText: (Slot) -> Void = { _ in }
@@ -192,8 +203,22 @@ struct CoverPage: View {
 
     // MARK: - §2 Empty texts
 
+    /// §2 Editing in place: whether this slot is the text being edited — `editor` only.
+    private func isEdited(_ slot: Slot) -> Bool {
+        state.mode == .editor && state.editingSlot == slot
+    }
+
     /// §2 Empty texts (SPEC D8): what a slot draws in this mode; nil = nothing, and no space.
+    /// §2 Editing in place: the text being edited always draws, as the caller's own string — an
+    /// empty one shows C-092's editing state for an empty text, never this page's placeholder.
     private func drawn(_ slot: Slot) -> Drawn? {
+        if isEdited(slot) {
+            switch slot {
+            case .eyebrow: return Drawn(text: state.eyebrow, isPlaceholder: false)
+            case .title: return Drawn(text: state.title, isPlaceholder: false)
+            case .subtitle: return Drawn(text: state.subtitle, isPlaceholder: false)
+            }
+        }
         switch slot {
         case .eyebrow:
             return state.eyebrow.isEmpty ? nil : Drawn(text: state.eyebrow, isPlaceholder: false)
@@ -210,14 +235,19 @@ struct CoverPage: View {
 
     /// One text as a C-092, page-laid-out and locked: `viewer` mode in `player` and `thumbnail`,
     /// `editor` mode with `onTap` in `editor` (§5). A placeholder is passed to C-092 as its text
-    /// and laid out exactly as the text it stands for.
+    /// and laid out exactly as the text it stands for. §2 Editing in place: the text
+    /// `editingSlot` names is in C-092's editing state (caret, keyboard, wraps as typed) — still
+    /// page-laid-out, so nothing about it can be dragged, resized or rotated — and reports each
+    /// edit through `onChangeText`; the other two stay locked.
     @ViewBuilder
     private func text(_ slot: Slot) -> some View {
         if let drawn = drawn(slot) {
             let style = style(of: slot)
             let fill = color(of: style)
+            let isEdited = isEdited(slot)
             CanvasTextObject(
                 text: drawn.text,
+                onChange: { onChangeText(slot, $0) },
                 mode: state.mode == .editor ? .editor : .viewer,
                 font: font(of: style),
                 weight: weight(of: slot),
@@ -225,8 +255,8 @@ struct CoverPage: View {
                 color: drawn.isPlaceholder ? fill.opacity(Geometry.placeholderOpacity) : fill,
                 alignment: state.theme == .center ? .center : .left,
                 pageLaidOut: true,
-                editing: false,
-                isLocked: true,
+                editing: isEdited,
+                isLocked: !isEdited,
                 onTap: { onTapText(slot) }
             )
             // §2: the eyebrow is one line, the title and subtitle wrap to at most 4, then
@@ -234,9 +264,10 @@ struct CoverPage: View {
             .lineLimit(lineLimit(of: slot))
             .truncationMode(.tail)
             // §2 Interaction: the hit area is at least 44 wu tall. The taller target hangs behind
-            // the text and takes no layout space, so the texts keep their theme positions.
+            // the text and takes no layout space, so the texts keep their theme positions. The
+            // text being edited takes its taps as caret placement and never calls `onTapText`.
             .background {
-                if state.mode == .editor {
+                if state.mode == .editor && !isEdited {
                     Color.clear
                         .frame(minHeight: Geometry.minimumHit)
                         .contentShape(Rectangle())
@@ -248,6 +279,7 @@ struct CoverPage: View {
                 slot: slot,
                 text: drawn.text,
                 isEditor: state.mode == .editor,
+                isEdited: isEdited,
                 onTap: { onTapText(slot) }
             ))
             .ui2Element(elementName(of: slot, isPlaceholder: drawn.isPlaceholder))
@@ -321,12 +353,14 @@ struct CoverPage: View {
     }
 
     /// §2 Accessibility (R-17). `editor`: each text is a button labelled "Small line", "Title" or
-    /// "Subtitle" with the drawn text as its value. Otherwise the title carries the header trait
-    /// and the texts read eyebrow, title, subtitle whatever the theme.
+    /// "Subtitle" with the drawn text as its value; the text being edited is C-092's text field
+    /// with the same label. Otherwise the title carries the header trait and the texts read
+    /// eyebrow, title, subtitle whatever the theme.
     private struct SlotAccessibility: ViewModifier {
         let slot: Slot
         let text: String
         let isEditor: Bool
+        let isEdited: Bool
         let onTap: () -> Void
 
         private var label: String {
@@ -346,7 +380,11 @@ struct CoverPage: View {
         }
 
         func body(content: Content) -> some View {
-            if isEditor {
+            if isEdited {
+                content
+                    .accessibilityLabel(label)
+                    .accessibilitySortPriority(readingOrder)
+            } else if isEditor {
                 content
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(label)

@@ -5048,6 +5048,17 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
         default:
             throw ViewRegistryError.unknownView("component.ui2.C-173: props.mode must be player|editor|thumbnail")
         }
+        // §4 `editingSlot` defaults to nil (nothing being edited); `onChangeText` is the view's
+        // no-op default.
+        let ui2C173EditingSlot: MakeReadyUI.CoverPage.Slot?
+        switch c.editingSlot {
+        case nil: ui2C173EditingSlot = nil
+        case "eyebrow": ui2C173EditingSlot = .eyebrow
+        case "title": ui2C173EditingSlot = .title
+        case "subtitle": ui2C173EditingSlot = .subtitle
+        default:
+            throw ViewRegistryError.unknownView("component.ui2.C-173: props.editingSlot must be eyebrow|title|subtitle")
+        }
         return declareCase(
             MakeReadyUI.CoverPage(state: MakeReadyUI.CoverPage.State(
                 theme: ui2C173Theme,
@@ -5058,7 +5069,8 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
                 titleStyle: ui2C173TextStyle(c.titleStyle),
                 subtitleStyle: ui2C173TextStyle(c.subtitleStyle),
                 background: try ui2C173Background(ui2C173Ground),
-                mode: ui2C173Mode
+                mode: ui2C173Mode,
+                editingSlot: ui2C173EditingSlot
             )),
             // §2: the page is the viewport — 440 × 956, the device, so no page margin (the C-091
             // precedent); the ground is the cover's own. A `thumbnail` fixture carries the smaller
