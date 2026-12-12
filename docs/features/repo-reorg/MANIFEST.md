@@ -1,7 +1,7 @@
 size: lg
-state: audited
-next: /builder:resume --path docs/features/repo-reorg
-head: f7d9a62b
+state: planned
+next: /builder:resume --path docs/features/repo-reorg --here
+head: 0b553622
 ticket: none
 branch: main
 pr: none

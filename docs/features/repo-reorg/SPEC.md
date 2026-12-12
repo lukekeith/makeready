@@ -19,8 +19,8 @@ free for the new web app. `client/` is gone from the repo and a working copy of 
 - "reorganize this repo so all the apps live in ./packages, I don't like individual apps living in the root" → D4, D5
 
 **The concept.** One move, made when nothing else is in flight: copy `client/` out, delete it here,
-`git mv` the two remaining apps under `packages/`, and repoint everything that names the old paths in
-the same commit, so no commit on main is ever half-moved.
+`git mv` the two remaining apps under `packages/`, and repoint everything that names the old paths,
+an app at a time, pushing only once all of it is done and walked (D7).
 
 ```mermaid
 flowchart LR
@@ -61,10 +61,10 @@ of one).
 | client | ✅ | Copied to `~/www/makeready-legacy/`, then removed from the repo with its workflow, CI jobs, Compose service, MCP server and config row | §client |
 | iphone | ✅ | Moves to `packages/iphone`. Three Ruby scripts stop hard-coding `iphone/`; three d2m-owned views with absolute preview paths change through d2m; scripts, builder config and d2m's stored settings are repointed | §iphone |
 
-**Sequencing:** preconditions met (D6) → legacy copy made and checked → one commit: remove `client/`,
-move `server/` and `iphone/`, repoint config → untracked files moved by hand (D14) → local stack and
-iPhone build verified → verifier state rewritten (D15) → d2m repointed (D8) → push → CI and the API
-image build verified.
+**Sequencing:** preconditions met (D6, D17) and old worktrees retired (D13) → legacy copy made and
+checked → `client/` removed → `server/` moved, untracked files with it (D14), local API verified →
+`iphone/` moved and built → commands, skills and live docs repointed → d2m and verifier state
+repointed (D8, D15) → the owner's walk → push → CI and the API image build verified.
 
 **The inventory.** Every line to edit is listed in `inventory-repo.md` (inside the repo) and
 `inventory-external.md` (d2m, the verifier, worktrees, Docker, saved notes), both written by the audit
@@ -102,7 +102,7 @@ instruction files that name old paths.
 | D4 | Where apps live | `server/` → `packages/server`, `iphone/` → `packages/iphone`, by `git mv`, so history follows. No app folder remains in the repo root. Rejected: leaving `iphone/` in the root because of d2m (the owner asked for all apps) | Luke 2026-12-12 |
 | D5 | The new web app's folder | `packages/web` is reserved for the new web app. This feature does not create it; `member-preview` does. Shared code (the viewer engine, the document schema) will be further folders under `packages/`. Rejected: `packages/member` (misleading once it is the whole web app); `packages/client` (confusable with the legacy copy) | Luke 2026-12-12 |
 | D6 | When it runs | The build starts only when all of these hold: the lesson-cover fleet has landed and merged; no fleet is running; `git worktree list` shows no worktree with unmerged work on `server/`, `iphone/` or `client/` (image-fixtures and video-captures are checked, then merged or deliberately set aside by the owner); the main checkout has no uncommitted app changes; `main` is pushed. Rejected: moving now and stopping the fleet (every in-flight branch would conflict on every path it touches); removing `client/` now and the rest later (two disruptive commits and two rounds of config edits) | Luke 2026-12-12 |
-| D7 | One commit | The removal, both moves and every repoint inside this repo land as one commit on a branch, so no commit has a half-moved tree. The build does not use parallel phases or a fleet for the move itself | (assumed at spec) 2026-12-12 |
+| D7 | How it lands | One commit per plan task, in the order client → server → iphone, made directly on `main` and **not pushed** until the owner has walked the result. Each commit leaves a tree in which the apps that have not moved yet still build and run, and both remaining apps move before anything is pushed, so no deployed or shared state is ever half-moved. The move itself is built in one session, not by a fleet or parallel phases. Rejected: a single commit for everything (the pipeline gates one app at a time, and one unreviewable commit would hide which step broke); a pushed commit per app (staging would deploy a half-moved repo) | (assumed at spec) 2026-12-12; superseded at plan 2026-12-12 (was: one commit for everything) |
 | D8 | d2m | d2m keeps MakeReady's paths in its database, not its code (audit, `inventory-external.md` §1). With d2m idle, Claude updates, in d2m's local database: the `ProjectSettings` row for `makeready` (`previewDir`, `tokensOutPath`, `registryCasePath`, `renderJobDir`, `renderCmd`, `recordCmd`, `targetSyncCmd` gain the `packages/` prefix; `featureSources` loses its `client/**` and `capture/**` entries and its `iphone/` and `server/` entries gain the prefix; `repoPath` is unchanged), the path keys in `BuildState.lastBuildHashes`, and `files` on `ProjectChange` rows that are not finished. History tables and logs are left. A backup of the affected tables is taken first. The three d2m-owned views with absolute preview paths change through d2m's own change channel. Claude confirms once more with the owner immediately before the first write, because it is another project. No file under `~/www/d2m` needs editing. Rejected: the owner updating d2m by hand (the move and the repoint would land at different times, leaving d2m writing to a folder that no longer exists); letting stored build records heal as each view is rebuilt (d2m would hand out the old paths as editable files until then) | Luke 2026-12-12; mechanism corrected by the audit 2026-12-12 (was: edit d2m's config and rules files) |
 | D9 | Server references to the web app | The server's `CLIENT_URL` uses are left as they are; they keep pointing at the frozen site. No redirect, link or CORS entry changes. Rejected: removing them now (web sign-in on the frozen site would break) | (assumed at spec) 2026-12-12 |
 | D10 | What gets repointed in docs | Updated: `.claude/CLAUDE.md`, the per-app `.claude/CLAUDE.md` files that move with their apps, `.claude/builder.md`, `README.md`, `GETTING_STARTED.md`, `.project/` guides, every live feature folder's SPEC, PLAN and PROGRAM, the live UI 2.0 contracts under `docs/ui2/`, the open ticket dossiers under `docs/monday/tickets/` (their affected-area paths are what `/monday-resolve` enforces), every `.claude/commands/*.md` and `.claude/skills/*/SKILL.md` that names an app path, and the owner's saved notes that name one. Left as written: everything under `docs/features/_archive/`, `docs/progress`, `docs/qa`, `docs/audit`, `docs/capture`, `docs/superpowers`, closed ticket dossiers, since they record what was true when written. The root instructions stop describing a `capture` app, which no longer exists | (assumed at spec) 2026-12-12; widened by the audit |
@@ -231,3 +231,14 @@ confirm it is still up.
 | F11 | `.claude/builder.md` describes four apps and a `capture` app, and names `.project/ARCHITECTURE_SPEC.md`, which doesn't exist | Rewritten under D10 and D12 |
 | F12 | Stray folders `makeready.fleet/ui2-groups-edit` and `video-naming`, and a `makeready-s3mock` container bound to a deleted folder | Left alone; reported to the owner in the hand-off |
 | F13 | `ci.yml` filters on `iphone/**` but has no iPhone job | Filter repointed as is; adding a job is out of scope |
+
+## Plan
+
+The plan, task by task: `docs/features/repo-reorg/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · Layout guard, preconditions and the October worktrees
+- Phase 1 · Task 2 · Copy the web app out and remove it
+- Phase 2 · Task 3 · Move the API to packages/server
+- Phase 3 · Task 4 · Move the iPhone app to packages/iphone
+- Phase 3 · Task 5 · Repoint commands, skills, guides and live specs
+- Phase 3 · Task 6 · Repoint d2m and the verifier's remembered failures
