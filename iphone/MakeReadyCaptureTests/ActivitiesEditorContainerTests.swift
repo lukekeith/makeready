@@ -713,6 +713,36 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(model.coverEditingSlot)
     }
 
+    /// Owner walk 2026-12-12: a photo picked from the phone uploads to the library, then becomes the cover's background.
+    func testAPhotoFromThePhoneBecomesTheBackgroundAfterItUploads() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
+        var uploadingDuringUpload = false
+        model.uploadPhoto = { _, _ in
+            uploadingDuringUpload = model.isPhotoUploading
+            return try JSONDecoder().decode(MediaActions.UploadedPhoto.self,
+                                            from: Data(#"{"id":"m-up","url":"https://r2/up.jpg","thumbnailUrl":null}"#.utf8))
+        }
+        model.openPhotoLibrary()
+        XCTAssertTrue(model.isPhotoPickerOpen)
+        await model.uploadBackgroundPhoto(png)
+        XCTAssertTrue(uploadingDuringUpload)
+        XCTAssertFalse(model.isPhotoUploading)
+        XCTAssertEqual(model.document.background.image?.mediaId, "m-up")
+    }
+
+    func testAFailedPhotoUploadLeavesTheBackgroundAsItWas() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        let before = model.document.background
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
+        model.uploadPhoto = { _, _ in throw URLError(.notConnectedToInternet) }
+        await model.uploadBackgroundPhoto(png)
+        XCTAssertEqual(model.document.background, before)
+        XCTAssertFalse(model.isPhotoUploading)
+    }
+
     /// Owner walk 2026-12-12: a new YouTube activity (no video, C-162) never scrolls; one with a video (C-167) does.
     func testOnlyAYouTubePageWithAVideoScrolls() {
         XCTAssertFalse(ActivitiesEditorContainer.youtubeScrolls(.init(title: "", channel: "", duration: "", coverURL: "")))
