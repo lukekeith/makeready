@@ -40,3 +40,13 @@ Today the strip holds five tools: Text, Font, Colour, Background, Theme. Change 
 - The screen forwards `editingSlot` and `onChangeText` to C-173.
 - The strip keeps its geometry and position (§2); only its contents change.
 - The keyboard: while a text is edited, the container lifts the page so the text stays above the keyboard. Nothing in the screen is needed for that unless d2m finds the strip must ride the keyboard, in which case follow what `activities-editor` does for its control bar.
+
+## activities-editor — the header while a cover text is edited (owner walk, 2026-12-12)
+
+> "The pageHeader should change to have a "cancel" top left and the purple circle with the checkmark on the right to save and dismiss the keyboard."
+
+The cover rides the poll slot (§37), so today the header stays the Idle `backAndLink` header while a cover text is typed. While a cover text is being edited in place, the header shows **exactly what it shows while a text-activity text is being typed**: **Cancel** at the left and the purple **C-159 DoneCheck** at the right.
+
+- A new `State` input, `coverTextEditing: Bool = false`, turns it on. It is only ever true while `canvasContent` is the cover's slot.
+- Cancel fires the existing `onCancel`; the DoneCheck fires the existing `onDone`. The container decides what each means: Cancel reverts the text being edited to what it was when editing started and ends the edit; the check keeps what was typed, saves, ends the edit and dismisses the keyboard.
+- Nothing else on the screen changes. With `coverTextEditing` false the header is as today.
