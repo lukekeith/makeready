@@ -62,3 +62,17 @@ The cover is hosted in the poll slot (`canvasContent == "poll"`, `pollPage`), so
 2. **A neighbour that is the cover.** Today a neighbour kind the container hosts draws the blank `color-background-alt` ground (`swipedInPage`). Add a container-provided view for the cover neighbour, a ViewBuilder input like `pollPage`, e.g. `coverNeighbour: () -> some View`, used when the incoming side's neighbour is the cover. A new `State.previousIsCover: Bool` (or an equivalent the screen prefers) says when. The container draws C-173 `player` mode there.
 3. **`State.coverEditing: Bool = false`.** When true, the header is the Idle `backAndLink` header with its trailing Done **enabled** (`trailingEnabled`) regardless of `canSave`; Done fires the existing `onDone`. `coverTextEditing` still wins (Cancel · C-159 check) while a text is typed.
 4. **`palettePages`.** Make `ActivitiesEditorScreen.palettePages` readable by the app (internal `static`, not `private`), unchanged, so the cover's colour rows show exactly the text page's six pages.
+
+## activities-editor — the cover is drawn full screen in Preview and Edit (owner walk, 2026-12-12)
+
+> "why is the position of the elements in the layout changing between the preview of the cover activity and the edit mode of the cover activity?" → owner chose: the cover full screen in both modes.
+
+The cover is hosted in the poll slot, which runs from the header to the top of the chips rail. In Preview the rail shows, so the page is short. In cover Edit (§51 / fix fed5c47d) the rail slides away and the slot grows to the screen's bottom. C-173 places every text from the page's own edges: bottom texts end 85 above the page bottom, and centred blocks centre in the page height. So the texts move between the two modes, and neither mode matches the member player, which draws the cover full screen.
+
+**Ask.** Draw the cover the way §2 draws the text page's canvas: **the whole screen, page y 0 = screen y 0, in both Preview and Edit**. The header and the chips rail draw opaque over it in Preview. In Edit the rail is gone (§51) and the cover's own bar (cover-editor) sits over it. Every C-173 text then sits at the same screen position in Preview, in Edit and in the player, and nothing moves when the rail leaves or returns.
+
+- **Hosting.** A dedicated full-screen slot for the cover (e.g. a `coverPage` ViewBuilder input drawn in the canvas layer, `.ignoresSafeArea(.container)`), instead of the poll slot between the header and the rail. Taps on it still reach it. In Edit, the header still takes its own taps (it is above in z-order). `coverTextEditing`, `coverEditing` and `coverPreview` keep their meanings.
+- **Swipe (§51.1).** The full-screen cover page follows the swipe as the canvas does (§47.1). The neighbour that slides in is drawn full screen as §47.6 draws a canvas neighbour.
+- **Cover neighbour (§51.2).** `coverNeighbour` is drawn full screen too (drop the header/rail padding), so the cover coming in matches the cover at rest.
+- **Rail transition (§51, fed5c47d).** Unchanged: the rail slides down for all of cover Edit and back up in Preview. It no longer resizes the page.
+- **Captures.** Cover Preview and cover Edit at 440×956 show "DAY 1" and the title at the same screen y. Re-capture cover-swipe-mid and cover-swipe-edge.
