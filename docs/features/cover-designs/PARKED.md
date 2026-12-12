@@ -30,3 +30,4 @@ The fleet asked this feature to pause right after Task 5 closed. The request gav
 - 2026-12-12 unparked by a person
 - 2026-12-12 cause ruled out on retry — planned, then built through Task 5
 - 2026-12-12 parked — fleet pause request after Task 5 (phase 2 close pending)
+- 2026-12-12 unparked by a person — named to /builder:agent or /builder:fleet
