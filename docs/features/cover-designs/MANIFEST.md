@@ -1,12 +1,12 @@
 size: lg
 state: building
 next: /builder:revise --path docs/features/cover-designs
-head: 7efcbaf1
+head: 2b0d055b
 ticket: none
 branch: builder/cover-designs
 pr: none
 apps: server+iphone
-contract: frozen 2026-12-12
+contract: open (reopened 2026-12-12)
 hold: none
 go-ahead: auto (recommended) 2026-12-12
 tests: walk=risk review=slice

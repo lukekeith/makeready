@@ -30,8 +30,10 @@
 |---|---|---|---|
 | 1 | server | 1–4 | the cover schema takes 18 designs, switches and a date format (stored as sent); five stock photos live in the MakeReady library behind `GET /api/media/stock`; the D9 migration script exists; fixtures carry the walk's covers — **contract frozen** |
 | 2 | iphone | 5 | d2m has landed `CoverDesign` + 18 designs in `CoverPage`, the new ThemeSheet, the two cover bars, Edit lesson without a theme picker, and C-172 removed |
-| 3 | iphone | 6–8 | the cover model decodes and writes the new fields, applies and resets designs, resolves the date line; stock photos load into `AppState` |
-| 4 | iphone | 9–11 | the editor opens the ThemeSheet, applies designs, hosts Elements; the scheduled date reaches every cover surface; Edit lesson creates a D15 cover |
+| 3 | server | 12 | the cover schema accepts any well-formed design id (D21) — **contract re-frozen** |
+| 4 | iphone | 13 | d2m has landed an open `CoverTheme`, unknown ids drawn as `middle`, and the six line-art designs — 24 in the catalogue (D1, D21, D22) |
+| 5 | iphone | 6–8 | the cover model decodes and writes the new fields, applies and resets designs, resolves the date line; stock photos load into `AppState` |
+| 6 | iphone | 9–11 | the editor opens the ThemeSheet, applies designs, hosts Elements; the scheduled date reaches every cover surface; Edit lesson creates a D15 cover |
 
 ---
 
@@ -373,7 +375,7 @@ func testEveryDesignHasARecipe() {
 
 ### Task 6: CoverContent reads the new fields; the date-line resolver; a D15 new cover
 App: iphone
-Phase: 3
+Phase: 5
 Recipe: test-driven-development
 Decisions: D2, D8, D10, D15
 
@@ -441,9 +443,9 @@ func testNewCoverShape() {
 }
 ```
 
-- `EditLessonContractTests` asserts the 18 raw values in `CoverTheme.allCases` order (D1)
+- `EditLessonContractTests` asserts the catalogue's ids in order — the 24 after Task 13 (D1, D21)
 
-- [ ] **Step 1: Write the listed tests**; update `EditLessonContractTests:13-14` to the 18 ids
+- [ ] **Step 1: Write the listed tests**; update `EditLessonContractTests:13-14` to the catalogue's ids (24 after Task 13)
 - [ ] **Step 2: Run them through the verifier's commit tier (`iphone-xctest`), watch them fail**
 - [ ] **Step 3: Implement `CoverDateLine`, the decoding and `cover()`**; fix `cover(theme:)` callers to `cover()`
 - [ ] **Step 4: Run them, watch them pass**; `cd iphone && swiftlint`
@@ -451,7 +453,7 @@ func testNewCoverShape() {
 
 ### Task 7: CoverEditModel — apply a design, Reset to it, Elements, size range
 App: iphone
-Phase: 3
+Phase: 5
 Recipe: test-driven-development
 Decisions: D4, D5, D6, D7, D8, D12
 
@@ -540,7 +542,7 @@ func testTitleSizeClampsTo20Through72() {
 
 ### Task 8: Stock photos in AppState — `MediaActions.loadStockPhotos()`
 App: iphone
-Phase: 3
+Phase: 5
 Recipe: ios-error-surface
 Decisions: D4, D11
 
@@ -588,7 +590,7 @@ func testLoadStockPhotosThrowsOnFailure() async {
 
 ### Task 9: The scheduled date reaches every cover; one date-line resolver; thumbnail key
 App: iphone
-Phase: 4
+Phase: 6
 Recipe: nav-route
 Decisions: D7, D8, D18, D20
 
@@ -651,11 +653,11 @@ func testCoverThumbnailKeyCarriesDateLine() {
 
 ### Task 10: Editor wiring — ThemeSheet, apply, Elements panel, Reset, tone and lift
 App: iphone
-Phase: 4
+Phase: 6
 Recipe: present-overlay
 Decisions: D3, D4, D6, D6a, D7, D8, D12, D17, D19, D20
 
-Build-time risk F11 rides here: if the 18-card grid stutters while scrolling, render each card once with `ImageRenderer` as `ActivityThumbnail.renderCover` does (`ActivityThumbnail.swift:216-230`) and pass images into `ThemeSheet`'s card closure.
+Build-time risk F11 rides here: if the 24-card grid stutters while scrolling, render each card once with `ImageRenderer` as `ActivityThumbnail.renderCover` does (`ActivityThumbnail.swift:216-230`) and pass images into `ThemeSheet`'s card closure.
 
 **Files:**
 - Modify: `iphone/MakeReady/UI2/Containers/Programs/ActivitiesEditorContainer.swift` — coverPage :258-325, coverPageLift :354-369, tools/reset :2171-2392, coverState :2644-2688, toolbarTone :2656, `CoverToolPanel` :2694-2900
@@ -739,7 +741,7 @@ func testToolbarToneFromBaseColour() async {
 
 ### Task 11: Edit lesson — a D15 cover, no theme change
 App: iphone
-Phase: 4
+Phase: 6
 Recipe: test-driven-development · tiny
 Decisions: D15, D16
 
@@ -784,3 +786,84 @@ func testIsDefaultIgnoresLegacyEyebrowText() {
 - [ ] **Step 3: Implement**
 - [ ] **Step 4: Run them, watch them pass**; `cd iphone && swiftlint`
 - [ ] **Step 5: Commit** — `feat(cover-designs): Edit lesson creates a default cover with no theme picker`
+
+### Task 12: Cover schema — an open design id
+App: server
+Phase: 3
+Recipe: test-driven-development · tiny
+Decisions: D21
+
+**Files:**
+- Modify: `server/src/services/activity-document.ts` — the `cover` object's `theme`
+- Test: `server/src/services/__tests__/activity-document.test.ts` — the `cover kind` describe
+
+**Interfaces:**
+- Produces: §Contract row 1 as revised 2026-12-12 — `theme` is any string matching `^[a-z][a-z0-9-]{1,39}$`; everything else in the row is unchanged
+
+**Behaviour:**
+- `theme` accepts every id of the 24-design catalogue, `top`, `bottom`, and any other well-formed id such as `lighthouse` (D21)
+- `theme` rejects an empty string, upper case, a leading digit or hyphen, spaces, and ids over 40 characters with a 400 on `content.theme` (D21)
+- documents are still stored exactly as sent (D10)
+
+**Tests:**
+- `a cover takes any well-formed design id` (D21)
+
+```ts
+it('a cover takes any well-formed design id', () => {
+  for (const theme of ['middle','summit','northstar','top','bottom','lighthouse','a1','x-y']) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
+  for (const theme of ['', 'Halo', '1abc', '-abc', 'a b', 'a'.repeat(41)]) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(false)
+})
+```
+
+- the Task 1 test `a cover validates for every design id and the two legacy ids` keeps passing; its `left` rejection case changes to `Left` (now well-formed lower case would pass)
+
+- [ ] **Step 1: Write the test; change the `left` case to `Left`**
+- [ ] **Step 2: Run `cd server && npx vitest run src/services/__tests__/activity-document.test.ts`, watch it fail**
+- [ ] **Step 3: Replace the enum with `z.string().regex(/^[a-z][a-z0-9-]{1,39}$/)`**
+- [ ] **Step 4: Run it, watch it pass**; `docker restart makeready-server`
+- [ ] **Step 5: Commit** — `feat(cover-designs): cover design ids form an open catalogue`
+
+### Task 13: d2m handover — an open CoverTheme, unknown ids as Middle, six line-art designs
+App: iphone
+Phase: 4
+Recipe: d2m-channel (`check_project_change` → `request_project_change` → `wait_project_change`); main context only — implementers have no MCP
+Decisions: D1, D14, D21, D22
+
+d2m writes its edits into the main checkout (/Users/lukekeith/www/makeready), not this worktree — as in Task 5, move them onto this branch (patch, apply, verify byte-identical, clean the main checkout) before Step 4.
+
+**Files:**
+- Modify: `docs/features/cover-designs/d2m-request.md` — add §6 (this request), committed before the request
+- Modify (by d2m only): `iphone/MakeReadyUI/CoverPage.swift`, `iphone/MakeReadyCaptureTests/ViewRegistry.swift`, `iphone/MakeReadyCaptureTests/CaptureFixture.swift`, the C-173 contract
+
+**Interfaces:**
+- Produces: `CoverTheme` becomes an open `struct CoverTheme: RawRepresentable, Hashable { let rawValue: String }` with a static member per catalogue design (`.middle` … `.northstar`), `static let catalogue: [CoverTheme]` (the 24, in the proof's family order: full photo, photo with a shape, colourised, solid, line art), and `init(rawValue:)` that never fails; `CoverDesign.of(_:)` returns the `middle` recipe for an id not in the catalogue; `CoverDesign.Family` gains `.lineArt`
+- Later tasks use `CoverTheme.catalogue` wherever they listed `allCases`
+
+**Behaviour:**
+- the six line-art designs carry proof v7's values × 440/393: one or two strokes of 2 wu (× 440/393), round caps and joins, in the design's line colour, drawn under the texts; `summit`, `stillwaters`, `doorway`, `northstar` are photo designs with a wash (slate .82, teal .82, plum .84, midnight .86) and starter photos (`river`, `lake`, `milkyway`, `milkyway`); `pathway` (sand #EFE4D0, rust path) and `vine` (forest #16302A, sage vine) are solid (D1)
+- an unknown id draws exactly as `middle` and `rawValue` keeps the unknown id (D22)
+- stored `top`/`bottom` still draw as `numeral`/`band`
+
+**Tests:**
+- `testTheCatalogueHasTwentyFourDesignsAndUnknownIdsDrawAsMiddle` (D1, D21, D22)
+
+```swift
+func testTheCatalogueHasTwentyFourDesignsAndUnknownIdsDrawAsMiddle() {
+    XCTAssertEqual(CoverTheme.catalogue.count, 24)
+    XCTAssertEqual(CoverTheme.catalogue.suffix(6).map(\.rawValue), ["summit", "stillwaters", "pathway", "doorway", "vine", "northstar"])
+    let unknown = CoverTheme(rawValue: "lighthouse")
+    XCTAssertEqual(unknown.rawValue, "lighthouse")
+    XCTAssertEqual(CoverDesign.of(unknown).family, CoverDesign.of(.middle).family)
+    XCTAssertEqual(CoverDesign.of(.vine).family, .lineArt)
+    XCTAssertNil(CoverDesign.of(.pathway).starterStockId)
+}
+```
+
+- Task 5's `testEveryDesignHasARecipe` changes `allCases.count, 18` to `catalogue.count, 24`
+
+- [ ] **Step 1: Add §6 to `d2m-request.md` and commit it** — `docs(cover-designs): d2m request §6`
+- [ ] **Step 2: `check_project_change` (C-173), then `request_project_change`** with `d2m-request.md` and `docs/features/lesson-themes/design-proof.html` (v7) as references
+- [ ] **Step 3: `wait_project_change`** — answer from SPEC §Decisions; retry failures; call again on `timedOut`
+- [ ] **Step 4: Move d2m's edits onto this branch; add the test; run through the verifier's commit tier, watch it pass**
+- [ ] **Step 5: Commit** — `feat(cover-designs): d2m — open CoverTheme, six line-art designs`
+
