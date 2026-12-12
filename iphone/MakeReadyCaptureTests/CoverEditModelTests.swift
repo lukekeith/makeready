@@ -39,14 +39,17 @@ final class CoverEditModelTests: XCTestCase {
         XCTAssertNil(CoverSwatches.color(hex: nil))
     }
 
-    /// The Text tool's panel stands on the keyboard while it is up, and on the tool strip otherwise.
-    func testTheCoverPanelClearsTheKeyboard() {
+    /// The Text tool's panel stands on the slide strip, which the screen lifts by the keyboard's overlap (agent walk
+    /// round 2: stood on the keyboard's top alone, the lifted strip covered it).
+    func testTheCoverPanelClearsTheLiftedSlideStrip() {
         let rest = ActivitiesEditorContainer.coverPanelBottomInset
-        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(pageBottom: 836, keyboardTop: 956), rest)
-        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(pageBottom: 836, keyboardTop: .infinity), rest)
-        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(pageBottom: 836, keyboardTop: 655),
-                       836 - 655 + Token.Space.elementGap)
-        // A keyboard that covers less than the strip leaves the panel where it rests.
-        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(pageBottom: 836, keyboardTop: 830), rest)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(keyboardOverlap: 0), rest)
+        // 17 Pro Max: screen 956, keyboard top 655 — the strip rises 301, and so does the panel, a gap above it.
+        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(keyboardOverlap: 301), 301 + Token.Space.elementGap)
+        // An overlap smaller than the tool strip's own room leaves the panel where it rests.
+        XCTAssertEqual(ActivitiesEditorContainer.coverPanelBottomPadding(keyboardOverlap: 20), rest)
+        XCTAssertEqual(ActivitiesEditorContainer.coverKeyboardOverlap(screenBottom: 956, keyboardTop: 655), 301)
+        XCTAssertEqual(ActivitiesEditorContainer.coverKeyboardOverlap(screenBottom: 956, keyboardTop: 956), 0)
+        XCTAssertEqual(ActivitiesEditorContainer.coverKeyboardOverlap(screenBottom: 956, keyboardTop: 1200), 0)
     }
 }

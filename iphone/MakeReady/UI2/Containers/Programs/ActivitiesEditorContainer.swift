@@ -39,10 +39,9 @@ struct ActivitiesEditorContainer: View {
     @State private var model: Model
     /// Bumped when the background image lands in Ui2ImageCache, which SwiftUI does not observe.
     @State private var imagesSeeded = 0
-    /// The cover page's bottom edge and the keyboard's top, in screen coordinates: the Text tool's panel stands on the
-    /// keyboard while it is up (the screen never resizes for it, §2 item 6).
-    @State private var coverPageBottom: CGFloat = 0
-    @State private var coverKeyboardTop: CGFloat = .infinity
+    /// How far the keyboard reaches up the screen: the screen lifts its slide strip by this (§2 item 6), and the
+    /// cover's Text panel rises with it.
+    @State private var coverKeyboardOverlap: CGFloat = 0
 
     /// `pinnedVersionId` is the calendar's: the editor then stays on that one version (calendar-lesson-edit D16).
     /// The route carries it, so Done and Back pop this very page.
@@ -258,19 +257,17 @@ struct ActivitiesEditorContainer: View {
                 }
                 if let tool = model.coverTool {
                     CoverToolPanel(tool: tool, model: model, state: state)
-                        .padding(.bottom, Self.coverPanelBottomPadding(pageBottom: coverPageBottom, keyboardTop: coverKeyboardTop))
-                }
-            }
-            // The page's own bottom edge, measured where nothing offsets it.
-            .background {
-                GeometryReader { proxy in
-                    Color.clear.onChange(of: proxy.frame(in: .global).maxY, initial: true) { _, bottom in coverPageBottom = bottom }
+                        .padding(.bottom, Self.coverPanelBottomPadding(keyboardOverlap: coverKeyboardOverlap))
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                 guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
                 let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
-                withAnimation(.easeOut(duration: duration)) { coverKeyboardTop = frame.minY }
+                // The frame is in its screen's coordinates; the notification's object is that screen.
+                let screenBottom = (note.object as? UIScreen ?? UIScreen.main).bounds.maxY
+                withAnimation(.easeOut(duration: duration)) {
+                    coverKeyboardOverlap = Self.coverKeyboardOverlap(screenBottom: screenBottom, keyboardTop: frame.minY)
+                }
             }
         }
     }
@@ -278,11 +275,18 @@ struct ActivitiesEditorContainer: View {
     /// FLAGGED LITERAL: the strip's 40 height plus the page margin it stands on, and the gap above it.
     static let coverPanelBottomInset: CGFloat = 40 + Token.Space.pageMargin + Token.Space.elementGap
 
-    /// The space under a cover tool's panel: it rests above the tool strip, and stands a gap above the keyboard
-    /// while the keyboard reaches higher than that (agent walk round 1: the Text tool's field and chips were typed
-    /// blind under it). Both edges are screen coordinates.
-    static func coverPanelBottomPadding(pageBottom: CGFloat, keyboardTop: CGFloat) -> CGFloat {
-        max(coverPanelBottomInset, pageBottom - keyboardTop + Token.Space.elementGap)
+    /// The space under a cover tool's panel: it rests above the tool strip; while the keyboard is up the screen lifts
+    /// its slide strip (C-081) by the keyboard's overlap, and the panel stands a gap above that strip. The page ends
+    /// where the strip rests, so the strip's lift is the panel's. (Agent walk round 1: the field and chips were typed
+    /// blind under the keyboard; round 2: stood on the keyboard's top alone, the lifted strip covered them.)
+    static func coverPanelBottomPadding(keyboardOverlap: CGFloat) -> CGFloat {
+        max(coverPanelBottomInset, keyboardOverlap + Token.Space.elementGap)
+    }
+
+    /// The screen's own measure of the keyboard (`ActivitiesEditorScreen.keyboardOverlap`): from the keyboard's top to
+    /// the bottom of the screen, 0 while it is down or off screen.
+    static func coverKeyboardOverlap(screenBottom: CGFloat, keyboardTop: CGFloat) -> CGFloat {
+        max(screenBottom - keyboardTop, 0)
     }
 
     /// write-activity D3/D15: the write page — C-162 zero or C-166 filled by the trimmed title; a tap anywhere opens
