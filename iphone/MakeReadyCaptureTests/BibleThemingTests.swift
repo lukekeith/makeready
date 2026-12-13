@@ -126,6 +126,19 @@ final class BibleThemingTests: XCTestCase {
         XCTAssertEqual(scripture(moved).alignment, "right")
     }
 
+    /// Final review 1: the server's envelope requires `background.image.focal`, so a photo and a tint theme's starter
+    /// carries the centre, as a picked image does.
+    func testPhotoAndTintThemesWriteTheStarterWithAFocalPoint() {
+        let stock = ["milkyway", "ridge"].map {
+            StockPhoto(id: $0, mediaId: "m-\($0)", url: "https://x/\($0)", thumbnailUrl: nil, width: nil, height: nil)
+        }
+        for (id, mediaId) in [("nightpsalm", "m-milkyway"), ("tintviolet", "m-ridge")] {
+            let doc = BibleTheming.apply(BibleThemeCatalog.theme(id: id)!, to: bibleDoc(verses: 3, citationFirst: true), stock: stock)
+            XCTAssertEqual(doc.raw[path: ["background", "image", "mediaId"]], .string(mediaId), id)
+            XCTAssertEqual(doc.raw[path: ["background", "image", "focal"]], .object(["x": .number(0.5), "y": .number(0.5)]), id)
+        }
+    }
+
     func testEveryCatalogueGradientParses() {
         for theme in BibleThemeCatalog.all {
             if case .gradient(let css) = theme.background {

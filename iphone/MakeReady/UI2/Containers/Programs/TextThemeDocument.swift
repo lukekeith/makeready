@@ -155,10 +155,11 @@ enum TextThemeDocument {
         }
     }
 
-    /// D14: a leader's own image stays; otherwise the starter, when it has loaded (it lands later when it hasn't).
+    /// D14: a leader's own image stays; otherwise the starter, when it has loaded (it lands later when it hasn't), at the
+    /// centre — the server's envelope requires `focal`, as `ActivitiesEditorMapper.settingBackgroundImage` writes it.
     static func image(_ stockID: String, doc: ActivityDocument, stock: [StockPhoto]) -> JSONValue? {
         if doc.background.image != nil, !isStockImage(doc, stock: stock) { return doc.raw[path: ["background", "image"]] }
         guard let starter = stock.first(where: { $0.id == stockID }) else { return nil }
-        return .object(["mediaId": .string(starter.mediaId)])
+        return .object(["mediaId": .string(starter.mediaId), "focal": .object(["x": .number(0.5), "y": .number(0.5)])])
     }
 }

@@ -143,7 +143,7 @@ enum ActivitiesEditorMapper {
         state.canAddVerse = limits.canAddVerse
         state.blocks = zip(flow.blocks, stack.frames).map { block, frame in
             ActivitiesEditorScreen.State.Block(
-                id: block.id, kind: block.kind.rawValue, text: block.text, font: fontKey(block.font), weight: block.weight,
+                id: block.id, kind: block.kind.rawValue, role: block.role, text: block.text, font: fontKey(block.font), weight: block.weight,
                 size: CGFloat(block.size), lineHeight: block.lineHeight.map { CGFloat($0) }, color: block.color,
                 alignment: block.alignment, startNumber: block.startNumber ?? 1, verseNumbers: block.verseNumbers.rawValue,
                 marks: canvasMarks(block.marks),

@@ -956,6 +956,27 @@ final class BibleEditorTests: XCTestCase {
         XCTAssertNil(ActivityViewerMapper.playerState(future).pageFlowThemes.first.flatMap { $0 })
     }
 
+    /// Final review 4 (activities-editor §61.1): the renderers get what the role pairing needs — the editor's blocks
+    /// their role, the player each object's role, the spacer before it and the page's vertical alignment — and body
+    /// text above a passage is never its citation; a spacer between keeps a citation unpaired.
+    func testRenderersGetTheRolesAndSpacersThePairingNeeds() throws {
+        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "redletter")!, to: themeableDocument(verses: 1))
+        let inserted = BibleFlowEditing.insertText(atGap: 0, in: themed)
+        let bodyAbove = BibleFlowEditing.apply(.text("A thought"), toBlock: inserted.id, in: inserted.document)
+        XCTAssertEqual(state(bodyAbove, kind: "bible").blocks.map(\.role), ["body", nil, "citation"])
+        let player = ActivityViewerMapper.playerState(bodyAbove)
+        XCTAssertEqual(player.objectRoles, ["body", "", "citation"])
+        XCTAssertEqual(player.objectSpacersBefore, [false, false, false])
+        XCTAssertEqual(player.pageVerticalAlignments.first, "center")
+        XCTAssertEqual(ActivityThumbnail.flowCitationPositions(of: bodyAbove), [2])
+
+        let spacer = BibleFlowEditing.appendSpacer(in: themed)
+        let spaced = BibleFlowEditing.move(spacer.id, by: -1, in: spacer.document)
+        XCTAssertEqual(try XCTUnwrap(spaced.flow).blocks.map(\.kind), [.scripture, .spacer, .text])
+        XCTAssertEqual(ActivityViewerMapper.playerState(spaced).objectSpacersBefore, [false, true])
+        XCTAssertEqual(ActivityThumbnail.flowCitationPositions(of: spaced), [])
+    }
+
     /// D5: Blank slate, then the 24, each card this page themed.
     func testThemeCardsAreBlankThenTheTwentyFour() async {
         let (model, _) = editing(themeableDocument(verses: 1))
@@ -1017,6 +1038,44 @@ final class BibleEditorTests: XCTestCase {
         await model.done()
         XCTAssertEqual(actions.savedDocuments.last?.themeId, "psalter")
         XCTAssertFalse(model.themeSheetOpen)
+    }
+
+    /// Final review 8: ✓ (leaving Edit) with the Themes sheet open closes it and saves the theme it applied.
+    func testLeavingEditWithTheSheetOpenSavesTheTheme() async {
+        let (model, actions) = editing(themeableDocument(verses: 3))
+        model.loadStock = {}
+        model.seedImages = { _ in }
+        await model.openBibleThemeSheet()
+        await model.selectBibleTheme("psalter")
+        XCTAssertEqual(actions.savedDocuments.count, 0)
+        await model.exitEdit()
+        XCTAssertEqual(actions.savedDocuments.last?.themeId, "psalter")
+        XCTAssertFalse(model.themeSheetOpen)
+    }
+
+    /// Final review 2 (D9, D33): a passage change rewrites its citation on either side — below it on a `bottom` theme
+    /// and after Blank slate.
+    func testChangingThePassageRewritesTheCitationBelowIt() async {
+        for id in ["redletter", "blank"] {
+            let (model, _) = editing(BibleTheming.apply(BibleThemeCatalog.theme(id: id)!, to: themeableDocument(verses: 1)))
+            XCTAssertEqual(model.document.flow!.blocks.map(\.kind), [.scripture, .text], id)
+            await model.changePassage(pick: Self.pick(1, 2), ofBlock: model.document.flow!.blocks[0].id)
+            XCTAssertEqual(model.document.flow!.blocks[1].text, BibleScripture.title(for: Self.pick(1, 2).passage, bookName: "John"), id)
+        }
+    }
+
+    /// Final review 3 (D9): a passage added to a themed page takes the theme's citation placement — below it on a
+    /// `bottom` theme, above it otherwise — and the new passage is selected.
+    func testAddingAPassageOrdersItsCitationByTheTheme() async {
+        let (bottom, _) = editing(BibleTheming.apply(BibleThemeCatalog.theme(id: "redletter")!, to: themeableDocument(verses: 1)))
+        await bottom.addVerse(pick: Self.pick(16, 17))
+        let blocks = bottom.document.flow!.blocks
+        XCTAssertEqual(blocks.map(\.kind), [.scripture, .text, .scripture, .text])
+        XCTAssertEqual(blocks[3].role, "citation")
+        XCTAssertEqual(bottom.selectedBlockID, blocks[2].id)
+        let (top, _) = editing(BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: themeableDocument(verses: 1)))
+        await top.addVerse(pick: Self.pick(16, 17))
+        XCTAssertEqual(top.document.flow!.blocks.map(\.kind), [.text, .scripture, .text, .scripture])
     }
 
     /// Adding a passage re-counts the page (D8).

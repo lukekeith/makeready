@@ -45,7 +45,7 @@ struct FlowThemeCard: View {
     private static func page(of state: State) -> some View {
         let objects = ActivityThumbnail.objects(for: state.document)
         let frames = BibleScripture.stackObjects(of: state.document).map(\.object)
-        let citations = FlowThemeStyle.citationIndexes(kinds: frames.map { $0.listStyle == "bibleVerse" ? "scripture" : "text" })
+        let citations = ActivityThumbnail.flowCitationPositions(of: state.document)
         let band = state.style?.citePlacement == .band ? citations.first : nil
         return ZStack(alignment: .topLeading) {
             if let style = state.style {
@@ -58,7 +58,9 @@ struct FlowThemeCard: View {
                         if position == band {
                             Color.clear.frame(height: 1)
                         } else {
-                            FlowThemeCitation(text: frames[position].text, style: style, alignment: frames[position].alignment)
+                            // §61.2 (D10): the block's stored font, size and colour.
+                            FlowThemeCitation(text: frames[position].text, style: style, alignment: frames[position].alignment,
+                                              font: object.font, size: object.size, color: object.color)
                         }
                     } else {
                         object

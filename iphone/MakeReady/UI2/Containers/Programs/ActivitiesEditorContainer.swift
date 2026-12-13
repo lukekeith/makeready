@@ -1162,7 +1162,8 @@ struct ActivitiesEditorContainer: View {
         func exitEdit() async {
             guard hasPageModes else { return }
             pageMode = .preview
-            themeSheetOpen = false  // leaving Edit closes an open Themes sheet; the saves below carry its choice
+            // Leaving Edit closes an open Themes sheet, which saves its choice as the sheet's Done does.
+            await closeThemeSheet()
             let ended = finishBlockEdit()
             select("")
             if ended { _ = await saveIfChanged() }
@@ -1899,10 +1900,12 @@ struct ActivitiesEditorContainer: View {
         }
 
         /// D6, D31: the passage goes last, selected, and saves at once; a failed save keeps it and raises the alert.
+        /// bible-themes D9: on a `bottom` theme its citation goes below it, as the theme placed the others.
         func addVerse(pick: BiblePick) async {
             guard phase == .ready, BibleFlowEditing.limits(of: document).canAddVerse else { return }
-            document = BibleTheming.retier(BibleFlowEditing.addVerse(pick, in: document), from: document)
-            select(document.flow?.blocks.last?.id ?? "")
+            let citationAfter = BibleTheming.theme(of: document)?.cite == .bottom
+            document = BibleTheming.retier(BibleFlowEditing.addVerse(pick, citationAfter: citationAfter, in: document), from: document)
+            select(document.flow?.blocks.last { $0.kind == .scripture }?.id ?? "")
             _ = await saveIfChanged()
         }
 

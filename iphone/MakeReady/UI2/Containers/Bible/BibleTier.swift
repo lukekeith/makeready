@@ -81,7 +81,31 @@ enum BibleTier: Equatable {
             decorations: theme.decorations,
             panel: theme.panel,
             split: theme.split,
-            band: theme.band)
+            band: theme.band,
+            zone: zone(theme))
+    }
+
+    /// D1: the proof's `zoneStyle()` content zone, × 440/393; nil for Blank slate (today's layout). The band zone starts
+    /// below the band — 190 + 22, not the proof's 160, which runs the first line under it (ledger ruling,
+    /// OQ-activities-editor-52). The proof's tier does not change the zone.
+    private static func zone(_ theme: BibleTheme) -> FlowThemeStyle.Zone? {
+        guard !theme.isBlank else { return nil }
+        let framed = theme.decorations.contains("frame") || theme.decorations.contains("corners")
+        var top: CGFloat = 118
+        var bottom: CGFloat = 112
+        var left = CGFloat(theme.pad ?? defaultPad)
+        if theme.split != nil { top = 852 * 0.42 + 30 }
+        if theme.band != nil { top = 190 + 22 }
+        if theme.decorations.contains("rule") || theme.decorations.contains("tab") { top = max(top, 140) }
+        if theme.decorations.contains("cross") { top = max(top, 160) }
+        if framed {
+            top = max(top, 126)
+            bottom = 126
+            left = max(left, 40)
+        }
+        let right: CGFloat = framed ? 40 : 28
+        return FlowThemeStyle.Zone(top: FlowThemeStyle.wu(top), bottom: FlowThemeStyle.wu(bottom),
+                                   left: FlowThemeStyle.wu(left), right: FlowThemeStyle.wu(right))
     }
 
     /// The proof's `citeHTML`: the theme's own, else the ink on a white solid or a pill theme, else near-black.

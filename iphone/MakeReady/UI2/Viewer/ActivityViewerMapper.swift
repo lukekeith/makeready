@@ -430,9 +430,15 @@ enum ActivityViewerMapper {
             // bible-themes D3, D7: the page's theme at its tier; nil (saved styles only) for an id this build doesn't know.
             s.appendPage(background: document.background, media: media, verticalAnchor: "center",
                          height: stack?.height ?? referenceHeight, contentBottom: stack.flatMap(blocksBottom),
-                         flowTheme: ActivitiesEditorMapper.flowTheme(for: document))
+                         flowTheme: ActivitiesEditorMapper.flowTheme(for: document),
+                         verticalAlignment: document.flow?.verticalAlignment.rawValue ?? "")
+            // bible-themes D9 (activities-editor §61.1): each block's role, and whether a spacer sits directly before it,
+            // so the player pairs citations as the editor does.
+            let blocks = document.flow?.blocks ?? []
             for drawn in BibleScripture.stackObjects(of: document) {
-                s.appendObject(drawn.object, raw: .null, page: index, pageLaidOut: true, block: drawn.block)
+                let position = blocks.firstIndex { $0.id == drawn.block.id } ?? 0
+                s.appendObject(drawn.object, raw: .null, page: index, pageLaidOut: true, block: drawn.block,
+                               spacerBefore: position > 0 && blocks[position - 1].kind == .spacer)
             }
         }
         for action in document.actions {
@@ -504,9 +510,11 @@ private extension ActivitiesPlayerScreen.State {
     mutating func appendPage(title: String = "", body: String = "", background: ActivityBackground,
                              media: [String: MediaMapEntry], verticalAnchor: String = "center", placeholder: String = "",
                              height: Double = ActivityViewerMapper.referenceHeight, contentBottom: CGFloat? = nil,
-                             themeId: String = "", themeTier: String = "", flowTheme: FlowThemeStyle? = nil) {
+                             themeId: String = "", themeTier: String = "", flowTheme: FlowThemeStyle? = nil,
+                             verticalAlignment: String = "") {
         pageHeights.append(height)
         pageFlowThemes.append(flowTheme)
+        pageVerticalAlignments.append(verticalAlignment)
         pageThemeIds.append(themeId)
         pageThemeTiers.append(themeTier)
         pageContentBottoms.append(contentBottom)
@@ -555,8 +563,11 @@ private extension ActivitiesPlayerScreen.State {
     /// A flow page's block (D35) is handed in as `block`: its own leading, nil when absent, and no inset.
     /// text-themes D13: an object on a themed text page takes the tier's `themeLineHeight`.
     mutating func appendObject(_ object: TextObject, raw: JSONValue, page: Int, pageLaidOut: Bool = false,
-                               block: FlowBlock? = nil, themeLineHeight: CGFloat? = nil) {
+                               block: FlowBlock? = nil, themeLineHeight: CGFloat? = nil, spacerBefore: Bool = false) {
         let index = objectTexts.count
+        // bible-themes D9: a flow block's stored role ("" = none; the scripture object's own role is not the block's).
+        objectRoles.append(block?.role ?? "")
+        objectSpacersBefore.append(spacerBefore)
         func string(_ key: String, _ fallback: String) -> String {
             if case .string(let value)? = raw[path: [.key(key)]] { return value }
             return fallback

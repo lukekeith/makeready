@@ -95,6 +95,27 @@ final class BibleThemeTests: XCTestCase {
         XCTAssertEqual(padded(40), 40)
     }
 
+    /// Final review 6 (D1): the proof's `zoneStyle()` × 440/393 — Scroll's band zone starts below the band (ledger ruling:
+    /// 190 + 22, not 160), Summit panel's inside its split, Chapel's frame insets every side; Blank slate has none.
+    func testZoneFollowsTheProofsZoneStyle() {
+        func assertZone(_ id: String, top: CGFloat, bottom: CGFloat, left: CGFloat, right: CGFloat, line: UInt = #line) {
+            guard let zone = BibleTier.style(BibleThemeCatalog.theme(id: id)!, tier: .medium).zone else {
+                return XCTFail("\(id) has no zone", line: line)
+            }
+            XCTAssertEqual(zone.top, FlowThemeStyle.wu(top), accuracy: 0.001, id, line: line)
+            XCTAssertEqual(zone.bottom, FlowThemeStyle.wu(bottom), accuracy: 0.001, id, line: line)
+            XCTAssertEqual(zone.left, FlowThemeStyle.wu(left), accuracy: 0.001, id, line: line)
+            XCTAssertEqual(zone.right, FlowThemeStyle.wu(right), accuracy: 0.001, id, line: line)
+        }
+        assertZone("scroll", top: 212, bottom: 112, left: 28, right: 28)
+        assertZone("summitpanel", top: 852 * 0.42 + 30, bottom: 112, left: 28, right: 28)
+        assertZone("chapel", top: 126, bottom: 126, left: 40, right: 40)
+        assertZone("psalter", top: 140, bottom: 112, left: 28, right: 28)
+        assertZone("tintforest", top: 160, bottom: 112, left: 28, right: 28)
+        assertZone("monostudy", top: 118, bottom: 112, left: 44, right: 28)
+        XCTAssertNil(BibleTier.style(BibleThemeCatalog.theme(id: "blank")!, tier: .medium).zone)
+    }
+
     func testBlankSlateShortTierKeepsVerseNumbersInline() {
         let blank = BibleThemeCatalog.theme(id: "blank")!
         XCTAssertEqual(BibleTier.resolve(blank, tier: .short).storedVerseNumbers, .inline)

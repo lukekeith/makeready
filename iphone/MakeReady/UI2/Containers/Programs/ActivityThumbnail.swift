@@ -321,15 +321,26 @@ enum ActivityThumbnail {
         document.flow == nil ? nil : ActivitiesEditorMapper.flowTheme(for: document)
     }
 
+    /// bible-themes D9 (activities-editor §61.1): the citations of a flow page's citation / scripture pairs, paired by block
+    /// kind and role with the spacers in place (as the editor and the player pair them), by position among the drawn
+    /// objects (`BibleScripture.stackObjects`, which skips spacers).
+    static func flowCitationPositions(of document: ActivityDocument) -> [Int] {
+        guard let flow = document.flow else { return [] }
+        var positions: [Int: Int] = [:]
+        for (index, block) in flow.blocks.enumerated() where block.kind != .spacer { positions[index] = positions.count }
+        return FlowThemeStyle.citationIndexes(blocks: flow.blocks.map { (kind: $0.kind.rawValue, role: $0.role) })
+            .compactMap { positions[$0] }
+    }
+
     /// What a themed flow page's slide draws besides its blocks: the style, the panel's content rect and the citations, found
-    /// as the player finds them (`FlowThemeStyle.citationIndexes` over the drawn objects), each block at its stack frame.
+    /// as the player finds them (`flowCitationPositions`), each block at its stack frame.
     private static func flowThemeLayout(of document: ActivityDocument) -> Page.Flow? {
         guard let style = flowThemeStyle(of: document), let stack = BibleScripture.stack(of: document) else { return nil }
         let drawn = BibleScripture.stackObjects(of: document)
         let frames = Dictionary(uniqueKeysWithValues: stack.frames.map { ($0.id, $0) })
         let rects = drawn.compactMap { frames[$0.block.id] }
             .map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
-        let citations = FlowThemeStyle.citationIndexes(kinds: drawn.map { $0.object.listStyle == "bibleVerse" ? "scripture" : "text" })
+        let citations = flowCitationPositions(of: document)
         let band = style.citePlacement == .band ? citations.first : nil
         return Page.Flow(style: style, content: rects.first.map { rects.dropFirst().reduce($0) { $0.union($1) } },
                          citations: Set(citations), band: band, bandText: band.map { drawn[$0].object.text })
@@ -433,7 +444,9 @@ enum ActivityThumbnail {
                 if position == flow.band {
                     Color.clear.frame(height: 1)
                 } else {
-                    FlowThemeCitation(text: object.text, style: flow.style, alignment: Self.alignmentKey(object.alignment))
+                    // §61.2 (D10): the block's stored font, size and colour.
+                    FlowThemeCitation(text: object.text, style: flow.style, alignment: Self.alignmentKey(object.alignment),
+                                      font: object.font, size: object.size, color: object.color)
                 }
             } else {
                 object
