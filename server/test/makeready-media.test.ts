@@ -3,6 +3,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import sharp from 'sharp'
 
+// extractKeyFromUrl (the repair's key) only knows URLs under R2_PUBLIC_URL.
+process.env.R2_PUBLIC_URL = 'https://images.test'
+
 const objectExistsMock = vi.hoisted(() => vi.fn(async (_key: string) => true))
 vi.mock('../src/services/storage.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/services/storage.js')>()),
