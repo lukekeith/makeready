@@ -1,5 +1,5 @@
 size: lg
-state: signed-off
+state: built
 next: /builder:resume --path docs/features/text-themes
 head: 6bca6e2d
 ticket: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-12
 tests: walk=risk review=slice
 target: main
-walk: agent-pass 2026-12-13 6bca6e2d
+walk: none
 verify: none
 ready: yes 2026-12-13 fc562244
 ui2: none
