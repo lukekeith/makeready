@@ -1,14 +1,14 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/text-themes
-head: 38d77e2f
+head: 28d7807b
 ticket: none
 branch: builder/text-themes
 pr: none
 apps: server+iphone
 contract: open
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-12
 tests: walk=risk review=slice
 target: main
 walk: none
