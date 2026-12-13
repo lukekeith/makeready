@@ -94,6 +94,13 @@ final class CoverEditModel {
         document = ActivityDocument(raw: raw)
     }
 
+    /// cover-designs D4: the starter photo arrives after the design was applied (the stock list loads late); it
+    /// goes in only while the cover still has no image of its own.
+    func setStarterImage(_ mediaId: String) {
+        guard document.raw[path: ["background", "image"]] == nil else { return }
+        write(["background", "image", "mediaId"], .string(mediaId))
+    }
+
     /// cover-designs D6: every text's font, colour and size back to the design's, both texts on; background and
     /// date format stay.
     func resetToDesign() {

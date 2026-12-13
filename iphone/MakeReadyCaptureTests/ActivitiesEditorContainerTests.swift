@@ -700,8 +700,9 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         let (model, _) = coverModel()
         model.enterCoverEdit()
         await model.tapCoverText(.subtitle)
-        model.changeCoverText(.eyebrow, "WEEK ONE")
-        XCTAssertNil(coverContent(model)?.eyebrowText)
+        model.changeCoverText(.title, "WEEK ONE")
+        XCTAssertNil(model.cover?.titleChange)
+        XCTAssertEqual(coverContent(model)?.subtitleText, "John 10")
     }
 
     func testTheCheckEndsTheTextEditFirstThenReturnsToPreview() async {
@@ -733,19 +734,18 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         model.enterCoverEdit()
         await model.tapCoverText(.subtitle)
         await model.selectCoverTool(.colour)
-        await model.tapCoverText(.eyebrow)
-        XCTAssertEqual(model.coverEditingSlot, .eyebrow)
-        XCTAssertEqual(model.coverSlot, .eyebrow)
+        await model.tapCoverText(.title)
+        XCTAssertEqual(model.coverEditingSlot, .title)
+        XCTAssertEqual(model.coverSlot, .title)
         XCTAssertEqual(model.coverTool, .colour)
     }
 
-    /// lesson-cover D7: an automatic small line tapped and left as it was stays automatic.
-    func testAnAutomaticSmallLineLeftUnchangedStaysAutomatic() async {
+    /// cover-designs D7: the date line is never a tap target.
+    func testTheDateLineIsNeverEdited() async {
         let (model, _) = coverModel()
         model.enterCoverEdit()
         await model.tapCoverText(.eyebrow)
-        await model.coverDone()
-        XCTAssertNil(coverContent(model)?.eyebrowText)
+        XCTAssertNil(model.coverEditingSlot)
     }
 
     func testOpeningAnotherActivityAndBackReturnsTheCoverToPreview() async {
@@ -881,13 +881,97 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         for kind in ["text", "bible", "cover", "video", ""] { XCTAssertNil(Container.hostedKind(of: kind), kind) }
     }
 
+    // cover-designs Task 10: the ThemeSheet, apply, Elements, tone
+
+    private func stockedApp(_ stock: [String: String]) -> (ActivitiesEditorContainer.Model, AppState) {
+        let (model, app) = coverModel()
+        for (id, mediaId) in stock {
+            app.stockPhotos[id] = StockPhoto(id: id, mediaId: mediaId, url: "https://x/\(id).jpg", thumbnailUrl: nil, width: nil, height: nil)
+        }
+        return (model, app)
+    }
+
+    func testDesignOpensSheetOnlyInEdit() async {
+        let (model, _) = coverModel()
+        await model.selectCoverTool(.design)
+        XCTAssertFalse(model.themeSheetOpen)
+        model.enterCoverEdit()
+        await model.selectCoverTool(.design)
+        XCTAssertTrue(model.themeSheetOpen)
+        await model.closeThemeSheet()
+        XCTAssertFalse(model.themeSheetOpen)
+    }
+
+    func testSelectDesignAppliesThenSetsStarter() async {
+        let (model, app) = stockedApp(["river": "m-river"])
+        model.enterCoverEdit()
+        await model.selectDesign(.band, app: app)
+        XCTAssertEqual(model.document.raw[path: ["content", "theme"]], .string("band"))
+        XCTAssertEqual(model.document.raw[path: ["background", "image", "mediaId"]], .string("m-river"))
+    }
+
+    func testSelectDesignLoadsTheStockListWhenItIsMissing() async {
+        let (model, app) = coverModel()
+        model.loadStock = {
+            app.stockPhotos["river"] = StockPhoto(id: "river", mediaId: "m-river", url: "https://x/r.jpg", thumbnailUrl: nil, width: nil, height: nil)
+        }
+        model.enterCoverEdit()
+        await model.selectDesign(.band, app: app)
+        XCTAssertEqual(model.document.raw[path: ["content", "theme"]], .string("band"))
+        XCTAssertEqual(model.document.raw[path: ["background", "image", "mediaId"]], .string("m-river"))
+    }
+
+    func testStockFailureSurfacesWithRetryAndKeepsDesign() async {
+        let (model, app) = coverModel()
+        model.loadStock = { throw URLError(.notConnectedToInternet) }
+        model.enterCoverEdit()
+        await model.selectDesign(.band, app: app)
+        XCTAssertEqual(model.document.raw[path: ["content", "theme"]], .string("band"))
+        XCTAssertNil(model.document.raw[path: ["background", "image"]])
+        XCTAssertEqual(app.errors.last?.surface, true)
+        XCTAssertNotNil(app.errors.last?.retry)
+    }
+
+    func testASolidDesignTakesNoStarterAndLoadsNothing() async {
+        let (model, app) = coverModel()
+        model.loadStock = { XCTFail("a solid design needs no stock") }
+        model.enterCoverEdit()
+        await model.selectDesign(.frame, app: app)
+        XCTAssertNil(model.document.raw[path: ["background", "image"]])
+    }
+
+    func testElementsPanelTogglesDateLineAndSubtitle() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.selectCoverTool(.elements)
+        XCTAssertEqual(model.coverTool, .elements)
+        model.setEyebrowVisible(false); model.setEyebrowFormat(.year); model.setSubtitleVisible(false)
+        XCTAssertEqual(model.document.raw[path: ["content", "eyebrow", "visible"]], .bool(false))
+        XCTAssertEqual(model.document.raw[path: ["content", "eyebrow", "format"]], .string("year"))
+        XCTAssertEqual(model.document.raw[path: ["content", "subtitle", "visible"]], .bool(false))
+    }
+
+    func testToolbarToneFromBaseColour() async {
+        let (model, app) = stockedApp(["ridge": "m-ridge"])
+        model.enterCoverEdit()
+        await model.selectDesign(.arch, app: app)
+        XCTAssertEqual(model.coverToolbarTone, ActivitiesEditorContainer.tone(forHex: CoverDesign.of(.arch).baseColor!))
+    }
+
+    func testAThemeCardIsThisLessonsCoverInThatDesign() {
+        let (model, app) = stockedApp(["river": "m-river"])
+        let card = ActivitiesEditorContainer.themeCardState(.band, model: model, app: app)
+        XCTAssertEqual(card?.theme, .band)
+        XCTAssertEqual(card?.subtitle, "John 10")
+        XCTAssertEqual(card?.mode, .thumbnail)
+        XCTAssertNil(model.document.raw[path: ["background", "image"]]) // the cover itself is untouched
+    }
+
     // cover-editor-polish D5: the right-edge size rail for the title and subtitle
 
     func testCoverSizeRailShowsOnlyForTitleAndSubtitleAndWritesOnLift() async {
         let (model, app) = coverModel()
         model.enterCoverEdit()
-        XCTAssertNil(ActivitiesEditorContainer.coverState(model, app: app)?.sizeValue)
-        await model.tapCoverText(.eyebrow)
         XCTAssertNil(ActivitiesEditorContainer.coverState(model, app: app)?.sizeValue)
         await model.tapCoverText(.title)
         XCTAssertEqual(ActivitiesEditorContainer.coverState(model, app: app)?.sizeValue ?? -1, 20.0 / 52.0, accuracy: 0.001) // 40 in 20–72
