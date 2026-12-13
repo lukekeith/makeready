@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:resume --path docs/features/cover-designs
-head: 3562e4d7
+next: /builder:agent-walk --path docs/features/cover-designs
+head: 187e6bad
 ticket: none
 branch: builder/cover-designs
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: yes 2026-12-13 4e9e755f
+ready: pending "dev env (fleet walk lane)"
 ui2: none
 auto: on 2026-12-12
 blocked: none
