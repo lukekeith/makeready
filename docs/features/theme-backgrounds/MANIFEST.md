@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:agent-walk --path docs/features/theme-backgrounds
-head: 202ff6c5
+next: /builder:resume --path docs/features/theme-backgrounds
+head: c296a384
 ticket: none
 branch: builder/theme-backgrounds
 pr: none

@@ -309,3 +309,7 @@ The plan, task by task: `docs/features/theme-backgrounds/PLAN.md` (§PLAN.md).
 - Phase 3 · Task 7 · The pure rules — three sources, the collection order, which kinds take an image
 - Phase 4 · Task 8 · The Choose image page — tabs, the Backgrounds grid, the pick
 - Phase 4 · Task 9 · Backgrounds in the group and program cover menus
+
+## Fixes
+
+- [ ] iphone: E3 — tapping a Background tile picks the tile it draws — expected tapping the middle of Midnight Rift on a Bible page's Backgrounds grid sets Midnight Rift, saw Copper Dunes (the tile below) set: each tile's hit area is the portrait image's 86×188 frame, not its 86×86 drawn square, so the next row's tile covers the lower half; likely `iphone/MakeReadyUI/MediaBrowser.swift` `tileFace` lacks `.contentShape(Rectangle())` on the cropped square — a d2m-built view, so `check_project_change` first (agent walk round 1)
