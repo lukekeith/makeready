@@ -21,6 +21,8 @@ all three merged into main at 06ecf6e1.
 - Task 5 sent d2m two requests. `cmxm2d8kb0005v0t5qwdhaugn` (C-040 PageHeader) is done and landed `PageHeader.Style.tabs`, with props `tabs`, `selectedTabID` and `onTabSelect` and previews `tabs` and `tabs-overflow`. `cmxm2m2r80012v0t5uq9y0z0r` (media-home) is done and landed `MediaHomeScreen` presentation `.dated | .collection`, C-129 `MediaBrowser` `anchor: .top | .bottom`, and previews `collection` and `collection-empty`. Neither request was held in d2m, and `approve_project_change` was never called. (3f8c526d request doc)
 - d2m wrote its edits into the main checkout's working tree (`/Users/lukekeith/www/makeready`, branch main), not this worktree. The five files were copied onto this branch and committed (f90cc21b). Swiftlint is clean on them. **The same edits are still uncommitted in the main checkout**, together with unrelated pbxproj and Info.plist changes. They were left untouched.
 
+- 2026-12-13 walk-lane unpark check: the cause no longer holds — SPEC D18/D23 now record "renders approved by the owner 2026-12-13" (aee0d77e, authored by the owner), and Tasks 6–9 were built and reviewed on that basis (00976b75…57731c9d). Walk readiness ran against the walk env: migration 20261213120000_media_collection applied (status OK, 0 pending), smoke green.
+
 ## Evidence
 - `docs/features/theme-backgrounds/d2m-request.md`: the intent sent to d2m.
 - SPEC §Decisions D18: "It is a new `PageHeader` style built by d2m … approved by the owner before the iPhone phase wires it."
@@ -40,3 +42,4 @@ Look at the PageHeader `tabs` / `tabs-overflow` previews and the media-home `col
 - 2026-12-13 unparked by the fleet. Those three landed on main.
 - 2026-12-13 parked: owner render approval for the d2m tabs header and Backgrounds grid (D18, D23).
 - 2026-12-13 unparked by a person — named to /builder:agent or /builder:fleet
+- 2026-12-13 walk lane: park cause confirmed cleared (owner approval in D18/D23); on to the agent walk.
