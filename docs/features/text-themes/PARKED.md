@@ -9,6 +9,8 @@ revising
 ## What was tried
 - 0 fleet run(s) in all — `git log --oneline -- docs/features/text-themes` lists what each changed
 
+- 2026-12-12 fleet retry — the cause no longer holds: the revision the park waited on landed in 5fa29732 (an open theme catalogue), before the unpark (e84cd497); routed on to the audit
+
 ## Evidence
 - no run log
 
