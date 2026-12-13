@@ -4990,22 +4990,6 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
             // §2: width-driven; the day page's content width, 408 (440 − 2 × space-page-margin).
             PreviewFrame(width: 408)
         )
-    case "component.ui2.C-172":
-        guard let c = fixture.state?.component else {
-            throw ViewRegistryError.unknownView("component.ui2.C-172: missing state.component")
-        }
-        // C-172 §4 (R-07): `selected` is required and must be one of the four `CoverTheme`
-        // wire values, so a nil or an unknown value is a fixture bug; `enabled` defaults to
-        // true (§4); `onSelect` is the view's no-op default.
-        guard let ui2C172Selected = c.selected?.stringValue.map(MakeReadyUI.CoverTheme.init(rawValue:)) else {
-            throw ViewRegistryError.unknownView("component.ui2.C-172: props.selected must be middle, top, center or bottom")
-        }
-        return declareCase(
-            MakeReadyUI.CoverThemePicker(selected: ui2C172Selected, enabled: c.enabled ?? true),
-            // §2: width-driven, leading-aligned; Edit lesson's content width, 408
-            // (440 − 2 × space-page-margin).
-            PreviewFrame(width: 408)
-        )
     case "screen.2.0.activity-sort":
         // Out of line for the same stack-frame reason as C-083.
         return try buildScreenActivitySort(fixture)
@@ -8407,7 +8391,6 @@ enum ViewRegistry {
         "screen.2.0.youtube-editor",
         "component.ui2.C-171",
         "screen.2.0.activity-sort",
-        "component.ui2.C-172",
         "screen.2.0.lesson-preview",
         "screen.2.0.edit-lesson",
         "component.ui2.C-173",
