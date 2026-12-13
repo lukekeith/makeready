@@ -257,6 +257,9 @@ struct MediaHomeContainer: View {
                 imageGeneration: generation
             )
           }
+          // theme-backgrounds D23: the grid's starting scroll anchor is applied once per view identity, so each
+          // source gets its own grid — Backgrounds opens at the top instead of inheriting Media's offset.
+          .id(inCollection)
           }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
