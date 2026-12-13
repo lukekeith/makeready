@@ -156,7 +156,7 @@ enum TextThemeDocument {
     }
 
     /// D14: a leader's own image stays; otherwise the starter, when it has loaded (it lands later when it hasn't).
-    private static func image(_ stockID: String, doc: ActivityDocument, stock: [StockPhoto]) -> JSONValue? {
+    static func image(_ stockID: String, doc: ActivityDocument, stock: [StockPhoto]) -> JSONValue? {
         if doc.background.image != nil, !isStockImage(doc, stock: stock) { return doc.raw[path: ["background", "image"]] }
         guard let starter = stock.first(where: { $0.id == stockID }) else { return nil }
         return .object(["mediaId": .string(starter.mediaId)])

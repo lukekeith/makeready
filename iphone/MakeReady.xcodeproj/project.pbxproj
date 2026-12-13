@@ -1166,6 +1166,8 @@
 		BTH000100000000000000S1 /* BibleThemeCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = BTH000200000000000000S1 /* BibleThemeCatalog.swift */; };
 		BTH000100000000000000S3 /* BibleTier.swift in Sources */ = {isa = PBXBuildFile; fileRef = BTH000200000000000000S2 /* BibleTier.swift */; };
 		BTH000100000000000000T1 /* BibleThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BTH000200000000000000T1 /* BibleThemeTests.swift */; };
+		BTH000100000000000000T2 /* BibleThemingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BTH000200000000000000T2 /* BibleThemingTests.swift */; };
+		BTH000100000000000000S4 /* BibleTheming.swift in Sources */ = {isa = PBXBuildFile; fileRef = BTH000200000000000000S3 /* BibleTheming.swift */; };
 		BFE000100000000000000T1 /* BibleFlowEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE000200000000000000T1 /* BibleFlowEditingTests.swift */; };
 		BMOD0001000000000000001 /* BibleModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BMOD0002000000000000001 /* BibleModels.swift */; };
 		BMOD0001000000000000002 /* BibleModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BMOD0002000000000000001 /* BibleModels.swift */; };
@@ -2318,6 +2320,8 @@
 		BTH000200000000000000S1 /* BibleThemeCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibleThemeCatalog.swift; sourceTree = "<group>"; };
 		BTH000200000000000000S2 /* BibleTier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibleTier.swift; sourceTree = "<group>"; };
 		BTH000200000000000000T1 /* BibleThemeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibleThemeTests.swift; sourceTree = "<group>"; };
+		BTH000200000000000000T2 /* BibleThemingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibleThemingTests.swift; sourceTree = "<group>"; };
+		BTH000200000000000000S3 /* BibleTheming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BibleTheming.swift; sourceTree = "<group>"; };
 		BFE000200000000000000T1 /* BibleFlowEditingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BibleFlowEditingTests.swift; sourceTree = "<group>"; };
 		BGSW000100000000000001 /* BackgroundSwatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundSwatch.swift; sourceTree = "<group>"; };
 		BKSE000100000000000001 /* BlockStyleEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockStyleEditor.swift; sourceTree = "<group>"; };
@@ -3500,6 +3504,7 @@
 				3200C918B76D226694C9C391 /* ActivitiesEditorHostedStackTests.swift */,
 				BFE000200000000000000T1 /* BibleFlowEditingTests.swift */,
 				BTH000200000000000000T1 /* BibleThemeTests.swift */,
+				BTH000200000000000000T2 /* BibleThemingTests.swift */,
 				1D6C7099C5B522EE9F7B2B72 /* ActivitySortModelTests.swift */,
 				772CF85C1191DBB11CE574AB /* ActivitySortContainerTests.swift */,
 				6D8DA1E45696EBAC9FED36D6 /* LessonPageImagesTests.swift */,
@@ -3571,6 +3576,7 @@
 				BFE000200000000000000S1 /* BibleFlowEditing.swift */,
 				BTH000200000000000000S1 /* BibleThemeCatalog.swift */,
 				BTH000200000000000000S2 /* BibleTier.swift */,
+				BTH000200000000000000S3 /* BibleTheming.swift */,
 				BSV0002000000000000001 /* BibleSave.swift */,
 				BPM0002000000000000001 /* BiblePassageMenu.swift */,
 				BPK100000000000000000001 /* BiblePickerMapper.swift */,
@@ -5006,6 +5012,7 @@
 				8C2851E8B28E878EE6F85BAF /* ActivitiesEditorHostedStackTests.swift in Sources */,
 				BFE000100000000000000T1 /* BibleFlowEditingTests.swift in Sources */,
 				BTH000100000000000000T1 /* BibleThemeTests.swift in Sources */,
+				BTH000100000000000000T2 /* BibleThemingTests.swift in Sources */,
 				371AFEFD873335F7CE65DA43 /* ActivitySortModelTests.swift in Sources */,
 				AF07F0A736057BA1C522B826 /* ActivitySortContainerTests.swift in Sources */,
 				5AC18A2ABAB0C6C368EFCB4C /* LessonPageImagesTests.swift in Sources */,
@@ -5082,6 +5089,7 @@
 				BFE000100000000000000S1 /* BibleFlowEditing.swift in Sources */,
 				BTH000100000000000000S1 /* BibleThemeCatalog.swift in Sources */,
 				BTH000100000000000000S3 /* BibleTier.swift in Sources */,
+				BTH000100000000000000S4 /* BibleTheming.swift in Sources */,
 				BSV0001000000000000001 /* BibleSave.swift in Sources */,
 				BPM0001000000000000001 /* BiblePassageMenu.swift in Sources */,
 				BPK100000000000000000002 /* BiblePickerMapper.swift in Sources */,
