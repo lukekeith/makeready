@@ -215,9 +215,29 @@ final class MediaHomeContainerTests: XCTestCase {
         XCTAssertEqual(ImageChooserSource.stored(in: defaults), .photos)
     }
 
-    /// image-source-picker D2, D11: the dropdown's items and the header's accessibility label.
-    func testTheSourceMenuListsPhotosThenMediaLibrary() {
-        XCTAssertEqual(ImageChooserSource.allCases.map(\.title), ["Photos", "Media library"])
-        XCTAssertEqual(ImageChooserSource.library.accessibilityLabel, "Image source, Media library")
+    /// theme-backgrounds D18: the header's tabs, in order; Backgrounds is a stored value.
+    func testTheChooserHasThreeTabsInOrder() {
+        XCTAssertEqual(ImageChooserSource.allCases.map(\.title), ["Photos", "Media", "Backgrounds"])
+        XCTAssertEqual(ImageChooserSource(rawValue: "backgrounds"), .backgrounds)
+    }
+
+    /// theme-backgrounds D3, D18: Backgrounds is remembered; an unknown stored value is still Photos.
+    func testBackgroundsIsRememberedAndUnknownIsPhotos() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "image-chooser-bg"))
+        defaults.removePersistentDomain(forName: "image-chooser-bg")
+        ImageChooserSource.backgrounds.store(in: defaults)
+        XCTAssertEqual(ImageChooserSource.stored(in: defaults), .backgrounds)
+        defaults.set("stock", forKey: "imageChooser.source")
+        XCTAssertEqual(ImageChooserSource.stored(in: defaults), .photos)
+    }
+
+    /// theme-backgrounds D23, D24: Backgrounds hides the Source, Leaders and Time chips; a cover pick is titled Backgrounds.
+    func testBackgroundsChipsAndCoverTitle() {
+        XCTAssertEqual(MediaHomeContainer.librarySource(for: .backgrounds), .backgrounds)
+        XCTAssertEqual(MediaHomeContainer.librarySource(for: .library), .all)
+        XCTAssertFalse(MediaHomeContainer.showsLibraryChips(.backgrounds))
+        XCTAssertTrue(MediaHomeContainer.showsLibraryChips(.all))
+        XCTAssertEqual(MediaHomeContainer.headerTitle(.pick(.group("g")), source: .backgrounds), "Backgrounds")
+        XCTAssertEqual(MediaHomeContainer.headerTitle(.pick(.group("g")), source: .all), "Choose image")
     }
 }

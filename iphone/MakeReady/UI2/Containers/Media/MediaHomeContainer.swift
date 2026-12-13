@@ -47,6 +47,17 @@ struct MediaHomeContainer: View {
         if case .pickActivityBackground = mode { return true }
         return false
     }
+    /// theme-backgrounds D23, D24: Backgrounds is the one tab that browses a collection; every other tab is the whole library.
+    static func librarySource(for chooser: ImageChooserSource) -> CoverLibrarySource {
+        chooser == .backgrounds ? .backgrounds : .all
+    }
+    /// theme-backgrounds D23: the Source, Leaders and Time chips belong to the whole library; search and Tags stay.
+    static func showsLibraryChips(_ source: CoverLibrarySource) -> Bool { source == .all }
+    /// theme-backgrounds D24: a cover pick opened from the Backgrounds row is titled Backgrounds.
+    static func headerTitle(_ mode: Mode, source: CoverLibrarySource) -> String {
+        if case .pick = mode, source == .backgrounds { return "Backgrounds" }
+        return "Choose image"
+    }
     /// The modes that sit under their own `PageHeader` (no TopNav above them).
     static func drawsHeader(_ mode: Mode) -> Bool { mode != .browse }
 
@@ -141,7 +152,7 @@ struct MediaHomeContainer: View {
                        titleAccessibilityLabel: source.accessibilityLabel)
           } else if Self.picksAnImage(mode) {
             // media-library D9: the picker page's header — back, and what it is for.
-            PageHeader(style: .default, title: "Choose image", showIcons: false, rightButtons: [],
+            PageHeader(style: .default, title: Self.headerTitle(mode, source: .all), showIcons: false, rightButtons: [],
                        onLeading: { navigator.pop() })
           } else if mode == .pushed {
             // master-search D9: a pushed page has no TopNav, so it draws its own back header.

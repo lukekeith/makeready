@@ -182,4 +182,20 @@ final class MediaHomeMapperTests: XCTestCase {
         XCTAssertEqual(M.output(items: items, selection: .init(), today: today, timeZone: chicago).dateRange,
                        date("2024-01-05T08:00:00Z")...date("2025-06-14T14:30:00Z"))
     }
+
+    private func photo(_ id: String, key: String, createdAt: TimeInterval, tags: [String] = []) -> MediaLibraryItem {
+        MediaLibraryItem(id: id, title: "", description: nil, url: "https://img/\(id).jpeg", type: "photo",
+                                mimeType: nil, fileSize: nil, thumbnailUrl: "https://img/\(id)-thumb.jpeg", uploadStatus: "ready",
+                                duration: nil, tags: tags, usageCount: 0, uploader: nil, video: nil,
+                                createdAt: Date(timeIntervalSince1970: createdAt),
+                                updatedAt: Date(timeIntervalSince1970: createdAt), collection: "backgrounds", collectionKey: key)
+    }
+
+    /// theme-backgrounds D23: the collection keeps the server's key order and still filters.
+    func testCollectionOutputKeepsServerOrderAndFilters() {
+        let items = [photo("c", key: "03-c", createdAt: 1, tags: ["dawn"]), photo("a", key: "01-a", createdAt: 3), photo("b", key: "02-b", createdAt: 2, tags: ["dawn"])]
+        XCTAssertEqual(M.collectionOutput(items: items, selection: .init(), categories: []).tiles.map(\.id), ["c", "a", "b"])
+        var dawn = M.Selection(); dawn.tags = ["dawn"]
+        XCTAssertEqual(M.collectionOutput(items: items, selection: dawn, categories: []).tiles.map(\.id), ["c", "b"])
+    }
 }
