@@ -3,8 +3,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import sharp from 'sharp'
 
+const objectExistsMock = vi.hoisted(() => vi.fn(async (_key: string) => true))
 vi.mock('../src/services/storage.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/services/storage.js')>()),
+  objectExists: objectExistsMock,
   uploadImageVariants: vi.fn(async (prefix: string, baseName: string) => ({ url: `https://images.test/${prefix}/${baseName}.jpeg` })),
 }))
 
@@ -15,7 +17,7 @@ vi.mock('../src/services/media-library.js', async (importOriginal) => ({
 }))
 
 const { app } = await import('../src/index.js')
-const { createMakeReadyMedia } = await import('../src/services/makeready-media.js')
+const { createMakeReadyMedia, importBackgrounds } = await import('../src/services/makeready-media.js')
 const { prisma } = await import('../src/lib/prisma.js')
 const { createUserWithApiKey, bearer } = await import('./helpers/api-auth.js')
 const { MAKEREADY_ORG_ID, MAKEREADY_SYSTEM_USER_ID } = await import('../src/services/makeready-library.js')
@@ -161,5 +163,16 @@ describe('Backgrounds (theme-backgrounds)', () => {
     expect([row.collection, row.collectionKey]).toEqual([null, `h-${stamp}`])
     const plain = await createMakeReadyMedia({ image: smallBuffer, title: `MRM ${stamp} plain` })
     expect((await patch({ collection: 'backgrounds' }, plain.id)).status).toBe(400)
+  })
+
+  it('importBackgrounds creates, then skips, then repairs a missing object', async () => {
+    const item = { key: `fx-${stamp}`, title: `MRM ${stamp} fx`, altText: 'a ridge at dawn', tags: ['dawn'], file: smallBuffer }
+    expect(await importBackgrounds([item])).toEqual({ created: 1, skipped: 0, repaired: 0 })
+    expect(await importBackgrounds([item])).toEqual({ created: 0, skipped: 1, repaired: 0 })
+    objectExistsMock.mockResolvedValueOnce(false)
+    expect(await importBackgrounds([item])).toEqual({ created: 0, skipped: 0, repaired: 1 })
+    const row = await prisma.media.findFirstOrThrow({ where: { collectionKey: `fx-${stamp}` }, include: { tags: true } })
+    expect(row).toMatchObject({ collection: 'BACKGROUNDS', altText: 'a ridge at dawn' })
+    expect(enrich).not.toHaveBeenCalledWith(row.id, expect.anything(), expect.anything())
   })
 })

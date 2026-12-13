@@ -77,6 +77,8 @@ export function mediaHomeRows(now: Date, sources: MediaHomeSource[], daysAgo: (n
   })
 }
 
+// theme-backgrounds D15: the Backgrounds source (MakeReady org, outside this wipe) is filled by the reset's
+// MakeReady image step (fixtures/images.ts), not here; `full` relies on it.
 export async function full(ctx: FixtureContext): Promise<void> {
   const { prisma } = ctx
   const sources = await prisma.media.findMany({

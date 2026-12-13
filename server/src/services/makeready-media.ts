@@ -207,6 +207,49 @@ export async function importFromCatalog(items: CatalogItem[]): Promise<{ created
   return out
 }
 
+export interface BackgroundItem {
+  key: string
+  title: string
+  altText: string
+  tags: string[]
+  file: Buffer
+}
+
+/**
+ * theme-backgrounds D21: imports Backgrounds idempotently, as importFromCatalog does covers. A key
+ * already imported is skipped — unless its R2 object is gone, when its variants are re-written under
+ * the same name with the Background box. Items carry alt text and tags, so the AI is never called.
+ */
+export async function importBackgrounds(items: BackgroundItem[]): Promise<{ created: number; skipped: number; repaired: number }> {
+  await ensureMakeReadyOrg()
+  const out = { created: 0, skipped: 0, repaired: 0 }
+  for (const item of items) {
+    const existing = await prisma.media.findUnique({ where: { collectionKey: item.key } })
+    if (!existing) {
+      await createMakeReadyMedia({
+        image: item.file,
+        title: item.title,
+        altText: item.altText,
+        description: item.altText,
+        tags: item.tags,
+        collection: 'backgrounds',
+        collectionKey: item.key,
+      })
+      out.created++
+      continue
+    }
+    const key = extractKeyFromUrl(existing.url)
+    if (key && !(await objectExists(key))) {
+      const baseName = key.replace(/^makeready\//, '').replace(/\.jpeg$/, '')
+      await writeVariants(baseName, item.file, BACKGROUND_LIMIT)
+      out.repaired++
+    } else {
+      out.skipped++
+    }
+  }
+  return out
+}
+
 /** One image in d2m's catalog (`GET /api/projects/makeready/images`), as much as the import reads. */
 export interface D2mCatalogImage {
   slug: string
