@@ -36,4 +36,17 @@ describe('media:backgrounds:import', () => {
     expect(post).toHaveBeenCalledTimes(2)
     expect(post.mock.calls[0][2]).toEqual({ imageData: expect.any(String), title: 'A', collection: 'backgrounds', collectionKey: '01-a' })
   })
+
+  it('counts a post that throws as failed, keeps going and still returns the totals', async () => {
+    const dir = await tempDir({ '01-a.jpg': 1, '02-b.jpg': 1, '03-c.jpg': 1 })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const post = vi.fn(async (_api: string, _key: string, body: any) => {
+      if (body.collectionKey === '02-b') throw new Error('ECONNRESET')
+      return 201
+    })
+    expect(await importFolder({ dir, api: 'http://x', key: 'k', post })).toEqual({ added: 2, skipped: 0, failed: 1 })
+    expect(post).toHaveBeenCalledTimes(3)
+    expect(error).toHaveBeenCalledWith('✗ 02-b.jpg: ECONNRESET')
+    error.mockRestore()
+  })
 })

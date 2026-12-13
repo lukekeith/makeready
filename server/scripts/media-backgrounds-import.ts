@@ -43,9 +43,12 @@ export async function importFolder(opts: { dir: string; api: string; key: string
     if (!/^[a-z0-9-]+$/.test(key)) { fail(file, 'bad name'); continue }
     const full = path.join(opts.dir, file)
     if (statSync(full).size > MAX_BYTES) { fail(file, 'too large'); continue }
-    const status = await post(opts.api, opts.key, {
-      imageData: readFileSync(full).toString('base64'), title, collection: 'backgrounds', collectionKey: key,
-    })
+    let status: number
+    try {
+      status = await post(opts.api, opts.key, {
+        imageData: readFileSync(full).toString('base64'), title, collection: 'backgrounds', collectionKey: key,
+      })
+    } catch (error) { fail(file, (error as Error).message); continue } // a dropped connection fails this file, not the run
     if (status === 201) { tally.added++; console.log(`+ ${file}`) }
     else if (status === 409) { tally.skipped++; console.log(`= ${file} (already there)`) }
     else fail(file, `HTTP ${status}`)
