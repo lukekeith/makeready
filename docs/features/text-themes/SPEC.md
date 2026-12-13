@@ -122,8 +122,8 @@ survive); study-sync change detection counts a theme change as a change, which i
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | activity document `theme {id}` on `text` and `bible` (any well-formed id, D10); refused on other kinds | additive | D2, D10 | ⬜ |
-| SC2 | ADD | text object `themeOverrides` (optional list of five keys) | additive | D11 | ⬜ |
+| SC1 | ADD | activity document `theme {id}` on `text` and `bible` (any well-formed id, D10); refused on other kinds | additive | D2, D10 | ✅ no migration (JSON, 6aa24021) |
+| SC2 | ADD | text object `themeOverrides` (optional list of five keys) | additive | D11 | ✅ no migration (JSON, 6aa24021) |
 
 **Data plan:** additive JSON fields, no Prisma/YAML change and no migration; existing pages stay unthemed. Independent of cover-designs' migration script. Nothing in `src/` writes an envelope `theme` today and the 1.0 import dropped every theme (`server/scripts/content-convert.ts:461-464`).
 
