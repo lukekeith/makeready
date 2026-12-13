@@ -270,3 +270,7 @@ The plan, task by task: `docs/features/cover-designs/PLAN.md` (§PLAN.md).
 - Phase 6 · Task 9 · The scheduled date reaches every cover; one date-line resolver; thumbnail key
 - Phase 6 · Task 10 · Editor wiring — ThemeSheet, apply, Elements panel, Reset, tone and lift
 - Phase 6 · Task 11 · Edit lesson — a D15 cover, no theme change
+
+## Fixes
+
+- [x] iphone: picking Band (or any design with a starter photo) on a cover with no image — expected Band saves with the navy band over the starter photo, saw "Couldn't save activity" and Band never stored; the server rejects it with `background.image.focal: Required` because `CoverEditModel.applyDesign` / `setStarterImage` (iphone/MakeReady/UI2/Containers/Programs/CoverEditModel.swift:85-99) write the starter photo's mediaId without a focal (agent walk round 1)

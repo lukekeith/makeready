@@ -39,6 +39,19 @@ final class CoverEditModelTests: XCTestCase {
         XCTAssertEqual(m.document.raw[path: ["background", "image", "mediaId"]], .string("stock-river"))
     }
 
+    /// agent walk round 1: the server requires `background.image.focal`, so a starter photo goes in centred.
+    func testStarterPhotoIsWrittenWithACentredFocal() {
+        let centred: JSONValue = .object(["x": .number(0.5), "y": .number(0.5)])
+        let applied = model(.cover())
+        applied.applyDesign(.band, starterMediaId: "stock-river")
+        XCTAssertEqual(applied.document.raw[path: ["background", "image", "focal"]], centred)
+        let late = model(.cover())
+        late.applyDesign(.band, starterMediaId: nil)
+        late.setStarterImage("stock-river")
+        XCTAssertEqual(late.document.raw[path: ["background", "image", "mediaId"]], .string("stock-river"))
+        XCTAssertEqual(late.document.raw[path: ["background", "image", "focal"]], centred)
+    }
+
     func testApplyColourisedKeepsImageAndSetsWash() {
         let m = model(coverWithImage("m1"))
         m.applyDesign(.tint, starterMediaId: "stock-ridge")
