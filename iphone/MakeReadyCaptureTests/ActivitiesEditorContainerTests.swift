@@ -634,7 +634,8 @@ final class ActivitiesEditorContainerTests: XCTestCase {
 
     // MARK: cover-preview-mode (owner 2026-12-12): the cover opens in Preview and edits like a text page
 
-    private func coverModel(eyebrow: String? = nil, subtitle: String = "John 10") -> (ActivitiesEditorContainer.Model, AppState) {
+    private func coverModel(eyebrow: String? = nil, subtitle: String = "John 10",
+                            actions: ScriptedActivityActions? = nil) -> (ActivitiesEditorContainer.Model, AppState) {
         let app = appWithLesson([("a1", "text")])
         var raw = ActivityDocument.cover().raw
         raw[path: ["content", "eyebrow", "text"]] = eyebrow.map { .string($0) } ?? .null
@@ -644,7 +645,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
                                               kind: "cover", title: "Cover sheet", document: ActivityDocument(raw: raw),
                                               estimatedSeconds: nil))
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k-a1",
-                                                    document: app.activities["a1"]!.document, actions: ScriptedActivityActions())
+                                                    document: app.activities["a1"]!.document, actions: actions ?? ScriptedActivityActions())
         model.open(app.activities["c1"]!)
         return (model, app)
     }
@@ -965,6 +966,64 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(card?.subtitle, "John 10")
         XCTAssertEqual(card?.mode, .thumbnail)
         XCTAssertNil(model.document.raw[path: ["background", "image"]]) // the cover itself is untouched
+    }
+
+    /// D19 (review round 1): the sheet's flag flips only after the stock list is loaded and the pictures are seeded.
+    func testTheSheetOpensOnlyAfterTheStockLoadAndTheSeed() async {
+        let (model, app) = coverModel()
+        var openAtLoad: Bool?, openAtSeed: Bool?
+        model.loadStock = { openAtLoad = model.themeSheetOpen }
+        model.seedImages = { _ in openAtSeed = model.themeSheetOpen }
+        model.enterCoverEdit()
+        await model.selectCoverTool(.design, app: app)
+        XCTAssertEqual(openAtLoad, false)
+        XCTAssertEqual(openAtSeed, false)
+        XCTAssertTrue(model.themeSheetOpen)
+        XCTAssertEqual(model.themeCards.count, CoverTheme.catalogue.count)
+    }
+
+    func testAStockFailureStillOpensTheSheet() async {
+        let (model, app) = coverModel()
+        model.loadStock = { throw URLError(.notConnectedToInternet) }
+        model.seedImages = { _ in }
+        model.enterCoverEdit()
+        await model.selectCoverTool(.design, app: app)
+        XCTAssertTrue(model.themeSheetOpen)
+    }
+
+    /// F11 (review round 1): the cards are built once per open and again only when the image or words change.
+    func testTheCardsAreBuiltOncePerOpenNotPerRead() async {
+        let (model, app) = stockedApp(["river": "m-river", "ridge": "m-ridge"])
+        model.seedImages = { _ in }
+        model.enterCoverEdit()
+        await model.selectCoverTool(.design, app: app)
+        XCTAssertEqual(model.themeCardBuilds, 1)
+        for _ in 0..<5 { _ = model.themeCards["band"] }
+        XCTAssertEqual(model.themeCardBuilds, 1)
+        await model.selectDesign(.frame, app: app)          // a solid design: the image and words are the same
+        XCTAssertEqual(model.themeCardBuilds, 1)
+        await model.selectDesign(.band, app: app)           // the starter lands: the cover's image changed
+        XCTAssertEqual(model.themeCardBuilds, 2)
+        XCTAssertEqual(model.themeCards["band"]?.theme, .band)
+    }
+
+    /// M1 (review round 1): a starter that lands after Done is saved by its own write.
+    func testAStarterLandingAfterDoneIsSaved() async {
+        let actions = ScriptedActivityActions(save: [.success])
+        let (model, app) = coverModel(actions: actions)
+        model.seedImages = { _ in }
+        model.enterCoverEdit()
+        model.loadStock = {}
+        await model.selectCoverTool(.design, app: app)
+        XCTAssertTrue(model.themeSheetOpen)
+        model.loadStock = {
+            await model.closeThemeSheet()
+            app.stockPhotos["river"] = StockPhoto(id: "river", mediaId: "m-river", url: "https://x/r.jpg", thumbnailUrl: nil, width: nil, height: nil)
+        }
+        await model.selectDesign(.band, app: app)       // the list loads while the leader taps Done
+        XCTAssertFalse(model.themeSheetOpen)
+        XCTAssertEqual(model.document.raw[path: ["background", "image", "mediaId"]], .string("m-river"))
+        XCTAssertEqual(actions.savedDocuments.last?.raw[path: ["background", "image", "mediaId"]], .string("m-river"))
     }
 
     // cover-editor-polish D5: the right-edge size rail for the title and subtitle

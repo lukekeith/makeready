@@ -119,14 +119,6 @@ struct ActivitiesEditorContainer: View {
         .themeSheetPresentation(isPresented: model.themeSheetOpen && model.coverPageMode == .edit) { onHidden in
             themeSheet(onHidden: onHidden)
         }
-        // The sheet's pictures — the cover's image and the five starters — are in the image cache as it draws.
-        .task(id: model.themeSheetOpen) {
-            guard model.themeSheetOpen else { return }
-            await model.loadStockForSheet()
-            if await UI2ImageLoader.seed(Self.themeSheetImageURLs(model, app: .shared), context: "ActivitiesEditorContainer.themeSheet") {
-                imagesSeeded += 1
-            }
-        }
         .onAppear {
             model.navigator = LiveNavigator(navigator: navigator, current: route)
             model.makeRecorder = { [authManager] entry in
@@ -258,13 +250,12 @@ struct ActivitiesEditorContainer: View {
 
     /// cover-designs D3: the sheet — every catalogue design as this lesson's cover, the current one ringed.
     private func themeSheet(onHidden: @escaping () -> Void) -> some View {
-        let app = AppState.shared
         let items = CoverTheme.catalogue.map { ThemeSheet<ThemeCard>.Item(id: $0.rawValue, title: Self.themeTitle($0)) }
         return ThemeSheet(title: "Designs", items: items, selectedID: model.cover?.theme.rawValue,
                           visible: model.themeSheetOpen,
                           onSelect: { id in Task { await model.selectDesign(CoverTheme(rawValue: id)) } },
                           onDone: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
-            ThemeCard(state: Self.themeCardState(CoverTheme(rawValue: item.id), model: model, app: app))
+            ThemeCard(state: model.themeCards[item.id])
         }
     }
 
@@ -2350,8 +2341,21 @@ struct ActivitiesEditorContainer: View {
         private(set) var coverSizeDraft: Int?
         /// The cover as it was when the current text edit started, and the lesson title then: Cancel puts them back.
         private var coverEditStart: (document: ActivityDocument, title: String)?
-        /// cover-designs D3, D19: the ThemeSheet is open (Edit mode only).
+        /// cover-designs D3, D19: the ThemeSheet is open (Edit mode only). It flips true only once the stock list is
+        /// loaded, the pictures are in the image cache and the cards are built, so its first frame is complete.
         private(set) var themeSheetOpen = false
+        private var themeSheetOpening = false
+        /// The 24 cards' pages by design id, built when the sheet opens and again when the cover's image or words
+        /// change — never per read (F11). The sheet only reads this.
+        private(set) var themeCards: [String: CoverPage.State] = [:]
+        /// How many times the cards were built; a test reads it to prove a read builds nothing.
+        private(set) var themeCardBuilds = 0
+        private var themeCardsKey = ""
+        private var themeSheetApp: AppState = .shared
+        /// Puts the sheet's pictures into the image cache; tests swap in their own.
+        var seedImages: ([String]) async -> Void = { urls in
+            _ = await UI2ImageLoader.seed(urls, context: "ActivitiesEditorContainer.themeSheet")
+        }
         /// cover-designs D4: loads the starter photos into `AppState.stockPhotos`; tests swap in their own.
         var loadStock: () async throws -> Void = { try await MediaActions().loadStockPhotos() }
         /// D10: the "Remove the cover sheet?" confirm is up.
@@ -2366,6 +2370,9 @@ struct ActivitiesEditorContainer: View {
         private func adoptCoverModel() {
             coverTool = nil
             themeSheetOpen = false
+            themeSheetOpening = false
+            themeCards = [:]
+            themeCardsKey = ""
             coverPageMode = .preview
             coverEditingSlot = nil
             coverDraft = ""
@@ -2387,18 +2394,50 @@ struct ActivitiesEditorContainer: View {
         var hasUnsavedCoverTitle: Bool { canvasContent == .cover && pendingCoverTitle != nil }
 
         /// A tool tap opens its panel, or closes it when it is the open one; the panel being left saves.
-        func selectCoverTool(_ tool: CoverEditorScreen.Tool) async {
+        func selectCoverTool(_ tool: CoverEditorScreen.Tool, app: AppState? = nil) async {
             guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
             let previous = coverTool
             // cover-designs D3, D19: Design opens the ThemeSheet over the page, never a panel above the bar.
             if tool == .design {
                 coverTool = nil
-                themeSheetOpen = true
                 if previous != nil { _ = await saveCover() }
+                await openThemeSheet(app: app ?? .shared)
                 return
             }
             coverTool = previous == tool ? nil : tool
             if previous != nil { _ = await saveCover() }
+        }
+
+        /// D19: the sheet opens after the stock list is loaded (a failure still opens it, its cards without starters),
+        /// the cover's image and the starters are seeded, and the cards are built — so it never draws image-less cards.
+        private func openThemeSheet(app: AppState) async {
+            guard !themeSheetOpen, !themeSheetOpening else { return }
+            themeSheetOpening = true
+            defer { themeSheetOpening = false }
+            themeSheetApp = app
+            await loadStockForSheet(app: app)
+            await seedImages(ActivitiesEditorContainer.themeSheetImageURLs(self, app: app))
+            // The leader may have left Edit, or the page, while the pictures loaded.
+            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
+            rebuildThemeCards()
+            themeSheetOpen = true
+        }
+
+        /// Builds the 24 cards' pages once; `editCover` calls it again only when what they draw has changed.
+        private func rebuildThemeCards() {
+            themeCardsKey = themeCardsKeyNow()
+            themeCardBuilds += 1
+            themeCards = Dictionary(uniqueKeysWithValues: CoverTheme.catalogue.compactMap { theme in
+                ActivitiesEditorContainer.themeCardState(theme, model: self, app: themeSheetApp).map { (theme.rawValue, $0) }
+            })
+        }
+
+        /// What a card draws that a design tap does not change: the cover's image and words, and the starters held.
+        private func themeCardsKeyNow() -> String {
+            let paths: [[JSONPathComponent]] = [["background", "image", "mediaId"], ["content", "subtitle", "text"],
+                                     ["content", "eyebrow", "format"]]
+            let parts = paths.map { String(describing: document.raw[path: $0]) } + [cover?.lessonTitle ?? "", "\(themeSheetApp.stockPhotos.count)"]
+            return parts.joined(separator: "|")
         }
 
         /// The sheet's Done (or a tap on its dim): it closes, and what the designs changed saves.
@@ -2435,6 +2474,8 @@ struct ActivitiesEditorContainer: View {
             // The leader may have chosen another design, or an image, while the list loaded.
             guard self.cover?.theme == theme, let mediaId = app.stockPhotos[stockId]?.mediaId else { return }
             editCover { $0.setStarterImage(mediaId) }
+            // A starter that lands after Done was never saved by it.
+            if !themeSheetOpen { _ = await saveCover() }
         }
 
         /// The sheet's cards need the starters' urls: loads the list when it is not held. Silent: a failure here shows no
@@ -2567,6 +2608,7 @@ struct ActivitiesEditorContainer: View {
             cover.replaceDocument(document)
             change(cover)
             document = cover.document
+            if themeSheetOpen, themeCardsKeyNow() != themeCardsKey { rebuildThemeCards() }
         }
 
         /// The cover's document, then its renamed lesson (D8): in that order, saved like any editor change.
