@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:agent-walk --path docs/features/text-themes
-head: 02907097
+state: signed-off
+next: /builder:resume --path docs/features/text-themes
+head: a4949377
 ticket: none
 branch: builder/text-themes
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-12
 tests: walk=risk review=slice
 target: main
-walk: none
+walk: agent-pass 2026-12-13 a4949377
 verify: none
 ready: yes 2026-12-13 02907097
 ui2: none
