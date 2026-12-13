@@ -1,5 +1,5 @@
 size: md
-state: built
+state: building
 next: /builder:agent-walk --path docs/features/bible-themes
 head: fa9769c3
 ticket: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: pending "text-themes's branch merged in for the walk batch"
 ui2: none
 auto: on 2026-12-12
 agent-walk: on 2026-12-12
