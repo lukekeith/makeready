@@ -1,7 +1,7 @@
 size: lg
-state: building
-next: /builder:resume --path docs/features/cover-designs
-head: e1600088
+state: built
+next: /builder:agent-walk --path docs/features/cover-designs
+head: 187e6bad
 ticket: none
 branch: builder/cover-designs
 pr: none
