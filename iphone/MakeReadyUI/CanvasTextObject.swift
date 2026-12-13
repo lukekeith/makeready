@@ -676,7 +676,9 @@ struct CanvasTextObject: View {
         // opens drops its number. Not while selecting, so every drawn glyph stays hit-testable.
         if let cap = dropCap(items) {
             HStack(alignment: .top, spacing: size * flowDropCapScale * 0.08) {
-                SwiftUI.Text(verbatim: cased(cap.letter))
+                // activities-editor §61.5: with `quoteMarks` the opening “ joins the drop cap (the
+                // proof's `::first-letter` takes it), so the marks balance.
+                SwiftUI.Text(verbatim: (flowStyle?.quoteMarks == true ? "\u{201C}" : "") + cased(cap.letter))
                     .font(font.face(weight: .bold, italic: themeItalic, size: size * flowDropCapScale))
                     .foregroundStyle(glyphColor)
                     .fixedSize()

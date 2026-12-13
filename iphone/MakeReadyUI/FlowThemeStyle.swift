@@ -59,6 +59,17 @@ struct FlowThemeStyle: Equatable, Sendable {
     var split: String?
     /// The band fill hex, 190 × k across the top; nil = no band.
     var band: String?
+    /// activities-editor §61.3 (bible-themes D1): the proof's content zone, insets in page units
+    /// (440 wide); nil = today's layout.
+    var zone: Zone?
+
+    /// §61.3: the content zone's insets from the first 956-unit band's edges, page units.
+    struct Zone: Equatable, Sendable {
+        var top: CGFloat
+        var bottom: CGFloat
+        var left: CGFloat
+        var right: CGFloat
+    }
 
     init(
         verseStyle: VerseStyle = .plain,
@@ -76,7 +87,8 @@ struct FlowThemeStyle: Equatable, Sendable {
         decorations: [String] = [],
         panel: String? = nil,
         split: String? = nil,
-        band: String? = nil
+        band: String? = nil,
+        zone: Zone? = nil
     ) {
         self.verseStyle = verseStyle
         self.citePlacement = citePlacement
@@ -94,6 +106,7 @@ struct FlowThemeStyle: Equatable, Sendable {
         self.panel = panel
         self.split = split
         self.band = band
+        self.zone = zone
     }
 
     /// A theme hex (`#RRGGBB`, or `#RRGGBBAA` for a panel's opacity) as a colour; theme data, not
@@ -132,19 +145,39 @@ extension FlowThemeStyle {
     /// §60.1 × k: a proof value (393 wide) in canvas units (440 wide).
     static func wu(_ proof: CGFloat) -> CGFloat { proof * 440 / 393 }
 
-    /// The first citation / scripture pair of `kinds` (block kinds in page order, `scripture` or
-    /// anything else): for each scripture, its citation is the text block just above it, else the
-    /// one just below. Answers each citation's index, the band's own (the first) first.
-    static func citationIndexes(kinds: [String]) -> [Int] {
+    /// §61.1 (D9): the citation of each citation / scripture pair. `blocks` are the page's blocks in
+    /// order, spacers included: a citation is a `text` block whose `role` is `citation`; for each
+    /// scripture block, its citation is the unclaimed citation directly before it, else directly
+    /// after it (the app writer's `BibleTheming.ordered`). Body text is never a citation. Answers
+    /// each citation's index, the band's own (the first pair's) first.
+    static func citationIndexes(blocks: [(kind: String, role: String?)]) -> [Int] {
         var result: [Int] = []
-        for (index, kind) in kinds.enumerated() where kind == "scripture" {
-            if index > 0, kinds[index - 1] != "scripture", kinds[index - 1] != "spacer", !result.contains(index - 1) {
-                result.append(index - 1)
-            } else if index + 1 < kinds.count, kinds[index + 1] != "scripture", kinds[index + 1] != "spacer" {
-                result.append(index + 1)
+        for (index, block) in blocks.enumerated() where block.kind == "scripture" {
+            let found = [index - 1, index + 1].first { neighbour in
+                blocks.indices.contains(neighbour) && !result.contains(neighbour)
+                    && blocks[neighbour].kind == "text" && blocks[neighbour].role == "citation"
             }
+            if let found { result.append(found) }
         }
         return result
+    }
+
+    /// §61.3: a themed page's stack laid out inside `zone` in the first 956-unit band — each frame
+    /// across the zone's width at its own height, the gaps between them kept; `centred` (short and
+    /// medium) centres the stack in the zone, else (long and passage) it starts at the zone's top.
+    /// A stack taller than the zone starts at its top and runs on down the page.
+    static func zoned(_ frames: [CGRect], heights: [CGFloat], zone: Zone, centred: Bool) -> [CGRect] {
+        guard !frames.isEmpty else { return [] }
+        let gaps = frames.indices.map { index in index == 0 ? 0 : max(frames[index].minY - frames[index - 1].maxY, 0) }
+        let total = zip(gaps, heights).reduce(0) { $0 + $1.0 + $1.1 }
+        let room = 956 - zone.top - zone.bottom
+        var top = zone.top + (centred ? max((room - total) / 2, 0) : 0)
+        return frames.indices.map { index in
+            top += gaps[index]
+            let frame = CGRect(x: zone.left, y: top, width: 440 - zone.left - zone.right, height: heights[index])
+            top = frame.maxY
+            return frame
+        }
     }
 }
 
@@ -319,27 +352,23 @@ private struct FlowThemeCorners: Shape {
     }
 }
 
-/// §60.1 citation styling: `.top` / `.bottom` 13 × k, 700, 0.14 em tracking, uppercase when
-/// `citeSmallCaps` (else as typed, 0.02 em), `accent`, `citeFont`; `.badge` an accent capsule,
-/// padding 5 / 12 × k, `badgeInk` text, 0.08 em; in the band `#F4EFE3`, 14 × k, 0.3 em, centred.
+/// §60.1 citation styling, amended by §61.2 (D10): the citation draws in the block's STORED font,
+/// size and colour (the app writes the theme's values there on apply, so a leader's edit shows),
+/// 700; render-only stay the case and tracking (uppercase with 0.14 em when `citeSmallCaps`, else
+/// as typed, 0.02 em), the `.badge` capsule (fill `accent`, padding 5 / 12 × k, `badgeInk` text,
+/// 0.08 em) and the band (`#F4EFE3`, 14 × k, 0.3 em, centred).
 struct FlowThemeCitation: View {
     let text: String
     let style: FlowThemeStyle
     var inBand: Bool = false
     /// The block's own alignment, `left` · `center` · `right` (not in the band).
     var alignment: String = "left"
+    /// §61.2: the block's stored font, size and colour.
+    var font: CanvasTextObject.Font = .sans
+    var size: CGFloat = 13
+    var color: Color = .clear
 
     private func wu(_ value: CGFloat) -> CGFloat { FlowThemeStyle.wu(value) }
-
-    private var font: CanvasTextObject.Font {
-        switch style.citeFont {
-        case "mono": return .mono
-        case "serif": return .serif
-        case "display": return .display
-        case "classic": return .classic
-        default: return .sans
-        }
-    }
 
     var body: some View {
         if inBand {
@@ -349,7 +378,7 @@ struct FlowThemeCitation: View {
                 .frame(maxWidth: .infinity)
                 .ui2Element("Band citation")
         } else if style.citePlacement == .badge {
-            label(size: wu(13), tracking: 0.08, upper: style.citeSmallCaps, font: font)
+            label(size: size, tracking: 0.08, upper: style.citeSmallCaps, font: font)
                 .foregroundStyle(FlowThemeStyle.color(style.badgeInk))
                 .padding(.vertical, wu(5))
                 .padding(.horizontal, wu(12))
@@ -357,8 +386,8 @@ struct FlowThemeCitation: View {
                 .frame(maxWidth: .infinity, alignment: frameAlignment)
                 .ui2Element("Citation badge")
         } else {
-            label(size: wu(13), tracking: style.citeSmallCaps ? 0.14 : 0.02, upper: style.citeSmallCaps, font: font)
-                .foregroundStyle(FlowThemeStyle.color(style.accent))
+            label(size: size, tracking: style.citeSmallCaps ? 0.14 : 0.02, upper: style.citeSmallCaps, font: font)
+                .foregroundStyle(color)
                 .frame(maxWidth: .infinity, alignment: frameAlignment)
                 .ui2Element("Citation")
         }

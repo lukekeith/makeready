@@ -300,6 +300,8 @@ struct ActivitiesEditorScreen: View {
             var id: String
             /// `text` · `scripture` · `spacer`.
             var kind: String
+            /// §61.1 (D9): the block's stored `role` — `citation` marks a citation; nil = none.
+            var role: String?
             var text: String = ""
             /// The C-092 key: `display` · `sans` · `serif` · `mono` · `classic`.
             var font: String = "sans"
@@ -1646,8 +1648,10 @@ struct ActivitiesEditorScreen: View {
             // §11 (D24): otherwise (`text` pages) the canvas is fixed to the screen in every mode —
             // no scroll range, no scroll insets, no autoscroll. The header and bottom area stay
             // opaque over it.
-            // §60.1 (D3): a themed Bible page never scrolls unless it is the passage tier and overflows.
-            scrolls: state.flowTheme != nil && isBlockPage ? themedOverflows(unit: unit) : isPaged || isTallPage,
+            // §61.4 (house rule 4, D3): Edit keeps the pre-theme rule, so the open block still
+            // scrolls above the keyboard (§41.7); in Preview a themed Bible page scrolls only when
+            // its content overflows, on any tier (as the player).
+            scrolls: state.flowTheme != nil && isBlockPage && isPreview ? themedOverflows : isPaged || isTallPage,
             // §41: a page in Preview or Edit opens resting below the header — page y 0 just under it.
             restAtInsetTop: isPaged,
             // §59.2 (D8, D13): the theme's decorations, italic, case and line height.
@@ -1725,8 +1729,9 @@ struct ActivitiesEditorScreen: View {
                 blockStack
                     // §60.1: verse styles, quotes, drop cap and italic are C-092's.
                     .environment(\.flowThemeStyle, state.flowTheme)
-                    // §60.1 (D3): the passage tier's fade, only while it overflows.
-                    .modifier(FlowThemeFadeMask(active: themedOverflows(unit: unit), viewport: viewport))
+                    // §61.4 (D3): the fade only on the passage tier (`scrolls`), only while it overflows.
+                    .modifier(FlowThemeFadeMask(active: state.flowTheme?.scrolls == true && themedOverflows,
+                                                viewport: viewport))
             } else {
                 ForEach(objects.indices, id: \.self) { index in
                     canvasObject(objects[index], index: index, unit: unit, viewport: viewport)
@@ -2551,9 +2556,10 @@ struct ActivitiesEditorScreen: View {
         return index == bandCitationIndex ? .band : .styled
     }
 
-    /// §60.1: every citation of the page's citation / scripture pairs.
+    /// §61.1 (D9): every citation of the page's citation / scripture pairs, by kind and role,
+    /// spacers included.
     private var themedCitationIndexes: [Int] {
-        FlowThemeStyle.citationIndexes(kinds: shownBlocks.map(\.kind))
+        FlowThemeStyle.citationIndexes(blocks: shownBlocks.map { (kind: $0.kind, role: $0.role) })
     }
 
     /// §60.1 (D4, D9): under `.band`, only the first pair's citation draws in the band.
@@ -2570,11 +2576,12 @@ struct ActivitiesEditorScreen: View {
         return drawn.dropFirst().reduce(first) { $0.union($1) }
     }
 
-    /// §60.1 (D3): the passage tier's page overflows the viewport.
-    private func themedOverflows(unit: CGFloat) -> Bool {
-        guard let flow = state.flowTheme, flow.scrolls else { return false }
-        _ = unit
-        return (stackFrames.last?.maxY ?? 0) + shownPadding > Self.referenceHeight
+    /// §61.4 (D3): a themed page's content overflows — past the zone's bottom, or (no zone) past
+    /// the page's padding — on any tier.
+    private var themedOverflows: Bool {
+        guard let flow = state.flowTheme else { return false }
+        let bottom = Self.referenceHeight - (flow.zone?.bottom ?? shownPadding)
+        return (stackFrames.last?.maxY ?? 0) > bottom
     }
 
     /// §41.8 (D11): the gap nearest `y` — how many blocks have their middle above it.
@@ -2625,7 +2632,11 @@ struct ActivitiesEditorScreen: View {
                 if role == .band {
                     Color.clear
                 } else {
-                    FlowThemeCitation(text: block.text, style: flow, alignment: block.alignment)
+                    // §61.2 (D10): the block's stored font, size and colour.
+                    FlowThemeCitation(text: block.text, style: flow, alignment: block.alignment,
+                                      font: Self.font(block.font), size: block.size,
+                                      color: Self.hexColor(block.color) ?? Token.textPrimary)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredBlockHeights[block.id] = $0 }
                         .ui2Element("Themed citation")
                 }
             } else {
@@ -2721,6 +2732,23 @@ struct ActivitiesEditorScreen: View {
     /// (a slider under the finger) — the same stack reflowed: the gaps kept, each changed block at
     /// its measured height, the padding and the vertical alignment's slack applied.
     private var stackFrames: [CGRect] {
+        let frames = unzonedStackFrames
+        // §61.3 (D1): a themed page with a zone lays its stack out inside it — each block across
+        // the zone at its measured height, the band's citation taking no room; short and medium
+        // (vertical alignment `center`) centred, long and passage from the zone's top.
+        guard isBlockPage, let zone = state.flowTheme?.zone, frames.count == shownBlocks.count else { return frames }
+        let band = bandCitationIndex
+        let heights = shownBlocks.indices.map { index -> CGFloat in
+            if index == band { return 0 }
+            if shownBlocks[index].kind == "spacer" { return frames[index].height }
+            return measuredBlockHeights[shownBlocks[index].id] ?? frames[index].height
+        }
+        return FlowThemeStyle.zoned(frames, heights: heights, zone: zone,
+                                    centred: Self.verticalAlignmentCode(state.pageVerticalAlignment) == "center")
+    }
+
+    /// The stack before §61.3's zone.
+    private var unzonedStackFrames: [CGRect] {
         let settled = state.blocks
         guard isStackAhead, let first = settled.first else { return shownBlocks.map(\.frame) }
         let padded = shownPadding - state.pagePadding
@@ -2756,9 +2784,13 @@ struct ActivitiesEditorScreen: View {
 
     /// The Bible page's height, wu: the container's, or the reflowed stack's while it is ahead.
     private func stackHeight(rowsBottom: CGFloat) -> CGFloat {
-        guard isStackAhead else { return state.pageHeight }
-        return max(Self.referenceHeight,
-                   rowsBottom + Self.canvasEndSpace + shownPadding + (hasPinnedAction ? Self.pinnedHeight : 0))
+        let height = isStackAhead
+            ? max(Self.referenceHeight,
+                  rowsBottom + Self.canvasEndSpace + shownPadding + (hasPinnedAction ? Self.pinnedHeight : 0))
+            : state.pageHeight
+        // §61.3: a zoned stack that runs past the zone grows the page to hold it.
+        guard isBlockPage, let zone = state.flowTheme?.zone else { return height }
+        return max(height, rowsBottom + zone.bottom + (hasPinnedAction ? Self.pinnedHeight : 0))
     }
 
     /// What the page draws, top…bottom in wu, before the inline rows: the objects' rotated, scaled

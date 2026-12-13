@@ -2022,6 +2022,7 @@ struct CaptureEditorBlock: Codable {
 
     let id: String
     let kind: String
+    let role: String?                          // activities-editor §61.1: `citation` marks a citation
     let text: String?
     let font: String?
     let weight: Int?
@@ -2083,6 +2084,15 @@ struct CaptureFlowTheme: Codable {
     let panel: String?
     let split: String?
     let band: String?
+    let zone: CaptureFlowZone?                 // activities-editor §61.3: nil = today's layout
+}
+
+/// activities-editor §61.3 `FlowThemeStyle.Zone` — insets in page units (440 wide).
+struct CaptureFlowZone: Codable {
+    let top: Double
+    let bottom: Double
+    let left: Double
+    let right: Double
 }
 
 /// C-091 §4 `widthHandles` — the frame in page-local wu, the rotation in degrees.

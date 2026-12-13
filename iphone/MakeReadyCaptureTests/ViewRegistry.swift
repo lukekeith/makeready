@@ -6002,6 +6002,7 @@ func editorBlock(_ payload: CaptureEditorBlock) throws -> MakeReadyUI.Activities
         id: payload.id, kind: payload.kind,
         frame: CGRect(x: payload.frame.x, y: payload.frame.y, width: payload.frame.width, height: payload.frame.height)
     )
+    block.role = payload.role
     block.text = payload.text ?? block.text
     block.font = payload.font ?? block.font
     block.weight = payload.weight ?? block.weight
@@ -6069,7 +6070,11 @@ func editorFlowTheme(_ payload: CaptureFlowTheme) -> MakeReadyUI.FlowThemeStyle 
         decorations: payload.decorations ?? base.decorations,
         panel: payload.panel,
         split: payload.split,
-        band: payload.band
+        band: payload.band,
+        zone: payload.zone.map {
+            MakeReadyUI.FlowThemeStyle.Zone(top: CGFloat($0.top), bottom: CGFloat($0.bottom),
+                                            left: CGFloat($0.left), right: CGFloat($0.right))
+        }
     )
 }
 
