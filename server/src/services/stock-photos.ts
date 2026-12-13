@@ -64,22 +64,21 @@ export async function importStockPhotos(
       continue
     }
     const key = extractKeyFromUrl(existing.url)
-    if (!key) {
-      out.skipped++
-      continue
-    }
     const exif = (existing.exifData ?? {}) as Record<string, unknown>
     const changed = exif.stockHash !== stockHash
-    if (!changed && (await objectExists(key))) {
+    if (!changed && (!key || (await objectExists(key)))) {
       out.skipped++
       continue
     }
-    const { size } = await writeVariants(key.replace(/^makeready\//, '').replace(/\.jpeg$/, ''), image)
+    // The row's own key when it has one (same URL, so every stored cover keeps working); else a new key and URL.
+    const baseName = key ? key.replace(/^makeready\//, '').replace(/\.jpeg$/, '') : `${photo.id}-${Date.now()}`
+    const { url, size } = await writeVariants(baseName, image)
     if (changed) {
       const meta = await extractImageMetadata(image)
       await prisma.media.update({
         where: { id: existing.id },
         data: {
+          ...(key ? {} : { url, thumbnailUrl: url.replace('.jpeg', '-thumb.jpeg') }),
           exifData: { ...exif, stockHash },
           fileSize: size,
           width: meta.width,
