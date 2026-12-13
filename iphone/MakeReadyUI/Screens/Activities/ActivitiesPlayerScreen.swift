@@ -80,6 +80,17 @@ struct ActivitiesPlayerScreen: View {
         /// `background.gradient` (text-activity-v2 D1, D12): each page's blob gradient, C-091's
         /// type, passed through uninterpreted. nil (or past the end) = no gradient, today's look.
         var pageGradients: [ActivityCanvas<AnyView>.Background.Gradient?] = []
+        /// §59 (text-themes D20): each page's `theme.id` and the tier the app chose — `short` ·
+        /// `medium` · `long`. "" (or past the end) = none, today's look; an unknown id draws nothing.
+        var pageThemeIds: [String] = []
+        var pageThemeTiers: [String] = []
+        /// activities-editor §60 (bible-themes D4): each Bible page's render-only theme, drawn the
+        /// same way as the editor draws it. nil (or past the end) = none, today's page exactly.
+        var pageFlowThemes: [FlowThemeStyle?] = []
+        /// §61.3 (D1): each Bible page's stored `content.verticalAlignment` — a themed page with a
+        /// zone centres its stack in the zone on `center` (short, medium), else starts it at the
+        /// zone's top (long, passage). "" (or past the end) = the top.
+        var pageVerticalAlignments: [String] = []
         /// `content.verticalAnchor`: `center` · `top`.
         var pageVerticalAnchors: [String]
         /// `end`: the lesson title. `fallback`: `fallback.title`.
@@ -147,6 +158,12 @@ struct ActivitiesPlayerScreen: View {
         /// is the reference width less twice it (the editor's `bibleInset`); nil or a missing
         /// entry is today's frame.
         var objectInsets: [CGFloat?] = []
+        /// activities-editor §61.1 (bible-themes D9): each object's stored block `role` —
+        /// `citation` marks a citation; "" (or past the end) = none.
+        var objectRoles: [String] = []
+        /// §61.1: a spacer block sits directly before this object on its page, so the pairing sees
+        /// the spacers the editor sees. false (or past the end) = none.
+        var objectSpacersBefore: [Bool] = []
         /// `marks` (02 §3), UTF-16 offsets: object index, range, `bold` · `italic` · `link`, href.
         var markObjects: [Int]
         var markStarts: [Int]
@@ -445,7 +462,9 @@ struct ActivitiesPlayerScreen: View {
             verticalAnchor: page.verticalAnchor,
             contentExtent: extent,
             pinnedAction: pinned != nil,
-            scrollOffset: CGFloat(page.inner)
+            scrollOffset: CGFloat(page.inner),
+            // §59 (D8, D13, D20): the theme's decorations, italic, case and line height.
+            textTheme: page.themeId.flatMap { id in page.themeTier.map { (id, $0) } }
         )
         .ui2Element(canvasName(page))
         .overlay(alignment: .bottom) {
@@ -465,15 +484,25 @@ struct ActivitiesPlayerScreen: View {
     /// C-091's slot, in wu: the objects at their transforms, then the inline rows.
     private func canvasContent(_ page: Page, layout: ContentLayout, unit: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
+            if let flow = page.flowTheme {
+                // §60 (activities-editor §60.1): the theme's layers under the objects.
+                FlowThemeLayers(style: flow, pageHeight: max(page.height, Self.referenceHeight),
+                                content: flow.panel == nil ? nil : themedContentRect(page),
+                                bandCitation: bandCitation(page).map { page.objects[$0].text })
+            }
+            let zoned = zonedRects(page)
             ForEach(page.objects, id: \.index) { object in
-                textObject(object)
-                    .frame(width: object.inset.map { Self.referenceWidth - 2 * $0 } ?? object.transform.width ?? Self.slotWidth)
+                themedObject(object, on: page)
+                    // §61.3: on a zoned page the object spans the zone's width at its zoned place.
+                    .frame(width: zoned[object.index]?.width
+                        ?? object.inset.map { Self.referenceWidth - 2 * $0 } ?? object.transform.width ?? Self.slotWidth)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeights[object.index] = $0 }
                     .ui2Element(objectName(object))
                     // §3 Accessibility: reading order top to bottom by `y`, then array order.
                     .accessibilitySortPriority(Double(-object.transform.position.y))
-                    // C-092 never offsets itself: the screen places it at `transform.position`.
-                    .position(object.transform.position)
+                    // C-092 never offsets itself: the screen places it at `transform.position`
+                    // (§61.3: at its zoned centre on a zoned page).
+                    .position(zoned[object.index].map { CGPoint(x: $0.midX, y: $0.midY) } ?? object.transform.position)
             }
 
             ForEach(Array(layout.inlineTops.enumerated()), id: \.offset) { position, top in
@@ -489,6 +518,85 @@ struct ActivitiesPlayerScreen: View {
             }
         }
         .frame(width: Self.referenceWidth, alignment: .topLeading)
+        // §60: verse styles, quotes, drop cap and italic are C-092's.
+        .environment(\.flowThemeStyle, page.flowTheme)
+        // §60 (D3): the passage tier's fade, only while the page overflows.
+        .modifier(FlowThemeFadeMask(active: page.flowTheme?.scrolls == true && page.height > Self.referenceHeight,
+                                    viewport: Self.referenceHeight))
+    }
+
+    /// §60: a citation on a themed page is drawn in the theme's style — in the band (nothing in
+    /// place) for the first pair under `.band`; every other object as today.
+    @ViewBuilder
+    private func themedObject(_ object: TextObject, on page: Page) -> some View {
+        if let flow = page.flowTheme, let position = page.objects.firstIndex(where: { $0.index == object.index }),
+           citations(page).contains(position) {
+            if position == bandCitation(page) {
+                Color.clear.frame(height: object.seedHeight)
+            } else {
+                // §61.2 (D10): the block's stored font, size and colour.
+                FlowThemeCitation(text: object.text, style: flow, alignment: Self.alignmentKey(object.alignment),
+                                  font: object.font, size: object.size, color: object.color)
+                    .ui2Element("Themed citation")
+            }
+        } else {
+            textObject(object)
+        }
+    }
+
+    /// §61.1 (D9): the page's citation / scripture pairs by kind and role, the spacers between the
+    /// objects included (as the editor sees them) — answered by position in `page.objects`.
+    private func citations(_ page: Page) -> [Int] {
+        var blocks: [(kind: String, role: String?)] = []
+        var positions: [Int: Int] = [:]
+        for (position, object) in page.objects.enumerated() {
+            if object.spacerBefore { blocks.append((kind: "spacer", role: nil)) }
+            positions[blocks.count] = position
+            blocks.append((kind: object.listStyle == .bibleVerse ? "scripture" : "text",
+                           role: object.role.isEmpty ? nil : object.role))
+        }
+        return FlowThemeStyle.citationIndexes(blocks: blocks).compactMap { positions[$0] }
+    }
+
+    /// §61.3 (D1): on a themed page with a zone, each object's frame laid out inside it, keyed by
+    /// `index` — the band's citation taking no room. Empty = today's layout.
+    private func zonedRects(_ page: Page) -> [Int: CGRect] {
+        guard let zone = page.flowTheme?.zone, !page.objects.isEmpty else { return [:] }
+        let band = bandCitation(page)
+        let rects = page.objects.map(unzonedRect)
+        let heights = page.objects.indices.map { position in position == band ? 0 : rects[position].height }
+        let zoned = FlowThemeStyle.zoned(rects, heights: heights, zone: zone, centred: page.zoneCentred)
+        return Dictionary(uniqueKeysWithValues: zip(page.objects.map(\.index), zoned))
+    }
+
+    /// An object's frame at its transform and measured height, page units.
+    private func unzonedRect(_ object: TextObject) -> CGRect {
+        let width = object.inset.map { Self.referenceWidth - 2 * $0 } ?? object.transform.width ?? Self.slotWidth
+        let height = measuredHeights[object.index] ?? object.seedHeight
+        return CGRect(x: object.transform.position.x - width / 2, y: object.transform.position.y - height / 2,
+                      width: width, height: height)
+    }
+
+    /// §60 (D4, D9): under `.band`, only the first pair's citation draws in the band.
+    private func bandCitation(_ page: Page) -> Int? {
+        guard page.flowTheme?.citePlacement == .band else { return nil }
+        return citations(page).first
+    }
+
+    /// §60 panel: the objects' frames, at their measured heights.
+    private func themedContentRect(_ page: Page) -> CGRect? {
+        let zoned = zonedRects(page)
+        let rects = page.objects.map { zoned[$0.index] ?? unzonedRect($0) }
+        guard let first = rects.first else { return nil }
+        return rects.dropFirst().reduce(first) { $0.union($1) }
+    }
+
+    private static func alignmentKey(_ alignment: CanvasTextObject.Alignment) -> String {
+        switch alignment {
+        case .left: return "left"
+        case .right: return "right"
+        case .center: return "center"
+        }
     }
 
     private func textObject(_ object: TextObject) -> CanvasTextObject {
@@ -564,7 +672,14 @@ struct ActivitiesPlayerScreen: View {
     private func contentLayout(_ page: Page, unit: CGFloat) -> ContentLayout {
         var top = CGFloat.infinity
         var bottom = -CGFloat.infinity
+        let zoned = zonedRects(page)
         for object in page.objects {
+            // §61.3: a zoned object counts at its zoned frame.
+            if let rect = zoned[object.index] {
+                top = min(top, rect.minY)
+                bottom = max(bottom, rect.maxY)
+                continue
+            }
             let radians = object.transform.rotation.radians
             let width = (object.transform.width ?? Self.slotWidth) * object.transform.scale
             let height = (measuredHeights[object.index] ?? object.seedHeight) * object.transform.scale
@@ -701,6 +816,9 @@ extension ActivitiesPlayerScreen {
         var lineHeight: CGFloat?
         var verseNumbers: CanvasTextObject.VerseNumbers
         var inset: CGFloat?
+        /// §61.1: the stored block role ("" = none) and a spacer directly before it.
+        var role: String
+        var spacerBefore: Bool
     }
 
     fileprivate struct Action {
@@ -726,6 +844,13 @@ extension ActivitiesPlayerScreen {
         var contentBottom: CGFloat?
         var background: ActivityCanvas<AnyView>.Background
         var verticalAnchor: ActivityCanvas<AnyView>.VerticalAnchor
+        /// §59 (D20): the page's theme id and tier; nil = none.
+        var themeId: String?
+        var themeTier: TextTheme.Tier?
+        /// §60 (bible-themes): the Bible page's flow theme; nil = none.
+        var flowTheme: FlowThemeStyle?
+        /// §61.3: the stack centres in the theme's zone (`content.verticalAlignment` `center`).
+        var zoneCentred: Bool
         var title: String
         var body: String
         var video: Video
@@ -752,6 +877,10 @@ extension ActivitiesPlayerScreen {
                 contentBottom: Self.value(state.pageContentBottoms, position, nil),
                 background: pageBackground(position),
                 verticalAnchor: v(state.pageVerticalAnchors) == "top" ? .top : .center,
+                themeId: v(state.pageThemeIds).isEmpty ? nil : v(state.pageThemeIds),
+                themeTier: TextTheme.Tier(rawValue: v(state.pageThemeTiers)),
+                flowTheme: Self.value(state.pageFlowThemes, position, nil),
+                zoneCentred: v(state.pageVerticalAlignments) == "center",
                 title: v(state.pageTitles),
                 body: v(state.pageBodies),
                 video: Video(
@@ -833,7 +962,9 @@ extension ActivitiesPlayerScreen {
             pageLaidOut: Self.value(state.objectPageLaidOut, index, false),
             lineHeight: Self.value(state.objectLineHeights, index, nil),
             verseNumbers: Self.value(state.objectVerseNumbers, index, .inline),
-            inset: Self.value(state.objectInsets, index, nil)
+            inset: Self.value(state.objectInsets, index, nil),
+            role: Self.value(state.objectRoles, index, ""),
+            spacerBefore: Self.value(state.objectSpacersBefore, index, false)
         )
     }
 

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "ridge",
+    "title": "Mountain ridge",
+    "file": "ridge.jpg",
+    "sourceUrl": "",
+    "photographer": "PLACEHOLDER - swap for the Unsplash photo",
+    "licence": "Unsplash License"
+  },
+  {
+    "id": "river",
+    "title": "Alpine river",
+    "file": "river.jpg",
+    "sourceUrl": "",
+    "photographer": "PLACEHOLDER - swap for the Unsplash photo",
+    "licence": "Unsplash License"
+  },
+  {
+    "id": "lake",
+    "title": "Night lake",
+    "file": "lake.jpg",
+    "sourceUrl": "",
+    "photographer": "PLACEHOLDER - swap for the Unsplash photo",
+    "licence": "Unsplash License"
+  },
+  {
+    "id": "lake-wide",
+    "title": "Night lake, wide",
+    "file": "lake-wide.jpg",
+    "sourceUrl": "",
+    "photographer": "PLACEHOLDER - swap for the Unsplash photo",
+    "licence": "Unsplash License"
+  },
+  {
+    "id": "milkyway",
+    "title": "Milky Way",
+    "file": "milkyway.jpg",
+    "sourceUrl": "",
+    "photographer": "PLACEHOLDER - swap for the Unsplash photo",
+    "licence": "Unsplash License"
+  }
+]

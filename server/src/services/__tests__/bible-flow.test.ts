@@ -15,6 +15,12 @@ describe('canvasBibleToFlow (D18)', () => {
     expect(canvasBibleToFlow(canvasBibleToFlow(input))).toEqual(expected)
   })
 
+  it('canvas to flow keeps theme', () => {
+    const BIBLE_CANVAS = cases.find((c) => c.name === 'owner example')!.input
+    const out: any = canvasBibleToFlow({ ...BIBLE_CANVAS, theme: { id: 'parchment' } })
+    expect(out.theme).toEqual({ id: 'parchment' })
+  })
+
   it('every converted Bible case is a valid flow document', () => {
     for (const c of cases.filter((c) => c.expected.kind === 'bible')) {
       expect(parseActivityDocument(c.expected, 'bible'), c.name).toMatchObject({ ok: true })

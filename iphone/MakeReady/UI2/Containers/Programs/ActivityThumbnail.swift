@@ -30,8 +30,11 @@ enum ActivityThumbnail {
     /// 6 = a `youtube` activity's rail chip is its page (D19).
     /// 7 = a flow `bible` page is its block stack (D5).
     /// 8 = a `cover` page is its theme, and its key carries the lesson title and day (lesson-cover D20).
-    /// 9 = the zero state of a new poll, write or YouTube is its glyph alone, 128pt, centred (owner 2026-12-12).
-    static let renderVersion = 9
+    /// 9 = the zero state of a new poll, write or YouTube is its glyph alone, 128pt, centred (owner 2026-12-12); a cover's
+    ///     key carries its resolved date line (cover-designs D20d).
+    /// 10 = a themed `text` page draws its theme's decorations and the tier's italic, case and line height, and its key
+    ///     carries the theme id (text-themes D20); a themed Bible page re-renders with it (bible-themes F7).
+    static let renderVersion = 10
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
@@ -66,9 +69,10 @@ enum ActivityThumbnail {
     /// The cache key for a canvas-kind or poll activity's thumbnail; "" for any other kind. It changes with the
     /// document, so an edited activity renders again, and with `width` (a `w` query item for any width but the
     /// rail's), so the overlay's 220 pt render never replaces a rail image (lesson-sort D20).
-    /// A cover's key also carries `lessonTitle` (`t`) and `day` (`d`), so a rename or a re-sort renders it again (D20).
+    /// A cover's key also carries `lessonTitle` (`t`), `day` (`d`) and its resolved date line (`l`), so a rename, a re-sort
+    /// or a new scheduled date renders it again (D20). A nil `dateLine` is today's, resolved here from the cover itself.
     static func key(for activity: ActivitySummary, width: CGFloat = railWidth,
-                    lessonTitle: String? = nil, day: Int? = nil) -> String {
+                    lessonTitle: String? = nil, day: Int? = nil, dateLine: String? = nil) -> String {
         switch kind(for: activity) {
         case .canvas, .poll, .write, .youtube, .cover: break
         case .other: return ""
@@ -87,24 +91,36 @@ enum ActivityThumbnail {
         if case .cover = kind(for: activity) {
             items.append(URLQueryItem(name: "t", value: lessonTitle ?? ""))
             items.append(URLQueryItem(name: "d", value: day.map(String.init) ?? ""))
+            items.append(URLQueryItem(name: "l", value: dateLine ?? coverDateLine(activity, day: day, date: Date()) ?? ""))
         }
+        // text-themes D20: the slide draws the theme, so the key names it.
+        if let themeId = activity.document.themeId { items.append(URLQueryItem(name: "theme", value: themeId)) }
         if width != railWidth { items.append(URLQueryItem(name: "w", value: String(Int(width)))) }
         components.queryItems = items
         return components.string ?? ""
     }
 
+    /// The date line a cover draws for `day` and `date` — the one resolver (`ActivityViewerMapper.coverState`) — or nil for a
+    /// page that is not a cover or whose date line is off.
+    static func coverDateLine(_ activity: ActivitySummary, day: Int?, date: Date) -> String? {
+        guard case .cover(let content) = activity.document.renderable else { return nil }
+        return ActivityViewerMapper.coverState(content, lessonTitle: nil, day: day, date: date, mode: .thumbnail).eyebrow
+    }
+
     /// Renders and caches each canvas-kind activity's thumbnail that is not cached yet, loading its background
     /// image first (a load that is cancelled or fails caches nothing, so a later seed retries). Returns whether any landed.
-    /// A cover is drawn with `lessonTitle` and `day` (D20), so a pass over one lesson's activities carries them.
+    /// A cover is drawn with `lessonTitle`, `day` and the lesson's `date` (D20; nil is today), so a pass over one lesson's
+    /// activities carries them.
     @MainActor
     static func seed(_ activities: [ActivitySummary], media: [String: MediaMapEntry], width: CGFloat = railWidth,
-                     lessonTitle: String? = nil, day: Int? = nil,
+                     lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil,
                      fetch: UI2ImageLoader.Fetch = UI2ImageLoader.live, cache: Ui2ImageCache? = nil) async -> Bool {
         // nil = the shared cache, resolved here on the main actor (a default argument is evaluated nonisolated).
         let cache = cache ?? .shared
         var seeded = false
         for activity in activities {
-            guard let url = URL(string: key(for: activity, width: width, lessonTitle: lessonTitle, day: day)),
+            let dateLine = coverDateLine(activity, day: day, date: date ?? Date())
+            guard let url = URL(string: key(for: activity, width: width, lessonTitle: lessonTitle, day: day, dateLine: dateLine)),
                   cache.image(for: url) == nil else { continue }
             if case .cover(let content) = activity.document.renderable {
                 let background = ActivityViewerMapper.coverBackground(activity.document.background, media: media)
@@ -119,7 +135,7 @@ enum ActivityThumbnail {
                     }
                 }
                 guard let image = renderCover(content, background: background, lessonTitle: lessonTitle, day: day,
-                                              width: width) else { continue }
+                                              date: date ?? Date(), width: width) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -215,10 +231,10 @@ enum ActivityThumbnail {
     /// placeholder): C-173 with the lesson's title and day (D8, D20), scaled from the 440:956 page.
     @MainActor
     static func renderCover(_ content: CoverContent, background: ActivityCanvas<AnyView>.Background,
-                            lessonTitle: String?, day: Int?, width: CGFloat = railWidth) -> UIImage? {
+                            lessonTitle: String?, day: Int?, date: Date = Date(), width: CGFloat = railWidth) -> UIImage? {
         let size = size(width: width)
         let scale = size.width / referenceWidth
-        let state = ActivityViewerMapper.coverState(content, lessonTitle: lessonTitle, day: day, mode: .thumbnail,
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: lessonTitle, day: day, date: date, mode: .thumbnail,
                                                     background: background)
         let page = CoverPage(state: state)
             .frame(width: referenceWidth, height: referenceHeight)
@@ -266,7 +282,7 @@ enum ActivityThumbnail {
         // D30: a tall `bible` page is drawn whole and the slide shows its top 440 x 956.
         let height = max(referenceHeight, CGFloat(BibleScripture.stack(of: document)?.height ?? 0))
         let page = Page(background: document.background, backgroundImage: backgroundImage, objects: objects(for: document),
-                        height: height)
+                        height: height, theme: textTheme(of: document), flow: flowThemeLayout(of: document))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             .clipped()
             .scaleEffect(scale)
@@ -286,7 +302,48 @@ enum ActivityThumbnail {
             return BibleScripture.stackObjects(of: document).map { Page.canvasObject($0.object, pageLaidOut: true, block: $0.block) }
         }
         guard case .canvas = document.renderable else { return [] }
-        return document.textObjects.map { Page.canvasObject($0, pageLaidOut: false) }
+        // text-themes D13: a themed text page's objects take the tier's italic, case and line height.
+        let style = textTheme(of: document).map { CanvasTextObject.ThemeStyle(theme: $0.theme, tier: $0.tier) }
+        return document.textObjects.map { Page.canvasObject($0, pageLaidOut: false, theme: style) }
+    }
+
+    /// text-themes D20: the theme a canvas `text` page is drawn with, at its drawn tier, and the stacked text's height
+    /// for C-176's card panel; nil for an unthemed page or an id this build doesn't know (D10: drawn as stored).
+    private static func textTheme(of document: ActivityDocument) -> Page.Theme? {
+        guard let theme = document.themeId.flatMap(TextTheme.named), let tier = TextThemeEngine.drawTier(document) else { return nil }
+        let extent = ActivityViewerMapper.objectExtent(of: document)
+        return Page.Theme(theme: theme, tier: tier, contentHeight: extent.map { $0.upperBound - $0.lowerBound } ?? 0)
+    }
+
+    /// bible-themes F7: the Bible theme a flow page's slide is drawn with, at its verse count's tier — the editor's and the
+    /// player's one resolver; nil for an unthemed page, an id this build doesn't know (drawn as stored) or a non-flow document.
+    static func flowThemeStyle(of document: ActivityDocument) -> FlowThemeStyle? {
+        document.flow == nil ? nil : ActivitiesEditorMapper.flowTheme(for: document)
+    }
+
+    /// bible-themes D9 (activities-editor §61.1): the citations of a flow page's citation / scripture pairs, paired by block
+    /// kind and role with the spacers in place (as the editor and the player pair them), by position among the drawn
+    /// objects (`BibleScripture.stackObjects`, which skips spacers).
+    static func flowCitationPositions(of document: ActivityDocument) -> [Int] {
+        guard let flow = document.flow else { return [] }
+        var positions: [Int: Int] = [:]
+        for (index, block) in flow.blocks.enumerated() where block.kind != .spacer { positions[index] = positions.count }
+        return FlowThemeStyle.citationIndexes(blocks: flow.blocks.map { (kind: $0.kind.rawValue, role: $0.role) })
+            .compactMap { positions[$0] }
+    }
+
+    /// What a themed flow page's slide draws besides its blocks: the style, the panel's content rect and the citations, found
+    /// as the player finds them (`flowCitationPositions`), each block at its stack frame.
+    private static func flowThemeLayout(of document: ActivityDocument) -> Page.Flow? {
+        guard let style = flowThemeStyle(of: document), let stack = BibleScripture.stack(of: document) else { return nil }
+        let drawn = BibleScripture.stackObjects(of: document)
+        let frames = Dictionary(uniqueKeysWithValues: stack.frames.map { ($0.id, $0) })
+        let rects = drawn.compactMap { frames[$0.block.id] }
+            .map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+        let citations = flowCitationPositions(of: document)
+        let band = style.citePlacement == .band ? citations.first : nil
+        return Page.Flow(style: style, content: rects.first.map { rects.dropFirst().reduce($0) { $0.union($1) } },
+                         citations: Set(citations), band: band, bandText: band.map { drawn[$0].object.text })
     }
 
     /// A canvas document or a flow page: what the slide draws with C-092.
@@ -321,10 +378,28 @@ enum ActivityThumbnail {
     }
 
     private struct Page: View {
+        /// text-themes D8: the theme whose decorations the slide draws under its text.
+        struct Theme {
+            let theme: TextTheme
+            let tier: TextTheme.Tier
+            let contentHeight: CGFloat
+        }
+
         let background: ActivityBackground
         let backgroundImage: UIImage?
         let objects: [CanvasTextObject]
         let height: CGFloat
+        var theme: Theme?
+        var flow: Flow?
+
+        /// bible-themes F7: a themed flow page's style, panel content, and which drawn objects are citations.
+        struct Flow {
+            let style: FlowThemeStyle
+            let content: CGRect?
+            let citations: Set<Int>
+            let band: Int?
+            let bandText: String?
+        }
 
         var body: some View {
             ZStack(alignment: .topLeading) {
@@ -343,22 +418,57 @@ enum ActivityThumbnail {
                 if let wash = background.wash {
                     ActivityThumbnail.color(wash.color).opacity(wash.opacity)
                 }
-                ForEach(Array(objects.enumerated()), id: \.offset) { _, object in
-                    object
+                if let theme {
+                    TextThemeDecorations(theme: theme.theme, tier: theme.tier, contentHeight: theme.contentHeight)
+                        .frame(width: ActivityThumbnail.referenceWidth, height: height, alignment: .topLeading)
+                }
+                if let flow {
+                    FlowThemeLayers(style: flow.style, pageHeight: max(height, ActivityThumbnail.referenceHeight),
+                                    content: flow.style.panel == nil ? nil : flow.content, bandCitation: flow.bandText)
+                }
+                ForEach(Array(objects.enumerated()), id: \.offset) { position, object in
+                    drawn(object, at: position)
                         .frame(width: object.transform.width)
                         .position(object.transform.position)
                 }
             }
+            .environment(\.flowThemeStyle, flow?.style)
             .frame(width: ActivityThumbnail.referenceWidth, height: height, alignment: .topLeading)
         }
 
+        /// The object as C-092 draws it, or, on a themed Bible page, its citation in the theme's style (the band's own is
+        /// drawn by the layers, so it takes its place with nothing).
+        @ViewBuilder
+        private func drawn(_ object: CanvasTextObject, at position: Int) -> some View {
+            if let flow, flow.citations.contains(position) {
+                if position == flow.band {
+                    Color.clear.frame(height: 1)
+                } else {
+                    // §61.2 (D10): the block's stored font, size and colour.
+                    FlowThemeCitation(text: object.text, style: flow.style, alignment: Self.alignmentKey(object.alignment),
+                                      font: object.font, size: object.size, color: object.color)
+                }
+            } else {
+                object
+            }
+        }
+
+        private static func alignmentKey(_ alignment: CanvasTextObject.Alignment) -> String {
+            switch alignment {
+            case .left: return "left"
+            case .right: return "right"
+            case .center: return "center"
+            }
+        }
+
         /// `block` is a flow page's block: its own leading (nil when absent, for text as for scripture).
-        static func canvasObject(_ object: TextObject, pageLaidOut: Bool = false, block: FlowBlock? = nil) -> CanvasTextObject {
+        static func canvasObject(_ object: TextObject, pageLaidOut: Bool = false, block: FlowBlock? = nil,
+                                 theme: CanvasTextObject.ThemeStyle? = nil) -> CanvasTextObject {
             let lineHeight: CGFloat? = block.map { $0.lineHeight.map { CGFloat($0) } }
                 ?? (pageLaidOut && object.role == "scripture" ? CGFloat(object.lineHeight) : nil)
             return CanvasTextObject(
                 text: object.text, mode: .viewer, font: font(object.font), weight: weight(object.weight),
-                size: CGFloat(object.size), lineHeight: lineHeight,
+                size: CGFloat(object.size), lineHeight: lineHeight, theme: theme,
                 color: ActivityThumbnail.color(object.color), alignment: alignment(object.alignment),
                 listStyle: listStyle(object.listStyle), startNumber: object.startNumber ?? 1,
                 verseNumbers: verseNumbers(object.verseNumbers), marks: marks(object.marks),

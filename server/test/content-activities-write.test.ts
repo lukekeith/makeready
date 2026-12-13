@@ -67,6 +67,18 @@ describe('writing a draft', () => {
     expect(p.body.activity.document.extra).toBe(1)
   })
 
+  it('PUT stores theme and themeOverrides as sent', async () => {
+    const c = await post(w, w.draftVersionId, { kind: 'text', title: 'T', document: EXAMPLE_TEXT })
+    const doc = JSON.parse(JSON.stringify(EXAMPLE_TEXT)); doc.theme = { id: 'paper' }
+    doc.content.objects = [{ id: 'o1', text: 'Hi', font: 'sans', weight: 700, size: 24, color: '#FFFFFF', alignment: 'left', themeOverrides: ['size'],
+      transform: { x: 220, y: 200, width: 392, scale: 1, rotation: 0 } }]
+    const p = await put(w, c.body.activity.id, { document: doc })
+    expect(p.status).toBe(200)
+    expect(p.body.activity.document.theme).toEqual({ id: 'paper' })
+    expect(p.body.activity.document.content.objects[0].themeOverrides).toEqual(['size'])
+    expect((await put(w, c.body.activity.id, { document: { ...doc, theme: { id: 'Bad' } } })).status).toBe(400)
+  })
+
   it('a lesson activity create and replace follow the switch', async () => {
     const createdOff = (await post(w, w.draftVersionId, { kind: 'bible', title: 'B', document: CASE.input })).body.activity
     vi.stubEnv('BIBLE_FLOW_CONVERT_ON_WRITE', 'true')

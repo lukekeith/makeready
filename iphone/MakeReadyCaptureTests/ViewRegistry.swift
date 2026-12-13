@@ -4990,22 +4990,6 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
             // §2: width-driven; the day page's content width, 408 (440 − 2 × space-page-margin).
             PreviewFrame(width: 408)
         )
-    case "component.ui2.C-172":
-        guard let c = fixture.state?.component else {
-            throw ViewRegistryError.unknownView("component.ui2.C-172: missing state.component")
-        }
-        // C-172 §4 (R-07): `selected` is required and must be one of the four `CoverTheme`
-        // wire values, so a nil or an unknown value is a fixture bug; `enabled` defaults to
-        // true (§4); `onSelect` is the view's no-op default.
-        guard let ui2C172Selected = c.selected?.stringValue.flatMap(MakeReadyUI.CoverTheme.init(rawValue:)) else {
-            throw ViewRegistryError.unknownView("component.ui2.C-172: props.selected must be middle, top, center or bottom")
-        }
-        return declareCase(
-            MakeReadyUI.CoverThemePicker(selected: ui2C172Selected, enabled: c.enabled ?? true),
-            // §2: width-driven, leading-aligned; Edit lesson's content width, 408
-            // (440 − 2 × space-page-margin).
-            PreviewFrame(width: 408)
-        )
     case "screen.2.0.activity-sort":
         // Out of line for the same stack-frame reason as C-083.
         return try buildScreenActivitySort(fixture)
@@ -5031,8 +5015,12 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
         // C-173 §4 (R-07): `theme`, `eyebrow`, `title`, `subtitle`, `background` and `mode` are
         // required — a nil or an unknown value is a fixture bug, not a value to guess. The three
         // styles default to an empty `TextStyle` (§4); `onTapText` is the view's no-op default.
-        guard let ui2C173Theme = c.theme.flatMap(MakeReadyUI.CoverTheme.init(rawValue:)) else {
-            throw ViewRegistryError.unknownView("component.ui2.C-173: props.theme must be middle, top, center or bottom")
+        // cover-designs D1, D21, D22: any design id — one outside the 24-design catalogue draws as
+        // `middle`; a retired `top` / `bottom` preview reads as `numeral` / `band`, exactly as the
+        // app decodes a stored cover.
+        let ui2C173Legacy: [String: MakeReadyUI.CoverTheme] = ["top": .numeral, "bottom": .band]
+        guard let ui2C173Theme = c.theme.map({ ui2C173Legacy[$0] ?? MakeReadyUI.CoverTheme(rawValue: $0) }) else {
+            throw ViewRegistryError.unknownView("component.ui2.C-173: props.theme is required (a CoverTheme id)")
         }
         guard let ui2C173Eyebrow = c.eyebrow, let ui2C173Title = c.title, let ui2C173Subtitle = c.subtitle else {
             throw ViewRegistryError.unknownView("component.ui2.C-173: props.eyebrow, title and subtitle are required (\"\" for an empty text)")
@@ -5063,8 +5051,13 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
             MakeReadyUI.CoverPage(state: MakeReadyUI.CoverPage.State(
                 theme: ui2C173Theme,
                 eyebrow: ui2C173Eyebrow,
+                // §4 (cover-designs D7, D20c): absent = shown, no day, not the day format.
+                eyebrowVisible: c.eyebrowVisible ?? true,
+                day: c.day?.intValue,
+                eyebrowIsDay: c.eyebrowIsDay ?? false,
                 title: ui2C173Title,
                 subtitle: ui2C173Subtitle,
+                subtitleVisible: c.subtitleVisible ?? true,
                 eyebrowStyle: ui2C173TextStyle(c.eyebrowStyle),
                 titleStyle: ui2C173TextStyle(c.titleStyle),
                 subtitleStyle: ui2C173TextStyle(c.subtitleStyle),
@@ -5080,9 +5073,98 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
     case "screen.2.0.cover-editor":
         // Out of line for the same stack-frame reason as C-083.
         return try buildScreenCoverEditor(fixture)
+    case "component.ui2.C-174":
+        // Out of line for the same stack-frame reason as C-083.
+        return try buildUI2C174(fixture)
+    case "component.ui2.C-175":
+        // C-175 is a data type; §3's swatch grid is harness-only (nothing ships it).
+        return try buildComponentC175(fixture)
+    case "component.ui2.C-176":
+        // Out of line for the same stack-frame reason as C-175.
+        return try buildComponentC176(fixture)
     default:
         return nil
     }
+}
+
+/// `component.ui2.C-174` — C-174 ThemeSheet. See the case in `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildUI2C174(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("component.ui2.C-174: missing state.component")
+    }
+    // C-174 §4 (R-07): `title`, `items` and the `card` slot are required; `selectedID` is
+    // required but nil-able (nil = no ring). `visible` and the three callbacks take the view's
+    // defaults (presented, no-ops).
+    guard let ui2C174Title = c.title, let ui2C174Rows = c.items, let ui2C174Card = c.card else {
+        throw ViewRegistryError.unknownView("component.ui2.C-174: props.title, items and card are required")
+    }
+    let ui2C174Items: [MakeReadyUI.ThemeSheet<AnyView>.Item] = try ui2C174Rows.map { row in
+        guard let id = row.id, let title = row.title else {
+            throw ViewRegistryError.unknownView("component.ui2.C-174: every item needs an id and a title")
+        }
+        return .init(id: id, title: title)
+    }
+    // The Card slot (§2, §5): each card is C-173 CoverPage of the sample lesson in the item's
+    // design (cover-designs D3) — a photo design shows the cover's own image under the design's
+    // wash (D4), a solid design its own colour.
+    var ui2C174Image: MakeReadyUI.ActivityCanvas<AnyView>.Background.Image?
+    if let raw = ui2C174Card.imageURL {
+        guard let url = URL(string: raw) else {
+            throw ViewRegistryError.unknownView("component.ui2.C-174: props.card.imageURL is not a URL")
+        }
+        // Seed synchronously so the snapshot's single layout pass draws it (the C-091 mechanism).
+        if url.scheme?.hasPrefix("http") == true,
+           MakeReadyUI.Ui2ImageCache.shared.image(for: url) == nil,
+           let data = try? Data(contentsOf: url), let picture = UIImage(data: data) {
+            MakeReadyUI.Ui2ImageCache.shared.seed(picture, for: url)
+        }
+        ui2C174Image = .init(imageURL: url, focal: CGPoint(x: 0.5, y: 0.5))
+    }
+    let ui2C174Ground = try ui2C091Color("#1C1C1E")   // cover-designs D15: a new cover's ground
+    var ui2C174Pages: [String: MakeReadyUI.CoverPage] = [:]
+    for item in ui2C174Items {
+        let theme = MakeReadyUI.CoverTheme(rawValue: item.id)
+        let design = MakeReadyUI.CoverDesign.of(theme)
+        let background: MakeReadyUI.ActivityCanvas<AnyView>.Background
+        // A design with its own colour (the solid family, and line-art pathway and vine) draws it.
+        if let solid = design.solidColor {
+            background = .init(color: try ui2C091Color(solid), gradient: nil, image: nil, wash: nil)
+        } else {
+            background = .init(
+                color: ui2C174Ground,
+                gradient: nil,
+                image: ui2C174Image,
+                wash: try design.wash.map { .init(color: try ui2C091Color($0.color), opacity: $0.opacity) }
+            )
+        }
+        ui2C174Pages[item.id] = MakeReadyUI.CoverPage(state: .init(
+            theme: theme,
+            eyebrow: ui2C174Card.eyebrow ?? "",
+            day: ui2C174Card.day,
+            eyebrowIsDay: ui2C174Card.eyebrowIsDay ?? false,
+            title: ui2C174Card.title ?? "",
+            subtitle: ui2C174Card.subtitle ?? "",
+            background: background,
+            mode: .thumbnail,
+            editingSlot: nil
+        ))
+    }
+    return declareCase(
+        MakeReadyUI.ThemeSheet<AnyView>(
+            title: ui2C174Title,
+            items: ui2C174Items,
+            selectedID: c.selectedID
+        ) { item in
+            AnyView(ui2C174Pages[item.id])
+        }
+        // §2: the layer fills the container, safe areas included; the capture frame has none, so
+        // the device's bottom inset (34) is supplied here, as the C-016 case does.
+        .safeAreaPadding(.bottom, 34),
+        // §1/§2: a full-screen presentation layer — the 440 × 956 pt screen with no margin; the
+        // scrim fills it behind the sheet.
+        PreviewFrame(width: 440, height: 956, margin: 0)
+    )
 }
 
 /// `screen.2.0.cover-editor` — the Cover editor screen. See the case in `buildCaptureViewPart14`.
@@ -5095,17 +5177,14 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
     let sample = MakeReadyUI.CoverEditorScreen.State.middle
     let theme: MakeReadyUI.CoverTheme
     if let raw = c.theme {
-        guard let named = MakeReadyUI.CoverTheme(rawValue: raw) else {
-            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.theme must be middle, top, center or bottom")
-        }
-        theme = named
+        theme = MakeReadyUI.CoverTheme(rawValue: raw)   // D22: an unknown id draws as `middle`
     } else {
         theme = sample.theme
     }
     let selectedTool: MakeReadyUI.CoverEditorScreen.Tool?
     if let raw = c.selectedTool {
         guard let named = MakeReadyUI.CoverEditorScreen.Tool(rawValue: raw) else {
-            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.selectedTool must be font, colour, background, theme or reset")
+            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.selectedTool must be font, colour, background, design, elements or reset")
         }
         selectedTool = named
     } else {
@@ -5138,6 +5217,11 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
             titleStyle: ui2C173TextStyle(c.titleStyle),
             subtitleStyle: ui2C173TextStyle(c.subtitleStyle),
             background: try c.background.map(ui2C173Background) ?? sample.background,
+            // §3 (C-173's inputs, D7, D20c): absent = shown, no day, not the day format.
+            eyebrowVisible: c.eyebrowVisible ?? sample.eyebrowVisible,
+            subtitleVisible: c.subtitleVisible ?? sample.subtitleVisible,
+            day: c.day?.intValue ?? sample.day,
+            eyebrowIsDay: c.eyebrowIsDay ?? sample.eyebrowIsDay,
             editingSlot: editingSlot,
             toolbarTone: c.toolbarTone.flatMap(MakeReadyUI.ToolbarTone.init(rawValue:)) ?? sample.toolbarTone,
             selectedTool: selectedTool,
@@ -5446,6 +5530,9 @@ private func buildScreenActivitiesPlayer(_ fixture: CaptureFixture) throws -> An
             pageImageFocalYs: c.pageImageFocalYs ?? [],
             pageWashHexes: c.pageWashHexes ?? [],
             pageWashOpacities: c.pageWashOpacities ?? [],
+            pageThemeIds: c.pageThemeIds ?? [],              // §59 (text themes)
+            pageThemeTiers: c.pageThemeTiers ?? [],
+            pageFlowThemes: (c.pageFlowThemes ?? []).map { $0.map(editorFlowTheme) },  // §60 (Bible themes)
             pageVerticalAnchors: c.pageVerticalAnchors ?? [],
             pageTitles: c.pageTitles ?? [],
             pageBodies: c.pageBodies ?? [],
@@ -5915,6 +6002,7 @@ func editorBlock(_ payload: CaptureEditorBlock) throws -> MakeReadyUI.Activities
         id: payload.id, kind: payload.kind,
         frame: CGRect(x: payload.frame.x, y: payload.frame.y, width: payload.frame.width, height: payload.frame.height)
     )
+    block.role = payload.role
     block.text = payload.text ?? block.text
     block.font = payload.font ?? block.font
     block.weight = payload.weight ?? block.weight
@@ -5952,7 +6040,42 @@ private func editorPage(_ payload: CaptureEditorPage) throws -> MakeReadyUI.Acti
     page.objectYs = payload.objectYs ?? page.objectYs
     page.objectWidths = payload.objectWidths ?? page.objectWidths
     page.objectHeights = payload.objectHeights ?? page.objectHeights
+    // §59.2: the neighbour's theme and anchor.
+    page.themeId = payload.themeId ?? page.themeId
+    page.themeTier = payload.themeTier.flatMap(MakeReadyUI.TextTheme.Tier.init(rawValue:)) ?? page.themeTier
+    page.verticalAnchor = payload.verticalAnchor == "top" ? .top : page.verticalAnchor
+    // §60.1: the neighbour's own Bible theme.
+    page.flowTheme = payload.flowTheme.map(editorFlowTheme) ?? page.flowTheme
     return page
+}
+
+/// activities-editor §60.6: a fixture flow theme as `FlowThemeStyle`; a missing field takes the
+/// type's default.
+func editorFlowTheme(_ payload: CaptureFlowTheme) -> MakeReadyUI.FlowThemeStyle {
+    let base = MakeReadyUI.FlowThemeStyle()
+    return MakeReadyUI.FlowThemeStyle(
+        verseStyle: payload.verseStyle.flatMap(MakeReadyUI.FlowThemeStyle.VerseStyle.init(rawValue:)) ?? base.verseStyle,
+        citePlacement: payload.citePlacement.flatMap(MakeReadyUI.FlowThemeStyle.CitePlacement.init(rawValue:))
+            ?? base.citePlacement,
+        ink: payload.ink ?? base.ink,
+        accent: payload.accent ?? base.accent,
+        badgeInk: payload.badgeInk ?? base.badgeInk,
+        citeFont: payload.citeFont ?? base.citeFont,
+        citeSmallCaps: payload.citeSmallCaps ?? base.citeSmallCaps,
+        italic: payload.italic ?? base.italic,
+        quoteMarks: payload.quoteMarks ?? base.quoteMarks,
+        dropCap: payload.dropCap ?? base.dropCap,
+        panelTop: payload.panelTop ?? base.panelTop,
+        scrolls: payload.scrolls ?? base.scrolls,
+        decorations: payload.decorations ?? base.decorations,
+        panel: payload.panel,
+        split: payload.split,
+        band: payload.band,
+        zone: payload.zone.map {
+            MakeReadyUI.FlowThemeStyle.Zone(top: CGFloat($0.top), bottom: CGFloat($0.bottom),
+                                            left: CGFloat($0.left), right: CGFloat($0.right))
+        }
+    )
 }
 
 /// `screen.2.0.activities-editor` — the Activity Editor screen preview. See the case in
@@ -6124,7 +6247,16 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             previousPage: previousPage ?? sample.previousPage,
             nextPage: nextPage ?? sample.nextPage,
             previewSwipeOffset: c.previewSwipeOffset.map { CGFloat($0) } ?? sample.previewSwipeOffset,
-            photoUploading: c.photoUploading ?? sample.photoUploading
+            photoUploading: c.photoUploading ?? sample.photoUploading,
+            // §59 (text themes).
+            showsThemeTool: c.showsThemeTool ?? sample.showsThemeTool,
+            themeId: c.themeId ?? sample.themeId,
+            themeTier: c.themeTier.flatMap(MakeReadyUI.TextTheme.Tier.init(rawValue:)) ?? sample.themeTier,
+            verticalAnchor: c.verticalAnchor == "top" ? .top : sample.verticalAnchor,
+            placementLocked: c.placementLocked ?? sample.placementLocked,
+            // §60 (Bible themes).
+            flowTheme: c.flowTheme.map(editorFlowTheme) ?? sample.flowTheme,
+            bibleThemed: c.bibleThemed ?? sample.bibleThemed
         ),
         // §35.5 `video-recorder-inline`: a stand-in in the slot — the real recorder is the
         // container's (the `video-recorder` screen), which this screen never draws.
@@ -8313,11 +8445,12 @@ enum ViewRegistry {
         "screen.2.0.youtube-editor",
         "component.ui2.C-171",
         "screen.2.0.activity-sort",
-        "component.ui2.C-172",
         "screen.2.0.lesson-preview",
         "screen.2.0.edit-lesson",
         "component.ui2.C-173",
         "screen.2.0.cover-editor",
+        "component.ui2.C-174",
+        "component.ui2.C-176",
     ]
 }
 
@@ -8854,15 +8987,6 @@ private func buildScreenEditLesson(_ fixture: CaptureFixture) throws -> AnyView 
     // A missing field takes this build's `cover-off` sample, single-sourced on
     // `EditLessonFixture.state()`. The canvas is the harness's (CaptureRunner's `screen.*` branch).
     let sample = MakeReadyUI.EditLessonFixture.state()
-    let coverTheme: MakeReadyUI.CoverTheme
-    if let raw = c.coverTheme {
-        guard let theme = MakeReadyUI.CoverTheme(rawValue: raw) else {
-            throw ViewRegistryError.unknownView("screen.2.0.edit-lesson: props.coverTheme must be middle, top, center or bottom")
-        }
-        coverTheme = theme
-    } else {
-        coverTheme = sample.coverTheme
-    }
     return AnyView(MakeReadyUI.EditLessonScreen(
         state: .init(
             title: c.title ?? sample.title,
@@ -8873,7 +8997,6 @@ private func buildScreenEditLesson(_ fixture: CaptureFixture) throws -> AnyView 
             focused: c.focused ?? sample.focused,
             saving: c.saving ?? sample.saving,
             coverOn: c.coverOn ?? sample.coverOn,
-            coverTheme: coverTheme,
             coverToggleEnabled: c.coverToggleEnabled ?? sample.coverToggleEnabled,
             errorMessage: c.errorMessage ?? sample.errorMessage
         )
@@ -8922,4 +9045,239 @@ private func buildScreenLessonPreview(_ fixture: CaptureFixture) throws -> AnyVi
         ),
         posed: posed
     ))
+}
+
+// MARK: - C-175 TextTheme — the §3 swatch grid (harness only)
+
+/// `component.ui2.C-175` — C-175 TextTheme has no visual states (§3); its previews draw the 24
+/// recipes as a swatch grid, one state per tier. See the case in `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildComponentC175(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("component.ui2.C-175: missing state.component")
+    }
+    // §3: `tier` is the state's only prop and has no default — a nil is a fixture bug.
+    guard let raw = c.tier, let tier = MakeReadyUI.TextTheme.Tier(rawValue: raw) else {
+        throw ViewRegistryError.unknownView("component.ui2.C-175: props.tier must be short, medium or long")
+    }
+    // §3 Swatch: 4 columns × 6 rows, 8 pt gaps, a 16 pt margin — the frame's page margin.
+    return declareCase(
+        UI2TextThemeSwatchGrid(tier: tier, width: 408),
+        PreviewFrame(width: 408)
+    )
+}
+
+/// C-175 §3 Swatch grid: every `TextTheme.catalogue` entry as a 440 × 956 page scaled to its cell.
+/// Decorations are not drawn (C-176's previews own them). Unannotated: `ui2Element` is declared
+/// in both the app and MakeReadyUI, so a harness-side call is ambiguous.
+private struct UI2TextThemeSwatchGrid: View {
+    let tier: MakeReadyUI.TextTheme.Tier
+    let width: CGFloat
+
+    // FLAGGED LITERAL — C-175 §3 Swatch: 4 columns, 8 pt gaps.
+    private static let columns = 4
+    private static let gap: CGFloat = 8
+
+    var body: some View {
+        let cell = (width - Self.gap * CGFloat(Self.columns - 1)) / CGFloat(Self.columns)
+        let themes = MakeReadyUI.TextTheme.catalogue
+        let rowStarts: [Int] = Array(stride(from: 0, to: themes.count, by: Self.columns))
+        VStack(alignment: .leading, spacing: Self.gap) {
+            ForEach(rowStarts, id: \.self) { start in
+                swatchRow(themes, start: start, cell: cell)
+            }
+        }
+        .frame(width: width, alignment: .leading)
+    }
+
+    private func swatchRow(_ themes: [MakeReadyUI.TextTheme], start: Int, cell: CGFloat) -> some View {
+        let end: Int = min(start + Self.columns, themes.count)
+        let indices: [Int] = Array(start..<end)
+        return HStack(spacing: Self.gap) {
+            ForEach(indices, id: \.self) { index in
+                UI2TextThemeSwatch(theme: themes[index], tier: tier, width: cell)
+            }
+        }
+    }
+}
+
+/// One §3 swatch: ground, wash, then the theme's `name` set in the theme's type for `tier`, in
+/// `zone` inset by `panelInset`; short and medium centred in the zone, long at its top (D4).
+private struct UI2TextThemeSwatch: View {
+    let theme: MakeReadyUI.TextTheme
+    let tier: MakeReadyUI.TextTheme.Tier
+    let width: CGFloat
+
+    private var scale: CGFloat { width / 440 }
+    private var pageSize: CGSize { CGSize(width: width, height: 956 * scale) }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ground
+            text
+        }
+        .frame(width: pageSize.width, height: pageSize.height, alignment: .topLeading)
+        .clipped()
+    }
+
+    @ViewBuilder private var ground: some View {
+        switch theme.background {
+        case .solid(let color):
+            hex(color)
+        case .window(let color, _):
+            hex(color)
+        case .gradient(let base, let blobs):
+            ZStack(alignment: .topLeading) {
+                hex(base)
+                MakeReadyUI.ActivityBlobGradient(
+                    gradient: MakeReadyUI.ActivityCanvasGradient(
+                        base: hex(base),
+                        hidden: false,
+                        blobs: blobs.map { .init(x: $0.x, y: $0.y, r: $0.r, color: hex($0.color)) }
+                    ),
+                    pageSize: pageSize
+                )
+            }
+        case .photo(_, let washOpacity):
+            ZStack {
+                // FLAGGED LITERAL — C-175 §3: #5A6470 photo placeholder, the harness loads no stock photo.
+                hex("#5A6470")
+                if let washOpacity { Color.black.opacity(washOpacity) }
+            }
+        case .tint(_, let washColor):
+            ZStack {
+                // FLAGGED LITERAL — C-175 §3: #5A6470 photo placeholder, the harness loads no stock photo.
+                hex("#5A6470")
+                hex(washColor).opacity(MakeReadyUI.TextTheme.tintWashOpacity)
+            }
+        }
+    }
+
+    private var text: some View {
+        let box = theme.zone.insetBy(dx: theme.panelInset, dy: theme.panelInset)
+        let size = theme.size(tier) * scale
+        let key = fontKey
+        let weight = fontWeight
+        let natural = key.naturalLineHeight(weight: weight, size: size)
+        let centred = theme.alignment(tier) == "center"
+        let face: SwiftUI.Font = key.face(weight: weight, italic: theme.italic, size: size)
+        let label: Text = Text(cased(theme.name)).font(face)
+        return label
+            .foregroundStyle(hex(theme.ink))
+            .lineSpacing(max(size * theme.lineHeight(tier) - natural, 0))
+            .multilineTextAlignment(centred ? .center : .leading)
+            .frame(width: box.width * scale, alignment: centred ? .center : .leading)
+            .frame(height: box.height * scale, alignment: tier == .long ? .top : .center)
+            .offset(x: box.minX * scale, y: box.minY * scale)
+    }
+
+    private func cased(_ string: String) -> String {
+        switch theme.textCase(tier) {
+        case .none: return string
+        case .upper: return string.uppercased()
+        case .lower: return string.lowercased()
+        }
+    }
+
+    private var fontKey: MakeReadyUI.CanvasTextObject.Font {
+        switch theme.font {
+        case "display": return .display
+        case "serif": return .serif
+        case "mono": return .mono
+        case "classic": return .classic
+        default: return .sans
+        }
+    }
+
+    private var fontWeight: MakeReadyUI.CanvasTextObject.Weight {
+        switch theme.weight {
+        case 700: return .bold
+        case 500: return .medium
+        default: return .regular
+        }
+    }
+
+    private func hex(_ raw: String) -> Color {
+        ui2C091Hex(raw) ?? .clear
+    }
+}
+
+// MARK: - C-176 TextThemeDecorations
+
+/// `component.ui2.C-176` — C-176 TextThemeDecorations over its §3 preview ground. See the case in
+/// `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildComponentC176(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("component.ui2.C-176: missing state.component")
+    }
+    // C-176 §4 (R-07): `theme`, `tier` and `contentHeight` are all required — a nil or an unknown
+    // value is a fixture bug, not a value to guess.
+    guard let id = c.theme, let theme = MakeReadyUI.TextTheme.named(id) else {
+        throw ViewRegistryError.unknownView("component.ui2.C-176: props.theme must be a C-175 catalogue id")
+    }
+    guard let raw = c.tier, let tier = MakeReadyUI.TextTheme.Tier(rawValue: raw) else {
+        throw ViewRegistryError.unknownView("component.ui2.C-176: props.tier must be short, medium or long")
+    }
+    guard let contentHeight = c.contentHeight else {
+        throw ViewRegistryError.unknownView("component.ui2.C-176: props.contentHeight is required (440 units)")
+    }
+    // §3 Preview ground: the page is the viewport — 440 × 956 on the device, no page margin (the
+    // C-173 precedent). The ground is the capture case's, never the view's.
+    return declareCase(
+        ZStack(alignment: .topLeading) {
+            UI2TextThemePreviewGround(theme: theme)
+            MakeReadyUI.TextThemeDecorations(theme: theme, tier: tier, contentHeight: CGFloat(contentHeight))
+        },
+        PreviewFrame(width: 440, height: 956, margin: 0)
+    )
+}
+
+/// C-176 §3 Preview ground: the theme's solid colour; photo and tint themes the proof's `.bg-m*`
+/// stand-in plus the wash; gradient themes their base colour; Window its photo stand-in (C-176
+/// paints the base colour around the arch, OQ-C-176-3).
+private struct UI2TextThemePreviewGround: View {
+    let theme: MakeReadyUI.TextTheme
+
+    var body: some View {
+        switch theme.background {
+        case .solid(let color):
+            hex(color)
+        case .gradient(let base, _):
+            hex(base)
+        case .window(_, let stockID):
+            standIn(stockID)
+        case .photo(let stockID, let washOpacity):
+            ZStack {
+                standIn(stockID)
+                if let washOpacity { Color.black.opacity(washOpacity) }
+            }
+        case .tint(let stockID, let washColor):
+            ZStack {
+                standIn(stockID)
+                hex(washColor).opacity(MakeReadyUI.TextTheme.tintWashOpacity)
+            }
+        }
+    }
+
+    /// FLAGGED LITERAL — C-176 §3: the proof's `.bg-m*` photo stand-ins (design-proof.html :241-245),
+    /// m1 ridge · m2 river · m3 lake · m5 milkyway (D14); the harness loads no stock photo.
+    private func standIn(_ stockID: String) -> LinearGradient {
+        let stops: [(String, CGFloat)]
+        switch stockID {
+        case "ridge": stops = [("#9FB7C9", 0), ("#6F9A6A", 0.55), ("#2F5A2C", 1)]
+        case "river": stops = [("#8FB1D8", 0), ("#CFD8DE", 0.40), ("#2F4D3A", 1)]
+        case "lake": stops = [("#141A3A", 0), ("#2A3566", 0.60), ("#0D1226", 1)]
+        default: stops = [("#0F1226", 0), ("#3A2A4F", 0.60), ("#1A1424", 1)]
+        }
+        return LinearGradient(
+            stops: stops.map { Gradient.Stop(color: hex($0.0), location: $0.1) },
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private func hex(_ raw: String) -> Color {
+        ui2C091Hex(raw) ?? .clear
+    }
 }

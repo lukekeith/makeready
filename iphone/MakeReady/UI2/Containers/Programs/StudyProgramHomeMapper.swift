@@ -84,8 +84,9 @@ enum StudyProgramHomeMapper {
     /// poster, else a YouTube clip's thumbnail; "" = the themed placeholder.
     /// A cover's key also carries the lesson's title and day (lesson-cover D20).
     static func slideImage(_ activity: ActivitySummary, media: [String: MediaMapEntry],
-                           lessonTitle: String? = nil, day: Int? = nil) -> String {
-        let rendered = ActivityThumbnail.key(for: activity, lessonTitle: lessonTitle, day: day)
+                           lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil) -> String {
+        let rendered = ActivityThumbnail.key(for: activity, lessonTitle: lessonTitle, day: day,
+                                             dateLine: date.flatMap { ActivityThumbnail.coverDateLine(activity, day: day, date: $0) })
         if !rendered.isEmpty { return rendered }
         switch activity.document.renderable {
         case .video(let video):

@@ -173,10 +173,11 @@ enum ActivityViewerMapper {
         }
     }
 
-    /// lesson-cover D7, D8, D20: C-173's state for a cover. The small line is the typed text or "DAY n"; the title is
+    /// lesson-cover D7, D8, D18, D20: C-173's state for a cover — the one date-line resolver. The date line is the cover's
+    /// format over `date` (the lesson's scheduled date, else today); the title is
     /// the lesson's own, none when it is blank or "Day n" (`showsTitle`), so the player draws no title line. The
     /// subtitle is the cover's; C-173 hides it in `player` while empty.
-    static func coverState(_ content: CoverContent, lessonTitle: String?, day: Int?, mode: CoverPage.Mode,
+    static func coverState(_ content: CoverContent, lessonTitle: String?, day: Int?, date: Date = Date(), mode: CoverPage.Mode,
                            background: ActivityCanvas<AnyView>.Background = .init(color: Token.layoutBackground))
         -> CoverPage.State {
         func style(_ style: CoverContent.Style) -> CoverPage.TextStyle {
@@ -184,9 +185,14 @@ enum ActivityViewerMapper {
         }
         return CoverPage.State(
             theme: content.theme,
-            eyebrow: content.eyebrowLine(day: day),
+            // The proof draws the date line in caps in every design (D8), and no recipe sets the case itself.
+            eyebrow: content.dateLine(day: day, date: date, uppercase: true) ?? "",
+            eyebrowVisible: content.eyebrowVisible,
+            day: day,
+            eyebrowIsDay: content.eyebrowFormat == .day,
             title: CoverContent.showsTitle(lessonTitle) ? lessonTitle ?? "" : "",
-            subtitle: content.subtitleText,
+            subtitle: content.subtitleVisible ? content.subtitleText : "",
+            subtitleVisible: content.subtitleVisible,
             eyebrowStyle: style(content.eyebrowStyle),
             titleStyle: style(content.titleStyle),
             subtitleStyle: style(content.subtitleStyle),
@@ -275,21 +281,24 @@ enum ActivityViewerMapper {
 
     /// D29: a canvas document's content extent in wu — its objects' rotated, scaled boxes, without the action
     /// rows — or nil when it has no canvas objects. The player's `pageHeights` and the editor's Preview both start here.
+    /// text-themes D13: a themed text page is measured at the drawn tier's line height, the one its objects are drawn at.
     static func objectExtent(of document: ActivityDocument) -> ClosedRange<CGFloat>? {
         guard case .canvas(let canvas) = document.renderable else { return nil }
-        return contentExtent(objects: objects(canvas: canvas, raw: document.raw), inlineRows: 0, unit: 1)
+        return contentExtent(objects: objects(canvas: canvas, raw: document.raw), inlineRows: 0, unit: 1,
+                             lineHeight: TextThemeEngine.drawLineHeight(document))
     }
 
     /// `ActivitiesPlayerScreen`'s §2 Canvas placement, from measured text: the objects' rotated,
-    /// scaled box, then the inline rows. In wu.
+    /// scaled box, then the inline rows. In wu. `lineHeight` (a ratio of each object's size) is a themed page's;
+    /// nil measures at the face's natural leading.
     static func contentExtent(objects: [(TextObject, Bool)], inlineRows: Int,
-                              unit: CGFloat) -> ClosedRange<CGFloat>? {
+                              unit: CGFloat, lineHeight: CGFloat? = nil) -> ClosedRange<CGFloat>? {
         var top = CGFloat.infinity
         var bottom = -CGFloat.infinity
         for (object, labeled) in objects {
             let radians = object.transform.rotation * .pi / 180
             let width = CGFloat(layoutWidth(object)) * object.transform.scale
-            let height = CGFloat(textHeight(object, labeled: labeled)) * object.transform.scale
+            let height = CGFloat(textHeight(object, labeled: labeled, lineHeight: lineHeight)) * object.transform.scale
             let half = (abs(width * sin(radians)) + abs(height * cos(radians))) / 2
             top = min(top, object.transform.y - half)
             bottom = max(bottom, object.transform.y + half)
@@ -317,14 +326,22 @@ enum ActivityViewerMapper {
 
     /// One object's laid-out text height in wu: its text set in its face at its size, wrapped at its
     /// layout width (C-092 draws at the face's natural line height). A label box adds 8 / 4 wu padding.
-    static func textHeight(_ object: TextObject, labeled: Bool) -> Double {
+    /// With a `lineHeight` (a themed page, D13) each line after the first adds C-092's `lineGap`:
+    /// `lineHeight × size` less the face's natural line, never below zero.
+    static func textHeight(_ object: TextObject, labeled: Bool, lineHeight: CGFloat? = nil) -> Double {
         let font = uiFont(key: object.font, weight: ActivitiesEditorMapper.weightName(object.weight), size: object.size)
         let width = max(1, layoutWidth(object) - (labeled ? 2 * Layout.labelPaddingX : 0))
         let text = object.text.isEmpty ? " " : object.text
         let box = (text as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
                                                   options: [.usesLineFragmentOrigin, .usesFontLeading],
                                                   attributes: [.font: font], context: nil)
-        return Double(ceil(box.height)) + (labeled ? 2 * Layout.labelPaddingY : 0)
+        var height = Double(ceil(box.height))
+        if let lineHeight {
+            let natural = Double(font.lineHeight)
+            let lines = max(1, Int((Double(box.height) / natural).rounded()))
+            height += Double(lines - 1) * max(Double(lineHeight) * object.size - natural, 0)
+        }
+        return height + (labeled ? 2 * Layout.labelPaddingY : 0)
     }
 
     /// The face C-092 draws a font key and weight (400 · 500 · 700) in, for measuring a page-laid-out scripture.
@@ -372,10 +389,15 @@ enum ActivityViewerMapper {
         switch document.renderable {
         case .canvas(let canvas):
             s.pageKinds.append("canvas")
+            // text-themes D20, D10, D13: a themed text page carries its id and drawn tier (none for an unknown id), and
+            // its objects the tier's line height; it is drawn as stored, never re-resolved.
+            let themeId = ActivitiesEditorMapper.isThemedTextPage(document) ? document.themeId : nil
+            let tier = TextThemeEngine.drawTier(document)
             s.appendPage(background: document.background, media: media, verticalAnchor: canvas.verticalAnchor,
-                         height: referenceHeight)
+                         height: referenceHeight, themeId: themeId ?? "", themeTier: tier?.rawValue ?? "")
+            let lineHeight = TextThemeEngine.drawLineHeight(document)
             for (object, raw) in zip(canvas.objects, rawObjects(document.raw)) {
-                s.appendObject(object, raw: raw, page: index)
+                s.appendObject(object, raw: raw, page: index, themeLineHeight: lineHeight)
             }
         case .write:
             // write-activity D16: the screen draws the page's ground; the container hosts the write itself in its write slot.
@@ -405,10 +427,18 @@ enum ActivityViewerMapper {
             // D5/D30: the stack's text and scripture blocks, each placed by the page; the anchor stays `center`.
             s.pageKinds.append("bible")
             let stack = BibleScripture.stack(of: document)
+            // bible-themes D3, D7: the page's theme at its tier; nil (saved styles only) for an id this build doesn't know.
             s.appendPage(background: document.background, media: media, verticalAnchor: "center",
-                         height: stack?.height ?? referenceHeight, contentBottom: stack.flatMap(blocksBottom))
+                         height: stack?.height ?? referenceHeight, contentBottom: stack.flatMap(blocksBottom),
+                         flowTheme: ActivitiesEditorMapper.flowTheme(for: document),
+                         verticalAlignment: document.flow?.verticalAlignment.rawValue ?? "")
+            // bible-themes D9 (activities-editor §61.1): each block's role, and whether a spacer sits directly before it,
+            // so the player pairs citations as the editor does.
+            let blocks = document.flow?.blocks ?? []
             for drawn in BibleScripture.stackObjects(of: document) {
-                s.appendObject(drawn.object, raw: .null, page: index, pageLaidOut: true, block: drawn.block)
+                let position = blocks.firstIndex { $0.id == drawn.block.id } ?? 0
+                s.appendObject(drawn.object, raw: .null, page: index, pageLaidOut: true, block: drawn.block,
+                               spacerBefore: position > 0 && blocks[position - 1].kind == .spacer)
             }
         }
         for action in document.actions {
@@ -479,8 +509,14 @@ enum ActivityViewerMapper {
 private extension ActivitiesPlayerScreen.State {
     mutating func appendPage(title: String = "", body: String = "", background: ActivityBackground,
                              media: [String: MediaMapEntry], verticalAnchor: String = "center", placeholder: String = "",
-                             height: Double = ActivityViewerMapper.referenceHeight, contentBottom: CGFloat? = nil) {
+                             height: Double = ActivityViewerMapper.referenceHeight, contentBottom: CGFloat? = nil,
+                             themeId: String = "", themeTier: String = "", flowTheme: FlowThemeStyle? = nil,
+                             verticalAlignment: String = "") {
         pageHeights.append(height)
+        pageFlowThemes.append(flowTheme)
+        pageVerticalAlignments.append(verticalAlignment)
+        pageThemeIds.append(themeId)
+        pageThemeTiers.append(themeTier)
         pageContentBottoms.append(contentBottom)
         pageColorHexes.append(background.color)
         pageGradients.append(ActivityThumbnail.canvasGradient(background.gradient))
@@ -525,9 +561,13 @@ private extension ActivitiesPlayerScreen.State {
 
     /// One C-092 object, its marks and highlights (UTF-16 offsets, passed as stored — 02 §3).
     /// A flow page's block (D35) is handed in as `block`: its own leading, nil when absent, and no inset.
+    /// text-themes D13: an object on a themed text page takes the tier's `themeLineHeight`.
     mutating func appendObject(_ object: TextObject, raw: JSONValue, page: Int, pageLaidOut: Bool = false,
-                               block: FlowBlock? = nil) {
+                               block: FlowBlock? = nil, themeLineHeight: CGFloat? = nil, spacerBefore: Bool = false) {
         let index = objectTexts.count
+        // bible-themes D9: a flow block's stored role ("" = none; the scripture object's own role is not the block's).
+        objectRoles.append(block?.role ?? "")
+        objectSpacersBefore.append(spacerBefore)
         func string(_ key: String, _ fallback: String) -> String {
             if case .string(let value)? = raw[path: [.key(key)]] { return value }
             return fallback
@@ -537,6 +577,8 @@ private extension ActivitiesPlayerScreen.State {
         // D26/D27/D28: the player lays a page-laid-out passage out the way the editor does; other objects keep today's drawing.
         if let block {
             objectLineHeights.append(block.lineHeight.map { CGFloat($0) })
+        } else if let themeLineHeight {
+            objectLineHeights.append(themeLineHeight)
         } else {
             objectLineHeights.append(pageLaidOut ? CGFloat(object.lineHeight) : nil)
         }

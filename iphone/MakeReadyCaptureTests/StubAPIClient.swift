@@ -22,6 +22,9 @@ final class StubAPIClient: APIClientProtocol {
     /// Canned responses keyed by "METHOD endpoint" (e.g. "GET /api/groups").
     var responses: [String: Data] = [:]
 
+    /// Statuses of 400 and up set by `stub(_:_:status:json:)`, keyed like `responses`.
+    private var statuses: [String: Int] = [:]
+
     /// When set, every call throws this instead of returning a response.
     var errorToThrow: Error?
 
@@ -57,6 +60,12 @@ final class StubAPIClient: APIClientProtocol {
         responses["\(method) \(endpoint)"] = Data(json.utf8)
     }
 
+    /// A canned answer with an HTTP status: 400 and up throws `APIHTTPError` (as `APIClient` does), the body as its message.
+    func stub(_ method: String, _ endpoint: String, status: Int, json: String) {
+        responses["\(method) \(endpoint)"] = Data(json.utf8)
+        if status >= 400 { statuses["\(method) \(endpoint)"] = status }
+    }
+
     /// A bodyless answer for `requestWithStatus` (a 204 DELETE): `requestWithStatus` returns data only.
     func stubStatus(_ method: String, _ endpoint: String, status: Int) {
         responses["\(method) \(endpoint)"] = Data()
@@ -87,6 +96,9 @@ final class StubAPIClient: APIClientProtocol {
         }
         if let error = errorFor?(endpoint, body) {
             throw error
+        }
+        if let status = statuses["\(method) \(endpoint)"] {
+            throw APIHTTPError(status: status, message: String(decoding: responses["\(method) \(endpoint)"] ?? Data(), as: UTF8.self), details: [:])
         }
         guard let data = responses["\(method) \(endpoint)"] else {
             throw APIError.serverError("StubAPIClient: no canned response for \(method) \(endpoint)")

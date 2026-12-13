@@ -110,6 +110,10 @@ final class AppState {
     /// load and save, cleared with the session.
     var mediaMap: [String: MediaMapEntry] = [:]
 
+    /// cover-designs D11: the licensed starter photos from the MakeReady media library, keyed by stock id
+    /// (`GET /api/media/stock`); a photo design names its starter by stock id. Cleared with the session.
+    var stockPhotos: [String: StockPhoto] = [:]
+
     /// Scheduled lessons: the per-enrollment, dated lessons, each pointing at the lesson version its
     /// group reads. Their activities are the version's rail summaries, written by
     /// `EnrollmentActions.getEnrollmentDetails`.
@@ -1095,6 +1099,7 @@ final class AppState {
         lessonVersions.clear()
         scheduledLessons.clear()
         mediaMap = [:]
+        stockPhotos = [:]
         programEnrollments.clear()
         templates.clear()
         notifications.clear()

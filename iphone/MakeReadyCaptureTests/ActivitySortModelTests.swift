@@ -11,7 +11,7 @@ final class ActivitySortModelTests: XCTestCase {
 
     private func cover(_ id: String, position: Int) -> ContentActivity {
         ContentActivity(id: id, lessonVersionId: "draft", activityKey: "k\(id)", position: position, kind: "cover",
-                        title: ActivityDocument.coverTitle, document: ActivityDocument.cover(theme: .middle), estimatedSeconds: nil)
+                        title: ActivityDocument.coverTitle, document: ActivityDocument.cover(), estimatedSeconds: nil)
     }
 
     private func summary(_ id: String, key: String, position: Int) -> ActivitySummary {

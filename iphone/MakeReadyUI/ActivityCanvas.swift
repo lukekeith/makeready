@@ -146,6 +146,16 @@ struct ActivityCanvas<Content: View>: View {
     /// (the default) keeps today's rest (page y 0 at viewport y 0), so other users are unchanged.
     /// A bar's height changing still keeps the current scroll.
     let restAtInsetTop: Bool
+    /// §4 (text-themes D8, D10, D13) — the page's text theme: a known id draws C-176
+    /// TextThemeDecorations under the objects, and hands every C-092 in the slot the theme's
+    /// italic, the tier's case and line height. nil (the default) or an unknown id draws nothing
+    /// extra, so other users are unchanged.
+    let textTheme: (id: String, tier: TextTheme.Tier)?
+    /// §4 (text-themes D19) — the page places its objects: no width handles (scale), no centre or
+    /// snap guides, no delete target and no autoscroll, whatever `mode` says; an empty-canvas tap
+    /// is still reported. Move and rotate are the host's or C-092's, which the host turns off.
+    /// `false` (the default) leaves every user unchanged.
+    let placementLocked: Bool
     /// R-02: how far the page has scrolled (wu), so the viewport-fixed layers stay put.
     @State private var scrolled: CGFloat = 0
     /// R-02: the layout width a handle drag started from, held only while the finger is down.
@@ -234,7 +244,9 @@ struct ActivityCanvas<Content: View>: View {
         onPageScrollChange: @escaping (CGFloat) -> Void = { _ in },
         scrollOffset: CGFloat = 0,
         scrolls: Bool = true,
-        restAtInsetTop: Bool = false
+        restAtInsetTop: Bool = false,
+        textTheme: (id: String, tier: TextTheme.Tier)? = nil,
+        placementLocked: Bool = false
     ) {
         self.background = background
         self.mode = mode
@@ -258,6 +270,8 @@ struct ActivityCanvas<Content: View>: View {
         self.scrollOffset = scrollOffset
         self.scrolls = scrolls
         self.restAtInsetTop = restAtInsetTop
+        self.textTheme = textTheme
+        self.placementLocked = placementLocked
     }
 
     var body: some View {
@@ -369,7 +383,7 @@ struct ActivityCanvas<Content: View>: View {
 
     /// wu/s toward the nearer edge, rising from 0 at the band's inner edge to full at the screen's.
     private func autoscrollVelocity(viewport: CGFloat, pageHeight: CGFloat) -> CGFloat {
-        guard mode == .manipulating, scrolls, pageHeight > viewport, let dragPoint else { return 0 }
+        guard mode == .manipulating, !placementLocked, scrolls, pageHeight > viewport, let dragPoint else { return 0 }
         let intoTop = autoscrollBand - dragPoint.y
         let intoBottom = dragPoint.y - (viewport - autoscrollBand)
         if intoTop > 0 { return -autoscrollSpeed * min(intoTop / autoscrollBand, 1) }
@@ -430,24 +444,36 @@ struct ActivityCanvas<Content: View>: View {
             if reservedZones && mode != .viewer {
                 reservedZoneGuides(viewport: viewport, layout: layout)
             }
+            // §4 `textTheme` (D8): the decorations sit in the objects' own space, under them.
+            if let theme = resolvedTheme {
+                TextThemeDecorations(theme: theme.theme, tier: theme.tier, contentHeight: themeContentHeight)
+                    .frame(width: referenceWidth, height: max(layout.height - layout.offset, referenceHeight),
+                           alignment: .topLeading)
+                    .offset(y: layout.offset)
+                    .ui2Element("C-176 TextThemeDecorations")
+            }
             content()
                 .frame(width: referenceWidth, height: layout.height, alignment: .topLeading)
                 .offset(y: layout.offset)
                 // §2 Viewer mode: furniture stays fixed against `V` as it does when the page scrolls.
                 .environment(\.activityCanvasFixedShift, pageScroll - layout.offset)
+                // §4 `textTheme` (D13): italic, case and line height for every C-092 in the slot.
+                .environment(\.canvasTextThemeStyle, resolvedTheme.map {
+                    CanvasTextObject.ThemeStyle(theme: $0.theme, tier: $0.tier)
+                })
                 .ui2Element("Content")
-            if let widthHandles, mode != .viewer {
+            if let widthHandles, mode != .viewer, !placementLocked {
                 widthHandleLayer(widthHandles)
             }
-            if !activeGuides.isEmpty && mode != .viewer {
+            if !activeGuides.isEmpty && mode != .viewer && !placementLocked {
                 snapGuides()
             }
-            if mode == .manipulating {
+            if mode == .manipulating && !placementLocked {
                 manipulatingOverlays(viewport: viewport, pageHeight: layout.height, unit: unit)
             }
             // D50: the delete target's own layer, so its show / hide fade is scoped to it alone.
             ZStack(alignment: .topLeading) {
-                if mode == .manipulating, let deleteTarget {
+                if mode == .manipulating, !placementLocked, let deleteTarget {
                     deleteTargetView(deleteTarget, viewport: viewport, unit: unit)
                 }
             }
@@ -492,9 +518,22 @@ struct ActivityCanvas<Content: View>: View {
         .ui2Element("Ground")
     }
 
-    /// §2 layer 3: the modes whose empty-canvas tap is reported.
+    /// §2 layer 3: the modes whose empty-canvas tap is reported — under `placementLocked` (D19)
+    /// a manipulating page reports it too, since nothing moves.
     private var tapsEmpty: Bool {
-        mode == .idle || mode == .editing || mode == .highlighting
+        mode == .idle || mode == .editing || mode == .highlighting || (placementLocked && mode == .manipulating)
+    }
+
+    /// §4 `textTheme`: the catalogue entry for a known id; nil for none or an unknown id (D10).
+    private var resolvedTheme: (theme: TextTheme, tier: TextTheme.Tier)? {
+        guard let textTheme, let theme = TextTheme.named(textTheme.id) else { return nil }
+        return (theme, textTheme.tier)
+    }
+
+    /// C-176 `contentHeight`: the objects' stacked extent (wu), 0 for an empty page.
+    private var themeContentHeight: CGFloat {
+        guard let contentExtent else { return 0 }
+        return contentExtent.upperBound - contentExtent.lowerBound
     }
 
     /// §2 layer 1 Cover rule: drawn at `max(P.w / I.w, P.h / I.h)`, cropped from

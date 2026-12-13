@@ -169,7 +169,8 @@ final class ActivitiesEditorScreenContractTests: XCTestCase {
     /// D5, D32: the editor's state names no freeform Bible input; a Bible page is a stack of blocks.
     func testTheEditorHasNoFreeformBibleSurface() {
         let names = Set(Mirror(reflecting: Self.baseState).children.compactMap(\.label))
-        XCTAssertTrue(names.filter { $0.hasPrefix("bible") }.isEmpty)
+        // bible-themes D10: `bibleThemed` is a theme flag that hides tools, not a freeform Bible input.
+        XCTAssertTrue(names.subtracting(["bibleThemed"]).filter { $0.hasPrefix("bible") }.isEmpty)
         XCTAssertTrue(names.isDisjoint(with: ["isBible", "objectPageLaidOut", "objectLocks"]))
         XCTAssertTrue(names.isSuperset(of: ["pageMode", "blocks", "selectedBlockID", "blockPage"]))
     }
