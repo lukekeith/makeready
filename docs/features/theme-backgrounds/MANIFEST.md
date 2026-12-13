@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:agent-walk --path docs/features/theme-backgrounds
-head: 3e32ed0e
+state: signed-off
+next: /builder:resume --path docs/features/theme-backgrounds
+head: 3abbf800
 ticket: none
 branch: builder/theme-backgrounds
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-13
 tests: walk=risk review=slice
 target: main
-walk: none
+walk: agent-pass 2026-12-13 3abbf800
 verify: none
 ready: yes 2026-12-13 3e32ed0e
 ui2: none
