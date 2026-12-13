@@ -102,11 +102,32 @@ enum ActivitiesEditorMapper {
         if let flow = document.flow, let stack = BibleScripture.stack(of: document) {
             applyBlockStack(flow, stack: stack, limits: BibleFlowEditing.limits(of: document), to: &state)
         }
+        // bible-themes D7, D10: the Bible page's resolved theme, and the bars narrow while any theme id is set.
+        if kind == "bible" && document.flow != nil {
+            state.showsThemeTool = true
+            state.flowTheme = flowTheme(for: document)
+            state.bibleThemed = document.themeId != nil
+        }
         // poll-activity D18: a poll is no canvas — the page area hosts the container's poll page.
         if kind == "poll" { state.canvasContent = "poll" }
         // write-activity D3/D15: a write is its own hosted page, never "poll" and never read-only.
         if kind == "write" { state.canvasContent = "write" }
         return state
+    }
+
+    /// bible-themes D7: the style the page draws at its verse count's tier — nil when unthemed or the id is not in this
+    /// build's catalogue (the page then draws from its saved styles, without decorations).
+    static func flowTheme(for document: ActivityDocument) -> FlowThemeStyle? {
+        guard let theme = BibleTheming.theme(of: document), let flow = document.flow else { return nil }
+        return BibleTier.style(theme, tier: BibleTier.of(verseCount: BibleTier.verseCount(in: flow)))
+    }
+
+    /// bible-themes D5: Blank slate, then the 24 — each card's document is this page themed (a copy, never saved).
+    static func bibleThemeCards(for document: ActivityDocument, stock: [StockPhoto] = [])
+        -> [(id: String, title: String, document: ActivityDocument)] {
+        BibleThemeCatalog.all.map { theme in
+            (id: theme.id, title: theme.isBlank ? "Blank slate" : theme.name, document: BibleTheming.apply(theme, to: document, stock: stock))
+        }
     }
 
     /// The page control bar's tools in order, before the container narrows them (the Actions tool is hidden today).

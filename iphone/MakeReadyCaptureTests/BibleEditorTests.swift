@@ -923,4 +923,80 @@ final class BibleEditorTests: XCTestCase {
         XCTAssertEqual([model.selectedBlockID, model.typingBlockID], ["", ""])
         XCTAssertEqual(model.pageMode, .preview)
     }
+
+    // MARK: Bible themes (bible-themes D3, D5, D7, D8, D10)
+
+    /// A themeable page: John 3:1-`verses`, as the picker writes it.
+    private func themeableDocument(verses: Int) -> ActivityDocument {
+        BibleScripture.document(for: Self.pick(1, verses), background: nil)
+    }
+
+    private func withThemeId(_ doc: ActivityDocument, _ id: String) -> ActivityDocument {
+        doc.updating { $0[path: ["theme", "id"]] = .string(id) }
+    }
+
+    /// D7, D10: a known theme resolves its style at the page's tier; an unknown id draws none yet still owns the tools.
+    func testMapperThemesAndNarrowsAThemedPage() {
+        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "highlighter")!, to: themeableDocument(verses: 3))
+        XCTAssertEqual(ActivitiesEditorMapper.flowTheme(for: themed)?.verseStyle, .pill)
+        XCTAssertEqual(ActivitiesEditorMapper.flowTheme(for: themed)?.citePlacement, .badge)
+        let future = withThemeId(themeableDocument(verses: 3), "future-theme")
+        XCTAssertNil(ActivitiesEditorMapper.flowTheme(for: future))
+        XCTAssertTrue(state(future, kind: "bible").bibleThemed)
+        XCTAssertFalse(state(themeableDocument(verses: 3), kind: "bible").bibleThemed)
+        XCTAssertEqual(state(themed, kind: "bible").flowTheme?.verseStyle, .pill)
+        XCTAssertNil(state(themeableDocument(verses: 3), kind: "bible").flowTheme)
+    }
+
+    /// D5: Blank slate, then the 24, each card this page themed.
+    func testThemeCardsAreBlankThenTheTwentyFour() {
+        let cards = ActivitiesEditorMapper.bibleThemeCards(for: themeableDocument(verses: 1))
+        XCTAssertEqual(cards.count, 25)
+        XCTAssertEqual(cards.first?.id, "blank")
+        XCTAssertEqual(cards.last?.id, "minimal")
+        XCTAssertEqual(cards[1].document.themeId, cards[1].id)
+        XCTAssertNil(cards[0].document.themeId)
+    }
+
+    /// The Theme tool shows on a Bible page and the sheet's ring follows the page's own id.
+    func testTheThemeToolShowsOnABiblePageAndTheSheetRingsItsTheme() {
+        XCTAssertTrue(state(themeableDocument(verses: 1), kind: "bible").showsThemeTool)
+        let (model, _) = editing(BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: themeableDocument(verses: 1)))
+        XCTAssertEqual(model.bibleThemeSelectedId, "psalter")
+        XCTAssertNil(bibleModel(withThemeId(themeableDocument(verses: 1), "future-theme")).bibleThemeSelectedId)
+    }
+
+    /// D3, D8: replacing the passage re-counts the verses, so the tier — size, scroll — follows.
+    func testChangingThePassageRetiers() async {
+        let (model, _) = editing(BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: themeableDocument(verses: 1)))
+        let block = model.document.flow!.blocks.first { $0.kind == .scripture }!
+        await model.changePassage(pick: Self.pick(1, 14), ofBlock: block.id)
+        XCTAssertEqual(model.document.flow!.blocks.first { $0.kind == .scripture }!.size, 16)
+        XCTAssertEqual(ActivitiesEditorMapper.flowTheme(for: model.document)?.scrolls, true)
+    }
+
+    /// D3, D8: tapping a theme applies it at once to the working copy; Done saves it once; Blank slate removes it.
+    func testSelectingAThemeAppliesAtOnceAndBlankSlateClearsIt() async {
+        let (model, actions) = editing(themeableDocument(verses: 3))
+        model.loadStock = {}
+        model.seedImages = { _ in }
+        await model.openBibleThemeSheet()
+        XCTAssertTrue(model.themeSheetOpen)
+        await model.selectBibleTheme("psalter")
+        XCTAssertEqual(model.document.themeId, "psalter")
+        XCTAssertEqual(actions.savedDocuments.count, 0)
+        await model.selectBibleTheme("blank")
+        XCTAssertNil(model.document.themeId)
+        await model.selectBibleTheme("redletter")
+        await model.closeThemeSheet()
+        XCTAssertEqual(actions.savedDocuments.last?.themeId, "redletter")
+    }
+
+    /// Adding a passage re-counts the page (D8).
+    func testAddingAPassageRetiersAThemedPage() async {
+        let (model, _) = editing(BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: themeableDocument(verses: 4)))
+        await model.addVerse(pick: Self.pick1to2)
+        XCTAssertEqual(BibleTier.of(verseCount: BibleTier.verseCount(in: model.document.flow!)), .long)
+        XCTAssertEqual(model.document.flow!.verticalAlignment.rawValue, "top")
+    }
 }

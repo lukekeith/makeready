@@ -187,6 +187,7 @@
 		C4E1A0000000000000000405 /* TextThemeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000403 /* TextThemeEngine.swift */; };
 		C4E1A0000000000000000504 /* TextThemeDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000503 /* TextThemeDocument.swift */; };
 		C4E1A0000000000000000505 /* TextThemeDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000503 /* TextThemeDocument.swift */; };
+		FTC000100000000000000S1 /* FlowThemeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FTC000200000000000000S1 /* FlowThemeCard.swift */; };
 		C4E1A0000000000000000604 /* TextThemeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000603 /* TextThemeCard.swift */; };
 		C4E1A0000000000000000605 /* TextThemeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000603 /* TextThemeCard.swift */; };
 		201163AADC88820C87E41BCE /* GroupsHomeContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BE4B0534B18909AF556D0FE /* GroupsHomeContainer.swift */; };
@@ -1736,6 +1737,7 @@
 		04D4505C48C22176562D50FD /* ActivityEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityEntry.swift; sourceTree = "<group>"; };
 		C4E1A0000000000000000403 /* TextThemeEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TextThemeEngine.swift; sourceTree = "<group>"; };
 		C4E1A0000000000000000503 /* TextThemeDocument.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TextThemeDocument.swift; sourceTree = "<group>"; };
+		FTC000200000000000000S1 /* FlowThemeCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FlowThemeCard.swift; sourceTree = "<group>"; };
 		C4E1A0000000000000000603 /* TextThemeCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TextThemeCard.swift; sourceTree = "<group>"; };
 		05BD15265CCFC498A11AB30B /* YoutubeEditorContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = YoutubeEditorContainer.swift; sourceTree = "<group>"; };
 		064C8DCC17A0C8C7EDBD17C8 /* CoverImageRendering.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoverImageRendering.swift; path = Containers/Groups/CoverImageRendering.swift; sourceTree = "<group>"; };
@@ -2866,6 +2868,7 @@
 				C4E1A0000000000000000403 /* TextThemeEngine.swift */,
 				C4E1A0000000000000000503 /* TextThemeDocument.swift */,
 				C4E1A0000000000000000603 /* TextThemeCard.swift */,
+				FTC000200000000000000S1 /* FlowThemeCard.swift */,
 				CE85B0625A7188FE911BB568 /* ActivityThumbnail.swift */,
 				3034F1DDB0BFDE391D540AB6 /* ActivitiesEditorContainer.swift */,
 				11787A0FCCC21F08EF872E83 /* ActivitiesEditorMapper.swift */,
@@ -5407,6 +5410,7 @@
 				C4E1A0000000000000000404 /* TextThemeEngine.swift in Sources */,
 				C4E1A0000000000000000504 /* TextThemeDocument.swift in Sources */,
 				C4E1A0000000000000000604 /* TextThemeCard.swift in Sources */,
+				FTC000100000000000000S1 /* FlowThemeCard.swift in Sources */,
 				F53D8A161A3969BEA7052D06 /* ActivityThumbnail.swift in Sources */,
 				AE47A81CF458D58BCE4203C1 /* ActivitiesEditorContainer.swift in Sources */,
 				254BCD8783D4C6449FF1DE6E /* ActivityBackgroundPick.swift in Sources */,

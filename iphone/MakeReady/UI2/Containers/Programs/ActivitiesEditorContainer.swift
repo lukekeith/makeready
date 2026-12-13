@@ -121,6 +121,8 @@ struct ActivitiesEditorContainer: View {
             Group {
                 if model.canvasContent == .cover {
                     themeSheet(onHidden: onHidden)
+                } else if model.document.flow != nil {
+                    bibleThemeSheet(onHidden: onHidden)
                 } else {
                     textThemeSheet(onHidden: onHidden)
                 }
@@ -254,7 +256,9 @@ struct ActivitiesEditorContainer: View {
             hostedNeighbour: { side in hostedNeighbour(side) }
         )
         // text-themes D18: the page bar's Theme opens the Themes sheet.
-        screen.onTheme = { Task { await model.openTextThemeSheet() } }
+        screen.onTheme = {
+            Task { if model.document.flow != nil { await model.openBibleThemeSheet() } else { await model.openTextThemeSheet() } }
+        }
         return screen
     }
 
@@ -281,6 +285,21 @@ struct ActivitiesEditorContainer: View {
                    onDone: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
             TextThemeCard(state: model.textThemeCards[item.id])
         }
+    }
+
+    /// bible-themes D5, D7: the Themes sheet on a Bible page — Blank slate, then the 24, each this page; its own theme ringed.
+    private func bibleThemeSheet(onHidden: @escaping () -> Void) -> some View {
+        ThemeSheet(title: "Themes", items: Self.bibleThemeSheetItems(), selectedID: model.bibleThemeSelectedId,
+                   visible: model.themeSheetOpen,
+                   onSelect: { id in Task { await model.selectBibleTheme(id) } },
+                   onDone: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
+            FlowThemeCard(state: model.bibleThemeCards[item.id])
+        }
+    }
+
+    /// D5: Blank slate first, then the catalogue in the proof's order.
+    static func bibleThemeSheetItems() -> [ThemeSheet<FlowThemeCard>.Item] {
+        BibleThemeCatalog.all.map { .init(id: $0.id, title: $0.isBlank ? "Blank slate" : $0.name) }
     }
 
     /// D6: Blank slate's card id — an action, not a theme id (`TextTheme.named` never knows it).
@@ -1415,7 +1434,7 @@ struct ActivitiesEditorContainer: View {
         private func deleteBlock(_ id: String) async {
             if typingBlockID == id { typingBlockID = "" }
             if highlightingObjectID == id { endHighlightingMode() }
-            document = BibleFlowEditing.remove(id, in: document)
+            document = BibleTheming.retier(BibleFlowEditing.remove(id, in: document), from: document)
             if selectedBlockID == id { select("") }
             _ = await saveIfChanged()
         }
@@ -1881,7 +1900,7 @@ struct ActivitiesEditorContainer: View {
         /// D6, D31: the passage goes last, selected, and saves at once; a failed save keeps it and raises the alert.
         func addVerse(pick: BiblePick) async {
             guard phase == .ready, BibleFlowEditing.limits(of: document).canAddVerse else { return }
-            document = BibleFlowEditing.addVerse(pick, in: document)
+            document = BibleTheming.retier(BibleFlowEditing.addVerse(pick, in: document), from: document)
             select(document.flow?.blocks.last?.id ?? "")
             _ = await saveIfChanged()
         }
@@ -1919,8 +1938,10 @@ struct ActivitiesEditorContainer: View {
         }
 
         private func applying(_ change: PassageChange, to document: ActivityDocument) -> ActivityDocument {
-            BibleFlowEditing.replacePassage(ofBlock: change.blockID, with: change.pick,
-                                            highlights: highlightsKept(by: change, in: document), in: document)
+            // bible-themes D3, D8: the verse count changed, so a themed page takes its tier again.
+            BibleTheming.retier(BibleFlowEditing.replacePassage(ofBlock: change.blockID, with: change.pick,
+                                                                highlights: highlightsKept(by: change, in: document), in: document),
+                                from: document)
         }
 
         /// The confirmation's Change.
@@ -2413,6 +2434,10 @@ struct ActivitiesEditorContainer: View {
         /// and again only when the page's text or own image changes (F11). The sheet only reads this.
         private(set) var textThemeCards: [String: TextThemeCard.State] = [:]
         private var textThemeCardsKey = ""
+        /// bible-themes D5: the Themes sheet's cards on a Bible page by theme id (Blank slate's `blank`), built when the sheet
+        /// opens and again only when the page's words or own image change. The sheet only reads this.
+        private(set) var bibleThemeCards: [String: FlowThemeCard.State] = [:]
+        private var bibleThemeCardsKey = ""
         /// Puts the sheet's pictures into the image cache; tests swap in their own.
         var seedImages: ([String]) async -> Void = { urls in
             _ = await UI2ImageLoader.seed(urls, context: "ActivitiesEditorContainer.themeSheet")
@@ -2436,6 +2461,8 @@ struct ActivitiesEditorContainer: View {
             themeCardsKey = ""
             textThemeCards = [:]
             textThemeCardsKey = ""
+            bibleThemeCards = [:]
+            bibleThemeCardsKey = ""
             coverPageMode = .preview
             coverEditingSlot = nil
             coverDraft = ""
@@ -2621,6 +2648,65 @@ struct ActivitiesEditorContainer: View {
             let ownImage = TextThemeDocument.isStockImage(document, stock: Array(themeSheetApp.stockPhotos.values))
                 ? "" : document.background.image?.mediaId ?? ""
             return (document.textObjects.map(\.text) + [ownImage, "\(themeSheetApp.stockPhotos.count)"]).joined(separator: "\u{1F}")
+        }
+
+        // MARK: bible-themes — the Themes sheet on a Bible page (D3, D5, D7, D10)
+
+        /// The Theme tool's page — a flow `bible` page, in Edit, with nothing being typed.
+        private var takesBibleThemes: Bool {
+            phase == .ready && kind == "bible" && canvasContent == .activity && document.flow != nil
+                && pageMode == .edit && typingBlockID.isEmpty
+        }
+
+        /// D7: the ringed card — the page's theme when this build knows it; unthemed or unknown rings none.
+        var bibleThemeSelectedId: String? {
+            document.themeId.flatMap { BibleThemeCatalog.theme(id: $0)?.id }
+        }
+
+        /// The bar's Theme: the sheet opens once the stock list is loaded (a failure still opens it), the pictures are seeded
+        /// and the cards are built, so its first frame is complete.
+        func openBibleThemeSheet(app: AppState? = nil) async {
+            guard takesBibleThemes, !themeSheetOpen, !themeSheetOpening else { return }
+            themeSheetOpening = true
+            defer { themeSheetOpening = false }
+            let app = app ?? .shared
+            themeSheetApp = app
+            await loadStockForSheet(app: app)
+            await seedImages(ActivitiesEditorContainer.themeSheetImageURLs(self, app: app))
+            guard takesBibleThemes else { return }
+            rebuildBibleThemeCards()
+            themeSheetOpen = true
+        }
+
+        /// D5: a card tapped — the theme (or Blank slate, `blank`) applies to the working copy at once; it saves once when
+        /// the sheet closes. An id this build doesn't know does nothing (D7).
+        func selectBibleTheme(_ id: String, app: AppState? = nil) async {
+            guard takesBibleThemes, let theme = BibleThemeCatalog.theme(id: id) else { return }
+            let app = app ?? themeSheetApp
+            document = BibleTheming.apply(theme, to: document, stock: Array(app.stockPhotos.values))
+            refreshBibleThemeCards()
+        }
+
+        private func rebuildBibleThemeCards() {
+            bibleThemeCardsKey = bibleThemeCardsKeyNow()
+            let stock = Array(themeSheetApp.stockPhotos.values)
+            let media = themeSheetApp.mediaMap
+            bibleThemeCards = Dictionary(uniqueKeysWithValues: BibleThemeCatalog.all.map { theme in
+                (theme.id, FlowThemeCard.state(theme, page: document, stock: stock, media: media))
+            })
+        }
+
+        private func refreshBibleThemeCards() {
+            guard themeSheetOpen, bibleThemeCardsKeyNow() != bibleThemeCardsKey else { return }
+            rebuildBibleThemeCards()
+        }
+
+        /// What a card draws that a theme tap does not change: the page's words, a leader's own image, the starters held.
+        private func bibleThemeCardsKeyNow() -> String {
+            let ownImage = TextThemeDocument.isStockImage(document, stock: Array(themeSheetApp.stockPhotos.values))
+                ? "" : document.background.image?.mediaId ?? ""
+            let words = (document.flow?.blocks.map(\.text) ?? []) + [ownImage, "\(themeSheetApp.stockPhotos.count)"]
+            return words.joined(separator: "\u{1F}")
         }
 
         /// cover-designs D4: a card tapped — the design applies at once; its starter photo follows when the stock list
