@@ -345,11 +345,24 @@ struct StudyProgramHomeContainer: View {
     private func runPendingCoverChoice() {
         guard let choice = pendingCoverChoice else { return }
         pendingCoverChoice = nil
+        if let destination = Self.route(for: choice, owner: coverOwner) {
+            navigator.push(destination)
+            return
+        }
         switch choice {
         case .change, .photos: pickerOpen = true
-        case .library: navigator.push(.chooseCoverFromLibrary(owner: coverOwner))
-        case .edit: navigator.push(coverOwner.destination(.stored))
         case .view: viewerURL = coverOwner.fields.flatMap(CoverOwner.viewerURL)
+        case .library, .backgrounds, .edit: break
+        }
+    }
+
+    /// theme-backgrounds D9/D24: the page a cover choice pushes; nil for the choices handled in place.
+    static func route(for choice: GroupDetailContainer.CoverChoice, owner: CoverOwner) -> UI2Destination? {
+        switch choice {
+        case .library: .chooseCoverFromLibrary(owner: owner)
+        case .backgrounds: .chooseCoverFromLibrary(owner: owner, source: .backgrounds)
+        case .edit: owner.destination(.stored)
+        case .change, .photos, .view: nil
         }
     }
 
