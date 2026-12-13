@@ -19,6 +19,13 @@ import SwiftUI
 /// so a chip tap and a tile tap leave the screen as closures.
 struct MediaHomeScreen: View {
 
+    /// §3b (theme-backgrounds D23): `.dated` is the photo library, every rule of §2/§3.
+    /// `.collection` is a curated, ordered set (a theme's backgrounds): top-anchored grid, the
+    /// order given, no date label, Tags as the only chip, "No backgrounds yet" when empty.
+    enum Presentation: String {
+        case dated, collection
+    }
+
     /// One §3 state's inputs. Every §3 state is reachable by these alone. Photos are parallel
     /// arrays, oldest → newest (media-page D5), because the preview's props are JSON.
     struct State {
@@ -63,6 +70,8 @@ struct MediaHomeScreen: View {
         /// §3 Active search: the field's focus on first render (capture state `searchActiveEmpty`);
         /// the screen's own focus `@State` takes over from there.
         var searchFocused: Bool = false
+        /// §3b: `.dated` (default) or `.collection`.
+        var presentation: Presentation = .dated
     }
 
     let state: State
@@ -152,6 +161,9 @@ struct MediaHomeScreen: View {
     private static let searchPlaceholder = "Search"
     /// §3 Time chip options, in order; the first is "no filter".
     static let timeOptions = ["All time", "Last 7 days", "Last 30 days", "Last 90 days"]
+    /// §3b: the curated-set presentation.
+    private var isCollection: Bool { state.presentation == .collection }
+
     /// §3 Level follows the query (owner 2026-11-01): `five` with no trimmed query, `three` with one.
     private var level: MediaBrowser.Level { trimmedQueryEmpty ? .five : .three }
     /// §3 Visibility: "fades out about 2 seconds after scrolling stops".
@@ -215,7 +227,8 @@ struct MediaHomeScreen: View {
     /// §2.4: the date label is not drawn with no photos on screen (loading, empty, noResults,
     /// failed with no photos), nor in the search-blank state (§3).
     private var drawsDateLabel: Bool {
-        guard !state.photoDates.isEmpty else { return false }
+        // §3b: "the floating date label … is never drawn and `dateLabelVisible` is ignored".
+        guard !isCollection, !state.photoDates.isEmpty else { return false }
         return state.phase == .loaded || state.phase == .failed
     }
 
@@ -278,6 +291,7 @@ struct MediaHomeScreen: View {
     }
 
     /// §3: "A search or chip change keeps the level and scrolls to the newest end".
+    /// §3b: in `.collection` it scrolls to the first item (C-129 `anchor: .top`).
     private var filterKey: String {
         [query, state.selectedTags.joined(separator: "\u{1F}"),
          state.selectedLeaders.joined(separator: "\u{1F}"), state.timeOption].joined(separator: "\u{1E}")
@@ -361,7 +375,22 @@ struct MediaHomeScreen: View {
     /// §2.1 Chip row: four C-035 `type: Menu` — Source · Tags · Leaders · Time —
     /// `space-element-gap` apart — C-131's slot, laid in its full-bleed FilterRail, which always
     /// swipes (owner 2026-11-01, filter-rail.md) — supersedes §2.1's "no horizontal scroll".
+    /// §3b: in `.collection` the row holds the Tags chip only; Source, Leaders and Time are hidden.
     @ViewBuilder private var chipRow: some View {
+        if isCollection {
+            FilterChip(
+                type: .menu,
+                active: !state.selectedTags.isEmpty,
+                label: Self.chipLabel("Tags", state.selectedTags),
+                onTap: onTapTags
+            )
+            .ui2Element("C-035 FilterChip")
+        } else {
+            datedChips
+        }
+    }
+
+    @ViewBuilder private var datedChips: some View {
         FilterChip(
             type: .menu,
             active: state.sourceActive,
@@ -421,6 +450,8 @@ struct MediaHomeScreen: View {
                 hiddenItemID: state.hiddenItemID,
                 frozen: state.frozen,
                 scrollToNewestToken: scrollToNewestToken,
+                // §3b: a collection opens at its first item, first row at the grid's top edge.
+                anchor: isCollection ? .top : .bottom,
                 timeZone: .current,
                 refreshing: state.refreshing,
                 onVisibleRangeChange: onVisibleRangeChange,
@@ -442,7 +473,8 @@ struct MediaHomeScreen: View {
         } else {
             switch state.phase {
             case .empty:
-                stateLines("No photos yet")
+                // §3b: a collection's empty copy, no action.
+                stateLines(isCollection ? "No backgrounds yet" : "No photos yet")
             case .noResults:
                 stateLines("No photos match your search", action: ("Clear filters", {
                     query = ""
@@ -557,6 +589,17 @@ extension MediaHomeScreen.State {
         phase: .loaded, searchText: "Noah", selectedTags: [], selectedLeaders: [],
         timeOption: "All time", photoURLs: Array(samplePhotoURLs.prefix(7)),
         photoDates: Array(samplePhotoDates.prefix(7)), photoTitles: Array(samplePhotoTitles.prefix(7))
+    )
+    /// §3b capture state `collection` — loaded, `.collection`: Tags chip only, grid at the top, no label.
+    static let collection = Self(
+        phase: .loaded, searchText: "", selectedTags: [], selectedLeaders: [],
+        timeOption: "All time", photoURLs: samplePhotoURLs, photoDates: samplePhotoDates,
+        photoTitles: samplePhotoTitles, presentation: .collection
+    )
+    /// §3b capture state `collection-empty` — "No backgrounds yet".
+    static let collectionEmpty = Self(
+        phase: .empty, searchText: "", selectedTags: [], selectedLeaders: [],
+        timeOption: "All time", photoURLs: [], photoDates: [], photoTitles: [], presentation: .collection
     )
 
     // The owner's 13 catalog portraits (media-browser.md §6) in a fixed shuffle, four a day over
@@ -703,6 +746,20 @@ extension MediaHomeScreen.State {
 
 #Preview("searchResults") {
     MediaHomeScreen(state: .searchResults)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("collection") {
+    MediaHomeScreen(state: .collection)
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("collection-empty") {
+    MediaHomeScreen(state: .collectionEmpty)
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)
         .frame(minHeight: 956, alignment: .top)
