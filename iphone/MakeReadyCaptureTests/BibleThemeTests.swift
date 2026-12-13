@@ -82,4 +82,22 @@ final class BibleThemeTests: XCTestCase {
         XCTAssertEqual(BibleTier.style(BibleThemeCatalog.theme(id: "sky")!, tier: .medium).badgeInk, "#DCECF7")
         XCTAssertEqual(BibleTier.style(BibleThemeCatalog.theme(id: "highlighter")!, tier: .medium).badgeInk, "#16181D")
     }
+
+    func testPaddingIsClampedToSixteenThroughSixtyFour() {
+        func padded(_ pad: Double) -> Double {
+            let theme = BibleTheme(
+                id: "padtest", name: "Pad test", family: "Solid", background: .solid("#FFFFFF"), ink: "#111111",
+                accent: "#111111", font: "serif", sizes: [18, 18, 18], verse: .plain, cite: .bottom, pad: pad)
+            return BibleTier.resolve(theme, tier: .medium).padding
+        }
+        XCTAssertEqual(padded(100), 64)
+        XCTAssertEqual(padded(4), 16)
+        XCTAssertEqual(padded(40), 40)
+    }
+
+    func testBlankSlateShortTierKeepsVerseNumbersInline() {
+        let blank = BibleThemeCatalog.theme(id: "blank")!
+        XCTAssertEqual(BibleTier.resolve(blank, tier: .short).storedVerseNumbers, .inline)
+        XCTAssertEqual(BibleTier.style(blank, tier: .short).verseStyle, .plain)
+    }
 }
