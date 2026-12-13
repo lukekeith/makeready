@@ -259,6 +259,24 @@ final class MediaHomeContainerTests: XCTestCase {
         return try! decoder.decode(MediaLibraryItem.self, from: Data(json.utf8))
     }
 
+    override func tearDown() {
+        AppState.shared.backgrounds.replaceAll([])
+        AppState.shared.backgroundIds = []
+        super.tearDown()
+    }
+
+    /// theme-backgrounds D24: a cover pick browses the route's source, the chooser browses the selected tab, the rest the whole library; only the chooser has tabs.
+    func testLibrarySourceByModeAndNoTabsInPick() {
+        typealias C = MediaHomeContainer
+        XCTAssertEqual(C.librarySource(mode: .pick(.group("g")), chooser: .library, coverSource: .backgrounds), .backgrounds)
+        XCTAssertEqual(C.librarySource(mode: .pick(.group("g")), chooser: .backgrounds, coverSource: .all), .all)
+        XCTAssertEqual(C.librarySource(mode: .pickActivityBackground(activityId: "a"), chooser: .backgrounds, coverSource: .all), .backgrounds)
+        XCTAssertEqual(C.librarySource(mode: .pickActivityBackground(activityId: "a"), chooser: .photos, coverSource: .backgrounds), .all)
+        XCTAssertEqual(C.librarySource(mode: .browse, chooser: .backgrounds, coverSource: .backgrounds), .all)
+        XCTAssertFalse(C.showsSourceMenu(.pick(.group("g"))))
+        XCTAssertTrue(C.showsSourceMenu(.pickActivityBackground(activityId: "a")))
+    }
+
     /// theme-backgrounds D18: the header passes every source as a tab with the stored one selected; selecting stores it.
     func testHeaderTabsAndSelectionStores() throws {
         let header = MediaHomeContainer.headerTabs(selected: .backgrounds)
