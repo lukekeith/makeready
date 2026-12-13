@@ -286,6 +286,25 @@ private let api: APIClientProtocol
         }
     }
 
+    // MARK: - Stock Photos
+
+    /// cover-designs D11: the starter photos into `AppState.stockPhotos` (keyed by stock id), each also merged
+    /// into `mediaMap` so a cover that names one resolves its url. Throws on failure: the container that
+    /// asked decides the surface (D4: `recordError(surface: true)` with Retry).
+    @MainActor
+    func loadStockPhotos() async throws {
+        let response: StockPhotosResponse = try await api.get("/api/media/stock", responseType: StockPhotosResponse.self)
+        guard response.success, let stock = response.stock else {
+            throw APIError.serverError(response.error ?? "Failed to load stock photos")
+        }
+        state.stockPhotos = Dictionary(stock.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
+        state.mergeMedia(Dictionary(stock.map { photo in
+            (photo.mediaId, MediaMapEntry(url: photo.url, width: photo.width, height: photo.height, kind: "photo",
+                                          playbackUrl: nil, posterUrl: nil, durationSeconds: nil, uploaderName: nil))
+        }, uniquingKeysWith: { _, new in new }))
+        Log.media.info("loaded \(stock.count, privacy: .public) stock photos")
+    }
+
     // MARK: - Delete Media
 
     /// Delete a media item

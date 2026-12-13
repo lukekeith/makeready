@@ -52,16 +52,53 @@ final class ActivityViewerMapperTests: XCTestCase {
 
     func testTheCoverStateResolvesDayAndTitle() {
         let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "")
-        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Day 2", day: 2, mode: .player)
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "DAY 2", day: 2, mode: .player)
         XCTAssertEqual(s.eyebrow, "DAY 2"); XCTAssertEqual(s.title, ""); XCTAssertEqual(s.theme, .center)
         XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player).title, "Grace")
     }
 
+    func testTheCoverStateHidesALineWhoseSwitchIsOff() {
+        let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "Begin here", eyebrowVisible: false, subtitleVisible: false)
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player)
+        XCTAssertEqual(s.eyebrow, ""); XCTAssertEqual(s.subtitle, "")
+    }
+
+    func testTheCoverStateFormatsTheDateLineFromItsDate() {
+        let date = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 3, day: 1).date!
+        let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "", eyebrowFormat: .monthDay)
+        XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "G", day: 2, date: date, mode: .player).eyebrow, "MAR 1")
+    }
+
+    private func decodeCover(_ content: String) throws -> CoverContent {
+        let json = ##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"fallback":{"title":"x","body":"y"},"content":\##(content)}"##
+        let document = try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
+        guard case .cover(let c) = document.renderable else { throw NSError(domain: "not a cover", code: 0) }
+        return c
+    }
+
+    /// D18: the scheduled date beats today, and the format reaches the state.
+    func testCoverStateResolvesScheduledDate() throws {
+        let content = try decodeCover(#"{"type":"cover","theme":"middle","eyebrow":{"format":"monthDay"},"title":{},"subtitle":{"text":""}}"#)
+        let june5 = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 6, day: 5).date!
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: june5, mode: .player)
+        XCTAssertEqual(state.eyebrow.uppercased(), "JUN 5")
+        XCTAssertTrue(state.eyebrowVisible)
+        XCTAssertEqual(state.day, 2)
+        XCTAssertFalse(state.eyebrowIsDay)
+    }
+
+    /// D7: a switched-off text is hidden by its flag.
+    func testCoverStateHidesSwitchedOffTexts() throws {
+        let content = try decodeCover(#"{"type":"cover","theme":"middle","eyebrow":{"visible":false},"title":{},"subtitle":{"text":"s","visible":false}}"#)
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: Date(), mode: .player)
+        XCTAssertFalse(state.eyebrowVisible); XCTAssertFalse(state.subtitleVisible)
+    }
+
     func testTheCoverStateCarriesTypedTextStylesAndMode() {
-        let c = CoverContent(theme: .top, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
+        let c = CoverContent(theme: .numeral, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
                              eyebrowStyle: .init(font: "serif", color: "#FF0000"), titleStyle: .init(color: "#00FF00"))
         let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 4, mode: .thumbnail)
-        XCTAssertEqual(s.eyebrow, "WEEK ONE"); XCTAssertEqual(s.subtitle, "Begin here")
+        XCTAssertEqual(s.eyebrow, "DAY 4"); XCTAssertEqual(s.subtitle, "Begin here")
         XCTAssertEqual(s.eyebrowStyle.font, "serif"); XCTAssertEqual(s.eyebrowStyle.color, "#FF0000")
         XCTAssertEqual(s.titleStyle.color, "#00FF00"); XCTAssertNil(s.subtitleStyle.font)
         XCTAssertEqual(s.mode, .thumbnail)
@@ -117,7 +154,7 @@ final class ActivityViewerMapperTests: XCTestCase {
     func testTheViewerFetchesEveryPagesGroundPictureOnce() {
         let image: JSONValue = .object(["mediaId": .string("m1")])
         let cover = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "cover", title: "Cover",
-                                    document: ActivityDocument.cover(theme: .middle).updating { $0[path: ["background", "image"]] = image },
+                                    document: ActivityDocument.cover().updating { $0[path: ["background", "image"]] = image },
                                     estimatedSeconds: nil)
         let base = LessonVersionPayload.activity(1, kind: "text", content: .object(["objects": .array([])]))
         let text = ContentActivity(id: "a1", lessonVersionId: "v1", activityKey: "k1", position: 1, kind: "text", title: "text",
@@ -447,6 +484,102 @@ final class ActivityViewerMapperTests: XCTestCase {
     /// bible-activity-defaults D9: `classic` measures in the bundled Playfair Display, not the system fallback.
     func testTheClassicFaceIsPlayfairDisplay() {
         XCTAssertEqual(ActivityViewerMapper.measuringFont(key: "classic", weight: 400, size: 18).familyName, "Playfair Display")
+    }
+
+    // MARK: text-themes D13, D20: a themed page in the player
+    /// D13: the player passes the tier's line height on a themed page only.
+    func testPlayerLineHeight() {
+        let themed = ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper"))
+        XCTAssertEqual(themed.objects[0].lineHeight, 1.18); XCTAssertEqual(themed.themeId, "paper")
+        let plain = ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short"))
+        XCTAssertNil(plain.themeId)
+    }
+
+    /// D20: the page carries the drawn tier — the stored `top` anchor draws long.
+    func testThePlayerPageCarriesTheDrawnTier() {
+        let top = ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper", verticalAnchor: "top"))
+        XCTAssertEqual(top.themeTier, "long"); XCTAssertEqual(top.objects[0].lineHeight, 1.35)
+        XCTAssertEqual(ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper")).themeTier, "short")
+    }
+
+    /// D13: a long themed page is measured at the line height it is drawn at (1.35), so its extent — and the
+    /// player's page height — covers its last lines; the same page unthemed keeps the natural leading. Slate's face
+    /// (Inter) has a natural line under 1.35 × size, so C-092 opens a gap between its lines.
+    func testALongThemedPageIsMeasuredAtTheThemesLineHeight() {
+        let themed = Self.longPage(themeId: "slate", font: "sans")
+        let plain = Self.longPage(themeId: nil, font: "sans")
+        XCTAssertGreaterThan(Self.span(themed), Self.span(plain))
+        let size = CGSize(width: 440, height: 300)
+        XCTAssertGreaterThan(ActivityViewerMapper.pageHeights(Self.payload(themed), size: size)[0],
+                             ActivityViewerMapper.pageHeights(Self.payload(plain), size: size)[0])
+    }
+
+    /// D13: Paper's face (Source Serif 4) has a natural line taller than 1.35 × size, so C-092's gap is zero and the
+    /// page measures — and draws — at its natural leading.
+    func testAFaceTallerThanTheThemesLineMeasuresAtItsNaturalLeading() {
+        XCTAssertEqual(Self.span(Self.longPage(themeId: "paper", font: "serif")), Self.span(Self.longPage(themeId: nil, font: "serif")))
+    }
+
+    private static func longPage(themeId: String?, font: String) -> ActivityDocument {
+        ActivityDocumentFixture.text(objectText: String(repeating: "word ", count: 90), themeId: themeId, verticalAnchor: "top")
+            .updating { $0[path: ["content", "objects", .index(0), "font"]] = .string(font) }
+    }
+
+    private static func span(_ doc: ActivityDocument) -> CGFloat {
+        ActivityViewerMapper.objectExtent(of: doc).map { $0.upperBound - $0.lowerBound } ?? 0
+    }
+
+    private static func payload(_ doc: ActivityDocument) -> LessonVersionPayload {
+        let activity = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "text",
+                                       title: "T", document: doc, estimatedSeconds: nil)
+        return LessonVersionPayload(
+            version: LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft,
+                                   title: "Day 1", estimatedSeconds: nil, publishedAt: nil),
+            activities: [activity], media: [:])
+    }
+
+    /// D10: an unknown id is carried, with no tier and the object's own line height.
+    func testAnUnknownIdDrawsNoThemeStyle() {
+        let unknown = ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "harvest-moon"))
+        XCTAssertEqual(unknown.themeId, "harvest-moon"); XCTAssertEqual(unknown.themeTier, "")
+        XCTAssertNil(unknown.objects[0].lineHeight)
+    }
+
+    /// The other pages (here the completion page) carry no theme, so the arrays stay parallel to the pages.
+    func testThemeArraysStayParallelToThePages() {
+        let s = ActivityViewerMapper.playerState(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper"))
+        XCTAssertEqual(s.pageThemeIds, ["paper", ""]); XCTAssertEqual(s.pageThemeTiers, ["short", ""])
+    }
+}
+
+extension ActivityViewerMapper {
+    /// Test-only: the first page of a one-activity lesson, as the player state carries it.
+    struct TestPage {
+        struct Object { let lineHeight: CGFloat? }
+        let themeId: String?
+        /// The raw tier string ("" = none).
+        let themeTier: String
+        let objects: [Object]
+    }
+
+    static func playerState(_ doc: ActivityDocument) -> ActivitiesPlayerScreen.State {
+        let activity = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "text",
+                                       title: "T", document: doc, estimatedSeconds: nil)
+        let payload = LessonVersionPayload(
+            version: LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft,
+                                   title: "Day 1", estimatedSeconds: nil, publishedAt: nil),
+            activities: [activity], media: [:])
+        return state(payload: payload, engine: ViewerEngine(viewportHeight: 956, pageHeights: [956, 956]),
+                     viewport: 440, playback: .idle)
+    }
+
+    static func page(_ doc: ActivityDocument) -> TestPage {
+        let s = playerState(doc)
+        let id = s.pageThemeIds.first ?? ""
+        return TestPage(
+            themeId: id.isEmpty ? nil : id,
+            themeTier: s.pageThemeTiers.first ?? "",
+            objects: s.objectTexts.indices.filter { s.objectPages[$0] == 0 }.map { .init(lineHeight: s.objectLineHeights[$0]) })
     }
 }
 

@@ -156,13 +156,15 @@ enum BibleFlowEditing {
     // MARK: Passages (D6, D22, D33)
 
     /// A citation text block and its scripture block at the end of the page, and the passage beside the others, styled
-    /// like the page's first citation and first scripture block (D22).
-    static func addVerse(_ pick: BiblePick, in document: ActivityDocument) -> ActivityDocument {
+    /// like the page's first citation and first scripture block (D22). The citation goes first, or after its scripture
+    /// block when `citationAfter` (a `bottom` theme's placement, bible-themes D9).
+    static func addVerse(_ pick: BiblePick, citationAfter: Bool = false, in document: ActivityDocument) -> ActivityDocument {
         guard let flow = document.flow else { return document }
         let starting = BibleScripture.startingFlowStyles(verseCount: max(1, pick.passage.verseEnd - pick.passage.verseStart + 1))
         let citation = flow.blocks.first { $0.kind == .text && $0.role == "citation" }.map(BibleScripture.FlowStyle.init) ?? starting.citation
         let scripture = flow.blocks.first { $0.kind == .scripture }.map(BibleScripture.FlowStyle.init) ?? starting.scripture
-        let blocks = rawBlocks(document) + BibleScripture.flowBlocks(for: pick, citation: citation, scripture: scripture)
+        let pair = BibleScripture.flowBlocks(for: pick, citation: citation, scripture: scripture)
+        let blocks = rawBlocks(document) + (citationAfter ? Array(pair.reversed()) : pair)
         let passages = rawPassages(document) + [passageJSON(pick.passage, overlaying: nil)]
         return setting(blocks: blocks, passages: passages, in: document)
     }
@@ -183,8 +185,8 @@ enum BibleFlowEditing {
     }
 
     /// Scripture block `id` holding `pick`: its `text`, `reference`, `startNumber` and `highlights`, its passage entry
-    /// replaced in place, and the text block directly above rewritten only while it is a citation still reading the old
-    /// reference (D33).
+    /// replaced in place, and its paired citation — above it or, after a `bottom` theme or Blank slate, below it
+    /// (bible-themes D9) — rewritten only while it still reads the old reference (D33).
     static func replacePassage(ofBlock id: String, with pick: BiblePick, highlights: [TextObject.Highlight],
                                in document: ActivityDocument) -> ActivityDocument {
         guard let flow = document.flow, let position = flow.blocks.firstIndex(where: { $0.id == id && $0.kind == .scripture }),
@@ -202,16 +204,32 @@ enum BibleFlowEditing {
         if let passageIndex {
             passages[passageIndex] = passageJSON(pick.passage, overlaying: passages[passageIndex])
         }
-        if position > 0, let old = flow.passageIndex(ofBlock: id).map({ flow.passages[$0] }) {
-            let above = flow.blocks[position - 1]
+        if let cite = pairedCitation(ofScriptureAt: position, in: flow.blocks),
+           let old = flow.passageIndex(ofBlock: id).map({ flow.passages[$0] }) {
+            let citation = flow.blocks[cite]
             let oldReference = BibleScripture.title(for: old, bookName: BibleBookCatalog.book(old.bookNumber)?.name ?? "")
-            if above.kind == .text, above.role == "citation", above.text == oldReference {
-                blocks[above.rawIndex] = patched(blocks[above.rawIndex], [
+            if citation.text == oldReference {
+                blocks[citation.rawIndex] = patched(blocks[citation.rawIndex], [
                     ("text", .string(BibleScripture.title(for: pick.passage, bookName: pick.bookName)))
                 ])
             }
         }
         return setting(blocks: blocks, passages: passageIndex == nil ? nil : passages, in: document)
+    }
+
+    /// bible-themes D9: the citation paired with the scripture block at `position`, paired as `BibleTheming` orders them —
+    /// each scripture block in turn claims the unclaimed `citation` text block directly before it, else directly after.
+    private static func pairedCitation(ofScriptureAt position: Int, in blocks: [FlowBlock]) -> Int? {
+        var claimed = Set<Int>()
+        for (index, block) in blocks.enumerated() where block.kind == .scripture {
+            let found = [index - 1, index + 1].first { neighbour in
+                blocks.indices.contains(neighbour) && !claimed.contains(neighbour)
+                    && blocks[neighbour].kind == .text && blocks[neighbour].role == "citation"
+            }
+            if index == position { return found }
+            if let found { claimed.insert(found) }
+        }
+        return nil
     }
 
     // MARK: Limits (D20)

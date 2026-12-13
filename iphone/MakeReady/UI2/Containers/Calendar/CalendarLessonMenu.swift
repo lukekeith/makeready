@@ -84,6 +84,19 @@ enum CalendarLessonMenu {
             close()
         }
 
+        private static let dayFormatter: DateFormatter = {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy-MM-dd"
+            return f
+        }()
+
+        /// cover-designs D18: the event's `localDate` ("yyyy-MM-dd") as a date in the device's time zone, which is how the
+        /// date line formats it; nil when it doesn't parse (the cover then shows today).
+        static func scheduledDate(of event: CalendarEvent) -> Date? {
+            dayFormatter.date(from: event.localDate)
+        }
+
         private func close() {
             isOpen = false
             isBusy = true
@@ -113,14 +126,15 @@ enum CalendarLessonMenu {
             guard let versionId = event.lessonVersionId else { return }
             let activities = try await ops.loadVersion(versionId)
             guard let first = activities.min(by: { $0.position < $1.position }) else { return }
-            push(.activityViewer(lessonVersionId: versionId, activityId: first.id))
+            push(.activityViewer(lessonVersionId: versionId, activityId: first.id, scheduledDate: Self.scheduledDate(of: event)))
         }
 
         private func edit(_ event: CalendarEvent) async throws {
             guard let scheduleId = event.scheduledLessonId else { return }
             let opened = try await ops.openVersion(scheduleId)
             guard let first = opened.activities.min(by: { $0.position < $1.position }) else { return }
-            push(.activitiesEditor(activityId: first.id, pinnedVersionId: opened.versionId))
+            push(.activitiesEditor(activityId: first.id, pinnedVersionId: opened.versionId,
+                                    scheduledDate: Self.scheduledDate(of: event)))
         }
     }
 }

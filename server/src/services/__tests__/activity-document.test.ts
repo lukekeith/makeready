@@ -8,6 +8,7 @@ import {
   estimateDocumentSeconds,
   hashLessonContent,
   parseActivityDocument,
+  DESIGN_ID,
 } from '../activity-document.js'
 
 const text = (): any => ({
@@ -523,7 +524,32 @@ describe('cover kind', () => {
   it('a cover validates for each theme and with a null or typed eyebrow', () => {
     for (const theme of ['middle', 'top', 'center', 'bottom']) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
     expect(parseActivityDocument(cover({ eyebrow: { text: 'WEEK ONE', font: 'serif', color: '#FFFFFF' } }), 'cover').ok).toBe(true)
-    expect(parseActivityDocument(cover({ theme: 'left' }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ theme: 'Left' }), 'cover').ok).toBe(false)
+  })
+
+  it('a cover validates for every design id and the two legacy ids', () => {
+    const ids = ['middle','center','poster','viewfinder','whisper','band','split','arch','polaroid','porthole','tint','horizon','halo','evergreen','frame','numeral','stack','notebook','top','bottom']
+    for (const theme of ids) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
+    expect(parseActivityDocument(cover({ theme: 'Left' }), 'cover').ok).toBe(false)
+  })
+
+  it('a cover takes any well-formed design id', () => {
+    for (const theme of ['middle','summit','northstar','top','bottom','lighthouse','a1','x-y']) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
+    for (const theme of ['', 'Halo', '1abc', '-abc', 'a b', 'a'.repeat(41)]) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(false)
+  })
+
+  it('eyebrow text is optional; switches and format validate', () => {
+    expect(parseActivityDocument(cover({ eyebrow: { visible: false, format: 'monthYear' }, subtitle: { text: '', visible: false } }), 'cover').ok).toBe(true)
+    for (const format of ['day','monthDay','weekday','year','monthYear']) expect(parseActivityDocument(cover({ eyebrow: { format } }), 'cover').ok).toBe(true)
+    expect(parseActivityDocument(cover({ eyebrow: { format: 'month' } }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ eyebrow: { visible: 'yes' } }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ subtitle: { text: '', visible: 1 } }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ eyebrow: { text: 'x'.repeat(61) } }), 'cover').ok).toBe(false)
+  })
+
+  it('title size widens to 20–72', () => {
+    for (const size of [20, 72]) expect(parseActivityDocument(cover({ title: { size } }), 'cover').ok).toBe(true)
+    for (const size of [19, 73, 40.5]) expect(parseActivityDocument(cover({ title: { size } }), 'cover').ok).toBe(false)
   })
 
   it('cover limits and actions are refused', () => {
@@ -537,13 +563,13 @@ describe('cover kind', () => {
   })
 
   it('cover title and subtitle sizes validate at their range ends', () => {
-    for (const size of [24, 56]) expect(parseActivityDocument(cover({ title: { size } }), 'cover').ok).toBe(true)
+    for (const size of [20, 72]) expect(parseActivityDocument(cover({ title: { size } }), 'cover').ok).toBe(true)
     for (const size of [12, 28]) expect(parseActivityDocument(cover({ subtitle: { text: '', size } }), 'cover').ok).toBe(true)
     expect(parseActivityDocument(cover(), 'cover').ok).toBe(true)
   })
 
   it('cover sizes outside the range or fractional are refused with the path', () => {
-    for (const size of [23, 57, 40.5]) {
+    for (const size of [19, 73, 40.5]) {
       const r: any = parseActivityDocument(cover({ title: { size } }), 'cover')
       expect(r.ok).toBe(false); expect(r.code).toBe('VALIDATION'); expect(r.error).toMatch(/^content\.title\.size/)
     }
@@ -569,5 +595,47 @@ describe('cover kind', () => {
     expect(documentText(cover({ subtitle: { text: 'Grace' } }))).toBe('Grace')
     expect(documentText(cover())).toBe('')
     expect(estimateDocumentSeconds(cover())).toBe(3)
+  })
+})
+
+describe('text and Bible theme (text-themes)', () => {
+  const coverExample = (): any => ({
+    schemaVersion: 1, kind: 'cover', background: { color: '#1C1C1E' }, actions: [], chrome: { topAction: 'none' },
+    fallback: { title: 'Day 1', body: 'Update the app to see this.' },
+    content: { type: 'cover', theme: 'middle', eyebrow: { text: null }, title: {}, subtitle: { text: '' } },
+  })
+
+  it('theme takes any well-formed id on text and bible', () => {
+    for (const kind of ['text', 'bible']) {
+      const r: any = parseActivityDocument({ ...EXAMPLES[kind], theme: { id: 'future-theme-2', note: 'x' } }, kind)
+      expect(r.ok).toBe(true)
+      expect(r.document.theme).toEqual({ id: 'future-theme-2', note: 'x' })
+    }
+    expect(parseActivityDocument(text(), 'text')).toMatchObject({ ok: true })
+    expect(DESIGN_ID.safeParse('middle').success).toBe(true)
+  })
+
+  it('a malformed, missing or null theme is refused', () => {
+    for (const theme of [{ id: 'Paper' }, { id: '9lives' }, { id: 'a' }, { id: 'x'.repeat(41) }, {}, null]) {
+      expect(parseActivityDocument({ ...text(), theme }, 'text')).toMatchObject({ ok: false, code: 'VALIDATION' })
+    }
+  })
+
+  it('theme on any other kind is refused', () => {
+    for (const kind of ['video', 'youtube', 'write', 'poll']) {
+      const r = parseActivityDocument({ ...EXAMPLES[kind], theme: { id: 'paper' } }, kind)
+      expect(r).toEqual({ ok: false, code: 'VALIDATION', error: 'theme: only text and Bible pages take a theme' })
+    }
+    expect(parseActivityDocument({ ...coverExample(), theme: { id: 'paper' } }, 'cover')).toMatchObject({ ok: false })
+  })
+
+  it('themeOverrides keeps the five keys and refuses others', () => {
+    const ok = text(); ok.content.objects[0].themeOverrides = ['font', 'weight', 'size', 'color', 'alignment']
+    const r: any = parseActivityDocument(ok, 'text')
+    expect(r.ok && r.document.content.objects[0].themeOverrides).toEqual(['font', 'weight', 'size', 'color', 'alignment'])
+    const bad = text(); bad.content.objects[0].themeOverrides = ['rotation']
+    expect(parseActivityDocument(bad, 'text')).toMatchObject({ ok: false })
+    const w600 = { ...text(), theme: { id: 'citrus' } }; w600.content.objects[0].weight = 600
+    expect(parseActivityDocument(w600, 'text')).toMatchObject({ ok: false })
   })
 })

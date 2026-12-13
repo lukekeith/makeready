@@ -8,7 +8,306 @@
 
 import SwiftUI
 
-/// C-173 CoverPage — the lesson cover page, laid out by its theme.
+/// C-173 §4 `CoverTheme` — an open design id (cover-designs D21, D22). Declared here, not in
+/// C-172's file (D17). The raw value is the wire value of a cover's `content.theme`; any id is
+/// accepted and kept as given, and one outside `catalogue` draws as `middle` (D22). `top` and
+/// `bottom` are no longer designs — the app maps them to `numeral` and `band` when it decodes.
+struct CoverTheme: RawRepresentable, Hashable {
+    let rawValue: String
+
+    /// D22: never fails — an unknown id keeps its raw value.
+    init(rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    // Full photo
+    static let middle = CoverTheme(rawValue: "middle")
+    static let center = CoverTheme(rawValue: "center")
+    static let poster = CoverTheme(rawValue: "poster")
+    static let viewfinder = CoverTheme(rawValue: "viewfinder")
+    static let whisper = CoverTheme(rawValue: "whisper")
+    // Photo with a shape
+    static let band = CoverTheme(rawValue: "band")
+    static let split = CoverTheme(rawValue: "split")
+    static let arch = CoverTheme(rawValue: "arch")
+    static let polaroid = CoverTheme(rawValue: "polaroid")
+    static let porthole = CoverTheme(rawValue: "porthole")
+    // Colourised
+    static let tint = CoverTheme(rawValue: "tint")
+    static let horizon = CoverTheme(rawValue: "horizon")
+    static let halo = CoverTheme(rawValue: "halo")
+    static let evergreen = CoverTheme(rawValue: "evergreen")
+    // Solid
+    static let frame = CoverTheme(rawValue: "frame")
+    static let numeral = CoverTheme(rawValue: "numeral")
+    static let stack = CoverTheme(rawValue: "stack")
+    static let notebook = CoverTheme(rawValue: "notebook")
+    // Line art
+    static let summit = CoverTheme(rawValue: "summit")
+    static let stillwaters = CoverTheme(rawValue: "stillwaters")
+    static let pathway = CoverTheme(rawValue: "pathway")
+    static let doorway = CoverTheme(rawValue: "doorway")
+    static let vine = CoverTheme(rawValue: "vine")
+    static let northstar = CoverTheme(rawValue: "northstar")
+
+    /// §4 (D21): the 24 designs in the proof's family order — every list of designs reads this.
+    static let catalogue: [CoverTheme] = [
+        .middle, .center, .poster, .viewfinder, .whisper,
+        .band, .split, .arch, .polaroid, .porthole,
+        .tint, .horizon, .halo, .evergreen,
+        .frame, .numeral, .stack, .notebook,
+        .summit, .stillwaters, .pathway, .doorway, .vine, .northstar
+    ]
+}
+
+/// C-173 §4 `CoverDesign` — one design's recipe (cover-designs D17), public and read-only. The
+/// page draws from it; the container reads it to apply a design, to reset to it, to size its tool
+/// panels and to lift the page over the keyboard.
+///
+/// Units (D14): every size is in wu (440 wide). The 16 new designs are the design proof's values
+/// (`docs/features/lesson-themes/design-proof.html` §Covers, 393 wide) × 440/393; `middle` and
+/// `center` keep today's wu values.
+struct CoverDesign {
+    /// §2 — the five families.
+    enum Family {
+        case fullPhoto, photoShape, colourised, solid, lineArt
+    }
+
+    /// §4 — where a slot sits on the page.
+    enum Anchor {
+        case top, centre, bottom
+    }
+
+    /// §4 `SlotStyle` — one text's default look. `font` is one of C-092's five keys (D13); the
+    /// weight and italic are the ones the design fixes.
+    struct SlotStyle {
+        var font: String
+        var weight: CanvasTextObject.Weight
+        var italic: Bool
+        var size: CGFloat
+        var color: String
+        var uppercase: Bool
+        var anchor: Anchor
+        /// The proof's line height as C-092's ratio (1.0–2.0); nil = the face's natural leading.
+        var lineHeight: CGFloat?
+    }
+
+    let family: Family
+    private let eyebrow: SlotStyle
+    private let title: SlotStyle
+    private let subtitle: SlotStyle
+    /// D5: the colourised designs' wash; nil where the design has none.
+    let wash: (color: String, opacity: Double)?
+    /// The starter photo (`ridge` · `river` · `lake` · `lake-wide` · `milkyway`); nil for solid.
+    let starterStockId: String?
+    /// The ground of a solid design.
+    let solidColor: String?
+    /// D20a: the colour under a shaped design's image window.
+    let baseColor: String?
+
+    /// §4: the slot's default look.
+    func slot(_ slot: CoverPage.Slot) -> SlotStyle {
+        switch slot {
+        case .eyebrow: return eyebrow
+        case .title: return title
+        case .subtitle: return subtitle
+        }
+    }
+
+    /// D14: a proof value (393 wide) in wu (440 wide).
+    static func wu(_ proof: CGFloat) -> CGFloat { proof * 440 / 393 }
+
+    // swiftlint:disable function_body_length
+    /// §4 `CoverDesign.of(theme)` — every value below is a FLAGGED LITERAL read from the design
+    /// proof §Covers (D14; the line-art family from v7); `middle` and `center` are today's C-173 §2
+    /// values. D22: an id outside the catalogue gets the `middle` recipe.
+    static func of(_ theme: CoverTheme) -> CoverDesign {
+        func s(_ font: String, _ weight: CanvasTextObject.Weight, _ size: CGFloat, _ color: String,
+               _ anchor: Anchor, italic: Bool = false, upper: Bool = false, lh: CGFloat? = nil,
+               proof: Bool = true) -> SlotStyle {
+            SlotStyle(font: font, weight: weight, italic: italic, size: proof ? wu(size) : size, color: color,
+                      uppercase: upper, anchor: anchor, lineHeight: lh)
+        }
+        let white = "#FFFFFF"
+        switch theme {
+        case .middle:
+            return CoverDesign(
+                family: .fullPhoto,
+                eyebrow: s("sans", .medium, 13, white, .centre, proof: false),
+                title: s("sans", .bold, 40, white, .centre, proof: false),
+                subtitle: s("sans", .regular, 18, white, .centre, proof: false),
+                wash: nil, starterStockId: "ridge", solidColor: nil, baseColor: nil)
+        case .center:
+            return CoverDesign(
+                family: .fullPhoto,
+                eyebrow: s("sans", .medium, 13, white, .bottom, proof: false),
+                title: s("sans", .bold, 40, white, .centre, proof: false),
+                subtitle: s("sans", .regular, 18, white, .centre, proof: false),
+                wash: nil, starterStockId: "lake", solidColor: nil, baseColor: nil)
+        case .poster:
+            return CoverDesign(
+                family: .fullPhoto,
+                eyebrow: s("mono", .bold, 12, white, .top),
+                title: s("display", .bold, 54, white, .bottom, lh: 1.0),
+                subtitle: s("mono", .regular, 14, white, .bottom, lh: 1.4),
+                wash: nil, starterStockId: "milkyway", solidColor: nil, baseColor: nil)
+        case .viewfinder:
+            return CoverDesign(
+                family: .fullPhoto,
+                eyebrow: s("mono", .bold, 12, white, .top),
+                title: s("display", .bold, 38, white, .bottom, lh: 1.02),
+                subtitle: s("mono", .regular, 14, white, .bottom),
+                wash: nil, starterStockId: "river", solidColor: nil, baseColor: nil)
+        case .whisper:
+            return CoverDesign(
+                family: .fullPhoto,
+                eyebrow: s("sans", .medium, 11, white, .top),
+                title: s("serif", .regular, 30, white, .top, lh: 1.15),
+                subtitle: s("serif", .regular, 15, white, .bottom, italic: true),
+                wash: nil, starterStockId: "lake", solidColor: nil, baseColor: nil)
+        case .band:
+            return CoverDesign(
+                family: .photoShape,
+                eyebrow: s("sans", .bold, 12, "#10131F", .top),
+                title: s("display", .bold, 36, white, .bottom, upper: true, lh: 1.02),
+                subtitle: s("sans", .medium, 16, "#C8D0FF", .bottom, lh: 1.35),
+                wash: nil, starterStockId: "river", solidColor: nil, baseColor: nil)
+        case .split:
+            return CoverDesign(
+                family: .photoShape,
+                eyebrow: s("sans", .bold, 11, white, .centre),
+                title: s("serif", .bold, 34, "#1B1A17", .bottom, lh: 1.05),
+                subtitle: s("serif", .regular, 16, "#5B554A", .bottom, italic: true, lh: 1.4),
+                wash: nil, starterStockId: "lake-wide", solidColor: nil, baseColor: "#F3EEE4")
+        case .arch:
+            return CoverDesign(
+                family: .photoShape,
+                eyebrow: s("sans", .bold, 11, "#8A6D3B", .bottom),
+                title: s("classic", .medium, 34, "#2A2620", .bottom, lh: 1.05),
+                subtitle: s("serif", .regular, 15, "#6B6357", .bottom, italic: true, lh: 1.4),
+                wash: nil, starterStockId: "ridge", solidColor: nil, baseColor: "#EFE7DA")
+        case .polaroid:
+            return CoverDesign(
+                family: .photoShape,
+                eyebrow: s("classic", .medium, 14, "#6B5F50", .top, italic: true),
+                title: s("display", .bold, 32, "#2A2620", .bottom, lh: 1.05),
+                subtitle: s("mono", .regular, 15, "#6B6357", .bottom),
+                wash: nil, starterStockId: "ridge", solidColor: nil, baseColor: "#EFE7DA")
+        case .porthole:
+            return CoverDesign(
+                family: .photoShape,
+                eyebrow: s("sans", .bold, 11, "#C9A96A", .bottom),
+                title: s("classic", .medium, 36, "#F3EAD6", .bottom, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#A9BFB2", .bottom),
+                wash: nil, starterStockId: "milkyway", solidColor: nil, baseColor: "#163126")
+        case .tint:
+            return CoverDesign(
+                family: .colourised,
+                eyebrow: s("sans", .medium, 11, white, .centre),
+                title: s("display", .bold, 42, white, .centre, upper: true, lh: 1.0),
+                subtitle: s("sans", .medium, 15, "#D9D2FF", .centre),
+                wash: ("#34228C", 0.80), starterStockId: "ridge", solidColor: nil, baseColor: nil)
+        case .horizon:
+            return CoverDesign(
+                family: .colourised,
+                eyebrow: s("sans", .bold, 12, "#FFCF8B", .top),
+                title: s("serif", .bold, 36, white, .bottom, lh: 1.05),
+                subtitle: s("serif", .regular, 16, "#CFE7E6", .bottom, italic: true),
+                wash: ("#0A4654", 0.80), starterStockId: "lake", solidColor: nil, baseColor: nil)
+        case .halo:
+            return CoverDesign(
+                family: .colourised,
+                eyebrow: s("sans", .bold, 12, "#D9B26F", .centre),
+                title: s("classic", .medium, 46, white, .centre, italic: true, lh: 1.0),
+                subtitle: s("sans", .medium, 15, "#EFD9DF", .centre, lh: 1.4),
+                wash: ("#5C162C", 0.82), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
+        case .evergreen:
+            return CoverDesign(
+                family: .colourised,
+                eyebrow: s("sans", .bold, 11, "#E8D9A8", .centre),
+                title: s("serif", .medium, 44, white, .centre, lh: 1.02),
+                subtitle: s("serif", .regular, 16, "#CFE0D4", .centre, italic: true),
+                wash: ("#16402C", 0.80), starterStockId: "river", solidColor: nil, baseColor: nil)
+        case .frame:
+            return CoverDesign(
+                family: .solid,
+                eyebrow: s("sans", .bold, 12, "#C9A96A", .top),
+                title: s("classic", .medium, 44, "#F3EAD6", .centre, italic: true, lh: 1.02),
+                subtitle: s("sans", .medium, 13, "#F3EAD6", .centre, upper: true, lh: 1.4),
+                wash: nil, starterStockId: nil, solidColor: "#1F3B2F", baseColor: nil)
+        case .numeral:
+            return CoverDesign(
+                family: .solid,
+                eyebrow: s("display", .bold, 250, "#FF9F7A", .top),
+                title: s("display", .bold, 34, white, .bottom, lh: 1.05),
+                subtitle: s("mono", .regular, 15, white, .bottom, lh: 1.35),
+                wash: nil, starterStockId: nil, solidColor: "#221D4F", baseColor: nil)
+        case .stack:
+            return CoverDesign(
+                family: .solid,
+                eyebrow: s("mono", .bold, 13, "#1A1712", .top),
+                title: s("display", .bold, 64, "#1A1712", .bottom, lh: 1.0),
+                subtitle: s("mono", .regular, 15, "#1A1712", .bottom),
+                wash: nil, starterStockId: nil, solidColor: "#E9B949", baseColor: nil)
+        case .notebook:
+            return CoverDesign(
+                family: .solid,
+                eyebrow: s("mono", .bold, 14, "#C0392B", .top),
+                title: s("mono", .bold, 38, "#1F2A44", .centre, lh: 1.1),
+                subtitle: s("mono", .regular, 16, "#4A5878", .centre),
+                wash: nil, starterStockId: nil, solidColor: "#F4EFE3", baseColor: nil)
+        case .summit:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#E8D9A8", .bottom),
+                title: s("serif", .medium, 40, white, .bottom, lh: 1.05),
+                subtitle: s("serif", .regular, 16, "#D7E0EA", .bottom, italic: true),
+                wash: ("#1C2A4A", 0.82), starterStockId: "river", solidColor: nil, baseColor: nil)
+        case .stillwaters:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#BFE6E0", .top),
+                title: s("classic", .medium, 44, white, .top, italic: true, lh: 1.02),
+                subtitle: s("sans", .medium, 15, "#D5ECE9", .top),
+                wash: ("#0C424A", 0.82), starterStockId: "lake", solidColor: nil, baseColor: nil)
+        case .pathway:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#B5442C", .bottom),
+                title: s("display", .bold, 38, "#3B2F22", .bottom, lh: 1.05),
+                subtitle: s("mono", .regular, 15, "#6B5B47", .bottom),
+                wash: nil, starterStockId: nil, solidColor: "#EFE4D0", baseColor: nil)
+        case .doorway:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#F2C48D", .bottom),
+                title: s("classic", .medium, 34, white, .bottom, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#EBD9E6", .bottom),
+                wash: ("#3A163E", 0.84), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
+        case .vine:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#A8C79A", .top),
+                title: s("serif", .medium, 38, "#F1F5EC", .top, lh: 1.05),
+                subtitle: s("serif", .regular, 15, "#C9D8C2", .top, italic: true),
+                wash: nil, starterStockId: nil, solidColor: "#16302A", baseColor: nil)
+        case .northstar:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#FFD98A", .bottom),
+                title: s("display", .bold, 36, white, .bottom, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#D9DCF2", .bottom),
+                wash: ("#0E122C", 0.86), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
+        default:
+            // D22: an id this build does not know draws exactly as `middle`.
+            return of(.middle)
+        }
+    }
+    // swiftlint:enable function_body_length
+}
+
+/// C-173 CoverPage — the lesson cover page, drawn by one of the 24 catalogue `CoverDesign`s (any
+/// other id as `middle`, D22).
 ///
 /// §2 Units: a page of the activity pager, so it composes in C-091's 440-wide reference space of
 /// width units (wu); every length below is in wu and C-091 scales the page by `width / 440`.
@@ -16,17 +315,19 @@ import SwiftUI
 ///
 /// §2 Layers: the ground is C-091 ActivityCanvas's, from `background` (this view draws none of its
 /// own); the eyebrow, the title and the subtitle are each a C-092 CanvasTextObject placed by this
-/// page (`pageLaidOut`, locked). The theme alone sets each text's position, alignment and weight
-/// (SPEC D5); a `TextStyle` sets the face and the colour, and for the title and subtitle the size.
+/// page (`pageLaidOut`, locked); a design's shapes sit between (cover-designs D20). The design's
+/// recipe sets each text's face, size, colour, case, weight and place; a `TextStyle` overrides the
+/// face and the colour, and for the title and subtitle the size (D13).
 ///
 /// Disclosed R-16 exception (§1 deviation 3, the one C-091 carries): it paints its own ground and
 /// fills the height it is given — the page is exactly the viewport, never scrolls, never grows.
 ///
-/// Controlled and stateless (R-01, R-02, R-04): the caller resolves every string (the automatic
-/// "DAY n" included) and the background; a tap on a text in `editor` leaves through `onTapText`.
+/// Controlled and stateless (R-01, R-02, R-04): the caller resolves every string (the date line
+/// included) and the background; a tap on the title or subtitle in `editor` leaves through
+/// `onTapText`. The date line is never a tap target (D7).
 ///
 /// §2 Editing in place (owner ruling 2026-12-12; `editor` only): the text `editingSlot` names is
-/// drawn in C-092's editing state, in the place its theme draws it, and each edit leaves through
+/// drawn in C-092's editing state, in the place its design draws it, and each edit leaves through
 /// `onChangeText`; the caller stores the string and passes it back as the text prop.
 ///
 /// OQ-C-173-004 (owner, 2026-12-11) overrides R-05 for this row: the §4 values arrive in one
@@ -36,26 +337,26 @@ struct CoverPage: View {
     enum Mode {
         /// No placeholders, no taps.
         case player
-        /// Placeholders for an empty title and subtitle; each drawn text taps.
+        /// Placeholders for an empty title and subtitle; the title and subtitle tap.
         case editor
         /// A placeholder for an empty title only; no taps.
         case thumbnail
     }
 
-    /// §4 `Slot` — which text a tap landed on.
+    /// §4 `Slot` — which text.
     enum Slot {
         case eyebrow, title, subtitle
     }
 
-    /// §4 `TextStyle` — the face, the colour and (title and subtitle only) the point size of one
-    /// text; the weight is never a prop (SPEC D5, D6; size per cover-editor-polish D4/D17).
+    /// §4 `TextStyle` — overrides of the design's face, colour and (title and subtitle only)
+    /// point size for one text; absent, the recipe draws (D13). The weight is never a prop.
     struct TextStyle {
-        /// A font key from C-092's set; nil or an unknown key draws C-092's default face (`sans`).
+        /// A font key from C-092's set; nil draws the recipe's face, an unknown key `sans`.
         var font: String?
-        /// A `#RRGGBB` hex string; nil (or an unreadable one) draws `color-white-100` (SPEC D13).
+        /// A `#RRGGBB` hex string; nil (or an unreadable one) draws the recipe's colour.
         var color: String?
-        /// A point size in wu for the title and subtitle; nil draws the theme's (40 / 18). Drawn
-        /// exactly as given — never clamped. Ignored for the eyebrow, which stays 13.
+        /// A point size in wu for the title and subtitle; nil draws the recipe's. Drawn exactly as
+        /// given — never clamped. Ignored for the eyebrow.
         var size: CGFloat?
 
         init(font: String? = nil, color: String? = nil, size: CGFloat? = nil) {
@@ -67,16 +368,24 @@ struct CoverPage: View {
 
     /// §4's values, in the contract's order (OQ-C-173-004).
     struct State {
-        /// §4 `theme` — which of the four layouts to draw. C-172 declares the enum.
+        /// §4 `theme` — which design to draw; an id outside the catalogue draws as `middle` (D22).
         var theme: CoverTheme
-        /// §4 `eyebrow` — the small line, already resolved by the caller (SPEC D7).
+        /// §4 `eyebrow` — the date line, already resolved by the caller (SPEC D7).
         var eyebrow: String
+        /// §4 `eyebrowVisible` — false hides the date line everywhere (D7).
+        var eyebrowVisible = true
+        /// §4 `day` — the lesson's day; feeds numeral's number and split's seal (D20c).
+        var day: Int?
+        /// §4 `eyebrowIsDay` — true when `eyebrow` is the day format (recorded, D20c: explicit, so
+        /// the view never parses copy).
+        var eyebrowIsDay = false
         /// §4 `title` — the lesson title; empty when the lesson has none (SPEC D8).
         var title: String
         /// §4 `subtitle` — may be empty.
         var subtitle: String
-        /// §4 — face, colour and (title, subtitle) size of each text; an empty style is the
-        /// design's default (R-07).
+        /// §4 `subtitleVisible` — false hides the subtitle everywhere (D7).
+        var subtitleVisible = true
+        /// §4 — overrides of the recipe per text (R-07).
         var eyebrowStyle = TextStyle()
         var titleStyle = TextStyle()
         var subtitleStyle = TextStyle()
@@ -85,7 +394,7 @@ struct CoverPage: View {
         /// §4 `mode`.
         var mode: Mode
         /// §4 `editingSlot` — controlled: the one text being edited in place, or nil for none.
-        /// Only honoured in `editor`; ignored in `player` and `thumbnail` (R-01, R-02).
+        /// Only honoured in `editor` (R-01, R-02).
         var editingSlot: Slot?
     }
 
@@ -96,38 +405,30 @@ struct CoverPage: View {
     /// OQ-C-173-004: the §4 values.
     let state: State
     /// §4 `onChangeText` — the slot being edited and its new full string, on every edit (R-03,
-    /// R-33). Never fires outside `editor` or for a slot that is not `editingSlot`. No render
-    /// effect; defaulted to a no-op.
+    /// R-33). Never fires outside `editor`. No render effect; defaulted to a no-op.
     var onChangeText: (Slot, String) -> Void = { _, _ in }
-    /// §4 `onTapText` — a tap on a text in `editor`, with its slot (R-03, R-33). Never fires in
-    /// `player` or `thumbnail`. No render effect; defaulted to a no-op.
+    /// §4 `onTapText` — a tap on the title or subtitle in `editor` (R-03, R-33). Never fires for
+    /// the eyebrow, nor in `player` or `thumbnail`.
     var onTapText: (Slot) -> Void = { _ in }
-    /// §4 (cover-preview-mode, owner walk 2026-12-12): a tap on the page that is not on a text, in
-    /// `editor` only (R-03, R-33). The container ends the text being edited. Never fires in
-    /// `player` or `thumbnail`.
+    /// §4 `onTapPage` — a tap on the page that is not on a text, in `editor` only (R-03, R-33).
     var onTapPage: () -> Void = {}
 
-    /// C-173 §2's geometry, in wu (OQ-C-173-002, ratified by the owner 2026-12-11).
+    /// C-173 §2's geometry for `middle` and `center`, in wu (OQ-C-173-002, ratified 2026-12-11).
     private enum Geometry {
         /// FLAGGED LITERAL — C-173 §2: side inset 24 each side (C-091's edit-slot inset), text width 392.
         static let sideInset: CGFloat = 24
-        /// FLAGGED LITERAL — C-173 §2: a top-placed text starts at y 107 (C-091's `T`).
-        static let topAnchor: CGFloat = 107
         /// FLAGGED LITERAL — C-173 §2: a bottom-placed text ends 85 above the page bottom (C-091's `B`).
         static let bottomAnchor: CGFloat = 85
-        /// FLAGGED LITERAL — C-173 §2: eyebrow size 13, one line.
-        static let eyebrowSize: CGFloat = 13
+        /// FLAGGED LITERAL — C-173 §2: the eyebrow is one line; title and subtitle at most 4.
         static let eyebrowLines = 1
-        /// FLAGGED LITERAL — C-173 §2: title default size 40, at most 4 lines at any size.
-        static let titleSize: CGFloat = 40
         static let titleLines = 4
-        /// FLAGGED LITERAL — C-173 §2: subtitle default size 18, at most 4 lines at any size.
-        static let subtitleSize: CGFloat = 18
         static let subtitleLines = 4
         /// FLAGGED LITERAL — C-173 §2 Interaction: a text's hit area is at least 44 wu tall.
         static let minimumHit: CGFloat = 44
         /// FLAGGED LITERAL — OQ-C-173-003 ruling: a placeholder is its text's colour at 50% opacity.
         static let placeholderOpacity: Double = 0.5
+        /// FLAGGED LITERAL — D20c: a numeral or seal date line that is not the day fits on two lines.
+        static let markLines = 2
     }
 
     /// What one slot draws: its text, or the placeholder standing for it.
@@ -136,155 +437,634 @@ struct CoverPage: View {
         let isPlaceholder: Bool
     }
 
+    private var design: CoverDesign { CoverDesign.of(state.theme) }
+
+    /// D14 shorthand: a proof value in wu.
+    private func u(_ proof: CGFloat) -> CGFloat { CoverDesign.wu(proof) }
+
     var body: some View {
-        // §5: C-091 as a fixed page that takes no gesture of its own in any mode — its `viewer`
-        // window with no scroll offset and no content extent is exactly the viewport, anchored at
-        // the top so page y 0 is viewport y 0.
+        // §5: C-091 as a fixed page that takes no gesture of its own in any mode. D20a: a shaped
+        // design's ground is its base colour; the image is clipped to the design's window.
         ActivityCanvas<AnyView>(
-            background: state.background,
+            background: ground,
             mode: .viewer,
-            content: { AnyView(texts) },
+            content: { AnyView(page) },
             verticalAnchor: .top
         )
         .ui2Element("CoverPage")
     }
 
-    // MARK: - §2 Theme layouts
+    /// §2 layer 1: the caller's background, or the base colour under a shaped design's window.
+    private var ground: ActivityCanvas<AnyView>.Background {
+        if design.baseColor != nil, let base = design.baseColor.flatMap(Self.hex) {
+            return ActivityCanvas<AnyView>.Background(color: base, gradient: nil, image: nil, wash: nil)
+        }
+        return state.background
+    }
 
-    /// The three texts in C-091's slot, which is the page: 440 wu wide, the viewport tall.
-    private var texts: some View {
-        themeLayout
-            .padding(.horizontal, Geometry.sideInset)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // §4 `onTapPage`: in `editor`, a tap target behind the texts takes what they don't.
-            .background {
+    /// C-091's slot is the page: 440 wu wide, the viewport tall.
+    private var page: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                // §4 `onTapPage`: in `editor`, a tap target behind everything takes what the texts don't.
                 if state.mode == .editor {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture(perform: onTapPage)
                         .accessibilityHidden(true)
                 }
+                designLayout(height: proxy.size.height)
             }
-            // §2 Interaction: nothing is tappable in `player` and `thumbnail`.
-            .allowsHitTesting(state.mode == .editor)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+        }
+        // §2 Interaction: nothing is tappable in `player` and `thumbnail`.
+        .allowsHitTesting(state.mode == .editor)
     }
+
+    // MARK: - §2 Designs
 
     @ViewBuilder
-    private var themeLayout: some View {
+    private func designLayout(height: CGFloat) -> some View {
         switch state.theme {
-        case .middle:
-            // One block, vertically centred on the page; the eyebrow directly above the title.
-            // A text that draws nothing takes no space, so the block re-centres.
-            VStack(alignment: .leading, spacing: Token.Space.elementGap) {
-                text(.eyebrow)
-                titleBlock
-            }
-            .frame(maxHeight: .infinity, alignment: .center)
-        case .top:
-            // Title and subtitle top-left, eyebrow bottom-left.
-            VStack(alignment: .leading, spacing: 0) {
-                titleBlock
-                Spacer(minLength: Token.Space.elementGap)
-                text(.eyebrow)
-            }
-            .padding(.top, Geometry.topAnchor)
-            .padding(.bottom, Geometry.bottomAnchor)
-        case .center:
-            // Title and subtitle one block, centred on the page; eyebrow bottom-centre.
-            ZStack {
-                titleBlock
-                    .frame(maxHeight: .infinity, alignment: .center)
-                text(.eyebrow)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, Geometry.bottomAnchor)
-            }
-        case .bottom:
-            // Eyebrow top-left, title and subtitle bottom-left.
-            VStack(alignment: .leading, spacing: 0) {
-                text(.eyebrow)
-                Spacer(minLength: Token.Space.elementGap)
-                titleBlock
-            }
-            .padding(.top, Geometry.topAnchor)
-            .padding(.bottom, Geometry.bottomAnchor)
+        case .middle: middleLayout
+        case .center: centerLayout
+        case .poster: posterLayout
+        case .viewfinder: viewfinderLayout
+        case .whisper: whisperLayout(height: height)
+        case .band: bandLayout
+        case .split: splitLayout(height: height)
+        case .arch: archLayout
+        case .polaroid: polaroidLayout
+        case .porthole: portholeLayout
+        case .tint: tintLayout
+        case .horizon: horizonLayout
+        case .halo: haloLayout
+        case .evergreen: evergreenLayout
+        case .frame: frameLayout(height: height)
+        case .numeral: numeralLayout
+        case .stack: stackLayout
+        case .notebook: notebookLayout(height: height)
+        case .summit, .stillwaters, .pathway, .doorway, .vine, .northstar: lineArtLayout
+        default: middleLayout   // D22: an unknown id draws exactly as `middle`
         }
     }
 
-    /// §2: in every theme the subtitle sits directly below the title, `space-element-gap` apart —
-    /// one stacked block at every size: its height is the two drawn heights plus the gap, and the
-    /// theme places it as a whole, so a large title or subtitle grows it and never overlaps.
-    private var titleBlock: some View {
+    /// `middle` (kept): one block, vertically centred, the eyebrow directly above the title.
+    private var middleLayout: some View {
         VStack(alignment: .leading, spacing: Token.Space.elementGap) {
-            text(.title)
-            text(.subtitle)
+            eyebrowText(.left)
+            titleBlock(.left, gap: Token.Space.elementGap)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(.horizontal, Geometry.sideInset)
+    }
+
+    /// `center` (kept): title and subtitle centred on the page; the eyebrow at the foot.
+    private var centerLayout: some View {
+        ZStack {
+            titleBlock(.center, gap: Token.Space.elementGap)
+                .frame(maxHeight: .infinity, alignment: .center)
+            eyebrowText(.center)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, Geometry.bottomAnchor)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, Geometry.sideInset)
+    }
+
+    /// `poster`: a fade to black at the foot, the day and a hairline across the top, a huge title low.
+    private var posterLayout: some View {
+        ZStack(alignment: .topLeading) {
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.30),
+                .init(color: .clear, location: 0.45), .init(color: .black.opacity(0.8), location: 0.85)
+            ], startPoint: .top, endPoint: .bottom)
+            .decoration("Fade")
+            if showsEyebrow {
+                pin(HStack(spacing: u(10)) {
+                    eyebrowText(.left).fixedSize()
+                    Rectangle().fill(.white.opacity(0.8)).frame(height: u(1)).decoration("Hairline")
+                }, left: u(24), right: u(24), top: u(112))
+            }
+            pin(titleBlock(.left, gap: u(12)), left: u(24), right: u(24), bottom: u(118))
         }
     }
 
-    // MARK: - §2 Empty texts
-
-    /// §2 Editing in place: whether this slot is the text being edited — `editor` only.
-    private func isEdited(_ slot: Slot) -> Bool {
-        state.mode == .editor && state.editingSlot == slot
+    /// `viewfinder`: camera corner brackets, a red record dot by the day, the title right-aligned low.
+    private var viewfinderLayout: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black.opacity(0.28).decoration("Wash")
+            CornerBrackets(length: u(26), line: u(2))
+                .stroke(.white, lineWidth: u(2))
+                .padding(EdgeInsets(top: u(108), leading: u(22), bottom: u(110), trailing: u(22)))
+                .decoration("Corners")
+            if showsEyebrow {
+                pin(HStack(spacing: u(6)) {
+                    Circle().fill(Self.hex("#FF5A4E") ?? .red).frame(width: u(8), height: u(8)).decoration("Record dot")
+                    eyebrowText(.right).fixedSize()
+                }, left: u(44), right: u(44), top: u(126), align: .trailing)
+            }
+            pin(titleBlock(.right, gap: u(8)), left: u(44), right: u(44), bottom: u(134), align: .trailing)
+        }
     }
 
-    /// §2 Empty texts (SPEC D8): what a slot draws in this mode; nil = nothing, and no space.
-    /// §2 Editing in place: the text being edited always draws, as the caller's own string — an
-    /// empty one shows C-092's editing state for an empty text, never this page's placeholder.
-    private func drawn(_ slot: Slot) -> Drawn? {
-        if isEdited(slot) {
-            switch slot {
-            case .eyebrow: return Drawn(text: state.eyebrow, isPlaceholder: false)
-            case .title: return Drawn(text: state.title, isPlaceholder: false)
-            case .subtitle: return Drawn(text: state.subtitle, isPlaceholder: false)
+    /// `whisper`: a quiet serif title at the top, a single thread down the middle, the subtitle at the foot.
+    private func whisperLayout(height: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.45), location: 0), .init(color: .clear, location: 0.4),
+                .init(color: .black.opacity(0.35), location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+            .decoration("Fade")
+            Rectangle().fill(.white.opacity(0.7))
+                .frame(width: u(1), height: max(height - u(290) - u(170), 0))
+                .frame(maxWidth: .infinity)
+                .padding(.top, u(290))
+                .decoration("Thread")
+            // §2: title and subtitle stay one stacked block — the block is anchored at the top and
+            // the subtitle follows the title.
+            pin(VStack(spacing: u(10)) {
+                eyebrowText(.center)
+                titleBlock(.center, gap: u(10))
+            }, left: u(40), right: u(40), top: u(130), align: .center)
+        }
+    }
+
+    /// `band`: a navy band across the lower third with a yellow tab; the day as a yellow pill up top.
+    private var bandLayout: some View {
+        ZStack(alignment: .topLeading) {
+            LinearGradient(stops: [
+                .init(color: .clear, location: 0.4), .init(color: .black.opacity(0.25), location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+            .decoration("Fade")
+            if showsEyebrow {
+                pin(eyebrowText(.left).fixedSize()
+                        .padding(.vertical, u(6)).padding(.horizontal, u(12))
+                        .background(Capsule().fill(Self.hex("#FFD23F") ?? .yellow).decoration("Pill")),
+                    left: u(24), top: u(110))
+            }
+            pin(titleBlock(.left, gap: u(10))
+                    .padding(EdgeInsets(top: u(24), leading: u(24), bottom: u(26), trailing: u(24)))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(alignment: .topLeading) {
+                        ZStack(alignment: .topLeading) {
+                            Rectangle().fill(Self.hex("#1D2A6B") ?? .blue)
+                            Rectangle().fill(Self.hex("#FFD23F") ?? .yellow)
+                                .frame(width: u(48), height: u(5))
+                                .offset(x: u(24), y: -u(2.5))
+                        }
+                        .decoration("Band")
+                    },
+                bottom: u(120))
+        }
+    }
+
+    /// `split`: the photo fills the top 56%, a paper panel below with a serif title; a rust seal is the date line.
+    private func splitLayout(height: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            window(Rectangle()).frame(height: height * 0.56).decoration("Photo")
+            pin(titleBlock(.left, gap: u(10)), left: u(28), right: u(28), top: height * 0.56 + u(30))
+            if let mark = dateMark {
+                seal(mark)
+                    .frame(width: u(64), height: u(64))
+                    .background(Circle().fill(Self.hex("#B5442C") ?? .red))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, u(28))
+                    .offset(y: height * 0.56 - u(32))
+                    .ui2Element("Seal")
             }
         }
+    }
+
+    /// `arch`: a cream page with the photo seen through an arched window; a classic serif title beneath.
+    private var archLayout: some View {
+        ZStack(alignment: .topLeading) {
+            window(UnevenRoundedRectangle(topLeadingRadius: u(150), bottomLeadingRadius: u(6),
+                                          bottomTrailingRadius: u(6), topTrailingRadius: u(150)))
+                .frame(height: u(380))
+                .padding(.horizontal, u(52))
+                .padding(.top, u(120))
+                .decoration("Window")
+            pin(VStack(spacing: u(8)) {
+                eyebrowText(.center)
+                titleBlock(.center, gap: u(8))
+            }, left: u(30), right: u(30), top: u(522), align: .center)
+        }
+    }
+
+    /// `polaroid`: the photo as a tilted instant print on a cream page, the day on the print.
+    private var polaroidLayout: some View {
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                window(Rectangle()).frame(height: u(300))
+                ZStack {
+                    eyebrowText(.center)
+                }
+                .frame(height: u(46))
+            }
+            .padding(EdgeInsets(top: u(12), leading: u(12), bottom: 0, trailing: u(12)))
+            .background(Color.white.shadow(.drop(color: Color(red: 60 / 255, green: 40 / 255, blue: 20 / 255).opacity(0.25),
+                                                 radius: u(13), y: u(10))))
+            .rotationEffect(.degrees(-3))
+            .padding(.horizontal, u(46))
+            .padding(.top, u(130))
+            .ui2Element("Print")
+            pin(titleBlock(.center, gap: u(8)), left: u(30), right: u(30), top: u(560), align: .center)
+        }
+    }
+
+    /// `porthole`: a deep green page with the photo in a round window ringed in gold.
+    private var portholeLayout: some View {
+        ZStack(alignment: .topLeading) {
+            ZStack {
+                Circle().stroke(Self.hex("#C9A96A") ?? .yellow, lineWidth: u(1.5))
+                    .frame(width: u(270 + 2 * 8 + 1.5), height: u(270 + 2 * 8 + 1.5))
+                window(Circle()).frame(width: u(270), height: u(270))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, u(150) - u(8 + 0.75))
+            .decoration("Porthole")
+            pin(VStack(spacing: u(10)) {
+                eyebrowText(.center)
+                titleBlock(.center, gap: u(10))
+            }, left: u(30), right: u(30), top: u(470), align: .center)
+        }
+    }
+
+    /// `tint`: violet over the photo; a big all-caps title between two hairlines, the day in an outlined pill.
+    private var tintLayout: some View {
+        pin(VStack(spacing: u(16)) {
+            if showsEyebrow {
+                eyebrowText(.center).fixedSize()
+                    .padding(.vertical, u(5)).padding(.horizontal, u(12))
+                    .overlay(Capsule().stroke(.white.opacity(0.8), lineWidth: u(1.5)).decoration("Pill"))
+            }
+            titleBlock(.center, gap: u(16))
+        }
+        .padding(.vertical, u(26))
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.7)).frame(height: u(1.5)).decoration("Rule") }
+        .overlay(alignment: .bottom) { Rectangle().fill(.white.opacity(0.7)).frame(height: u(1.5)).decoration("Rule") },
+            left: u(24), right: u(24), align: .center)
+    }
+
+    /// `horizon`: deep teal over the photo, a gold sun ring cut by a horizon line, a serif title below.
+    private var horizonLayout: some View {
+        let gold = Self.hex("#FFCF8B") ?? .orange
+        return ZStack(alignment: .topLeading) {
+            ZStack(alignment: .top) {
+                Circle().stroke(gold, lineWidth: u(2)).frame(width: u(230), height: u(230))
+                Rectangle().fill(gold).frame(width: u(230 + 120), height: u(2)).offset(y: u(230) * 0.62)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, u(240))
+            .decoration("Sun")
+            pin(eyebrowText(.center), top: u(190), align: .center)
+            pin(titleBlock(.center, gap: u(10)), left: u(28), right: u(28), top: u(520), align: .center)
+        }
+    }
+
+    /// `halo`: wine over the photo, a double gold ring running off the right edge, a large italic title.
+    private var haloLayout: some View {
+        let gold = Self.hex("#D9B26F") ?? .yellow
+        return ZStack(alignment: .topLeading) {
+            ZStack {
+                Circle().stroke(gold, lineWidth: u(2))
+                Circle().stroke(gold.opacity(0.5), lineWidth: u(1)).padding(u(24))
+            }
+            .frame(width: u(330), height: u(330))
+            .offset(x: 440 + u(120) - u(330), y: u(90))
+            .decoration("Rings")
+            pin(VStack(alignment: .leading, spacing: u(12)) {
+                eyebrowText(.left)
+                titleBlock(.left, gap: u(12))
+            }, left: u(28), right: u(60), top: u(420))
+        }
+    }
+
+    /// `evergreen`: forest green over the photo, a fine cream cross above a large centred serif title.
+    private var evergreenLayout: some View {
+        let cream = Self.hex("#E8D9A8") ?? .white
+        return ZStack(alignment: .topLeading) {
+            ZStack(alignment: .top) {
+                Rectangle().fill(cream).frame(width: u(2), height: u(60))
+                Rectangle().fill(cream).frame(width: u(40), height: u(2)).offset(y: u(60) * 0.32)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, u(230))
+            .decoration("Cross")
+            pin(VStack(spacing: u(12)) {
+                eyebrowText(.center)
+                titleBlock(.center, gap: u(12))
+            }, left: u(30), right: u(30), top: u(320), align: .center)
+        }
+    }
+
+    /// `frame`: pine green, a cream hairline frame the date line breaks into, a gold rule between
+    /// the classic italic title and the subtitle.
+    private func frameLayout(height: CGFloat) -> some View {
+        let cream = Self.hex("#E9DCC0") ?? .white
+        let gold = Self.hex("#C9A96A") ?? .yellow
+        return ZStack(alignment: .topLeading) {
+            FrameOutline(gap: showsEyebrow ? u(160) : 0)
+                .stroke(cream, lineWidth: u(1.5))
+                .padding(EdgeInsets(top: u(110), leading: u(22), bottom: u(110), trailing: u(22)))
+                .decoration("Frame")
+            VStack(spacing: u(14)) {
+                text(.title, .center)
+                if drawn(.title) != nil && drawn(.subtitle) != nil {
+                    Rectangle().fill(gold).frame(width: u(36), height: u(1.5)).decoration("Rule")
+                }
+                text(.subtitle, .center)
+            }
+            .padding(EdgeInsets(top: u(110), leading: u(44), bottom: u(110), trailing: u(44)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if showsEyebrow {
+                HStack(spacing: u(8)) {
+                    Rectangle().fill(gold).frame(width: u(18), height: u(1.5)).decoration("Rule")
+                    eyebrowText(.center).fixedSize()
+                    Rectangle().fill(gold).frame(width: u(18), height: u(1.5)).decoration("Rule")
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 0)
+                .padding(.top, u(110))
+            }
+        }
+    }
+
+    /// `numeral`: deep indigo, the date line as a giant coral outline, the title low.
+    private var numeralLayout: some View {
+        let style = design.slot(.eyebrow)
+        let coral = color(of: .eyebrow)
+        return ZStack(alignment: .topLeading) {
+            if let mark = dateMark {
+                let fitted = mark.isDay ? style.size : fittedSize(mark.text, width: 440 - u(14) - u(24), base: style.size)
+                OutlinedText(make: { markText(mark.text, size: fitted, color: $0, alignment: .left,
+                                              lines: Geometry.markLines) },
+                             stroke: coral, knockout: state.background.color, width: u(2))
+                    .padding(.leading, u(14))
+                    .padding(.trailing, u(24))
+                    .padding(.top, u(70))
+                    .accessibilityLabel(mark.text)
+                    .ui2Element("Numeral")
+                if mark.isDay {
+                    // The small vertical date line beside the giant day (proof `.numeral .eb`).
+                    markText(state.eyebrow, size: u(12), color: coral, alignment: .left, lines: 1, font: "mono")
+                        .fixedSize()
+                        .rotationEffect(.degrees(90))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.trailing, u(24))
+                        .padding(.top, u(118))
+                        .accessibilityHidden(true)
+                }
+            }
+            pin(VStack(alignment: .leading, spacing: u(10)) {
+                Rectangle().fill(coral).frame(width: u(40), height: u(4)).decoration("Bar")
+                titleBlock(.left, gap: u(10))
+            }, left: u(24), right: u(24), bottom: u(120))
+        }
+    }
+
+    /// `stack`: mustard, huge stacked title words, a black dot by the day, a ruled typewriter subtitle.
+    private var stackLayout: some View {
+        let ink = color(of: .eyebrow)
+        return ZStack(alignment: .topLeading) {
+            if showsEyebrow {
+                pin(HStack(spacing: u(10)) {
+                    Circle().fill(ink).frame(width: u(14), height: u(14)).decoration("Dot")
+                    eyebrowText(.left)
+                }, left: u(24), right: u(24), top: u(112))
+            }
+            pin(VStack(alignment: .leading, spacing: u(8)) {
+                text(.title, .left)
+                if drawn(.subtitle) != nil {
+                    VStack(alignment: .leading, spacing: u(8)) {
+                        Rectangle().fill(color(of: .subtitle)).frame(height: u(2)).decoration("Rule")
+                        text(.subtitle, .left)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+            }, left: u(20), right: u(16), bottom: u(118))
+        }
+    }
+
+    /// `notebook`: a ruled study page with a red margin line, the title typed out.
+    private func notebookLayout(height: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            RuledLines(pitch: u(32), line: u(1))
+                .fill(Color(red: 70 / 255, green: 110 / 255, blue: 170 / 255).opacity(0.28))
+                .decoration("Rules")
+            Rectangle().fill(Color(red: 210 / 255, green: 60 / 255, blue: 60 / 255).opacity(0.55))
+                .frame(width: u(1.5))
+                .padding(.leading, u(56))
+                .decoration("Margin")
+            pin(eyebrowText(.left), left: u(72), right: u(28), top: u(128))
+            pin(titleBlock(.left, gap: u(14)), left: u(72), right: u(28), top: u(320))
+        }
+    }
+
+    /// The line-art family (cover-designs D1, proof v7): the design's strokes under the texts, then
+    /// the date line, title and subtitle as one block with a 12 gap (the proof's `TX`).
+    private var lineArtLayout: some View {
+        let art = LineArt.of(state.theme)
+        let alignment: CanvasTextObject.Alignment = art.alignsLeft ? .left : .center
+        return ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(art.strokes.enumerated()), id: \.offset) { _, stroke in
+                    ProofPath(path: stroke.path)
+                        .stroke(art.color.opacity(stroke.opacity),
+                                style: StrokeStyle(lineWidth: u(2), lineCap: .round, lineJoin: .round,
+                                                   dash: stroke.dashed ? [u(2), u(9)] : []))
+                }
+                ProofPath(path: art.dots).fill(art.color)
+            }
+            .decoration("Line art")
+            pin(VStack(alignment: art.alignsLeft ? .leading : .center, spacing: u(12)) {
+                eyebrowText(alignment)
+                titleBlock(alignment, gap: u(12))
+            }, left: u(art.left), right: u(28), top: art.top.map(u), bottom: art.bottom.map(u),
+                align: art.alignsLeft ? .leading : .center)
+        }
+    }
+
+    // MARK: - §2 placement and shapes
+
+    /// Places a view inside the page: `left`/`right` insets, anchored at `top` or `bottom` (or
+    /// centred when neither is given), aligned along `align`.
+    private func pin<V: View>(_ view: V, left: CGFloat = 0, right: CGFloat = 0, top: CGFloat? = nil,
+                              bottom: CGFloat? = nil, align: HorizontalAlignment = .leading) -> some View {
+        let vertical: VerticalAlignment = top != nil ? .top : (bottom != nil ? .bottom : .center)
+        return view
+            .frame(maxWidth: .infinity, alignment: Alignment(horizontal: align, vertical: .center))
+            .padding(.leading, left)
+            .padding(.trailing, right)
+            .padding(.top, top ?? 0)
+            .padding(.bottom, bottom ?? 0)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment(horizontal: align, vertical: vertical))
+    }
+
+    /// D20a: the caller's ground — image, wash and all — drawn by C-091 inside a design's window.
+    private func window<S: Shape>(_ shape: S) -> some View {
+        ActivityCanvas<AnyView>(
+            background: state.background,
+            mode: .viewer,
+            content: { AnyView(EmptyView()) },
+            verticalAnchor: .top
+        )
+        .clipShape(shape)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    // MARK: - §2 The date line (D7, D20c)
+
+    private var showsEyebrow: Bool { state.eyebrowVisible && !state.eyebrow.isEmpty }
+
+    /// D20c: what numeral's number and split's seal draw — the day when the date line is the day
+    /// format, else the date line's text; nil hides the element.
+    private var dateMark: (text: String, isDay: Bool)? {
+        guard state.eyebrowVisible else { return nil }
+        if state.eyebrowIsDay {
+            guard let day = state.day else { return nil }
+            return (String(format: "%02d", day), true)
+        }
+        return state.eyebrow.isEmpty ? nil : (state.eyebrow, false)
+    }
+
+    /// D20c: the seal — "DAY" over the number, or the date line fitted on at most two lines.
+    @ViewBuilder
+    private func seal(_ mark: (text: String, isDay: Bool)) -> some View {
+        let fill = color(of: .eyebrow)
+        if mark.isDay, let day = state.day {
+            VStack(spacing: u(2)) {
+                markText("DAY", size: design.slot(.eyebrow).size, color: fill, alignment: .center, lines: 1)
+                markText(String(day), size: u(24), color: fill, alignment: .center, lines: 1, font: "serif")
+            }
+            .fixedSize()
+        } else {
+            markText(mark.text, size: fittedSize(mark.text, width: u(54), base: u(14)), color: fill,
+                     alignment: .center, lines: Geometry.markLines)
+                .frame(width: u(54))
+        }
+    }
+
+    /// D20c: a size at which `text` fits `width` on at most two lines (an estimate from the face's
+    /// average advance; never larger than `base`).
+    private func fittedSize(_ text: String, width: CGFloat, base: CGFloat) -> CGFloat {
+        let perLine = max(CGFloat((text.count + 1) / 2), 1)
+        return min(base, width / (perLine * 0.62))
+    }
+
+    /// A non-editable C-092 for the date line's numeral and seal.
+    private func markText(_ string: String, size: CGFloat, color: Color, alignment: CanvasTextObject.Alignment,
+                          lines: Int, font key: String? = nil) -> some View {
+        let style = design.slot(.eyebrow)
+        return CanvasTextObject(
+            text: style.uppercase ? string.uppercased() : string,
+            mode: .viewer,
+            font: font(key ?? state.eyebrowStyle.font ?? style.font),
+            weight: style.weight,
+            size: size,
+            color: color,
+            alignment: alignment,
+            pageLaidOut: true,
+            editing: false,
+            isLocked: true
+        )
+        .lineLimit(lines)
+    }
+
+    /// The date line as drawn in its design's place. Never a tap target (D7, D20c), and never
+    /// edited: the date line is not typed.
+    @ViewBuilder
+    private func eyebrowText(_ alignment: CanvasTextObject.Alignment) -> some View {
+        if showsEyebrow {
+            let style = design.slot(.eyebrow)
+            let shown = style.uppercase ? state.eyebrow.uppercased() : state.eyebrow
+            CanvasTextObject(
+                text: shown,
+                mode: .viewer,
+                font: font(state.eyebrowStyle.font ?? style.font),
+                weight: style.weight,
+                size: style.size,
+                lineHeight: style.lineHeight,
+                color: color(of: .eyebrow),
+                alignment: alignment,
+                marks: style.italic ? [CanvasTextObject.Mark(start: 0, end: shown.utf16.count, kind: .italic)] : [],
+                pageLaidOut: true,
+                editing: false,
+                isLocked: true
+            )
+            .lineLimit(Geometry.eyebrowLines)
+            .truncationMode(.tail)
+            .allowsHitTesting(false)
+            .accessibilitySortPriority(3)
+            .ui2Element("Eyebrow")
+        }
+    }
+
+    // MARK: - §2 Title and subtitle
+
+    /// §2: title and subtitle stay one stacked block in every design and mode — the subtitle
+    /// directly below the title, `gap` apart; the design positions the block as a whole.
+    private func titleBlock(_ alignment: CanvasTextObject.Alignment, gap: CGFloat) -> some View {
+        VStack(alignment: Self.horizontal(alignment), spacing: gap) {
+            text(.title, alignment)
+            text(.subtitle, alignment)
+        }
+    }
+
+    /// §2 Editing in place: whether this slot is the text being edited — `editor` only, title or subtitle.
+    private func isEdited(_ slot: Slot) -> Bool {
+        slot != .eyebrow && state.mode == .editor && state.editingSlot == slot
+    }
+
+    /// §2 Empty texts (SPEC D8, D7): what the title or subtitle draws in this mode; nil = nothing,
+    /// and no space. The text being edited always draws, as the caller's own string.
+    private func drawn(_ slot: Slot) -> Drawn? {
         switch slot {
         case .eyebrow:
-            return state.eyebrow.isEmpty ? nil : Drawn(text: state.eyebrow, isPlaceholder: false)
+            return showsEyebrow ? Drawn(text: state.eyebrow, isPlaceholder: false) : nil
         case .title:
-            if !state.title.isEmpty { return Drawn(text: state.title, isPlaceholder: false) }
+            if isEdited(.title) || !state.title.isEmpty { return Drawn(text: state.title, isPlaceholder: false) }
             return state.mode == .player ? nil : Drawn(text: Self.titlePlaceholder, isPlaceholder: true)
         case .subtitle:
-            if !state.subtitle.isEmpty { return Drawn(text: state.subtitle, isPlaceholder: false) }
+            guard state.subtitleVisible else { return nil }
+            if isEdited(.subtitle) || !state.subtitle.isEmpty { return Drawn(text: state.subtitle, isPlaceholder: false) }
             return state.mode == .editor ? Drawn(text: Self.subtitlePlaceholder, isPlaceholder: true) : nil
         }
     }
 
-    // MARK: - §2 layer 2: one text
-
-    /// One text as a C-092, page-laid-out and locked: `viewer` mode in `player` and `thumbnail`,
-    /// `editor` mode with `onTap` in `editor` (§5). A placeholder is passed to C-092 as its text
-    /// and laid out exactly as the text it stands for. §2 Editing in place: the text
-    /// `editingSlot` names is in C-092's editing state (caret, keyboard, wraps as typed) — still
-    /// page-laid-out, so nothing about it can be dragged, resized or rotated — and reports each
-    /// edit through `onChangeText`; the other two stay locked.
+    /// One title or subtitle as a C-092, page-laid-out and locked: `viewer` mode in `player` and
+    /// `thumbnail`, `editor` mode with `onTap` in `editor` (§5). The text `editingSlot` names is in
+    /// C-092's editing state and reports each edit through `onChangeText`.
     @ViewBuilder
-    private func text(_ slot: Slot) -> some View {
-        if let drawn = drawn(slot) {
-            let style = style(of: slot)
-            let fill = color(of: style)
+    private func text(_ slot: Slot, _ alignment: CanvasTextObject.Alignment) -> some View {
+        if slot != .eyebrow, let drawn = drawn(slot) {
+            let recipe = design.slot(slot)
+            let fill = color(of: slot)
             let isEdited = isEdited(slot)
+            // §4: the recipe's case, never applied to the string being typed.
+            let shown = recipe.uppercase && !isEdited ? drawn.text.uppercased() : drawn.text
             CanvasTextObject(
-                text: drawn.text,
+                text: shown,
                 onChange: { onChangeText(slot, $0) },
                 mode: state.mode == .editor ? .editor : .viewer,
-                font: font(of: style),
-                weight: weight(of: slot),
-                size: size(of: slot),
+                font: font(style(of: slot).font ?? recipe.font),
+                weight: recipe.weight,
+                size: style(of: slot).size ?? recipe.size,
+                lineHeight: recipe.lineHeight,
                 color: drawn.isPlaceholder ? fill.opacity(Geometry.placeholderOpacity) : fill,
-                alignment: state.theme == .center ? .center : .left,
+                alignment: alignment,
+                marks: recipe.italic ? [CanvasTextObject.Mark(start: 0, end: shown.utf16.count, kind: .italic)] : [],
                 pageLaidOut: true,
                 editing: isEdited,
                 isLocked: !isEdited,
                 onTap: { onTapText(slot) }
             )
-            // §2: the eyebrow is one line, the title and subtitle wrap to at most 4, then
-            // tail-truncate.
-            .lineLimit(lineLimit(of: slot))
+            .lineLimit(slot == .title ? Geometry.titleLines : Geometry.subtitleLines)
             .truncationMode(.tail)
-            // §2 Interaction: the hit area is at least 44 wu tall. The taller target hangs behind
-            // the text and takes no layout space, so the texts keep their theme positions. The
-            // text being edited takes its taps as caret placement and never calls `onTapText`.
+            // §2 Interaction: the hit area is at least 44 wu tall, hanging behind the text.
             .background {
                 if state.mode == .editor && !isEdited {
                     Color.clear
@@ -322,36 +1102,14 @@ struct CoverPage: View {
         }
     }
 
-    /// §2: one default size per text across all four themes; §4 `TextStyle.size` overrides the
-    /// title's and the subtitle's, unclamped. The eyebrow ignores it.
-    private func size(of slot: Slot) -> CGFloat {
-        switch slot {
-        case .eyebrow: return Geometry.eyebrowSize
-        case .title: return state.titleStyle.size ?? Geometry.titleSize
-        case .subtitle: return state.subtitleStyle.size ?? Geometry.subtitleSize
-        }
+    /// §4 `TextStyle.color` wins over the recipe's colour (D13).
+    private func color(of slot: Slot) -> Color {
+        style(of: slot).color.flatMap(Self.hex) ?? Self.hex(design.slot(slot).color) ?? Token.white100
     }
 
-    /// §2: eyebrow `medium`, title `bold`, subtitle `regular`.
-    private func weight(of slot: Slot) -> CanvasTextObject.Weight {
-        switch slot {
-        case .eyebrow: return .medium
-        case .title: return .bold
-        case .subtitle: return .regular
-        }
-    }
-
-    private func lineLimit(of slot: Slot) -> Int {
-        switch slot {
-        case .eyebrow: return Geometry.eyebrowLines
-        case .title: return Geometry.titleLines
-        case .subtitle: return Geometry.subtitleLines
-        }
-    }
-
-    /// §4 `TextStyle.font`: a key from C-092's set; nil or an unknown key draws `sans`.
-    private func font(of style: TextStyle) -> CanvasTextObject.Font {
-        switch style.font {
+    /// §4: a font key from C-092's set; an unknown key draws `sans`.
+    private func font(_ key: String) -> CanvasTextObject.Font {
+        switch key {
         case "display": return .display
         case "serif": return .serif
         case "mono": return .mono
@@ -360,11 +1118,18 @@ struct CoverPage: View {
         }
     }
 
-    /// §4 `TextStyle.color`: `#RRGGBB`; nil or unreadable draws `color-white-100` (SPEC D13).
-    private func color(of style: TextStyle) -> Color {
-        guard let raw = style.color else { return Token.white100 }
+    private static func horizontal(_ alignment: CanvasTextObject.Alignment) -> HorizontalAlignment {
+        switch alignment {
+        case .left: return .leading
+        case .center: return .center
+        case .right: return .trailing
+        }
+    }
+
+    /// `#RRGGBB` → a colour; nil when unreadable.
+    static func hex(_ raw: String) -> Color? {
         let hex = raw.hasPrefix("#") ? String(raw.dropFirst()) : raw
-        guard hex.count == 6, let rgb = UInt32(hex, radix: 16) else { return Token.white100 }
+        guard hex.count == 6, let rgb = UInt32(hex, radix: 16) else { return nil }
         return Color(
             red: Double((rgb >> 16) & 0xff) / 255,
             green: Double((rgb >> 8) & 0xff) / 255,
@@ -372,10 +1137,10 @@ struct CoverPage: View {
         )
     }
 
-    /// §2 Accessibility (R-17). `editor`: each text is a button labelled "Small line", "Title" or
-    /// "Subtitle" with the drawn text as its value; the text being edited is C-092's text field
-    /// with the same label. Otherwise the title carries the header trait and the texts read
-    /// eyebrow, title, subtitle whatever the theme.
+    /// §2 Accessibility (R-17). `editor`: the title and subtitle are buttons labelled "Title" and
+    /// "Subtitle" with the drawn text as value; the text being edited is C-092's text field with
+    /// the same label. Otherwise the title carries the header trait. The texts read date line,
+    /// title, subtitle whatever the design.
     private struct SlotAccessibility: ViewModifier {
         let slot: Slot
         let text: String
@@ -385,7 +1150,7 @@ struct CoverPage: View {
 
         private var label: String {
             switch slot {
-            case .eyebrow: return "Small line"
+            case .eyebrow: return "Date line"
             case .title: return "Title"
             case .subtitle: return "Subtitle"
             }
@@ -418,5 +1183,233 @@ struct CoverPage: View {
                     .accessibilitySortPriority(readingOrder)
             }
         }
+    }
+}
+
+// MARK: - §2 layer 2: the designs' shapes
+
+private extension View {
+    /// A design shape: drawn under the texts, takes no taps, read by no screen reader.
+    func decoration(_ name: String) -> some View {
+        allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .ui2Element(name)
+    }
+}
+
+/// The line-art family's drawing (cover-designs D1, proof v7): each design's strokes in the proof's
+/// SVG space (view box 393 × 852), its line colour and where its text block sits. FLAGGED
+/// LITERALS — every coordinate, colour and inset is the proof's, scaled × 440/393 when drawn (D14).
+private struct LineArt {
+    struct Stroke {
+        var path: Path
+        var opacity: Double = 1
+        var dashed = false
+    }
+
+    let color: Color
+    let strokes: [Stroke]
+    var dots = Path()
+    /// The block's top, or its bottom, in proof units; its left inset (the right is always 28).
+    var top: CGFloat?
+    var bottom: CGFloat?
+    var left: CGFloat = 28
+    var alignsLeft = false
+
+    private static func polyline(_ points: [(CGFloat, CGFloat)]) -> Path {
+        var path = Path()
+        path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
+        return path
+    }
+
+    /// `M0,y Q49,y-18 98,y T196,y T294,y T393,y` — a calm wave across the page.
+    private static func wave(_ y: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: y))
+        path.addQuadCurve(to: CGPoint(x: 98, y: y), control: CGPoint(x: 49, y: y - 18))
+        path.addQuadCurve(to: CGPoint(x: 196, y: y), control: CGPoint(x: 147, y: y + 18))
+        path.addQuadCurve(to: CGPoint(x: 294, y: y), control: CGPoint(x: 245, y: y - 18))
+        path.addQuadCurve(to: CGPoint(x: 393, y: y), control: CGPoint(x: 343, y: y + 18))
+        return path
+    }
+
+    /// An arched doorway: up the left side, a half circle over the top, down the right side.
+    private static func arch(left: CGFloat, right: CGFloat, springs: CGFloat, foot: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: left, y: foot))
+        path.addLine(to: CGPoint(x: left, y: springs))
+        path.addArc(center: CGPoint(x: (left + right) / 2, y: springs), radius: (right - left) / 2,
+                    startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+        path.addLine(to: CGPoint(x: right, y: foot))
+        return path
+    }
+
+    /// The proof's `LEAF(x, y, r)`: a 32 × 14 ellipse beside the stem, turned `r` degrees.
+    private static func leaf(_ x: CGFloat, _ y: CGFloat, _ degrees: CGFloat) -> Path {
+        let cx = x + (degrees < 0 ? -16 : 16)
+        let turn = CGAffineTransform(translationX: cx, y: y)
+            .rotated(by: degrees * .pi / 180)
+            .translatedBy(x: -cx, y: -y)
+        return Path(ellipseIn: CGRect(x: cx - 16, y: y - 7, width: 32, height: 14)).applying(turn)
+    }
+
+    private static func line(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) -> Path {
+        polyline([(x1, y1), (x2, y2)])
+    }
+
+    // swiftlint:disable function_body_length
+    static func of(_ theme: CoverTheme) -> LineArt {
+        let hex = { (raw: String) in CoverPage.hex(raw) ?? .white }
+        switch theme {
+        case .summit:
+            return LineArt(color: hex("#E8D9A8"), strokes: [
+                Stroke(path: polyline([(34, 430), (128, 318), (166, 352), (218, 250), (286, 372), (359, 430)])),
+                Stroke(path: polyline([(200, 284), (218, 250), (238, 288)])),
+                Stroke(path: line(24, 430, 369, 430), opacity: 0.5)
+            ], top: 470)
+        case .stillwaters:
+            return LineArt(color: hex("#BFE6E0"), strokes: [
+                Stroke(path: wave(618)), Stroke(path: wave(648), opacity: 0.7), Stroke(path: wave(678), opacity: 0.45)
+            ], top: 260)
+        case .pathway:
+            var trail = Path()
+            trail.move(to: CGPoint(x: 350, y: 840))
+            trail.addCurve(to: CGPoint(x: 318, y: 612), control1: CGPoint(x: 290, y: 760), control2: CGPoint(x: 372, y: 700))
+            trail.addCurve(to: CGPoint(x: 214, y: 452), control1: CGPoint(x: 270, y: 530), control2: CGPoint(x: 176, y: 560))
+            trail.addCurve(to: CGPoint(x: 252, y: 292), control1: CGPoint(x: 240, y: 380), control2: CGPoint(x: 276, y: 346))
+            return LineArt(color: hex("#B5442C"), strokes: [
+                Stroke(path: trail, dashed: true),
+                Stroke(path: Path(ellipseIn: CGRect(x: 241, y: 269, width: 18, height: 18)))
+            ], bottom: 128, alignsLeft: true)
+        case .doorway:
+            return LineArt(color: hex("#F2C48D"), strokes: [
+                Stroke(path: arch(left: 120, right: 272, springs: 300, foot: 560)),
+                Stroke(path: arch(left: 138, right: 254, springs: 306, foot: 560), opacity: 0.45),
+                Stroke(path: line(96, 560, 296, 560)),
+                Stroke(path: line(112, 574, 280, 574), opacity: 0.5)
+            ], top: 600)
+        case .vine:
+            var stem = Path()
+            stem.move(to: CGPoint(x: 64, y: 840))
+            stem.addCurve(to: CGPoint(x: 66, y: 520), control1: CGPoint(x: 34, y: 720), control2: CGPoint(x: 104, y: 640))
+            stem.addCurve(to: CGPoint(x: 74, y: 210), control1: CGPoint(x: 36, y: 420), control2: CGPoint(x: 98, y: 340))
+            var leaves = Path()
+            for (x, y, r) in [(66, 700, -40), (82, 610, 35), (58, 470, -35), (88, 380, 30), (76, 262, -30)] as [(CGFloat, CGFloat, CGFloat)] {
+                leaves.addPath(leaf(x, y, r))
+            }
+            return LineArt(color: hex("#A8C79A"), strokes: [Stroke(path: stem), Stroke(path: leaves)],
+                           top: 300, left: 128, alignsLeft: true)
+        case .northstar:
+            var star = polyline([(196, 168), (205, 246), (283, 255), (205, 264), (196, 342),
+                                 (187, 264), (109, 255), (187, 246)])
+            star.closeSubpath()
+            var rays = Path()
+            rays.addPath(line(196, 120, 196, 150))
+            rays.addPath(line(196, 360, 196, 390))
+            rays.addPath(line(60, 255, 90, 255))
+            rays.addPath(line(302, 255, 332, 255))
+            var dots = Path()
+            for (x, y) in [(70, 150), (320, 140), (300, 400), (90, 380), (340, 300)] as [(CGFloat, CGFloat)] {
+                dots.addEllipse(in: CGRect(x: x - 2.2, y: y - 2.2, width: 4.4, height: 4.4))
+            }
+            return LineArt(color: hex("#FFD98A"), strokes: [Stroke(path: star), Stroke(path: rays, opacity: 0.6)],
+                           dots: dots, top: 440)
+        default:
+            return LineArt(color: .clear, strokes: [])
+        }
+    }
+    // swiftlint:enable function_body_length
+}
+
+/// A path drawn in the proof's 393-wide space, scaled into the page's 440 wu (D14). Decoration:
+/// it takes no tap and is hidden from accessibility.
+private struct ProofPath: Shape {
+    let path: Path
+
+    func path(in rect: CGRect) -> Path {
+        path.applying(CGAffineTransform(scaleX: 440 / 393, y: 440 / 393))
+    }
+}
+
+/// `viewfinder`'s four corner brackets.
+private struct CornerBrackets: Shape {
+    let length: CGFloat
+    let line: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let inset = line / 2
+        let r = rect.insetBy(dx: inset, dy: inset)
+        path.move(to: CGPoint(x: r.minX, y: r.minY + length))
+        path.addLine(to: CGPoint(x: r.minX, y: r.minY))
+        path.addLine(to: CGPoint(x: r.minX + length, y: r.minY))
+        path.move(to: CGPoint(x: r.maxX - length, y: r.minY))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.minY))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.minY + length))
+        path.move(to: CGPoint(x: r.minX, y: r.maxY - length))
+        path.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.minX + length, y: r.maxY))
+        path.move(to: CGPoint(x: r.maxX - length, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - length))
+        return path
+    }
+}
+
+/// `frame`'s hairline frame, its top edge broken by `gap` around the centre for the date line.
+private struct FrameOutline: Shape {
+    let gap: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let half = min(gap / 2, rect.width / 2)
+        path.move(to: CGPoint(x: rect.midX - half, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.midX + half, y: rect.minY))
+        return path
+    }
+}
+
+/// `notebook`'s ruled lines: one `line`-tall rule at the foot of every `pitch`.
+private struct RuledLines: Shape {
+    let pitch: CGFloat
+    let line: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        var y = rect.minY + pitch - line
+        while y < rect.maxY {
+            path.addRect(CGRect(x: rect.minX, y: y, width: rect.width, height: line))
+            y += pitch
+        }
+        return path
+    }
+}
+
+/// `numeral`'s outline: the C-092 text drawn eight ways around its place in the stroke colour, then
+/// once more in its place in the ground's colour, so a `width`-wide edge remains. C-092 takes no
+/// blend or mask compositing, so the glyphs are knocked out by paint: over an image ground (D20b)
+/// their inside shows the ground colour, not the image.
+private struct OutlinedText<Content: View>: View {
+    let make: (Color) -> Content
+    let stroke: Color
+    let knockout: Color
+    let width: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<8, id: \.self) { index in
+                let angle = Double(index) * .pi / 4
+                make(stroke)
+                    .offset(x: CGFloat(cos(angle)) * width, y: CGFloat(sin(angle)) * width)
+                    .accessibilityHidden(true)
+            }
+            make(knockout).accessibilityHidden(true)
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
     }
 }

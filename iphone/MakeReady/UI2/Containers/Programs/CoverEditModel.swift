@@ -13,19 +13,12 @@ final class CoverEditModel {
     /// D8: the new lesson title to PATCH; nil until the leader edits it.
     private(set) var titleChange: String?
 
-    /// The contract's limits on the two texts the document holds.
-    static let eyebrowLimit = 60
+    /// The contract's limit on the subtitle the document holds.
     static let subtitleLimit = 160
 
     init(document: ActivityDocument, lessonTitle: String) {
         self.document = document
         self.lessonTitle = lessonTitle
-    }
-
-    /// D7: empty (after trimming) stores null, which is automatic "DAY n" again; anything else is stored as typed.
-    func setEyebrow(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        write(["content", "eyebrow", "text"], trimmed.isEmpty ? .null : .string(String(trimmed.prefix(Self.eyebrowLimit))))
     }
 
     /// The subtitle's text; empty is allowed (hidden in the player).
@@ -56,41 +49,82 @@ final class CoverEditModel {
         write(["content", .key(Self.key(of: slot)), "size"], .number(Double(min(max(points, range.lowerBound), range.upperBound))))
     }
 
-    /// cover-editor-polish D11: the look goes back to a new cover's — a solid #1C1C1E ground, and every text's font,
-    /// colour and size removed. The theme, the small line's and the subtitle's words, and any other key stay.
-    func resetLook() {
-        var raw = document.raw
-        raw[path: ["background"]] = .object(["color": .string(Self.defaultGround)])
-        for slot in ["eyebrow", "title", "subtitle"] {
-            for key in ["font", "color", "size"] { raw[path: ["content", .key(slot), .key(key)]] = nil }
-        }
-        document = ActivityDocument(raw: raw)
-    }
-
-    /// cover-editor-polish D5: the sizes a title or subtitle may take (the server enforces the same); nil for the small line.
+    /// cover-editor-polish D5, cover-designs D12: the sizes a title or subtitle may take (the server enforces the
+    /// same); nil for the small line.
     static func sizeRange(of slot: CoverPage.Slot) -> ClosedRange<Int>? {
         switch slot {
         case .eyebrow: return nil
-        case .title: return 24...56
+        case .title: return 20...72
         case .subtitle: return 12...28
         }
     }
 
-    /// C-173 §2: the size a text draws at when it stores none.
-    static func defaultSize(of slot: CoverPage.Slot) -> Int {
-        switch slot {
-        case .eyebrow: return 13
-        case .title: return 40
-        case .subtitle: return 18
-        }
+    /// The size a text draws at when it stores none: the current design's recipe.
+    func defaultSize(of slot: CoverPage.Slot) -> Int {
+        Int(CoverDesign.of(theme).slot(slot).size.rounded())
     }
 
-    /// lesson-cover D13: a new cover's ground.
-    static let defaultGround = "#1C1C1E"
+    /// The design the cover draws with.
+    var theme: CoverTheme {
+        if case .string(let id)? = document.raw[path: ["content", "theme"]] { return CoverContent.theme(forStoredId: id) }
+        return .middle
+    }
 
-    /// D9: only `content.theme` changes; texts, fonts, colours and the background are kept.
-    func setTheme(_ theme: CoverTheme) {
-        write(["content", "theme"], .string(theme.rawValue))
+    /// cover-designs D4, D5: sets the theme, clears every text override, turns both texts on and keeps the date
+    /// line's format. A photo design keeps the cover's image (else takes the starter, when given) and takes the
+    /// recipe's wash; a solid design drops image, gradient and wash for its colour.
+    func applyDesign(_ theme: CoverTheme, starterMediaId: String?) {
+        var raw = document.raw
+        raw[path: ["content", "theme"]] = .string(theme.rawValue)
+        Self.clearTextOverrides(&raw)
+        let design = CoverDesign.of(theme)
+        if let solid = design.solidColor {
+            for key in ["image", "gradient", "wash"] { raw[path: ["background", .key(key)]] = nil }
+            raw[path: ["background", "color"]] = .string(solid)
+        } else {
+            if raw[path: ["background", "image"]] == nil, let starterMediaId {
+                raw[path: ["background", "image"]] = Self.starterImage(starterMediaId)
+            }
+            if let wash = design.wash {
+                raw[path: ["background", "wash"]] = .object(["color": .string(wash.color), "opacity": .number(wash.opacity)])
+            } else {
+                raw[path: ["background", "wash"]] = nil
+            }
+        }
+        document = ActivityDocument(raw: raw)
+    }
+
+    /// cover-designs D4: the starter photo arrives after the design was applied (the stock list loads late); it
+    /// goes in only while the cover still has no image of its own.
+    func setStarterImage(_ mediaId: String) {
+        guard document.raw[path: ["background", "image"]] == nil else { return }
+        write(["background", "image"], Self.starterImage(mediaId))
+    }
+
+    /// A starter photo as the contract stores an image: the server requires `focal`, so it goes in centred, as the
+    /// Background tool's image pick does (agent walk round 1).
+    private static func starterImage(_ mediaId: String) -> JSONValue {
+        .object(["mediaId": .string(mediaId), "focal": .object(["x": .number(0.5), "y": .number(0.5)])])
+    }
+
+    /// cover-designs D6: every text's font, colour and size back to the design's, both texts on; background and
+    /// date format stay.
+    func resetToDesign() {
+        var raw = document.raw
+        Self.clearTextOverrides(&raw)
+        document = ActivityDocument(raw: raw)
+    }
+
+    func setEyebrowVisible(_ visible: Bool) { write(["content", "eyebrow", "visible"], .bool(visible)) }
+    func setSubtitleVisible(_ visible: Bool) { write(["content", "subtitle", "visible"], .bool(visible)) }
+    func setEyebrowFormat(_ format: CoverDateLine.Format) { write(["content", "eyebrow", "format"], .string(format.rawValue)) }
+
+    private static func clearTextOverrides(_ raw: inout JSONValue) {
+        for slot in ["eyebrow", "title", "subtitle"] {
+            for key in ["font", "color", "size"] { raw[path: ["content", .key(slot), .key(key)]] = nil }
+        }
+        raw[path: ["content", "eyebrow", "visible"]] = .bool(true)
+        raw[path: ["content", "subtitle", "visible"]] = .bool(true)
     }
 
     /// The text a slot holds now, for the Text tool's field.

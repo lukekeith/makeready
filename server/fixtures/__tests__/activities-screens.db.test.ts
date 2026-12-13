@@ -62,6 +62,32 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
     expect((acts[0].document as any).content.title.size).toBe(52)
   }, 180_000)
 
+  it('the Cover Samples program carries a plain cover and a legacy top cover', async () => {
+    await runScenario('activities-editor', 'full')
+    const plain = await db.prisma.contentActivity.findFirstOrThrow({ where: { lessonVersionId: ids.activitiesEditor.coverPlainLessonVersionId, kind: 'cover' } })
+    expect((plain.document as any).background).toEqual({ color: '#1C1C1E' })
+    expect(parseActivityDocument(plain.document, 'cover')).toMatchObject({ ok: true })
+    const legacy = await db.prisma.contentActivity.findFirstOrThrow({ where: { lessonVersionId: ids.activitiesEditor.coverLegacyLessonVersionId, kind: 'cover' } })
+    expect((legacy.document as any).content).toMatchObject({ theme: 'top', eyebrow: { text: 'WEEK ONE' } })
+  }, 180_000)
+
+  it('the Text Theme Samples lesson carries the walk\'s six pages', async () => {
+    await runScenario('activities-editor', 'full')
+    const pages = await db.prisma.contentActivity.findMany({
+      where: { lessonVersionId: ids.activitiesEditor.textThemeLessonVersionId, kind: 'text' }, orderBy: { position: 'asc' },
+    })
+    expect(pages).toHaveLength(6)
+    expect(pages.map((p) => p.title)).toEqual(['Short line', 'Rotated', 'Paper', 'Unknown theme', 'Long note', 'Ten short lines'])
+    for (const p of pages) expect(parseActivityDocument(p.document, 'text')).toMatchObject({ ok: true })
+    expect((pages[2].document as any).theme).toEqual({ id: 'paper' })
+    expect((pages[2].document as any).content.objects[0]).toMatchObject({ font: 'serif', weight: 700 })
+    expect((pages[2].document as any).background).toEqual({ color: '#F4EFE3' })
+    expect((pages[3].document as any).theme).toEqual({ id: 'harvest-moon' })
+    expect((pages[5].document as any).content.objects[0].text.split('\n')).toHaveLength(10)
+    expect((pages[4].document as any).content.objects[0].text.length).toBeGreaterThan(350)
+    expect((pages[1].document as any).content.objects[0].transform.rotation).toBe(14)
+  }, 180_000)
+
   it('the editor draft ends with a posterless, draft-only video', async () => {
     await runScenario('activities-editor', 'full')
     const acts = await db.prisma.contentActivity.findMany({

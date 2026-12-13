@@ -62,6 +62,15 @@ describe('a cover is unique, first and owns its fallback', () => {
     const again = await post(w, v, { kind: 'cover', title: 'Cover sheet', document: cover() })
     expect(again.status).toBe(409); expect(again.body.code).toBe('COVER_EXISTS')
   })
+  it('a cover saved with top and a typed eyebrow is stored unchanged', async () => {
+    const lesson3 = await prisma.lesson.create({ data: { programId: w.programId, position: 9 } })
+    const v3 = (await prisma.lessonVersion.create({ data: { lessonId: lesson3.id, number: 1, status: 'DRAFT', title: 'Day 9' } })).id
+    const res = await post(w, v3, { kind: 'cover', title: 'Cover', document: cover({ theme: 'top', eyebrow: { text: 'WEEK ONE' } }) })
+    expect(res.status).toBe(201)
+    const row = await prisma.contentActivity.findUniqueOrThrow({ where: { id: res.body.activity.id } })
+    expect((row.document as any).content.theme).toBe('top')
+    expect((row.document as any).content.eyebrow.text).toBe('WEEK ONE')
+  })
   it('another kind is appended after the cover', async () => {
     const n = (await post(w, v, { kind: 'text', title: 'Later', document: EXAMPLE_TEXT })).body.activity
     expect(n.position).toBe((await rows(v)).length - 1)
