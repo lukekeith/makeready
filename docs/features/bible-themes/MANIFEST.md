@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/bible-themes
-head: 8019073b
+head: 36f93b07
 ticket: none
 branch: builder/bible-themes
 pr: none
