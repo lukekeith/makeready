@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:agent-walk --path docs/features/cover-designs
-head: b12723c7
+state: signed-off
+next: /builder:resume --path docs/features/cover-designs
+head: 1e4d599c
 ticket: none
 branch: builder/cover-designs
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: Luke 2026-12-12
 tests: walk=risk review=slice
 target: main
-walk: none
+walk: agent-pass 2026-12-13 1e4d599c
 verify: none
 ready: yes 2026-12-13 b12723c7
 ui2: none
