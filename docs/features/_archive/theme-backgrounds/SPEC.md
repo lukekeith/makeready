@@ -1,5 +1,5 @@
 # theme-backgrounds — spec
-> 🤖 AGENT SIGNED OFF 2026-12-13 — 3abbf800 · agent walk round 2 · not human-tested · evidence: .builder/theme-backgrounds/agent-walk/round-2/
+> ✅ SHIPPED 2026-12-13 — merged into main · no ticket · 🤖 agent signed off (walk round 2), not human-tested · not verified
 > lg · ticket none · related: lesson-themes program (P6 starter photos), cover-designs D11
 
 ## Idea
@@ -296,6 +296,7 @@ header passes every source as a tab with the stored one selected, and selecting 
 | F10 | Pre-existing, not this feature: the generic `PATCH /api/media/:mediaId` (`routes/media.ts:938-962`) has no `refuseMakeReady`, so a super admin can edit MakeReady media through it; it picks fields explicitly, so it cannot set `collection` | Left as is (media-library's gap); recorded so nobody relies on it to unhide — D19's MakeReady PATCH is the way |
 | F11 | The Backgrounds row and *Choose from library* both use glyph `image` (`Glyph.swift:124`) | Kept per D9; the d2m request may propose a distinct glyph — a nit, not a gate |
 | F12 | d2m reports C-040 PageHeader's build blocked: "4 references changed after the contract"; the D18 request will re-spec C-040 first. C-069 has no contract file of its own (it lives in `C-019-top-nav.md` §2b) | build-time risk — the iPhone phase's first task (the d2m requests) expects a C-040 re-spec before the build; nothing else in the phase waits except the header and grid swaps |
+| L1 | lesson for §Standing traps: in SwiftUI `.clipped()` crops only the drawing — a `scaledToFill` image in a grid tile still takes taps meant for its neighbour until the tile adds `.contentShape(Rectangle())` | proposed |
 
 ## Fixes
 
