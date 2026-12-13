@@ -1,12 +1,12 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/bible-themes
-head: 7c73ad82
+head: 8019073b
 ticket: none
 branch: builder/bible-themes
 pr: none
-apps: server+iphone
-contract: open
+apps: iphone
+contract: none
 hold: none
 go-ahead: none
 tests: walk=risk review=slice
@@ -14,4 +14,5 @@ target: main
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-12
+agent-walk: on 2026-12-12
