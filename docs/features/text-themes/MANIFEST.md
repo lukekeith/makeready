@@ -1,5 +1,5 @@
 size: lg
-state: built
+state: building
 next: /builder:resume --path docs/features/text-themes
 head: 6bca6e2d
 ticket: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: yes 2026-12-13 fc562244
+ready: pending "cover-designs's branch merged in for the walk batch"
 ui2: none
 auto: on 2026-12-12
 agent-walk: on 2026-12-12
