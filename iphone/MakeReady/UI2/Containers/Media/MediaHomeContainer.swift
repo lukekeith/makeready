@@ -58,10 +58,34 @@ struct MediaHomeContainer: View {
         if case .pick = mode, source == .backgrounds { return "Backgrounds" }
         return "Choose image"
     }
+    /// theme-backgrounds D24: the library the grid browses — the selected tab on the Choose image page, the route's source on a cover pick.
+    static func librarySource(mode: Mode, chooser: ImageChooserSource, coverSource: CoverLibrarySource) -> CoverLibrarySource {
+        switch mode {
+        case .pickActivityBackground: return librarySource(for: chooser)
+        case .pick: return coverSource
+        case .browse, .pushed: return .all
+        }
+    }
+    /// theme-backgrounds D18: every source as a tab, the given one selected.
+    static func headerTabs(selected: ImageChooserSource) -> (tabs: [PageHeader.Tab], selectedID: String) {
+        (ImageChooserSource.allCases.map { PageHeader.Tab(id: $0.rawValue, label: $0.title) }, selected.rawValue)
+    }
+    /// theme-backgrounds D18: a tab tap — stores the source (kept per phone) and returns it; nil for an unknown id.
+    static func select(tab id: String, defaults: UserDefaults) -> ImageChooserSource? {
+        guard let next = ImageChooserSource(rawValue: id) else { return nil }
+        next.store(in: defaults)
+        return next
+    }
+    /// theme-backgrounds D23, D24: the Backgrounds store's items in the server's order.
+    static func backgroundItems(app: AppState) -> [MediaLibraryItem] {
+        app.backgroundIds.compactMap { app.backgrounds[$0] }
+    }
     /// The modes that sit under their own `PageHeader` (no TopNav above them).
     static func drawsHeader(_ mode: Mode) -> Bool { mode != .browse }
 
     let mode: Mode
+    /// theme-backgrounds D24: the library a cover pick browses (the Backgrounds menu row opens `.backgrounds`).
+    let coverSource: CoverLibrarySource
     /// media-library D13: bumped by the Media TopNav `add`.
     let addRequest: Int
 
@@ -100,6 +124,10 @@ struct MediaHomeContainer: View {
     @State private var photoItem: PhotosPickerItem?
     /// A background pick is handed over once: a second tap or re-emitted selection must not pop the editor too.
     @State private var delivered = false
+    /// theme-backgrounds D23: the Backgrounds source's own load, apart from the library's.
+    @State private var backgroundsLoading: Bool
+    @State private var backgroundsFailed = false
+    @State private var backgroundsTask: Task<Void, Never>?
 
     private enum ChipMenu { case source, tags, leaders, time, uploadTo }
 
@@ -110,17 +138,24 @@ struct MediaHomeContainer: View {
         var current: Int
     }
 
-    init(mode: Mode = .browse, addRequest: Int = 0) {
+    init(mode: Mode = .browse, coverSource: CoverLibrarySource = .all, addRequest: Int = 0) {
         self.mode = mode
+        self.coverSource = coverSource
         self.addRequest = addRequest
+        let opening = Self.librarySource(mode: mode, chooser: .stored(in: .standard), coverSource: coverSource)
+        _backgroundsLoading = State(initialValue: opening == .backgrounds)
         let app = AppState.shared
         _isLoading = State(initialValue: app.mediaPhotosLoadedOrgId == nil || app.mediaPhotosLoadedOrgId != app.organizationId)
     }
 
     var body: some View {
         let app = AppState.shared
-        let output = MediaHomeMapper.output(items: app.mediaLibrary.all, selection: selection, today: Date(), timeZone: .current,
-                                            categories: app.tagCategories)
+        let librarySource = Self.librarySource(mode: mode, chooser: source, coverSource: coverSource)
+        let inCollection = librarySource == .backgrounds
+        let output = inCollection
+            ? MediaHomeMapper.collectionOutput(items: Self.backgroundItems(app: app), selection: selection, categories: app.tagCategories)
+            : MediaHomeMapper.output(items: app.mediaLibrary.all, selection: selection, today: Date(), timeZone: .current,
+                                     categories: app.tagCategories)
         let tiles = frozenTiles ?? output.tiles
         let medium = Self.usesMedium(level)
         let urls = tiles.map { Self.tileURL($0, medium: medium, failed: tileImages.hasFailed) }
@@ -139,20 +174,19 @@ struct MediaHomeContainer: View {
         // Only this reader observes `generation`, so a landed image redraws the screen, not the mapper.
         VStack(spacing: 0) {
           if Self.showsSourceMenu(mode) {
-            // image-source-picker D2, D8, D11: the title is the source, and a tap on it switches source.
-            PageHeader(style: .titleMenu, title: source.title, showIcons: false, rightButtons: [],
+            // theme-backgrounds D18: a row of source tabs beside the back glyph; a tap switches the grid at once.
+            let header = Self.headerTabs(selected: source)
+            PageHeader(style: .tabs, title: nil, showIcons: false, rightButtons: [],
+                       tabs: header.tabs, selectedTabID: header.selectedID,
                        onLeading: { navigator.pop() },
-                       menuItems: ImageChooserSource.allCases.map { PageHeader.MenuItem(id: $0.rawValue, label: $0.title) },
-                       selectedMenuID: source.rawValue,
-                       onMenuSelect: { id in
-                           guard let next = ImageChooserSource(rawValue: id) else { return }
+                       onTabSelect: { id in
+                           guard let next = Self.select(tab: id, defaults: .standard), next != source else { return }
                            source = next
-                           next.store(in: .standard)
-                       },
-                       titleAccessibilityLabel: source.accessibilityLabel)
+                           selection = .init()   // a search or tag from one source means nothing in the next
+                       })
           } else if Self.picksAnImage(mode) {
             // media-library D9: the picker page's header — back, and what it is for.
-            PageHeader(style: .default, title: Self.headerTitle(mode, source: .all), showIcons: false, rightButtons: [],
+            PageHeader(style: .default, title: Self.headerTitle(mode, source: coverSource), showIcons: false, rightButtons: [],
                        onLeading: { navigator.pop() })
           } else if mode == .pushed {
             // master-search D9: a pushed page has no TopNav, so it draws its own back header.
@@ -165,7 +199,8 @@ struct MediaHomeContainer: View {
           MediaImageGenerationReader(images: images) { generation in
             MediaHomeScreen(
                 state: .init(
-                    phase: Self.phase(output: output, isLoading: isLoading, failed: failed),
+                    phase: Self.phase(output: output, isLoading: inCollection ? backgroundsLoading : isLoading,
+                                      failed: inCollection ? backgroundsFailed : failed),
                     searchText: selection.search,
                     // tag-categories D13: the picks' display labels, in option order (the chip's "first +n").
                     selectedTags: MediaHomeMapper.tagLabels(for: selection.tags, in: output.tagSections),
@@ -179,7 +214,8 @@ struct MediaHomeContainer: View {
                     frozen: viewer != nil,
                     refreshing: refreshing,
                     sourceLabel: Self.sourceLabel(selection.sourceIds, sources: sources),
-                    sourceActive: !selection.sourceIds.isEmpty
+                    sourceActive: !selection.sourceIds.isEmpty,
+                    presentation: inCollection ? .collection : .dated
                 ),
                 onSearch: { text in update { $0.search = text } },
                 onSearchActiveChange: { searchActive = $0 },
@@ -188,7 +224,9 @@ struct MediaHomeContainer: View {
                 onTapLeaders: { openMenu = .leaders },
                 onTapTime: { openMenu = .time },
                 onClearFilters: { selection = .init() },
-                onRetry: { startLoad(resume: AppState.shared.mediaLibraryNextCursor, refresh: false) },
+                onRetry: {
+                    if inCollection { startBackgroundsLoad() } else { startLoad(resume: AppState.shared.mediaLibraryNextCursor, refresh: false) }
+                },
                 onLevelChange: { next in
                     level = next
                     requestImages(tiles: tiles)
@@ -211,7 +249,7 @@ struct MediaHomeContainer: View {
                     // as a page scroll does on Groups and Members.
                     if mode == .browse, interacting || offset < 0 { scrollReport.report(offset, interacting) }
                 },
-                onRefresh: { startLoad(resume: nil, refresh: true) },
+                onRefresh: { if inCollection { startBackgroundsLoad() } else { startLoad(resume: nil, refresh: true) } },
                 image: { key in
                     if let url = URL(string: key), let image = images.image(for: url) { return image }
                     return thumbs[key].flatMap(images.image(for:))
@@ -270,8 +308,13 @@ struct MediaHomeContainer: View {
                 isLoading = false
             }
         }
+        // theme-backgrounds D23: Backgrounds refreshes each time the source opens (the tab, or the page opening on it).
+        .task(id: inCollection) {
+            if inCollection { startBackgroundsLoad() }
+        }
         .onDisappear {
             loadTask?.cancel()
+            backgroundsTask?.cancel()
             imageTask?.cancel()
         }
     }
@@ -462,6 +505,20 @@ struct MediaHomeContainer: View {
         }
     }
 
+    /// theme-backgrounds D23: reloads the Backgrounds store; a failure is the screen's failed state (the load logged it console-only).
+    private func startBackgroundsLoad() {
+        backgroundsTask?.cancel()
+        let actions = self.actions
+        backgroundsLoading = true
+        backgroundsFailed = false
+        backgroundsTask = Task { @MainActor in
+            let outcome = await actions.loadBackgrounds()
+            guard !Task.isCancelled else { return }
+            backgroundsLoading = false
+            backgroundsFailed = outcome == .failed
+        }
+    }
+
     private func update(_ change: (inout MediaHomeMapper.Selection) -> Void) {
         var next = selection
         change(&next)
@@ -534,13 +591,13 @@ struct MediaHomeContainer: View {
     /// media-library D9: frame the tapped photo as `owner`'s cover; the picker page is replaced by the
     /// Edit cover page. A photo that won't load leaves the picker up with a banner.
     private func pick(id: String, owner: CoverOwner) {
-        guard !picking, let item = AppState.shared.mediaLibrary[id], let url = URL(string: item.url) else { return }
+        guard !picking, let item = AppState.shared.mediaItem(id: id), let url = URL(string: item.url) else { return }
         picking = true
         Task { @MainActor in
             defer { picking = false }
             do {
                 let image = try await UI2ImageLoader.live(url, CoverImageRendering.originalMaxPixels)
-                navigator.replaceTop(.chooseCoverFromLibrary(owner: owner),
+                navigator.replaceTop(.chooseCoverFromLibrary(owner: owner, source: coverSource),
                                      owner.destination(.newPick(image, takenAt: nil, sourceMediaId: item.id)))
             } catch {
                 if UI2ImageLoader.isCancellation(error) { return }
@@ -553,7 +610,7 @@ struct MediaHomeContainer: View {
     /// text-activity D40: hand the tapped photo's media id to the editor, with the entry the editor
     /// resolves it through (`MediaMap`), then pop back to it.
     private func pickBackground(id: String, activityId: String) {
-        guard !delivered, let item = AppState.shared.mediaLibrary[id], item.mediaType == .photo else { return }
+        guard !delivered, let item = AppState.shared.mediaItem(id: id), item.mediaType == .photo else { return }
         delivered = true
         AppState.shared.mergeMedia([item.id: MediaMapEntry(url: item.url, width: nil, height: nil, kind: "image",
                                                            playbackUrl: nil, posterUrl: nil, durationSeconds: nil,

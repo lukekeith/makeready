@@ -240,4 +240,51 @@ final class MediaHomeContainerTests: XCTestCase {
         XCTAssertEqual(MediaHomeContainer.headerTitle(.pick(.group("g")), source: .backgrounds), "Backgrounds")
         XCTAssertEqual(MediaHomeContainer.headerTitle(.pick(.group("g")), source: .all), "Choose image")
     }
+
+    // MARK: - theme-backgrounds Task 8: the tabs header and the Backgrounds source
+
+    private func bg(_ id: String) -> MediaLibraryItem {
+        let json = #"{"id":"\#(id)","title":"\#(id)","url":"https://img/\#(id).jpeg","type":"photo","uploadStatus":"ready","tags":[],"usageCount":0,"createdAt":"2026-10-01T12:00:00.000Z","updatedAt":"2026-10-01T12:00:00.000Z","collection":"backgrounds"}"#
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let string = try decoder.singleValueContainer().decode(String.self)
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            guard let date = formatter.date(from: string) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: string))
+            }
+            return date
+        }
+        // swiftlint:disable:next force_try
+        return try! decoder.decode(MediaLibraryItem.self, from: Data(json.utf8))
+    }
+
+    /// theme-backgrounds D18: the header passes every source as a tab with the stored one selected; selecting stores it.
+    func testHeaderTabsAndSelectionStores() throws {
+        let header = MediaHomeContainer.headerTabs(selected: .backgrounds)
+        XCTAssertEqual(header.tabs.map(\.label), ["Photos", "Media", "Backgrounds"])
+        XCTAssertEqual(header.selectedID, "backgrounds")
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "chooser-tabs")); defaults.removePersistentDomain(forName: "chooser-tabs")
+        XCTAssertEqual(MediaHomeContainer.select(tab: "library", defaults: defaults), .library)
+        XCTAssertEqual(ImageChooserSource.stored(in: defaults), .library)
+        XCTAssertNil(MediaHomeContainer.select(tab: "nope", defaults: defaults))
+    }
+
+    /// theme-backgrounds D23, D24: Backgrounds items come in server order from their own store.
+    func testBackgroundItemsInServerOrder() {
+        let app = AppState.shared
+        app.backgrounds.replaceAll([bg("b"), bg("a")]); app.backgroundIds = ["a", "b"]
+        XCTAssertEqual(MediaHomeContainer.backgroundItems(app: app).map(\.id), ["a", "b"])
+    }
+
+    /// theme-backgrounds D3, D24: a Background tap resolves like a library tap.
+    func testABackgroundResolvesLikeALibraryItem() {
+        let app = AppState.shared
+        app.backgrounds.replaceAll([bg("bg9")]); app.backgroundIds = ["bg9"]
+        XCTAssertEqual(app.mediaItem(id: "bg9")?.url, bg("bg9").url)
+        XCTAssertEqual(UI2Destination.chooseCoverFromLibrary(owner: .group("g"), source: .backgrounds),
+                       .chooseCoverFromLibrary(owner: .group("g"), source: .backgrounds))
+        XCTAssertNotEqual(UI2Destination.chooseCoverFromLibrary(owner: .group("g")),
+                          .chooseCoverFromLibrary(owner: .group("g"), source: .backgrounds))
+    }
 }
