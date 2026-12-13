@@ -237,12 +237,16 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 .note p { margin: 0; color: var(--muted); font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) { .bg { transition: none; } }
-/* photo slots m1–m5: gradients here; the live proof used the owner's reference photos (never shipped, PROGRAM P6). m1 green ridge · m2 alpine river · m3 night lake · m4 night lake (wide) · m5 milky way */
+/* photo slots m1–m5: gradients here; the live proof used the owner's reference photos (never shipped, PROGRAM P6). m1 green ridge · m2 alpine river · m3 night lake · m4 night lake (wide) · m5 milky way · m6 storm peaks & meadow · m7 coastal milky way · m8 red rock · m9 waterfall under stars. The live proof now uses the owner's generated Backgrounds (MakeReady/AI): m1 12-golden-valley · m2 47-mountain-sanctuary · m3 11-moonwater · m4 23-winter-stars · m5 02-midnight-rift · m6 36-rainbow-pass · m7 17-sea-stacks · m8 16-canyon-light · m9 03-fern-falls */
 .bg-m1 { background: linear-gradient(180deg,#9fb7c9,#6f9a6a 55%,#2f5a2c); } /* stand-in photo slot m1 — see PROGRAM P6 */
 .bg-m2 { background: linear-gradient(180deg,#8fb1d8,#cfd8de 40%,#2f4d3a); } /* stand-in photo slot m2 — see PROGRAM P6 */
 .bg-m3 { background: linear-gradient(180deg,#141a3a,#2a3566 60%,#0d1226); } /* stand-in photo slot m3 — see PROGRAM P6 */
 .bg-m4 { background: linear-gradient(180deg,#1a2147,#33406f 55%,#121733); } /* stand-in photo slot m4 — see PROGRAM P6 */
 .bg-m5 { background: linear-gradient(180deg,#0f1226,#3a2a4f 60%,#1a1424); } /* stand-in photo slot m5 — see PROGRAM P6 */
+.bg-m6 { background: linear-gradient(180deg,#4a4f58,#8a8f93 30%,#4f6b45 60%,#2c3d27); } /* stand-in photo slot m6 — see PROGRAM P6 */
+.bg-m7 { background: linear-gradient(180deg,#3b2a6e,#9a4f9e 55%,#d98aa0 70%,#2d4a63); } /* stand-in photo slot m7 — see PROGRAM P6 */
+.bg-m8 { background: linear-gradient(180deg,#1f6f86,#5a95a8 40%,#b4572c 62%,#8c3f1f); } /* stand-in photo slot m8 — see PROGRAM P6 */
+.bg-m9 { background: linear-gradient(180deg,#0d2a2c,#1f5650 45%,#2d4a2a 70%,#121c16); } /* stand-in photo slot m9 — see PROGRAM P6 */
 
 
 /* ---- added set (v4) ---- */
@@ -396,6 +400,81 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 .pmodal .sgrid .cell.sel .phone { box-shadow: 0 0 0 2px #fff; }
 .pmodal .chrome-top, .pmodal .chrome-bot { display: none; }
 
+
+/* ---- line art family (v7) ---- */
+.lineart { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.badge-lineart { color: #FFD98A; border: 1px solid #7a6330; }
+.bg-trail { background: #EFE4D0; }
+.bg-vine { background: #16302A; }
+.summit .wash { background: rgba(28, 42, 74, .82); }
+.stillwaters .wash { background: rgba(12, 66, 74, .82); }
+.doorway .wash { background: rgba(58, 22, 62, .84); }
+.northstar .wash { background: rgba(14, 18, 44, .86); }
+/* line art, second set (v8) */
+.lighthouse .wash { background: rgba(34, 20, 66, .84); }
+.cairn .wash { background: rgba(92, 38, 22, .82); }
+.shepherd .wash { background: rgba(30, 48, 40, .82); }
+.livingwater .wash { background: rgba(8, 56, 58, .84); }
+.covenant .wash { background: rgba(40, 34, 96, .82); }
+.bg-dove { background: #E6EDF3; }
+.bg-lamp { background: #1B1830; }
+.bg-harvest { background: #F1E6CC; }
+.bg-cup { background: #3A1220; }
+.bg-anchor { background: #0F2A3A; }
+
+/* ---- line art library (v10) ---- */
+.art { position: absolute; height: auto; overflow: visible; pointer-events: none; }
+.artgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 16px; }
+.artgrid[data-show="new"] .atile[data-from="cover"], .artgrid[data-show="covers"] .atile[data-from="new"] { display: none; }
+.atile { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.atile .abox { position: relative; aspect-ratio: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; display: flex; align-items: center; justify-content: center; padding: 16px; transition: box-shadow .15s, transform .15s; }
+.atile:hover .abox, .atile:focus-visible .abox { box-shadow: 0 0 0 3px var(--brand); transform: translateY(-2px); }
+.atile .abox svg { inset: 16px; width: calc(100% - 32px); height: calc(100% - 32px); }
+.atile .ahead { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.atile b { font: 600 14px var(--f-ui); }
+.atile .kind { font-size: 11px; color: #6f7690; }
+.atile .chips { width: auto; }
+.section h3.sub { margin: 8px 0 0; font: 600 20px var(--f-display); }
+.combine { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+.combine .phone { width: 300px; --u: calc(300px / 393); border-radius: 32px; }
+.combo-ctrl { display: flex; flex-direction: column; gap: 14px; min-width: 220px; max-width: 46ch; }
+.combo-ctrl label { display: flex; flex-direction: column; gap: 6px; font: 600 13px var(--f-ui); color: var(--muted); }
+.combo-ctrl select, .combo-ctrl button { font: 500 15px var(--f-ui); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+.combo-ctrl button { cursor: pointer; align-self: flex-start; border-radius: 999px; padding: 8px 16px; }
+.combo-ctrl p { margin: 0; color: var(--muted); font-size: 13px; }
+
+/* ---- search tags (v9) ---- */
+.tabs { flex-direction: column; align-items: stretch; gap: 10px; }
+.tablinks { display: flex; gap: 8px; flex-wrap: wrap; }
+.tsearch { display: flex; flex-direction: column; gap: 8px; }
+.tsearch .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tsearch input { flex: 1 1 260px; min-width: 0; font: 500 15px var(--f-ui); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; }
+.tsearch input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.tsearch .count { font-size: 13px; color: var(--muted); }
+.tsearch .clear { font: 500 13px var(--f-ui); color: var(--muted); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.tsearch .try { font-size: 12px; color: #6f7690; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font: 500 11px/1.2 var(--f-ui); color: #c9cde0; background: #1b2031; border: 1px solid #2a3047; border-radius: 999px; padding: 3px 8px; cursor: pointer; }
+.chip:hover, .chip:focus-visible { border-color: var(--brand); color: #fff; outline: none; }
+.chip.f-topic { color: #e9dcff; border-color: #4a3a86; }
+.chip.f-season { color: #ffe1a8; border-color: #6f5a2c; }
+.chip.f-use { color: #b9f0d6; border-color: #2c6a52; }
+.chip.f-scripture { color: #ffc9c0; border-color: #7a3b33; }
+.chip.f-mood, .chip.f-look { color: #9aa1ba; }
+.chip.hit { background: var(--brand); border-color: var(--brand); color: #fff; }
+.chip .n { color: #6f7690; margin-left: 4px; }
+.card .chips, .tcard .chips { width: 240px; }
+.tcard .chips { width: 190px; }
+.empty { color: var(--muted); font-size: 14px; margin: 0; }
+.vocab { display: flex; flex-direction: column; gap: 16px; }
+.vocab .facet { display: flex; flex-direction: column; gap: 6px; }
+.vocab .facet h3 { margin: 0; font: 600 14px var(--f-ui); }
+.vocab .facet p { margin: 0; color: var(--muted); font-size: 13px; }
+.vocab .chip { font-size: 12px; padding: 4px 10px; }
+.pmodal .psearch { padding: 0 calc(var(--u)*16) calc(var(--u)*8); display: flex; flex-direction: column; gap: calc(var(--u)*6); }
+.pmodal .psearch input { font: 500 calc(var(--u)*14) var(--f-ui); color: #eef0f7; background: #0f1320; border: 1px solid #2b3046; border-radius: 999px; padding: calc(var(--u)*8) calc(var(--u)*14); width: 100%; box-sizing: border-box; }
+.pmodal .psearch .chips { flex-wrap: nowrap; overflow-x: auto; gap: calc(var(--u)*5); }
+.pmodal .psearch .chip { font-size: calc(var(--u)*11); white-space: nowrap; padding: calc(var(--u)*4) calc(var(--u)*9); }
 </style>
 
 <div class="wrap">
@@ -403,17 +482,23 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <div class="eyebrow-label">cover-presets · design proof · Dec 12, 2026</div>
     <h1>Themes for covers, text and Bible pages</h1>
     <p>Two kept from today (Middle and Center), ten new ones you approved, and six more just added (marked Added), in four families: full photo, photo with a shape, colourised photo and solid colour. Each design comes with its own fonts, colours, sizes, shapes and a starting background. The leader only ever changes the background. The swap buttons change the photo on every photo design; solid designs keep their colour. Every type size below is the app's design unit on a 393-wide phone, scaled to fit.</p>
-    <p><b>The photos are stand-ins:</b> they are your reference images, used here only to judge the look. What ships has to be photos we're licensed to use (see the note at the bottom).</p>
+    <p><b>The photos are yours:</b> every photo here comes from your generated Backgrounds library (the 50 in MakeReady/AI), so what you see is what can ship.</p>
   </header>
 
-  <nav class="tabs" aria-label="Sections"><a href="#covers">Covers (18)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a></nav>
+  <div class="tabs"><nav class="tablinks" aria-label="Sections"><a href="#covers">Covers (34)</a><a href="#line-art">Line art (41)</a><a href="#text-themes">Text themes (25)</a><a href="#bible-themes">Bible themes (25)</a><a href="#theme-picker">Theme picker</a><a href="#tags">Search tags</a></nav>
+    <div class="tsearch" role="search">
+      <div class="row"><input id="tagq" type="search" placeholder="Search every theme by tag: easter, psalm 23, youth, calm, dark…" aria-label="Search themes by tag" autocomplete="off"><button type="button" class="clear" id="tagclear">Clear</button><span class="count" id="tagcount"></span></div>
+      <div class="row"><span class="try">Try</span><div class="chips" id="tagtry"></div></div>
+    </div></div>
   <section class="section" id="covers"><h2>Covers</h2><p>Hover any design and click it to copy a reference you can paste into Claude, to change it or remove it.</p>
   <div class="controls" role="group" aria-label="Preview options">
     <span>Background</span>
     <div class="seg" id="bgseg">
       <button type="button" data-bg="default" aria-pressed="true">Each design's own photo</button>
       <button type="button" data-bg="m5" aria-pressed="false">Swap in: Night sky</button>
-      <button type="button" data-bg="m2" aria-pressed="false">Swap in: Alpine river</button>
+      <button type="button" data-bg="m2" aria-pressed="false">Swap in: Mountain lake</button>
+      <button type="button" data-bg="m8" aria-pressed="false">Swap in: Canyon</button>
+      <button type="button" data-bg="m7" aria-pressed="false">Swap in: Sea stacks</button>
     </div>
     <span>Editor chrome</span>
     <div class="seg" id="chromeseg">
@@ -425,6 +510,26 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
   <section id="grid" class="families" aria-label="Cover designs" style="display:flex;flex-direction:column;gap:40px"></section>
 
 </section>
+
+  <section class="section" id="line-art">
+    <h2>Line art library</h2>
+    <p>Every drawing on its own, ready to use on any design. Each is vector: outline paths only, in whatever colours the design gives it, so it stays sharp at any size. The line stays 2 units thick however large the drawing is drawn, so drawings always match each other. The covers above now place their drawing from here by id. Objects fit any box; edge drawings (waves, trail, vine, hills) are made to run off the page. The tags work with the search bar. Click a drawing to copy its reference. The full library is in <code>docs/features/lesson-themes/line-art.json</code>.</p>
+    <div class="controls"><span>Show</span><div class="seg" id="art-show">
+      <button type="button" data-v="all" aria-pressed="true">All (41)</button>
+      <button type="button" data-v="new" aria-pressed="false">Everyday objects (24)</button>
+      <button type="button" data-v="covers" aria-pressed="false">From the covers (17)</button></div></div>
+    <div class="artgrid" id="art-grid" data-show="all"></div>
+    <h3 class="sub">Combine</h3>
+    <p>Pick a line-art cover and put any object in its drawing's place. The cover keeps its colours, type and layout. This is the model for every design: a design names a drawing and a box, so any drawing can go into any design.</p>
+    <div class="combine"><div id="combo-phone"></div>
+      <div class="combo-ctrl">
+        <label>Cover layout<select id="combo-layout"></select></label>
+        <label>Drawing<select id="combo-art"></select></label>
+        <button type="button" id="combo-shuffle">Shuffle</button>
+        <p id="combo-note"></p>
+        <p>Only covers whose drawing is an object are listed. Waves, Pathway and Vine use edge drawings, so an object would sit oddly in their place.</p>
+      </div></div>
+  </section>
 
   <section class="section" id="text-themes">
     <h2>Text themes</h2>
@@ -452,13 +557,14 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <div class="pickerwrap">
       <div class="pmodal" aria-label="Theme picker mock-up">
         <div class="under"></div>
-        <div class="sheet"><div class="grab"></div><div class="shead">Themes<span>Done</span></div><div class="sgrid" id="picker-grid"></div></div>
+        <div class="sheet"><div class="grab"></div><div class="shead">Themes<span>Done</span></div><div class="psearch"><input id="pickq" type="search" placeholder="Search: easter, calm, psalms" aria-label="Search themes in the picker" autocomplete="off"><div class="chips" id="picktry"></div></div><div class="sgrid" id="picker-grid"></div></div>
       </div>
       <div class="explain">
         <p><b>A large sheet, not a strip.</b> The new Theme button sits in the bottom-left editing controls of text and Bible pages, the same button covers use. It opens a tall sheet with every theme in a grid that scrolls up and down. The mock-up scrolls.</p>
         <p><b>Real previews.</b> Each card is drawn from the page being edited, with its own text or verses, so a leader sees exactly what they'll get. <b>Blank slate</b> is always first and removes all styling.</p>
         <p><b>Tap to apply, tap Done to close.</b> The page behind updates as you tap, so you can try a few before leaving.</p>
         <p>The cover's Design picker opens the same sheet with the cover designs.</p>
+        <p><b>Search by tag.</b> A search field sits at the top of the sheet, with a row of suggested tags under it. Typing "easter", "psalm 23" or "youth" narrows the grid to the themes tagged for it. Everyday words work too: "children" finds kids themes, "lord's supper" finds communion. Blank slate always stays first. Try it in the mock-up.</p>
       </div>
     </div>
   </section>
@@ -468,10 +574,16 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     <div class="strip" id="strip"></div>
   </section>
 
+  <section class="section" id="tags">
+    <h2>Search tags</h2>
+    <p>Every theme carries about 13 tags from one shared list, in six groups, so a leader can search by what their lesson is about rather than by how a theme looks. Tap any tag to search with it. The number after each tag is how many themes have it. Tags for a photo's subject (mountains, water, night sky) describe the design's starter photo, which leaders can swap. The full list is in <code>docs/features/lesson-themes/theme-tags.json</code>.</p>
+    <div class="vocab" id="vocab"></div>
+  </section>
+
   <section class="notes" aria-label="Notes">
     <div class="note"><h3>Where existing covers go</h3><p>Covers saved as <b>top</b> move to <b>Numeral</b>, which keeps the title low with the day up high. Covers saved as <b>bottom</b> move to <b>Band</b>, which also keeps the title in the lower third. That's my reading of "closest"; tell me if you'd pair them differently.</p></div>
     <div class="note"><h3>Picking a design resets the type</h3><p>Fonts, colours and sizes go back to the design's own. The background image and its wash stay. Leaders can still tweak afterwards with Font and Colour.</p></div>
-    <div class="note"><h3>Starter photos must be licensed</h3><p>Your five reference photos come from Freepik, Pinterest, a photographer's site and a stock seller, and we can't ship those in the app. I'd pick similar mountain, lake and night-sky shots from Unsplash or Pexels, whose licences allow free commercial use. They'd be stored once on our servers, so members see the same image in the player.</p></div>
+    <div class="note"><h3>Starter photos come from Backgrounds</h3><p>The photos on this page are from your own generated library, so they can ship. Once theme-backgrounds lands they live once on our servers as the Backgrounds collection, every leader can pick them, and each design's starter photo can be one of them.</p></div>
     <div class="note"><h3>Shapes follow the design</h3><p>The frame, band, numeral, arch, rings and paper panel are part of the design. They aren't separate objects to drag around. Their colours come with the design.</p></div>
   </section>
 </div>
@@ -479,8 +591,136 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
 
 <script>
 (function () {
+  const TAGS = window.THEME_TAGS = {"facets":{"topic":["faith","hope","love","peace","joy","grace","prayer","worship","identity","discipleship","growth","rest","guidance","light","creation","wonder","promises","faithfulness","remembrance","testimony","invitation","new beginnings","endurance","courage","trust","scripture","wisdom","holy spirit","salvation","the cross","glory","presence of god","shepherd","abiding","fruitfulness","provision","generosity","gratitude","community","witness","mission","calling","journey","adventure","renewal","lament"],"season":["advent","christmas","lent","holy week","easter","pentecost","new year","thanksgiving","spring","summer","autumn","winter"],"use":["everyday","sermon series","small group","bible study","devotional","journaling","teaching","discussion","memory verse","reading plan","announcement","worship night","communion","baptism","retreat","camp","youth","kids","men","women","outreach"],"scripture":["old testament","new testament","genesis","exodus","psalms","psalm 23","proverbs","prophets","gospels","words of jesus","sermon on the mount","john","epistles","hebrews","single verse","long passage"],"mood":["calm","quiet","reflective","reverent","hopeful","joyful","playful","bold","energetic","dramatic","warm","cosy","cool","classic","modern","simple"],"look":["photo","tinted photo","solid colour","gradient","line art","light background","dark background","blue","teal","green","yellow","gold","orange","red","pink","purple","brown","grey","cream","black and white","serif","sans serif","typewriter","italic","big type","minimal","frame","card","quote","cross shape","sun","rainbow","mountains","water","sea","desert","nature","night sky","stars","verse per line","verse numbers in margin","highlighted verse numbers","no verse numbers","drop cap","plain"]},"synonyms":{"children":["kids"],"child":["kids"],"family":["kids"],"students":["youth"],"teens":["youth"],"teenagers":["youth"],"lord's supper":["communion"],"lords supper":["communion"],"eucharist":["communion"],"bread":["communion"],"wine":["communion"],"good friday":["holy week","the cross"],"palm sunday":["holy week"],"resurrection":["easter"],"nativity":["christmas"],"xmas":["christmas"],"spirit":["holy spirit"],"jesus":["gospels","words of jesus"],"psalm":["psalms"],"ocean":["sea"],"beach":["sea"],"lake":["water"],"river":["water"],"galaxy":["stars","night sky"],"night":["night sky","stars"],"black":["dark background"],"white":["light background","black and white"],"peaceful":["calm","peace"],"fun":["playful","joyful"],"serious":["reverent"],"thankful":["gratitude","thanksgiving"],"thanks":["gratitude","thanksgiving"],"fall":["autumn"],"harvest":["fruitfulness","thanksgiving"],"rainbow":["rainbow","promises"],"noah":["promises","genesis"],"moses":["exodus"],"notes":["teaching","journaling"],"study":["bible study"],"questions":["discussion"],"quote":["quote","single verse"],"verse":["single verse","memory verse"],"purple":["purple"],"violet":["purple"],"navy":["blue"],"beige":["cream"],"orange":["orange"],"rust":["orange","brown"],"mountain":["mountains"],"desert":["desert"],"storm":["trust","endurance"],"anxiety":["peace","trust","rest"],"fear":["courage","trust"],"grief":["lament","hope"],"loss":["lament","hope"],"suffering":["endurance","lament","hope"],"forgiveness":["grace","salvation","the cross"],"mission trip":["mission","outreach"],"evangelism":["witness","outreach"],"vbs":["kids","summer"],"camp":["camp"],"retreat":["retreat"]},"themes":{"cover/middle":["everyday","sermon series","small group","bible study","simple","modern","photo","mountains","nature","green","sans serif","light background"],"cover/center":["everyday","small group","devotional","simple","calm","photo","water","night sky","sans serif","dark background"],"cover/poster":["sermon series","announcement","youth","bold","dramatic","energetic","modern","photo","night sky","stars","big type","sans serif","dark background"],"cover/viewfinder":["adventure","journey","witness","camp","retreat","youth","outreach","playful","modern","photo","mountains","water","red","sans serif","light background"],"cover/whisper":["prayer","rest","peace","lament","devotional","quiet","calm","reflective","minimal","photo","water","night sky","serif","dark background"],"cover/band":["sermon series","announcement","youth","kids","outreach","bold","energetic","modern","photo","mountains","blue","yellow","big type","sans serif","light background"],"cover/split":["bible study","teaching","reading plan","journaling","devotional","warm","classic","photo","night sky","cream","orange","serif","light background"],"cover/arch":["worship","prayer","presence of god","invitation","lent","holy week","reverent","classic","photo","cream","frame","serif","light background"],"cover/polaroid":["remembrance","testimony","community","small group","camp","retreat","women","warm","cosy","playful","photo","mountains","cream","serif","light background"],"cover/porthole":["creation","wonder","advent","christmas","reverent","classic","photo","night sky","stars","green","gold","frame","serif","dark background"],"cover/tint":["identity","worship night","youth","sermon series","bold","energetic","modern","tinted photo","purple","big type","sans serif","dark background"],"cover/horizon":["hope","new beginnings","renewal","light","easter","hopeful","calm","tinted photo","teal","gold","sun","serif","dark background"],"cover/halo":["love","glory","worship","presence of god","the cross","holy week","lent","communion","reverent","dramatic","tinted photo","red","gold","italic","dark background"],"cover/evergreen":["faith","the cross","salvation","christmas","easter","winter","reverent","classic","tinted photo","green","cream","cross shape","serif","dark background"],"cover/frame":["scripture","wisdom","psalms","devotional","christmas","reverent","classic","solid colour","green","gold","cream","frame","italic","serif","dark background"],"cover/numeral":["reading plan","bible study","sermon series","advent","lent","bold","modern","solid colour","purple","orange","big type","typewriter","dark background"],"cover/stack":["joy","youth","kids","camp","outreach","announcement","summer","playful","bold","energetic","modern","solid colour","yellow","big type","typewriter","light background"],"cover/notebook":["wisdom","bible study","journaling","teaching","discussion","small group","reflective","simple","solid colour","cream","red","typewriter","light background"],"cover/summit":["faith","endurance","courage","calling","presence of god","exodus","old testament","retreat","camp","hopeful","line art","mountains","tinted photo","blue","cream","serif","dark background"],"cover/stillwaters":["peace","rest","renewal","baptism","psalms","psalm 23","devotional","calm","quiet","reflective","line art","water","tinted photo","teal","italic","dark background"],"cover/pathway":["journey","discipleship","calling","guidance","growth","new beginnings","reading plan","new year","warm","line art","solid colour","cream","orange","sans serif","typewriter","light background"],"cover/doorway":["grace","easter","invitation","new beginnings","prayer","salvation","calling","outreach","new year","reverent","line art","tinted photo","purple","gold","serif","dark background"],"cover/vine":["abiding","growth","fruitfulness","discipleship","community","prayer","john","gospels","spring","calm","line art","nature","solid colour","green","serif","italic","dark background"],"cover/northstar":["hope","guidance","wonder","light","advent","christmas","hopeful","line art","night sky","stars","tinted photo","blue","gold","sans serif","dark background"],"cover/lighthouse":["witness","light","guidance","mission","hope","trust","courage","outreach","sermon on the mount","gospels","hopeful","line art","sea","night sky","stars","tinted photo","purple","cream","serif","dark background"],"cover/cairn":["remembrance","testimony","faithfulness","gratitude","faith","trust","old testament","new year","thanksgiving","warm","bold","line art","desert","tinted photo","orange","red","sans serif","typewriter","dark background"],"cover/shepherd":["shepherd","presence of god","trust","rest","guidance","psalms","psalm 23","john","small group","calm","line art","mountains","nature","tinted photo","green","serif","italic","dark background"],"cover/livingwater":["renewal","holy spirit","salvation","rest","baptism","outreach","john","gospels","calm","line art","water","night sky","stars","nature","tinted photo","teal","italic","dark background"],"cover/covenant":["joy","promises","faithfulness","hope","gratitude","genesis","old testament","kids","joyful","hopeful","line art","rainbow","mountains","tinted photo","purple","sans serif","dark background"],"cover/dove":["holy spirit","peace","new beginnings","prayer","pentecost","baptism","gospels","genesis","calm","hopeful","line art","solid colour","blue","serif","light background"],"cover/lamp":["scripture","wisdom","light","prayer","psalms","bible study","reading plan","advent","reflective","cosy","warm","line art","solid colour","gold","serif","italic","dark background"],"cover/harvest":["fruitfulness","provision","generosity","gratitude","mission","gospels","thanksgiving","autumn","outreach","kids","warm","line art","solid colour","cream","gold","sans serif","light background"],"cover/cup":["love","the cross","salvation","grace","remembrance","communion","holy week","lent","easter","gospels","reverent","line art","solid colour","red","gold","italic","dark background"],"cover/anchor":["hope","trust","endurance","faith","courage","hebrews","epistles","new testament","men","calm","line art","sea","solid colour","blue","teal","serif","dark background"],"text/blank":["everyday","simple","minimal","plain","light background","sans serif"],"text/paper":["gratitude","thanksgiving","teaching","devotional","bible study","warm","classic","simple","reflective","solid colour","cream","orange","serif","light background"],"text/midnight":["teaching","discussion","youth","worship night","modern","bold","solid colour","blue","sans serif","dark background"],"text/sage":["prayer","rest","peace","devotional","women","spring","calm","quiet","reflective","solid colour","green","frame","italic","serif","light background"],"text/citrus":["joy","kids","youth","camp","announcement","summer","playful","bold","energetic","solid colour","yellow","big type","sans serif","light background"],"text/coral":["love","joy","youth","women","announcement","summer","joyful","warm","bold","energetic","solid colour","orange","pink","sans serif","light background"],"text/notebook":["journaling","bible study","teaching","discussion","reflective","simple","solid colour","cream","red","typewriter","light background"],"text/chalkboard":["wisdom","teaching","discussion","bible study","kids","playful","simple","solid colour","green","cream","typewriter","dark background"],"text/blush":["love","grace","prayer","devotional","women","calm","warm","reflective","solid colour","pink","quote","serif","light background"],"text/slate":["teaching","discussion","small group","men","modern","simple","solid colour","grey","blue","card","sans serif","dark background"],"text/gallery":["scripture","single verse","memory verse","quiet","reverent","reflective","classic","minimal","solid colour","black and white","frame","serif","light background"],"text/sunday":["worship","sermon series","announcement","youth","bold","energetic","modern","solid colour","blue","yellow","big type","sans serif","dark background"],"text/indexcard":["memory verse","discussion","teaching","bible study","simple","solid colour","blue","red","card","typewriter","light background"],"text/summit":["faith","endurance","retreat","camp","hopeful","bold","photo","mountains","nature","big type","sans serif","dark background"],"text/nightwatch":["prayer","wonder","creation","lament","advent","christmas","quiet","reflective","photo","night sky","stars","frame","serif","dark background"],"text/stillwater":["baptism","psalm 23","peace","rest","prayer","psalms","devotional","calm","quiet","reflective","cool","photo","water","italic","serif","dark background"],"text/glass":["teaching","discussion","small group","modern","simple","photo","mountains","water","blue","card","sans serif","light background"],"text/meadow":["psalm 23","creation","growth","devotional","spring","summer","warm","photo","nature","green","gold","cream","serif","dark background"],"text/window":["worship","prayer","presence of god","invitation","reverent","classic","quiet","photo","cream","frame","serif","light background"],"text/violethour":["identity","worship night","youth","advent","lent","bold","energetic","modern","tinted photo","purple","sans serif","dark background"],"text/deepteal":["hope","new beginnings","renewal","light","easter","hopeful","calm","tinted photo","teal","gold","sun","serif","dark background"],"text/wine":["lent","love","grace","the cross","communion","holy week","reverent","dramatic","tinted photo","red","gold","quote","italic","serif","dark background"],"text/forest":["faith","the cross","salvation","christmas","winter","reverent","classic","tinted photo","green","cream","cross shape","serif","dark background"],"text/dawn":["joy","new year","hope","new beginnings","light","easter","devotional","women","youth","joyful","hopeful","warm","bold","gradient","pink","orange","purple","sans serif","light background"],"text/aurora":["pentecost","wonder","creation","holy spirit","worship night","youth","modern","energetic","gradient","teal","purple","night sky","sans serif","dark background"],"bible/blank":["everyday","simple","minimal","plain","light background","serif"],"bible/parchment":["bible study","reading plan","old testament","long passage","classic","warm","solid colour","cream","orange","verse per line","serif","light background"],"bible/psalter":["worship","prayer","psalms","reverent","classic","solid colour","black and white","gold","verse numbers in margin","serif","light background"],"bible/redletter":["words of jesus","gospels","sermon on the mount","new testament","bible study","classic","solid colour","cream","red","serif","light background"],"bible/chapel":["worship","prayer","psalms","christmas","reverent","classic","solid colour","green","gold","cream","frame","verse numbers in margin","italic","serif","dark background"],"bible/lamp":["scripture","single verse","light","psalms","devotional","advent","reflective","cosy","warm","solid colour","blue","gold","quote","serif","dark background"],"bible/stone":["small group","bible study","teaching","men","modern","simple","minimal","solid colour","grey","verse per line","sans serif","light background"],"bible/indigo":["sermon series","youth","psalms","bold","energetic","modern","solid colour","purple","orange","verse per line","big type","sans serif","dark background"],"bible/monostudy":["bible study","journaling","teaching","long passage","reflective","simple","solid colour","cream","red","verse per line","typewriter","light background"],"bible/highlighter":["joy","small group","memory verse","bible study","discussion","youth","playful","joyful","modern","solid colour","yellow","highlighted verse numbers","sans serif","light background"],"bible/blueprint":["wisdom","bible study","teaching","men","long passage","proverbs","modern","cool","solid colour","blue","verse per line","typewriter","dark background"],"bible/editorial":["reading plan","gospels","epistles","long passage","quiet","classic","minimal","solid colour","black and white","drop cap","serif","light background"],"bible/ember":["gratitude","thanksgiving","autumn","prayer","lament","holy spirit","pentecost","warm","cosy","dramatic","solid colour","orange","red","verse per line","serif","dark background"],"bible/sky":["peace","single verse","hope","memory verse","kids","youth","calm","simple","hopeful","solid colour","blue","sans serif","light background"],"bible/scroll":["old testament","prophets","long passage","bible study","classic","reverent","solid colour","cream","brown","red","serif","light background"],"bible/nightpsalm":["wonder","single verse","creation","prayer","psalms","advent","reflective","quiet","photo","night sky","stars","serif","dark background"],"bible/stillwaters":["baptism","peace","rest","psalms","psalm 23","devotional","calm","quiet","reflective","photo","water","verse numbers in margin","italic","serif","dark background"],"bible/hillside":["psalm 23","sermon on the mount","gospels","psalms","bible study","simple","photo","nature","mountains","green","card","serif","light background"],"bible/summitpanel":["psalms","long passage","reading plan","retreat","classic","photo","mountains","water","green","gold","cream","verse per line","serif","dark background"],"bible/tintviolet":["advent","lent","worship night","youth","bold","modern","tinted photo","purple","verse per line","sans serif","dark background"],"bible/tintteal":["new year","hope","light","new beginnings","easter","hopeful","calm","tinted photo","teal","gold","sun","serif","dark background"],"bible/tintwine":["grace","lent","love","the cross","communion","holy week","reverent","tinted photo","red","gold","verse numbers in margin","italic","serif","dark background"],"bible/tintforest":["faith","the cross","salvation","christmas","reverent","tinted photo","green","cream","cross shape","serif","dark background"],"bible/morning":["joy","new year","hope","devotional","psalms","easter","women","joyful","hopeful","warm","gradient","pink","orange","verse per line","serif","light background"],"bible/minimal":["reading plan","long passage","quiet","simple","modern","minimal","gradient","grey","no verse numbers","sans serif","light background"]}};
+  const FACET = {}; Object.entries(TAGS.facets).forEach(([f, ts]) => ts.forEach(t => FACET[t] = f));
+  const ORDER = ["topic", "season", "use", "scripture", "mood", "look"];
+  const FACET_NAME = { topic: "Topic", season: "Season", use: "Use", scripture: "Scripture", mood: "Mood", look: "Look" };
+  const FACET_NOTE = { topic: "What the lesson is about.", season: "The church year and the calendar.", use: "Who it's for and what kind of page it is.", scripture: "Books, passages and passage length.", mood: "How it feels.", look: "Background, colour, type and shapes." };
+  const esc = t => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const sorted = key => (TAGS.themes[key] || []).slice().sort((a, b) => ORDER.indexOf(FACET[a]) - ORDER.indexOf(FACET[b]));
+  let query = "";
+  window.tagChips = key => `<div class="chips" aria-label="Tags">${sorted(key).map(t => `<button type="button" class="chip f-${FACET[t]}${hitTag(t) ? " hit" : ""}" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>`;
+
+  // a theme matches when the whole query is one of its tags (or a synonym of one),
+  // or every word of the query is found in its tags, name or family.
+  const norm = q => q.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
+  function wanted(q) { const w = new Set(); if (TAGS.facets && FACET[q]) w.add(q); (TAGS.synonyms[q] || []).forEach(t => w.add(t)); return w; }
+  function hitTag(t) { const q = norm(query); if (!q) return false; return wanted(q).has(t) || q.split(" ").some(w => w.length > 1 && t.includes(w)); }
+  function matches(key, name, q) {
+    q = norm(q); if (!q) return true;
+    const tags = TAGS.themes[key] || []; if (!tags.length) return false;
+    const whole = wanted(q); if (whole.size) return tags.some(t => whole.has(t));
+    const hay = tags.concat([norm(name || ""), key.split("/")[1]]);
+    return q.split(/[ ,]+/).filter(w => w.length > 1).every(w => hay.some(h => h.includes(w)) || (TAGS.synonyms[w] || []).some(t => tags.includes(t)));
+  }
+  window.themeMatches = matches;
+
+  function apply() {
+    const counts = { cover: [0, 0], text: [0, 0], bible: [0, 0] };
+    document.querySelectorAll("[data-short]").forEach(el => {
+      const key = el.dataset.short, kind = key.split("/")[0];
+      const name = (el.querySelector("h2, .tmeta b") || {}).textContent;
+      const ok = key.endsWith("/blank") || matches(key, name, query);
+      el.hidden = !ok; if (counts[kind]) { counts[kind][1]++; if (ok) counts[kind][0]++; }
+      el.querySelectorAll(".chip").forEach(c => c.classList.toggle("hit", hitTag(c.dataset.tag)));
+    });
+    document.querySelectorAll("#grid .family").forEach(f => f.hidden = !f.querySelector(".card:not([hidden])"));
+    [["grid", "covers"], ["text-grid", "text themes"], ["bible-grid", "Bible themes"]].forEach(([id, label]) => {
+      const g = document.getElementById(id); if (!g) return;
+      let e = g.parentElement.querySelector(":scope > .empty");
+      const none = query && !g.querySelector(".card:not([hidden]), .tcard:not([hidden]):not([data-short$='/blank'])");
+      if (none && !e) { e = document.createElement("p"); e.className = "empty"; g.after(e); }
+      if (e) { e.hidden = !none; e.textContent = `No ${label} tagged "${query}" yet.`; }
+    });
+    const c = document.getElementById("tagcount");
+    if (c) c.textContent = query ? `${counts.cover[0]} covers · ${counts.text[0] - 1} text · ${counts.bible[0] - 1} Bible` : `${counts.cover[1]} covers · ${counts.text[1]} text · ${counts.bible[1]} Bible`;
+  }
+  function setQuery(q, scroll) {
+    query = q; const box = document.getElementById("tagq"); if (box && box.value !== q) box.value = q; apply();
+    if (scroll) document.getElementById("covers").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function pickFilter() {
+    const q = document.getElementById("pickq").value;
+    document.querySelectorAll("#picker-grid .cell").forEach(c => c.hidden = !(c.dataset.key.endsWith("/blank") || matches(c.dataset.key, c.textContent, q)));
+  }
+
+  const TRY = ["easter", "christmas", "communion", "psalm 23", "hope", "prayer", "youth", "kids", "calm", "line art", "dark background"];
+  const tryChips = list => list.map(t => `<button type="button" class="chip f-${FACET[t] || "look"}" data-tag="${esc(t)}">${esc(t)}</button>`).join("");
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("tagtry").innerHTML = tryChips(TRY);
+    document.getElementById("picktry").innerHTML = tryChips(["easter", "calm", "psalms", "youth", "advent", "bible study"]);
+    const count = {}; Object.values(TAGS.themes).forEach(ts => ts.forEach(t => count[t] = (count[t] || 0) + 1));
+    document.getElementById("vocab").innerHTML = ORDER.map(f => `<div class="facet"><h3>${FACET_NAME[f]}</h3><p>${FACET_NOTE[f]}</p><div class="chips">${TAGS.facets[f].map(t => `<button type="button" class="chip f-${f}" data-tag="${esc(t)}">${esc(t)}<span class="n">${count[t] || 0}</span></button>`).join("")}</div></div>`).join("");
+    document.getElementById("tagq").addEventListener("input", e => setQuery(e.target.value));
+    document.getElementById("tagclear").addEventListener("click", () => setQuery(""));
+    document.getElementById("pickq").addEventListener("input", pickFilter);
+    // a tag chip searches instead of copying the card's reference
+    document.addEventListener("click", e => {
+      const chip = e.target.closest(".chip"); if (!chip) return;
+      e.stopPropagation(); e.preventDefault();
+      if (chip.closest(".pmodal")) { document.getElementById("pickq").value = chip.dataset.tag; pickFilter(); return; }
+      setQuery(chip.dataset.tag, !chip.closest(".tsearch"));
+    }, true);
+    document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest(".chip")) e.stopPropagation(); }, true);
+    ["grid", "text-grid", "bible-grid"].forEach(id => new MutationObserver(apply).observe(document.getElementById(id), { childList: true }));
+    new MutationObserver(pickFilter).observe(document.getElementById("picker-grid"), { childList: true });
+    apply();
+  });
+})();
+</script>
+<script>
+(function () {
+  const LIB = {"mountain":{"id":"mountain","name":"Mountain","kind":"object","w":212.0,"h":116.3,"tags":["faith","endurance","courage","calling","presence of god","exodus","old testament","retreat","camp"],"strokes":[{"d":"M11.8,110.3 L66.3,45.4 L88.3,65.1 L118.5,6 L157.9,76.7 L200.2,110.3"},{"d":"M108,25.7 L118.5,6 L130.1,28"},{"d":"M6,110.3 L206,110.3","opacity":0.5}]},"waves":{"id":"waves","name":"Waves","kind":"edge","w":212.0,"h":51.7,"tags":["peace","rest","renewal","baptism","psalms","psalm 23","devotional"],"strokes":[{"d":"M6,10.6 Q30.9,1.4 55.9,10.6 T105.7,10.6 T155.6,10.6 T206,10.6"},{"d":"M6,25.8 Q30.9,16.7 55.9,25.8 T105.7,25.8 T155.6,25.8 T206,25.8","opacity":0.7},{"d":"M6,41.1 Q30.9,32 55.9,41.1 T105.7,41.1 T155.6,41.1 T206,41.1","opacity":0.45}]},"trail":{"id":"trail","name":"Trail","kind":"edge","w":62.7,"h":212.0,"tags":["journey","discipleship","calling","guidance","growth","new beginnings","reading plan","new year"],"strokes":[{"d":"M56.7,206 C35.7,178 64.4,157 45.5,126.1 C28.7,97.4 -4.2,107.9 9.1,70.1 C18.2,44.9 30.8,33 22.4,14.1","dash":[0.7,3.2]},{"d":"M24.9,9.2 A3.2,3.2 0 1 0 18.6,9.2 A3.2,3.2 0 1 0 24.9,9.2 Z"}]},"doorway":{"id":"doorway","name":"Doorway","kind":"object","w":126.3,"h":212.0,"tags":["grace","easter","invitation","new beginnings","prayer","salvation","calling","outreach","new year"],"strokes":[{"d":"M19.7,198 L19.7,49.4 A43.4,43.4 0 0 1 106.6,49.4 L106.6,198"},{"d":"M30,198 L30,52.8 A33.1,33.1 0 0 1 96.3,52.8 L96.3,198","opacity":0.45},{"d":"M6,198 L120.3,198"},{"d":"M15.1,206 L111.2,206","opacity":0.5}]},"vine":{"id":"vine","name":"Vine","kind":"edge","w":40.6,"h":212.0,"tags":["abiding","growth","fruitfulness","discipleship","community","prayer","john","gospels","spring"],"strokes":[{"d":"M17.3,206 C7.8,167.9 30,142.5 18,104.4 C8.4,72.7 28.1,47.3 20.5,6"},{"d":"M16.8,158.3 A5.1,2.2 -40 1 0 9,164.8 A5.1,2.2 -40 1 0 16.8,158.3 Z"},{"d":"M32.3,135.9 A5.1,2.2 35 1 0 24,130.1 A5.1,2.2 35 1 0 32.3,135.9 Z"},{"d":"M14.5,85.6 A5.1,2.2 -35 1 0 6.2,91.5 A5.1,2.2 -35 1 0 14.5,85.6 Z"},{"d":"M34.4,62.5 A5.1,2.2 30 1 0 25.6,57.4 A5.1,2.2 30 1 0 34.4,62.5 Z"},{"d":"M20.5,20 A5.1,2.2 -30 1 0 11.7,25 A5.1,2.2 -30 1 0 20.5,20 Z"}]},"star":{"id":"star","name":"Star","kind":"object","w":212.0,"h":212.0,"tags":["hope","guidance","wonder","light","advent","christmas"],"strokes":[{"d":"M102.4,40 L108.8,95.3 L164,101.7 L108.8,108.1 L102.4,163.3 L96,108.1 L40.7,101.7 L96,95.3 Z"},{"d":"M102.4,6 L102.4,27.3","opacity":0.6},{"d":"M102.4,176.1 L102.4,197.4","opacity":0.6},{"d":"M6,101.7 L27.3,101.7","opacity":0.6},{"d":"M177.5,101.7 L198.8,101.7","opacity":0.6},{"d":"M14.6,27.3 A1.6,1.6 0 1 0 11.5,27.3 A1.6,1.6 0 1 0 14.6,27.3 Z","fill":true},{"d":"M191.8,20.2 A1.6,1.6 0 1 0 188.7,20.2 A1.6,1.6 0 1 0 191.8,20.2 Z","fill":true},{"d":"M177.7,204.4 A1.6,1.6 0 1 0 174.5,204.4 A1.6,1.6 0 1 0 177.7,204.4 Z","fill":true},{"d":"M28.8,190.3 A1.6,1.6 0 1 0 25.7,190.3 A1.6,1.6 0 1 0 28.8,190.3 Z","fill":true},{"d":"M206,133.6 A1.6,1.6 0 1 0 202.9,133.6 A1.6,1.6 0 1 0 206,133.6 Z","fill":true}]},"lighthouse":{"id":"lighthouse","name":"Lighthouse","kind":"object","w":207.0,"h":212.0,"tags":["witness","light","guidance","mission","hope","trust","courage","outreach","sermon on the mount","gospels"],"strokes":[{"d":"M83.1,187 L89.8,58.5 L116.6,58.5 L123.3,187"},{"d":"M87.5,103.2 L119,103.2"},{"d":"M85.4,142.3 L121,142.3"},{"d":"M84.2,58.5 L122.2,58.5"},{"d":"M93.2,28.3 L113.3,28.3 L113.3,58.5 L93.2,58.5 Z"},{"d":"M103.2,28.3 L103.2,58.5","opacity":0.5},{"d":"M89.8,28.3 L103.2,13.8 L116.6,28.3"},{"d":"M103.2,13.8 L103.2,6"},{"d":"M93.2,37.3 L6,11.6 M93.2,49.6 L6,76.4 M113.3,37.3 L201,11.6 M113.3,49.6 L201,76.4","opacity":0.4},{"d":"M59.6,188.1 Q103.2,179.2 146.8,188.1"},{"d":"M16.1,202.6 Q37.3,195.9 58.5,202.6 T101,202.6 T143.4,202.6 T185.9,202.6","opacity":0.55}]},"cairn":{"id":"cairn","name":"Cairn","kind":"object","w":212.0,"h":149.5,"tags":["remembrance","testimony","faithfulness","gratitude","faith","trust","old testament","new year","thanksgiving"],"strokes":[{"d":"M160.9,126.2 A55.3,17.4 0 1 0 50.3,126.2 A55.3,17.4 0 1 0 160.9,126.2 Z"},{"d":"M143.5,90 A42.7,15.8 -4 1 0 58.3,96 A42.7,15.8 -4 1 0 143.5,90 Z"},{"d":"M141.8,65.8 A33.2,14.2 5 1 0 75.7,60 A33.2,14.2 5 1 0 141.8,65.8 Z"},{"d":"M127.6,34.4 A23.7,11.9 -6 1 0 80.5,39.3 A23.7,11.9 -6 1 0 127.6,34.4 Z"},{"d":"M121.4,15.5 A14.2,9.5 0 1 0 93,15.5 A14.2,9.5 0 1 0 121.4,15.5 Z"},{"d":"M6,143.5 L206,143.5","opacity":0.5}]},"crook":{"id":"crook","name":"Shepherd's crook","kind":"object","w":43.3,"h":212.0,"tags":["shepherd","presence of god","trust","rest","guidance","psalms","psalm 23","john","small group"],"strokes":[{"d":"M37.3,206 L37.3,26.8 C37.3,-0.2 6,-0.2 6,22.6 C6,32.8 13.6,36.1 18.7,31.9"}]},"hills":{"id":"hills","name":"Hills","kind":"edge","w":212.0,"h":27.3,"tags":["shepherd","presence of god","trust","rest","guidance","psalms","psalm 23","john","small group"],"strokes":[{"d":"M6,21.3 Q67.1,2.9 118,11.1 T206,6","opacity":0.5}]},"spring":{"id":"spring","name":"Spring","kind":"object","w":212.0,"h":187.4,"tags":["renewal","holy spirit","salvation","rest","baptism","outreach","john","gospels"],"strokes":[{"d":"M66.3,6 L145.7,6"},{"d":"M87,7.6 L87,148.9"},{"d":"M96.5,7.6 L96.5,148.9","opacity":0.6},{"d":"M106,7.6 L106,148.9"},{"d":"M115.5,7.6 L115.5,148.9","opacity":0.6},{"d":"M125,7.6 L125,148.9"},{"d":"M137.7,161.6 A31.7,6.3 0 1 0 74.3,161.6 A31.7,6.3 0 1 0 137.7,161.6 Z"},{"d":"M171.1,161.6 A65.1,12.7 0 1 0 40.9,161.6 A65.1,12.7 0 1 0 171.1,161.6 Z","opacity":0.6},{"d":"M206,161.6 A100,19.8 0 1 0 6,161.6 A100,19.8 0 1 0 206,161.6 Z","opacity":0.3}]},"rainbow":{"id":"rainbow","name":"Rainbow","kind":"object","w":212.0,"h":99.0,"tags":["joy","promises","faithfulness","hope","gratitude","genesis","old testament","kids"],"strokes":[{"d":"M18.8,93 A87,87 0 0 1 192.7,93"},{"d":"M30.3,93 A75.4,75.4 0 0 1 181.1,93","tone":2},{"d":"M41.9,93 A63.8,63.8 0 0 1 169.5,93","tone":3},{"d":"M6,93 L206,93","tone":2,"opacity":0.5}]},"dove":{"id":"dove","name":"Dove","kind":"object","w":169.7,"h":212.0,"tags":["holy spirit","peace","new beginnings","prayer","pentecost","baptism","gospels","genesis"],"strokes":[{"d":"M85.7,6 L85.7,69.8 M53.1,13.1 L71.5,72.7 M118.3,13.1 L99.9,72.7","opacity":0.3},{"d":"M24.7,177.6 L34.6,173.4 C38.9,164.9 50.2,162 58.8,167.7 C72.9,177.6 98.5,181.9 124,174.8 L159.5,159.2 L153.8,176.2 L163.7,184.7 L132.5,189 C107,201.7 67.3,203.2 46,190.4 C38.9,186.1 34.6,181.9 34.6,177.6"},{"d":"M68.7,176.2 C75.8,140.8 99.9,113.8 138.2,102.5 C128.3,125.1 122.6,150.7 105.6,179"},{"d":"M81.5,177.6 C81.5,153.5 91.4,135.1 107,125.1","opacity":0.5},{"d":"M47.4,172.7 A1.4,1.4 0 1 0 44.6,172.7 A1.4,1.4 0 1 0 47.4,172.7 Z","fill":true},{"d":"M27.6,177.6 C20.5,186.1 14.8,194.7 9.1,206"},{"d":"M26,188.6 A6.4,2.5 -30 1 0 14.9,195 A6.4,2.5 -30 1 0 26,188.6 Z"},{"d":"M14.6,196.7 A6.4,2.5 50 1 0 6.4,186.9 A6.4,2.5 50 1 0 14.6,196.7 Z"}]},"oillamp":{"id":"oillamp","name":"Oil lamp","kind":"object","w":212.0,"h":134.5,"tags":["scripture","wisdom","light","prayer","psalms","bible study","reading plan","advent"],"strokes":[{"d":"M187.3,53.6 A28.8,28.8 0 1 0 129.6,53.6 A28.8,28.8 0 1 0 187.3,53.6 Z","opacity":0.25},{"d":"M206,53.6 A47.6,47.6 0 1 0 110.9,53.6 A47.6,47.6 0 1 0 206,53.6 Z","opacity":0.12},{"d":"M22.9,88.2 C25.8,111.2 51.8,118.4 77.7,118.4 C99.3,118.4 116.6,109.8 123.8,95.4 L155.5,76.6 L152.7,83.8 C144,93.9 129.6,98.3 116.6,102.6"},{"d":"M20.1,88.2 L125.3,88.2"},{"d":"M37.4,88.2 C43.1,69.4 96.5,69.4 106.5,88.2"},{"d":"M75.5,67.3 A3.6,3.6 0 1 0 68.3,67.3 A3.6,3.6 0 1 0 75.5,67.3 Z"},{"d":"M22.9,91 C1.3,86.7 -1.6,111.2 25.8,106.9"},{"d":"M61.9,118.4 L57.5,128.5 L99.3,128.5 L95,118.4"},{"d":"M157,73.7 C148.3,60.8 152.7,43.5 159.9,31.9 C167.1,46.4 170,60.8 157,73.7 Z"},{"d":"M157.7,69.4 C154.1,62.2 155.5,53.6 159.9,46.4 C163.5,55 164.2,62.2 157.7,69.4 Z","opacity":0.6}]},"wheat":{"id":"wheat","name":"Wheat","kind":"object","w":80.8,"h":212.0,"tags":["fruitfulness","provision","generosity","gratitude","mission","gospels","thanksgiving","autumn","outreach","kids"],"strokes":[{"d":"M42.3,206 L9.8,35.4"},{"d":"M24.4,91.8 A4.4,1.3 -74.8 1 0 22.2,100.2 A4.4,1.3 -74.8 1 0 24.4,91.8 Z"},{"d":"M16.9,93.2 A4.4,1.3 -126.8 1 0 22.2,100.2 A4.4,1.3 -126.8 1 0 16.9,93.2 Z"},{"d":"M22.7,82.4 A4.4,1.3 -74.8 1 0 20.4,90.8 A4.4,1.3 -74.8 1 0 22.7,82.4 Z"},{"d":"M15.2,83.8 A4.4,1.3 -126.8 1 0 20.4,90.8 A4.4,1.3 -126.8 1 0 15.2,83.8 Z"},{"d":"M20.9,73 A4.4,1.3 -74.8 1 0 18.6,81.4 A4.4,1.3 -74.8 1 0 20.9,73 Z"},{"d":"M13.4,74.5 A4.4,1.3 -126.8 1 0 18.6,81.4 A4.4,1.3 -126.8 1 0 13.4,74.5 Z"},{"d":"M19.1,63.6 A4.4,1.3 -74.8 1 0 16.8,72 A4.4,1.3 -74.8 1 0 19.1,63.6 Z"},{"d":"M11.6,65 A4.4,1.3 -126.8 1 0 16.8,72 A4.4,1.3 -126.8 1 0 11.6,65 Z"},{"d":"M17.3,54.3 A4.4,1.3 -74.8 1 0 15,62.7 A4.4,1.3 -74.8 1 0 17.3,54.3 Z"},{"d":"M9.8,55.7 A4.4,1.3 -126.8 1 0 15,62.7 A4.4,1.3 -126.8 1 0 9.8,55.7 Z"},{"d":"M15.5,44.8 A4.4,1.3 -74.8 1 0 13.2,53.3 A4.4,1.3 -74.8 1 0 15.5,44.8 Z"},{"d":"M8,46.3 A4.4,1.3 -126.8 1 0 13.2,53.3 A4.4,1.3 -126.8 1 0 8,46.3 Z"},{"d":"M13.7,35.5 A4.4,1.3 -74.8 1 0 11.4,43.9 A4.4,1.3 -74.8 1 0 13.7,35.5 Z"},{"d":"M6.2,36.9 A4.4,1.3 -126.8 1 0 11.4,43.9 A4.4,1.3 -126.8 1 0 6.2,36.9 Z"},{"d":"M9.8,35.4 L7.3,22.1","opacity":0.6},{"d":"M42.3,206 L40,19.5"},{"d":"M44.6,82.5 A4.4,1.3 -64.7 1 0 40.9,90.4 A4.4,1.3 -64.7 1 0 44.6,82.5 Z"},{"d":"M36.9,82.6 A4.4,1.3 -116.7 1 0 40.9,90.4 A4.4,1.3 -116.7 1 0 36.9,82.6 Z"},{"d":"M44.4,72.2 A4.4,1.3 -64.7 1 0 40.7,80.1 A4.4,1.3 -64.7 1 0 44.4,72.2 Z"},{"d":"M36.8,72.3 A4.4,1.3 -116.7 1 0 40.7,80.1 A4.4,1.3 -116.7 1 0 36.8,72.3 Z"},{"d":"M44.3,62 A4.4,1.3 -64.7 1 0 40.6,69.8 A4.4,1.3 -64.7 1 0 44.3,62 Z"},{"d":"M36.7,62.1 A4.4,1.3 -116.7 1 0 40.6,69.8 A4.4,1.3 -116.7 1 0 36.7,62.1 Z"},{"d":"M44.2,51.7 A4.4,1.3 -64.7 1 0 40.5,59.6 A4.4,1.3 -64.7 1 0 44.2,51.7 Z"},{"d":"M36.5,51.8 A4.4,1.3 -116.7 1 0 40.5,59.6 A4.4,1.3 -116.7 1 0 36.5,51.8 Z"},{"d":"M44.1,41.4 A4.4,1.3 -64.7 1 0 40.4,49.3 A4.4,1.3 -64.7 1 0 44.1,41.4 Z"},{"d":"M36.4,41.6 A4.4,1.3 -116.7 1 0 40.4,49.3 A4.4,1.3 -116.7 1 0 36.4,41.6 Z"},{"d":"M43.9,31.2 A4.4,1.3 -64.7 1 0 40.2,39.1 A4.4,1.3 -64.7 1 0 43.9,31.2 Z"},{"d":"M36.3,31.3 A4.4,1.3 -116.7 1 0 40.2,39.1 A4.4,1.3 -116.7 1 0 36.3,31.3 Z"},{"d":"M43.8,20.9 A4.4,1.3 -64.7 1 0 40.1,28.8 A4.4,1.3 -64.7 1 0 43.8,20.9 Z"},{"d":"M36.1,21 A4.4,1.3 -116.7 1 0 40.1,28.8 A4.4,1.3 -116.7 1 0 36.1,21 Z"},{"d":"M40,19.5 L39.8,6","opacity":0.6},{"d":"M42.3,206 L70.9,40.1"},{"d":"M65.2,96.1 A4.4,1.3 -54.2 1 0 60,103.1 A4.4,1.3 -54.2 1 0 65.2,96.1 Z"},{"d":"M57.6,94.8 A4.4,1.3 -106.2 1 0 60,103.1 A4.4,1.3 -106.2 1 0 57.6,94.8 Z"},{"d":"M66.7,87 A4.4,1.3 -54.2 1 0 61.6,94 A4.4,1.3 -54.2 1 0 66.7,87 Z"},{"d":"M59.2,85.6 A4.4,1.3 -106.2 1 0 61.6,94 A4.4,1.3 -106.2 1 0 59.2,85.6 Z"},{"d":"M68.3,77.8 A4.4,1.3 -54.2 1 0 63.2,84.9 A4.4,1.3 -54.2 1 0 68.3,77.8 Z"},{"d":"M60.7,76.5 A4.4,1.3 -106.2 1 0 63.2,84.9 A4.4,1.3 -106.2 1 0 60.7,76.5 Z"},{"d":"M69.9,68.7 A4.4,1.3 -54.2 1 0 64.8,75.8 A4.4,1.3 -54.2 1 0 69.9,68.7 Z"},{"d":"M62.3,67.4 A4.4,1.3 -106.2 1 0 64.8,75.8 A4.4,1.3 -106.2 1 0 62.3,67.4 Z"},{"d":"M71.4,59.6 A4.4,1.3 -54.2 1 0 66.3,66.7 A4.4,1.3 -54.2 1 0 71.4,59.6 Z"},{"d":"M63.9,58.3 A4.4,1.3 -106.2 1 0 66.3,66.7 A4.4,1.3 -106.2 1 0 63.9,58.3 Z"},{"d":"M73,50.4 A4.4,1.3 -54.2 1 0 67.9,57.5 A4.4,1.3 -54.2 1 0 73,50.4 Z"},{"d":"M65.5,49.2 A4.4,1.3 -106.2 1 0 67.9,57.5 A4.4,1.3 -106.2 1 0 65.5,49.2 Z"},{"d":"M74.6,41.4 A4.4,1.3 -54.2 1 0 69.5,48.4 A4.4,1.3 -54.2 1 0 74.6,41.4 Z"},{"d":"M67.1,40 A4.4,1.3 -106.2 1 0 69.5,48.4 A4.4,1.3 -106.2 1 0 67.1,40 Z"},{"d":"M70.9,40.1 L73.2,26.8","opacity":0.6}]},"chalice":{"id":"chalice","name":"Chalice","kind":"object","w":118.7,"h":212.0,"tags":["love","the cross","salvation","grace","remembrance","communion","holy week","lent","easter","gospels"],"strokes":[{"d":"M112.7,15.5 A53.3,9.5 0 1 0 6,15.5 A53.3,9.5 0 1 0 112.7,15.5 Z"},{"d":"M6,15.5 C6,84.1 32.7,114.6 59.3,114.6 C86,114.6 112.7,84.1 112.7,15.5"},{"d":"M59.3,114.6 L59.3,177.4"},{"d":"M67.9,147 A8.6,5.7 0 1 0 50.8,147 A8.6,5.7 0 1 0 67.9,147 Z"},{"d":"M25,206 C34.6,188.9 49.8,179.3 59.3,177.4 C68.9,179.3 84.1,188.9 93.6,206"},{"d":"M15.5,206 L103.1,206"},{"d":"M15.5,44.1 C25,72.7 38.4,89.8 53.6,99.3","opacity":0.4}]},"anchor":{"id":"anchor","name":"Anchor","kind":"object","w":133.9,"h":212.0,"tags":["hope","trust","endurance","faith","courage","hebrews","epistles","new testament","men"],"strokes":[{"d":"M77.5,16.6 A10.6,10.6 0 1 0 56.3,16.6 A10.6,10.6 0 1 0 77.5,16.6 Z"},{"d":"M66.9,27.2 L66.9,206"},{"d":"M36.5,52.4 L97.4,52.4"},{"d":"M36.5,52.4 A2.6,2.6 0 1 0 31.2,52.4 A2.6,2.6 0 1 0 36.5,52.4 Z"},{"d":"M102.7,52.4 A2.6,2.6 0 1 0 97.4,52.4 A2.6,2.6 0 1 0 102.7,52.4 Z"},{"d":"M15.3,159.6 C23.2,191.4 47.1,206 66.9,206 C86.8,206 110.6,191.4 118.6,159.6"},{"d":"M6,170.2 L15.3,159.6 L27.2,166.3"},{"d":"M127.9,170.2 L118.6,159.6 L106.7,166.3"},{"d":"M77.5,16.6 C102.7,25.9 110.6,59 93.4,85.5 C78.8,108 86.8,131.8 104,138.5","opacity":0.45}]},"mug":{"id":"mug","name":"Coffee mug","kind":"object","w":181.8,"h":212.0,"tags":["community","small group","discussion","everyday","cosy","warm"],"strokes":[{"d":"M25.5,64.5 L25.5,162.1 C25.5,180.4 37.7,188.9 56,188.9 L117,188.9 C135.3,188.9 147.5,180.4 147.5,162.1 L147.5,64.5 Z"},{"d":"M147.5,86.5 C184,86.5 186.5,147.5 147.5,147.5"},{"d":"M62.1,47.5 C49.9,35.3 74.3,23.1 62.1,6","opacity":0.6},{"d":"M86.5,47.5 C74.3,35.3 98.7,23.1 86.5,6"},{"d":"M110.9,47.5 C98.7,35.3 123.1,23.1 110.9,6","opacity":0.6},{"d":"M6,198.7 Q86.5,213.3 167,198.7","opacity":0.6}]},"laptop":{"id":"laptop","name":"Laptop","kind":"object","w":212.0,"h":153.0,"tags":["teaching","bible study","youth","discussion","modern"],"strokes":[{"d":"M29.1,6 L182.9,6 L182.9,111.1 L29.1,111.1 Z"},{"d":"M40.6,17.5 L171.4,17.5 L171.4,99.6 L40.6,99.6 Z","opacity":0.45},{"d":"M6,121.4 L206,121.4 L193.2,147 L18.8,147 Z"},{"d":"M88.1,129.1 L123.9,129.1","opacity":0.6}]},"bible":{"id":"bible","name":"Open Bible","kind":"object","w":212.0,"h":174.5,"tags":["scripture","bible study","reading plan","memory verse","devotional"],"strokes":[{"d":"M106,19.8 C81.6,5.1 45,2.7 10.9,10 L10.9,129.5 C45,122.2 81.6,124.6 106,139.3 Z"},{"d":"M106,19.8 C130.4,5.1 167,2.7 201.1,10 L201.1,129.5 C167,122.2 130.4,124.6 106,139.3 Z"},{"d":"M28,34.4 C52.3,29.5 74.3,31.9 91.4,39.3","opacity":0.45},{"d":"M184,34.4 C159.7,29.5 137.7,31.9 120.6,39.3","opacity":0.45},{"d":"M28,53.9 C52.3,49 74.3,51.5 91.4,58.8","opacity":0.45},{"d":"M184,53.9 C159.7,49 137.7,51.5 120.6,58.8","opacity":0.45},{"d":"M28,73.4 C52.3,68.5 74.3,71 91.4,78.3","opacity":0.45},{"d":"M184,73.4 C159.7,68.5 137.7,71 120.6,78.3","opacity":0.45},{"d":"M28,92.9 C52.3,88 74.3,90.5 91.4,97.8","opacity":0.45},{"d":"M184,92.9 C159.7,88 137.7,90.5 120.6,97.8","opacity":0.45},{"d":"M6,139.3 C45,131.9 81.6,134.4 106,149 C130.4,134.4 167,131.9 206,139.3","opacity":0.6},{"d":"M137.7,129.5 L137.7,168.5 L145,160 L152.3,168.5 L152.3,125.8"}]},"journal":{"id":"journal","name":"Journal and pen","kind":"object","w":212.0,"h":209.2,"tags":["journaling","devotional","reflective","prayer","bible study"],"strokes":[{"d":"M6,6 L135.6,6 L135.6,203.2 L6,203.2 Z"},{"d":"M25.7,6 L25.7,203.2","opacity":0.6},{"d":"M118.7,6 L118.7,203.2","opacity":0.45},{"d":"M158.1,28.5 L172.2,24.3 L206,169.4 L197.5,191.9 L186.3,173.6 Z"},{"d":"M162.3,45.4 L168,65.2","opacity":0.6}]},"phone":{"id":"phone","name":"Phone","kind":"object","w":117.0,"h":212.0,"tags":["youth","outreach","everyday","modern","announcement"],"strokes":[{"d":"M21,6 L96,6 C106,6 111,11 111,21 L111,191 C111,201 106,206 96,206 L21,206 C11,206 6,201 6,191 L6,21 C6,11 11,6 21,6 Z"},{"d":"M46,19.8 L71,19.8","opacity":0.6},{"d":"M41,193.5 L76,193.5","opacity":0.6}]},"headphones":{"id":"headphones","name":"Headphones","kind":"object","w":212.0,"h":175.9,"tags":["worship","worship night","youth","quiet","everyday"],"strokes":[{"d":"M22.7,97.7 A83.3,91.7 0 0 1 189.3,97.7"},{"d":"M6,97.7 C6,85.2 14.3,78.2 26.8,78.2 L39.3,78.2 L39.3,169.9 L26.8,169.9 C14.3,169.9 6,162.9 6,150.4 Z"},{"d":"M206,97.7 C206,85.2 197.7,78.2 185.2,78.2 L172.7,78.2 L172.7,169.9 L185.2,169.9 C197.7,169.9 206,162.9 206,150.4 Z"}]},"prayinghands":{"id":"prayinghands","name":"Praying hands","kind":"object","w":107.2,"h":212.0,"tags":["prayer","worship","faith","trust","reverent"],"strokes":[{"d":"M53.6,6 C37.9,17.2 26.7,46.4 24.4,80.2 L22.2,111.6 C10.9,120.6 4.2,136.3 6.4,154.3 C8.7,170 19.9,179 31.1,185.8 L31.1,206"},{"d":"M53.6,6 C69.4,17.2 80.6,46.4 82.8,80.2 L85.1,111.6 C96.3,120.6 103.1,136.3 100.8,154.3 C98.6,170 87.3,179 76.1,185.8 L76.1,206"},{"d":"M53.6,6 L53.6,185.8","opacity":0.6},{"d":"M23.3,111.6 C33.4,122.9 43.5,134.1 53.6,138.6","opacity":0.85},{"d":"M84,111.6 C73.8,122.9 63.7,134.1 53.6,138.6","opacity":0.85},{"d":"M40.1,28.5 L37.9,111.6","opacity":0.35},{"d":"M67.1,28.5 L69.4,111.6","opacity":0.35},{"d":"M31.1,192.5 L76.1,192.5","opacity":0.5}]},"candle":{"id":"candle","name":"Candle","kind":"object","w":100.9,"h":212.0,"tags":["light","prayer","advent","christmas","lament","hope","reflective"],"strokes":[{"d":"M87.9,43.4 A37.4,37.4 0 1 0 13,43.4 A37.4,37.4 0 1 0 87.9,43.4 Z","opacity":0.2},{"d":"M50.4,71.5 C36.4,55.1 41.1,31.7 50.4,13 C59.8,31.7 64.5,55.1 50.4,71.5 Z"},{"d":"M50.4,71.5 L50.4,83.2"},{"d":"M27.1,83.2 L73.8,83.2 L73.8,195.5 L27.1,195.5 Z"},{"d":"M27.1,99.6 C34.1,99.6 34.1,115.9 38.7,115.9 C43.4,115.9 43.4,97.2 50.4,97.2","opacity":0.6},{"d":"M6,195.5 L94.9,195.5"},{"d":"M15.4,195.5 C15.4,209.5 85.5,209.5 85.5,195.5","opacity":0.6}]},"bread":{"id":"bread","name":"Bread","kind":"object","w":212.0,"h":119.1,"tags":["communion","provision","gospels","community","gratitude"],"strokes":[{"d":"M15.5,70.3 C15.5,29.8 58.4,6 106,6 C153.6,6 196.5,29.8 196.5,70.3 C196.5,87 187,96.5 170.3,96.5 L41.7,96.5 C25,96.5 15.5,87 15.5,70.3 Z"},{"d":"M60.8,32.2 L77.4,65.5","opacity":0.6},{"d":"M96.5,22.7 L113.1,63.1","opacity":0.6},{"d":"M132.2,25 L146.5,63.1","opacity":0.6},{"d":"M6,113.1 L206,113.1","opacity":0.5}]},"fish":{"id":"fish","name":"Fish","kind":"object","w":212.0,"h":106.7,"tags":["witness","mission","outreach","gospels","provision","discipleship"],"strokes":[{"d":"M6,6 C58.6,108.6 158.6,113.9 206,53.4 C158.6,-7.2 58.6,-1.9 6,100.7"},{"d":"M175.7,46.8 A3.9,3.9 0 1 0 167.8,46.8 A3.9,3.9 0 1 0 175.7,46.8 Z","fill":true}]},"cross":{"id":"cross","name":"Cross","kind":"object","w":142.0,"h":212.0,"tags":["the cross","salvation","grace","easter","lent","holy week","faith"],"strokes":[{"d":"M71,6 L71,206"},{"d":"M23.5,58.5 L118.5,58.5"},{"d":"M6,206 Q71,186 136,206","opacity":0.5}]},"crown":{"id":"crown","name":"Crown","kind":"object","w":212.0,"h":155.1,"tags":["glory","identity","easter","worship"],"strokes":[{"d":"M13.7,149.1 L13.7,44.5 L59.8,93.7 L106,22.9 L152.2,93.7 L198.3,44.5 L198.3,149.1 Z"},{"d":"M13.7,121.4 L198.3,121.4","opacity":0.6},{"d":"M21.4,35.2 A7.7,7.7 0 1 0 6,35.2 A7.7,7.7 0 1 0 21.4,35.2 Z"},{"d":"M113.7,13.7 A7.7,7.7 0 1 0 98.3,13.7 A7.7,7.7 0 1 0 113.7,13.7 Z"},{"d":"M206,35.2 A7.7,7.7 0 1 0 190.6,35.2 A7.7,7.7 0 1 0 206,35.2 Z"},{"d":"M65.2,136.8 A5.4,5.4 0 1 0 54.5,136.8 A5.4,5.4 0 1 0 65.2,136.8 Z","opacity":0.7},{"d":"M111.4,136.8 A5.4,5.4 0 1 0 100.6,136.8 A5.4,5.4 0 1 0 111.4,136.8 Z","opacity":0.7},{"d":"M157.5,136.8 A5.4,5.4 0 1 0 146.8,136.8 A5.4,5.4 0 1 0 157.5,136.8 Z","opacity":0.7}]},"key":{"id":"key","name":"Key","kind":"object","w":212.0,"h":95.3,"tags":["invitation","new beginnings","wisdom","identity","calling"],"strokes":[{"d":"M89.3,47.7 A41.7,41.7 0 1 0 6,47.7 A41.7,41.7 0 1 0 89.3,47.7 Z"},{"d":"M62.9,47.7 A15.3,15.3 0 1 0 32.4,47.7 A15.3,15.3 0 1 0 62.9,47.7 Z","opacity":0.5},{"d":"M89.3,47.7 L206,47.7"},{"d":"M175.4,47.7 L175.4,78.2"},{"d":"M194.9,47.7 L194.9,69.9"},{"d":"M156,47.7 L156,64.3","opacity":0.7}]},"compass":{"id":"compass","name":"Compass","kind":"object","w":212.0,"h":212.0,"tags":["guidance","journey","calling","new year","adventure","trust"],"strokes":[{"d":"M198.3,106 A92.3,92.3 0 1 0 13.7,106 A92.3,92.3 0 1 0 198.3,106 Z"},{"d":"M185.5,106 A79.5,79.5 0 1 0 26.5,106 A79.5,79.5 0 1 0 185.5,106 Z","opacity":0.4},{"d":"M106,36.8 L121.4,106 L106,175.2 L90.6,106 Z"},{"d":"M90.6,106 L121.4,106","opacity":0.5},{"d":"M111.1,106 A5.1,5.1 0 1 0 100.9,106 A5.1,5.1 0 1 0 111.1,106 Z"},{"d":"M106,6 L106,21.4"},{"d":"M206,106 L190.6,106"},{"d":"M106,206 L106,190.6"},{"d":"M6,106 L21.4,106"}]},"globe":{"id":"globe","name":"Globe","kind":"object","w":212.0,"h":212.0,"tags":["mission","outreach","witness","creation","community"],"strokes":[{"d":"M206,106 A100,100 0 1 0 6,106 A100,100 0 1 0 206,106 Z"},{"d":"M147.7,106 A41.7,100 0 1 0 64.3,106 A41.7,100 0 1 0 147.7,106 Z","opacity":0.7},{"d":"M6,106 L206,106","opacity":0.7},{"d":"M19.3,56 L192.7,56","opacity":0.45},{"d":"M19.3,156 L192.7,156","opacity":0.45}]},"house":{"id":"house","name":"House","kind":"object","w":212.0,"h":188.3,"tags":["community","invitation","abiding","rest","kids"],"strokes":[{"d":"M27.1,182.3 L27.1,71.8 L106,6 L184.9,71.8 L184.9,182.3 Z"},{"d":"M90.2,182.3 L90.2,124.4 L121.8,124.4 L121.8,182.3"},{"d":"M45.5,90.2 L74.4,90.2 L74.4,119.2 L45.5,119.2 Z","opacity":0.7},{"d":"M137.6,90.2 L166.5,90.2 L166.5,119.2 L137.6,119.2 Z","opacity":0.7},{"d":"M142.8,40.2 L142.8,11.3 L161.3,11.3 L161.3,56"},{"d":"M6,182.3 L206,182.3","opacity":0.5}]},"table":{"id":"table","name":"Table","kind":"object","w":212.0,"h":142.0,"tags":["community","small group","communion","invitation","gratitude","thanksgiving"],"strokes":[{"d":"M31,58.5 L181,58.5"},{"d":"M46,58.5 L46,136"},{"d":"M166,58.5 L166,136"},{"d":"M6,6 L6,136 M6,86 L31,86 L31,136"},{"d":"M206,6 L206,136 M206,86 L181,86 L181,136"},{"d":"M91,58.5 L91,36 L111,36 L111,58.5"},{"d":"M111,41 C121,41 121,53.5 111,53.5"},{"d":"M128.5,58.5 C128.5,46 151,46 151,58.5","opacity":0.7}]},"tent":{"id":"tent","name":"Tent","kind":"object","w":212.0,"h":170.7,"tags":["camp","retreat","journey","adventure","presence of god","exodus"],"strokes":[{"d":"M27.7,164.7 L106,23.4 L184.3,164.7 Z"},{"d":"M86.4,164.7 L106,101.7 L125.6,164.7"},{"d":"M106,23.4 L106,6 L121.2,12.5 L106,19","opacity":0.7},{"d":"M6,164.7 L206,164.7","opacity":0.5}]},"campfire":{"id":"campfire","name":"Campfire","kind":"object","w":167.6,"h":212.0,"tags":["camp","retreat","community","testimony","youth","summer"],"strokes":[{"d":"M83.8,158.8 C42.1,131 47.7,89.3 69.9,61.6 C72.7,86.6 83.8,92.1 89.3,75.4 C97.7,47.7 89.3,25.4 83.8,6 C125.4,36.6 136.6,89.3 117.1,131 C111.6,144.9 100.4,156 83.8,158.8 Z"},{"d":"M83.8,150.4 C67.1,136.6 69.9,114.3 81,97.7 C86.6,114.3 94.9,117.1 97.7,106 C106,122.7 100.4,142.1 83.8,150.4 Z","opacity":0.6},{"d":"M6,206 L161.6,164.3"},{"d":"M6,164.3 L161.6,206"},{"d":"M39.6,47.7 A3.1,3.1 0 1 0 33.5,47.7 A3.1,3.1 0 1 0 39.6,47.7 Z","fill":true},{"d":"M134.1,28.2 A3.1,3.1 0 1 0 127.9,28.2 A3.1,3.1 0 1 0 134.1,28.2 Z","fill":true},{"d":"M145.2,75.4 A3.1,3.1 0 1 0 139.1,75.4 A3.1,3.1 0 1 0 145.2,75.4 Z","fill":true}]},"tree":{"id":"tree","name":"Tree","kind":"object","w":151.3,"h":212.0,"tags":["growth","creation","abiding","fruitfulness","spring"],"strokes":[{"d":"M64,206 L64,129.4"},{"d":"M74.5,206 L74.5,129.4"},{"d":"M64,129.4 C16.4,134.6 -7.4,97.6 13.8,71.2 C3.2,39.5 34.9,10.4 64,23.6 C79.8,-5.4 122.1,2.5 124.8,39.5 C153.8,47.4 151.2,95 122.1,105.6 C116.8,124.1 93,132 74.5,129.4"},{"d":"M69.3,129.4 L69.3,81.8","opacity":0.5},{"d":"M69.3,105.6 L45.5,87.1","opacity":0.5},{"d":"M69.3,95 L95.7,73.9","opacity":0.5},{"d":"M16.4,206 L122.1,206","opacity":0.5}]},"sprout":{"id":"sprout","name":"Sprout","kind":"object","w":206.8,"h":212.0,"tags":["growth","new beginnings","faith","spring","kids","renewal"],"strokes":[{"d":"M6,176.4 Q103.4,138.2 200.8,176.4"},{"d":"M103.4,162.5 C103.4,120.8 99.9,89.5 103.4,54.7"},{"d":"M103.4,96.4 C68.6,96.4 40.8,72.1 37.3,40.8 C72.1,40.8 99.9,61.7 103.4,96.4 Z"},{"d":"M103.4,68.6 C131.2,65.1 162.5,40.8 169.5,6 C131.2,6 106.9,30.3 103.4,68.6 Z"},{"d":"M119,197.3 A15.7,8.7 0 1 0 87.7,197.3 A15.7,8.7 0 1 0 119,197.3 Z","opacity":0.5}]},"sun":{"id":"sun","name":"Sun","kind":"object","w":212.0,"h":187.8,"tags":["light","hope","new beginnings","easter","joy","summer","creation"],"strokes":[{"d":"M157.5,93.9 A51.5,51.5 0 1 0 54.5,93.9 A51.5,51.5 0 1 0 157.5,93.9 Z"},{"d":"M178.7,93.9 L206,93.9"},{"d":"M169,130.2 L182.1,137.8"},{"d":"M142.4,156.9 L156,180.5"},{"d":"M106,166.6 L106,181.8"},{"d":"M69.6,156.9 L56,180.5"},{"d":"M43,130.2 L29.9,137.8"},{"d":"M33.3,93.9 L6,93.9"},{"d":"M43,57.5 L29.9,49.9"},{"d":"M69.6,30.8 L56,7.2"},{"d":"M106,21.2 L106,6"},{"d":"M142.4,30.8 L156,7.2"},{"d":"M169,57.5 L182.1,49.9"}]},"cloud":{"id":"cloud","name":"Cloud","kind":"object","w":212.0,"h":120.3,"tags":["presence of god","guidance","exodus","trust","rest"],"strokes":[{"d":"M30.2,114.3 C1.1,114.3 -4.2,71.9 27.6,66.7 C24.9,32.3 69.9,16.4 91.1,42.8 C104.3,8.4 162.5,13.7 159.9,56.1 C194.3,56.1 199.6,114.3 162.5,114.3 Z"},{"d":"M141.4,27 C141.4,5.8 170.5,-2.1 181.1,16.4 C199.6,11.1 212.8,29.6 202.2,45.5","opacity":0.5}]},"heart":{"id":"heart","name":"Heart","kind":"object","w":212.0,"h":192.6,"tags":["love","grace","joy","community","kids"],"strokes":[{"d":"M106,186.6 C50.4,144.9 6,106 6,61.6 C6,28.2 31,6 58.8,6 C81,6 97.7,19.9 106,36.6 C114.3,19.9 131,6 153.2,6 C181,6 206,28.2 206,61.6 C206,106 161.6,144.9 106,186.6 Z"},{"d":"M106,153.2 C72.7,125.4 42.1,100.4 42.1,69.9 C42.1,53.2 53.2,42.1 67.1,42.1","opacity":0.4}]}};
+  window.LINEART = LIB;
+  Object.values(LIB).forEach(a => window.THEME_TAGS.themes["art/" + a.id] = a.tags);
+  // one drawing, any colours; sw = stroke width in the drawing's own units
+  window.drawArt = (a, colors, style, sw) => `<svg class="art" viewBox="0 0 ${a.w} ${a.h}" style="${style}" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="${sw}">${a.strokes.map(s => { const c = colors[(s.tone || 1) - 1] || colors[0]; return `<path d="${s.d}" ${s.fill ? `fill="${c}" stroke="none"` : `stroke="${c}"`}${s.opacity ? ` opacity="${s.opacity}"` : ""}${s.dash ? ` stroke-dasharray="${s.dash.join(" ")}"` : ""}/>`; }).join("")}</svg>`;
+})();
+</script>
+<script>
+(function () {
+  const PROOF = "https://claude.ai/artifact/Pn9zCtQCsdGdRdBqUN3dsE";
+  const covers = ["anchor", "cairn", "chalice", "crook", "doorway", "dove", "hills", "lighthouse", "mountain", "oillamp", "rainbow", "spring", "star", "trail", "vine", "waves", "wheat"];
+  const grid = document.getElementById("art-grid");
+  const esc = t => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  grid.innerHTML = Object.values(window.LINEART).map(a => `
+    <article class="atile" tabindex="0" data-from="${covers.includes(a.id) ? "cover" : "new"}" data-short="art/${a.id}" data-ref="${esc(`MakeReady line art ref: art/${a.id} ("${a.name}", line art) · proof ${PROOF}`)}">
+      <div class="abox">${window.drawArt(a, ["#E8D9A8", "#F2B8A0", "#A9D6C8"], "", 2.6)}</div>
+      <div class="ahead"><b>${a.name}</b><span class="kind">${a.kind}</span></div>
+      ${window.tagChips("art/" + a.id)}
+    </article>`).join("");
+  const seg = document.getElementById("art-show");
+  seg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; seg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); grid.dataset.show = b.dataset.v; });
+})();
+</script>
+<script>
+(function () {
   const lesson = { day: 3, eyebrow: "DAY 3", title: "Walking in the Light", subtitle: "1 John 1:5–10" };
   const B = l => `<div class="t">${l.title}</div><div class="s">${l.subtitle}</div>`;
+  const ARTLIB = window.LINEART;
+  let artOverride = null;
+  // v12: each line-art cover shows a sample title that fits its drawing (the Combine tool follows the drawing)
+  const ART_SAMPLE = {"mountain":{"title":"Lift Up Your Eyes","subtitle":"Psalm 121:1–2"},"waves":{"title":"Beside Still Waters","subtitle":"Psalm 23:1–3"},"trail":{"title":"Follow Me","subtitle":"Matthew 4:18–22"},"doorway":{"title":"I Stand at the Door","subtitle":"Revelation 3:20"},"vine":{"title":"Abide in Me","subtitle":"John 15:1–8"},"star":{"title":"We Saw His Star","subtitle":"Matthew 2:1–12"},"lighthouse":{"title":"Light of the World","subtitle":"Matthew 5:14–16"},"cairn":{"title":"Stones of Remembrance","subtitle":"Joshua 4:1–9"},"crook":{"title":"The Good Shepherd","subtitle":"John 10:11–18"},"hills":{"title":"I Lift My Eyes to the Hills","subtitle":"Psalm 121"},"spring":{"title":"Living Water","subtitle":"John 4:7–14"},"rainbow":{"title":"A Sign of Promise","subtitle":"Genesis 9:12–17"},"dove":{"title":"The Spirit Descends","subtitle":"Matthew 3:13–17"},"oillamp":{"title":"A Lamp to My Feet","subtitle":"Psalm 119:105"},"wheat":{"title":"The Harvest Is Plentiful","subtitle":"Matthew 9:35–38"},"chalice":{"title":"Do This in Remembrance","subtitle":"Luke 22:14–20"},"anchor":{"title":"Hope That Holds","subtitle":"Hebrews 6:19"},"mug":{"title":"Come and Rest","subtitle":"Matthew 11:28–30"},"laptop":{"title":"Teach One Another","subtitle":"Colossians 3:16"},"bible":{"title":"The Living Word","subtitle":"Hebrews 4:12"},"journal":{"title":"Write the Vision","subtitle":"Habakkuk 2:2–3"},"phone":{"title":"Go and Tell","subtitle":"Mark 16:15"},"headphones":{"title":"Sing a New Song","subtitle":"Psalm 96:1–3"},"prayinghands":{"title":"Teach Us to Pray","subtitle":"Luke 11:1–4"},"candle":{"title":"The Light Has Come","subtitle":"John 1:4–9"},"bread":{"title":"The Bread of Life","subtitle":"John 6:35–40"},"fish":{"title":"Fishers of Men","subtitle":"Mark 1:16–20"},"cross":{"title":"It Is Finished","subtitle":"John 19:28–30"},"crown":{"title":"King of Kings","subtitle":"Revelation 19:11–16"},"key":{"title":"Ask, Seek, Knock","subtitle":"Matthew 7:7–11"},"compass":{"title":"Trust and Follow","subtitle":"Proverbs 3:5–6"},"globe":{"title":"Into All the World","subtitle":"Matthew 28:18–20"},"house":{"title":"As for Me and My House","subtitle":"Joshua 24:14–15"},"table":{"title":"Breaking Bread Together","subtitle":"Acts 2:42–47"},"tent":{"title":"He Dwelt Among Us","subtitle":"John 1:14"},"campfire":{"title":"Hearts Burning Within","subtitle":"Luke 24:28–35"},"tree":{"title":"Planted by Streams","subtitle":"Psalm 1:1–3"},"sprout":{"title":"Faith Like a Seed","subtitle":"Matthew 17:20"},"sun":{"title":"His Mercies Are New","subtitle":"Lamentations 3:22–23"},"cloud":{"title":"A Pillar of Cloud","subtitle":"Exodus 13:21–22"},"heart":{"title":"Love One Another","subtitle":"John 13:34–35"}};
+  const COVER_ART = {"summit":"mountain","stillwaters":"waves","pathway":"trail","doorway":"doorway","vine":"vine","northstar":"star","lighthouse":"lighthouse","cairn":"cairn","shepherd":"crook","livingwater":"spring","covenant":"rainbow","dove":"dove","lamp":"oillamp","harvest":"wheat","cup":"chalice","anchor":"anchor"};
+  const sampleFor = d => { const id = artOverride || COVER_ART[d.id]; const t = id && ART_SAMPLE[id]; return t ? Object.assign({}, lesson, t) : lesson; };
+  // place drawings by id: {id, x, y, w} on the 393-wide page, c = colours by tone.
+  // artOverride swaps the first drawing for another, fitted inside the same box.
+  const ART = list => list.map((p, i) => {
+    let a = ARTLIB[p.id], x = p.x, y = p.y, w = p.w;
+    if (i === 0 && artOverride && artOverride !== p.id) {
+      const b = ARTLIB[artOverride], h = p.w * a.h / a.w, k = Math.min(p.w / b.w, h / b.h);
+      w = b.w * k; x = p.x + (p.w - w) / 2; y = p.y + (h - b.h * k) / 2; a = b;
+    }
+    return window.drawArt(a, p.c, `left:calc(var(--u)*${x});top:calc(var(--u)*${y});width:calc(var(--u)*${w});aspect-ratio:${a.w}/${a.h}`, +(2 * a.w / w).toFixed(3));
+  }).join("");
+  const TX = (l, o) => {
+    const c = o.color || "#FFFFFF";
+    const pos = o.blockBottom ? `bottom:calc(var(--u)*${o.blockBottom})` : `top:calc(var(--u)*${o.blockTop || o.top})`;
+    const left = o.left || 28, right = o.right || 28;
+    const eb = `<div style="font:700 calc(var(--u)*12) var(--f-ui);letter-spacing:.28em;color:${o.eb}">${l.eyebrow}</div>`;
+    return `<div style="position:absolute;left:calc(var(--u)*${left});right:calc(var(--u)*${right});${pos};display:flex;flex-direction:column;gap:calc(var(--u)*12);text-align:${o.align};align-items:${o.align === "center" ? "center" : "flex-start"};color:${c}">${eb}<div style="font:${o.title}">${l.title}</div><div style="font:${o.sub};color:${o.subColor}">${l.subtitle}</div></div>`;
+  };
   const families = [
     { name: "Full photo", note: "The photo comes all the way through, edge to edge. A light dark wash keeps the type readable.", designs: [
       { id: "middle", name: "Middle", kind: "keep", bg: "m1", blurb: "Today's layout 1. A left-aligned block in the middle, with the small line just above the title.",
@@ -543,6 +783,73 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
       { id: "notebook", name: "Notebook", kind: "added", bg: "notebook", solid: true, blurb: "A ruled study page with a red margin line, the title typed out in typewriter face. Made for study and journalling plans.",
         sets: "Courier Prime 38 bold · Courier Prime 16 · paper #F4EFE3 · blue rules · red margin",
         html: l => `<div class="ruled"></div><div class="margin"></div><div class="eb">${l.eyebrow}</div><div class="block">${B(l)}</div>` }
+    ]},
+    { name: "Line art", note: "Added 2026-12-12, after Halo and Horizon: one or two thin strokes that carry an idea, over a colourised photo or a solid colour. Each shape suits a kind of lesson, named under it. Ten more added the same day (Lighthouse to Anchor), four of them over new photos. Every drawing now comes from the line art library below; a cover places one by id.", designs: [
+      { id: "summit", name: "Summit", kind: "lineart", bg: "m2", blurb: "Slate blue over the photo with a single-stroke mountain ridge and a small snow line. For lessons on faith, endurance or meeting God on the mountain.",
+        sets: "Source Serif 4 40 · Inter 14 caps · slate wash 82% · cream line art",
+        html: l => `${ART([{"id":"mountain","x":13.7,"y":239.7,"w":365.7,"c":["#E8D9A8"]}])}
+          ${TX(l, { top: 190, align: "center", eb: "#E8D9A8", ebTop: true, title: "600 calc(var(--u)*40)/1.05 var(--f-serif)", sub: "italic 400 calc(var(--u)*16) var(--f-serif)", subColor: "#D7E0EA", blockTop: 470 })}` },
+      { id: "stillwaters", name: "Still waters", kind: "lineart", bg: "m3", blurb: "Deep teal over the photo with three calm wave lines low on the page. For peace, rest, baptism or Psalm 23.",
+        sets: "Playfair Display 44 italic · Inter 13 caps · teal wash 82% · pale aqua waves",
+        html: l => `${ART([{"id":"waves","x":-11.8,"y":597.2,"w":416.6,"c":["#BFE6E0"]}])}
+          ${TX(l, { top: 260, align: "center", eb: "#BFE6E0", ebTop: true, title: "italic 600 calc(var(--u)*44)/1.02 var(--f-classic)", sub: "500 calc(var(--u)*15) var(--f-ui)", subColor: "#D5ECE9" })}` },
+      { id: "pathway", name: "Pathway", kind: "lineart", bg: "trail", solid: true, ink: "#3B2F22", blurb: "Warm sand with a dashed path winding up the page to a small circle, the destination. For discipleship, journeys and next steps.",
+        sets: "Poppins 38 bold · Courier Prime 15 · sand #EFE4D0 · rust path",
+        html: l => `${ART([{"id":"trail","x":188.0,"y":251.9,"w":179.1,"c":["#B5442C"]}])}
+          ${TX(l, { align: "left", eb: "#B5442C", ebTop: true, top: 130, title: "700 calc(var(--u)*38)/1.05 var(--f-display)", color: "#3B2F22", sub: "400 calc(var(--u)*15) var(--f-mono)", subColor: "#6B5B47", blockBottom: 128 })}` },
+      { id: "doorway", name: "Doorway", kind: "lineart", bg: "m5", blurb: "Plum over the photo with a tall arched doorway drawn in one gold line, standing on a step. For invitation, a new beginning, or knocking and seeking.",
+        sets: "Playfair Display 34 · Inter 14 · plum wash 84% · gold arch",
+        html: l => `${ART([{"id":"doorway","x":85.5,"y":213.5,"w":221.0,"c":["#F2C48D"]}])}
+          ${TX(l, { top: 600, align: "center", eb: "#F2C48D", ebTop: true, title: "600 calc(var(--u)*34)/1.05 var(--f-classic)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#EBD9E6" })}` },
+      { id: "vine", name: "Vine", kind: "lineart", bg: "vine", solid: true, ink: "#F1F5EC", blurb: "Deep green with one climbing vine and a few leaves along the left edge, and the text set to the right. For abiding, growth and bearing fruit (John 15).",
+        sets: "Source Serif 4 38 · Source Serif 15 italic · forest #16302A · sage line art",
+        html: l => `${ART([{"id":"vine","x":9.4,"y":191.1,"w":127.8,"c":["#A8C79A"]}])}
+          ${TX(l, { top: 300, align: "left", left: 128, eb: "#A8C79A", ebTop: true, title: "600 calc(var(--u)*38)/1.05 var(--f-serif)", color: "#F1F5EC", sub: "italic 400 calc(var(--u)*15) var(--f-serif)", subColor: "#C9D8C2" })}` },
+      { id: "northstar", name: "North star", kind: "lineart", bg: "m5", blurb: "Midnight over the photo with a four-point star drawn in thin gold lines and a scatter of small stars. For hope, guidance, Advent and Christmas.",
+        sets: "Poppins 36 bold · Inter 14 · midnight wash 86% · gold star",
+        html: l => `${ART([{"id":"star","x":51.5,"y":111.5,"w":299.1,"c":["#FFD98A"]}])}
+          ${TX(l, { top: 440, align: "center", eb: "#FFD98A", ebTop: true, title: "700 calc(var(--u)*36)/1.05 var(--f-display)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#D9DCF2" })}` },
+      { id: "lighthouse", name: "Lighthouse", kind: "lineart", bg: "m7", blurb: "Night violet over the photo with a striped lighthouse throwing two beams across the page, standing on a rock above the swell. For being a light in the world, witness and guidance.",
+        sets: "Source Serif 4 38 · Inter 14 · violet wash 84% · warm cream line art",
+        html: l => `${ART([{"id":"lighthouse","x":11.3,"y":185.3,"w":370.5,"c":["#F6D9A6"]}])}
+          ${TX(l, { top: 590, align: "center", eb: "#F6D9A6", title: "600 calc(var(--u)*38)/1.05 var(--f-serif)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#E4D8F0" })}` },
+      { id: "cairn", name: "Cairn", kind: "lineart", bg: "m8", blurb: "Rust over the red rock with five stones stacked into a cairn, each one drawn as a single loop. For remembering what God has done (the Ebenezer of 1 Samuel 7), the Rock and a firm foundation.",
+        sets: "Poppins 36 bold · Courier Prime 15 · rust wash 82% · sand line art",
+        html: l => `${ART([{"id":"cairn","x":62.4,"y":338.4,"w":268.2,"c":["#F3DDBF"]}])}
+          ${TX(l, { top: 566, align: "center", eb: "#F3DDBF", title: "700 calc(var(--u)*36)/1.05 var(--f-display)", sub: "400 calc(var(--u)*15) var(--f-mono)", subColor: "#F0D2BC" })}` },
+      { id: "shepherd", name: "Shepherd", kind: "lineart", bg: "m6", blurb: "Moss green over the mountain meadow with a shepherd's crook standing tall on the right and a soft hill line, the title beside it. For the Good Shepherd, Psalm 23, care and being known.",
+        sets: "Source Serif 4 38 · Source Serif 15 italic · moss wash 82% · bone line art",
+        html: l => `${ART([{"id":"crook","x":221.8,"y":236.5,"w":102.4,"c":["#E9E2C8"]},{"id":"hills","x":-11.8,"y":694.2,"w":416.6,"c":["#E9E2C8"]}])}
+          ${TX(l, { top: 400, align: "left", right: 120, eb: "#E9E2C8", title: "600 calc(var(--u)*38)/1.05 var(--f-serif)", sub: "italic 400 calc(var(--u)*15) var(--f-serif)", subColor: "#D6DEC9" })}` },
+      { id: "livingwater", name: "Living water", kind: "lineart", bg: "m9", blurb: "Deep teal over the waterfall with a spring pouring off a ledge in five thin lines and rippling out below. For living water (John 4 and 7), baptism and renewal.",
+        sets: "Playfair Display 40 italic · Inter 13 caps · teal wash 84% · seafoam line art",
+        html: l => `${ART([{"id":"spring","x":62.4,"y":242.4,"w":267.1,"c":["#BDEBDD"]}])}
+          ${TX(l, { top: 520, align: "center", eb: "#BDEBDD", title: "italic 600 calc(var(--u)*40)/1.02 var(--f-classic)", sub: "500 calc(var(--u)*13) var(--f-ui)", subColor: "#D3EEE7" })}` },
+      { id: "covenant", name: "Covenant", kind: "lineart", bg: "m1", blurb: "Indigo over the photo with a rainbow drawn as three arcs in coral, gold and mint, rising from a horizon line. For God's promises, Noah and faithfulness (Genesis 9).",
+        sets: "Poppins 36 bold · Inter 14 · indigo wash 82% · three-colour arcs",
+        html: l => `${ART([{"id":"rainbow","x":13.7,"y":309.6,"w":365.7,"c":["#F2B8A0","#F4DC9A","#A9D6C8"]}])}
+          ${TX(l, { top: 520, align: "center", eb: "#F4DC9A", title: "700 calc(var(--u)*36)/1.05 var(--f-display)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#DCD8F2" })}` },
+      { id: "dove", name: "Dove", kind: "lineart", bg: "dove", solid: true, ink: "#22324A", blurb: "Pale sky with a dove in flight, one wing raised and an olive sprig in its beak, under three faint rays of light. For the Holy Spirit, Pentecost, Jesus' baptism and peace.",
+        sets: "Playfair Display 38 · Inter 14 · sky #E6EDF3 · navy line art",
+        html: l => `${ART([{"id":"dove","x":75.2,"y":101.5,"w":239.3,"c":["#3D5A80"]}])}
+          ${TX(l, { top: 480, align: "center", eb: "#3D5A80", color: "#22324A", title: "600 calc(var(--u)*38)/1.05 var(--f-classic)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#4F6482" })}` },
+      { id: "lamp", name: "Lamp", kind: "lineart", bg: "lamp", solid: true, ink: "#F5EEDF", blurb: "Near-black with an old clay oil lamp drawn in amber, its small flame ringed by two faint circles of glow. For God's word (Psalm 119:105), wisdom and the wise and foolish virgins.",
+        sets: "Source Serif 4 40 · Source Serif 15 italic · ink #1B1830 · amber line art",
+        html: l => `${ART([{"id":"oillamp","x":88.2,"y":277.7,"w":294.2,"c":["#F2B65A"]}])}
+          ${TX(l, { top: 500, align: "center", eb: "#F2B65A", color: "#F5EEDF", title: "600 calc(var(--u)*40)/1.05 var(--f-serif)", sub: "italic 400 calc(var(--u)*15) var(--f-serif)", subColor: "#D9CBB0" })}` },
+      { id: "harvest", name: "Harvest", kind: "lineart", bg: "harvest", solid: true, ink: "#3A2A14", blurb: "Wheat cream with three ears of wheat fanning up from the foot of the page, the title set top left. For sowing and reaping, the harvest is plentiful, and fruitfulness.",
+        sets: "Poppins 38 bold · Source Serif 15 italic · cream #F1E6CC · bronze line art",
+        html: l => `${ART([{"id":"wheat","x":143.3,"y":270.9,"w":203.7,"c":["#9A6B2E"]}])}
+          ${TX(l, { top: 130, align: "left", eb: "#9A6B2E", color: "#3A2A14", title: "700 calc(var(--u)*38)/1.05 var(--f-display)", sub: "italic 400 calc(var(--u)*15) var(--f-serif)", subColor: "#6B5532" })}` },
+      { id: "cup", name: "Cup", kind: "lineart", bg: "cup", solid: true, ink: "#F6E9D6", blurb: "Deep wine with a chalice drawn in one gold line, from rim to foot. For communion, the Last Supper and the new covenant.",
+        sets: "Playfair Display 40 italic · Inter 14 · wine #3A1220 · gold line art",
+        html: l => `${ART([{"id":"chalice","x":133.7,"y":283.7,"w":124.6,"c":["#E2B66E"]}])}
+          ${TX(l, { top: 550, align: "center", eb: "#E2B66E", color: "#F6E9D6", title: "italic 600 calc(var(--u)*40)/1.02 var(--f-classic)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#E3C9C3" })}` },
+      { id: "anchor", name: "Anchor", kind: "lineart", bg: "anchor", solid: true, ink: "#EAF6F3", blurb: "Deep sea blue with a ship's anchor drawn in seafoam, ring, stock and flukes. For hope as the anchor of the soul (Hebrews 6:19) and holding fast in a storm.",
+        sets: "Source Serif 4 38 · Inter 14 · sea #0F2A3A · seafoam line art",
+        html: l => `${ART([{"id":"anchor","x":94.9,"y":210.9,"w":202.1,"c":["#9FD8D0"]}])}
+          ${TX(l, { top: 580, align: "center", eb: "#9FD8D0", color: "#EAF6F3", title: "600 calc(var(--u)*38)/1.05 var(--f-serif)", sub: "500 calc(var(--u)*14) var(--f-ui)", subColor: "#BFDDD8" })}` }
+
     ]}
   ];
   const all = families.flatMap(f => f.designs);
@@ -556,15 +863,15 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     else if (d.window === "window") backdrop = `<div class="bg bg-${d.base}"></div><div class="window"><div class="bg bg-${photo}"></div></div>`;
     else backdrop = `<div class="bg bg-${photo}"></div><div class="wash"></div>`;
     const chrome = withChrome ? `<div class="chrome-top"><i>Edit lesson</i></div><div class="chrome-bot"><span></span><span></span><span></span><span></span></div>` : "";
-    return `<div class="phone ${d.id}${d.solid ? " solid" : ""}" role="img" aria-label="${d.name} cover: ${lesson.title}">${backdrop}<div class="c">${d.html(lesson)}</div>${chrome}</div>`;
+    return `<div class="phone ${d.id}${d.solid ? " solid" : ""}" role="img" aria-label="${d.name} cover: ${sampleFor(d).title}">${backdrop}<div class="c">${d.html(sampleFor(d))}</div>${chrome}</div>`;
   }
 
   let bg = "default";
   function card(d) {
     return `<article class="card" tabindex="0" data-short="cover/${d.id}" data-ref="MakeReady theme ref: cover/${d.id} (&quot;${d.name}&quot;, Cover design) · proof https://claude.ai/artifact/Pn9zCtQCsdGdRdBqUN3dsE">${phone(d, bg, true)}
       <div class="meta">
-        <div class="meta-top"><h2>${d.name}</h2><span class="tag ${d.kind === "added" ? "badge-added" : d.kind}">${d.kind === "keep" ? "Kept" : d.kind === "added" ? "Added" : "New"}</span></div>
-        <p>${d.blurb}</p><p class="sets">${d.sets}</p>
+        <div class="meta-top"><h2>${d.name}</h2><span class="tag ${d.kind === "added" ? "badge-added" : d.kind === "lineart" ? "badge-lineart" : d.kind}">${d.kind === "keep" ? "Kept" : d.kind === "added" ? "Added" : d.kind === "lineart" ? "Line art" : "New"}</span></div>
+        <p>${d.blurb}</p><p class="sets">${d.sets}</p>${window.tagChips("cover/" + d.id)}
       </div></article>`;
   }
   function render() {
@@ -573,6 +880,7 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
       <div class="grid">${f.designs.map(card).join("")}</div></div>`).join("");
     document.getElementById("strip").innerHTML = all.map((d, i) => `
       <div class="mini ${i === 3 ? "sel" : ""}">${phone(d, bg, false)}<span>${d.name}</span></div>`).join("");
+    combo();
   }
 
   function wire(id, attr, fn) {
@@ -583,6 +891,21 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
       fn(b.dataset[attr]);
     });
   }
+  const comboCovers = all.filter(d => ["summit", "doorway", "northstar", "lighthouse", "cairn", "shepherd", "livingwater", "covenant", "dove", "lamp", "harvest", "cup", "anchor"].includes(d.id));
+  const comboArt = Object.values(ARTLIB).filter(a => a.kind === "object");
+  const cl = document.getElementById("combo-layout"), ca = document.getElementById("combo-art");
+  cl.innerHTML = comboCovers.map(d => `<option value="${d.id}">${d.name}</option>`).join("");
+  ca.innerHTML = comboArt.map(a => `<option value="${a.id}">${a.name}</option>`).join("");
+  cl.value = "summit"; ca.value = "mug";
+  function combo() {
+    const d = comboCovers.find(x => x.id === cl.value); artOverride = ca.value;
+    try { document.getElementById("combo-phone").innerHTML = phone(d, bg, true); } finally { artOverride = null; }
+    document.getElementById("combo-note").textContent = `${d.name}'s colours, type and layout, with the ${ARTLIB[ca.value].name.toLowerCase()} in its drawing's place.`;
+  }
+  cl.addEventListener("change", combo); ca.addEventListener("change", combo);
+  document.getElementById("combo-shuffle").addEventListener("click", () => {
+    cl.value = comboCovers[Math.floor(Math.random() * comboCovers.length)].id; ca.value = comboArt[Math.floor(Math.random() * comboArt.length)].id; combo();
+  });
   wire("bgseg", "bg", v => { bg = v; render(); });
   wire("chromeseg", "chrome", v => document.body.classList.toggle("no-chrome", v === "off"));
   render();
@@ -770,12 +1093,12 @@ body.no-chrome .chrome-top, body.no-chrome .chrome-bot { display: none; }
     document.getElementById(kind + "-grid").innerHTML = list.map(t => `
       <article class="tcard" tabindex="0" data-ref='${ref(kind, t).replace(/'/g, "&#39;")}' data-short="${kind}/${t.id}">
         ${themePhone(t, kind, state[kind])}
-        <div class="tmeta"><b>${t.name}</b><span>${t.family}</span><code>${kind}/${t.id}</code></div>
+        <div class="tmeta"><b>${t.name}</b><span>${t.family}</span><code>${kind}/${t.id}</code>${window.tagChips(kind + "/" + t.id)}</div>
       </article>`).join("");
   }
   function renderPicker() {
     document.getElementById("picker-grid").innerHTML = textThemes.map((t, i) => `
-      <div class="cell${i === 0 ? " sel" : ""}">${themePhone(t, "text", "medium", { chrome: false })}<span>${t.name}</span></div>`).join("");
+      <div class="cell${i === 0 ? " sel" : ""}" data-key="text/${t.id}">${themePhone(t, "text", "medium", { chrome: false })}<span>${t.name}</span></div>`).join("");
   }
   function wireSeg(id, fn) {
     const seg = document.getElementById(id); if (!seg) return;

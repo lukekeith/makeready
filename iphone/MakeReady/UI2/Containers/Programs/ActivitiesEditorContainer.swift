@@ -610,8 +610,14 @@ struct ActivitiesEditorContainer: View {
         case .readOnly: state.canvasContent = "readOnly"
         case .videoRecorder: state.canvasContent = "videoRecorder"
         case .videoPending: state.canvasContent = "videoPending"
-        case .poll: state.canvasContent = "poll"
-        case .write: state.canvasContent = "write"
+        case .poll:
+            state.canvasContent = "poll"
+            // Owner 2026-12-12 (every activity behaves the same outside Edit, rule 1): the poll page swipes like a page.
+            state.pollPreview = true
+        case .write:
+            state.canvasContent = "write"
+            // Owner 2026-12-12 (rule 1): the write page swipes like a page.
+            state.writePreview = true
         case .youtube:
             state.canvasContent = "youtube"
             // Owner walk 2026-12-12 (every activity behaves the same outside Edit): the YouTube page swipes like a page.
@@ -700,8 +706,9 @@ struct ActivitiesEditorContainer: View {
     @MainActor
     static func applyNeighbourPages(_ model: Model, app: AppState, to state: inout ActivitiesEditorScreen.State) {
         let coverPreview = model.canvasContent == .cover && model.coverPageMode == .preview
-        // Owner walk 2026-12-12: the YouTube page has no Edit mode, so it always swipes and always has neighbours.
-        let hostedPreview = coverPreview || model.canvasContent == .youtube
+        // Owner walk 2026-12-12: the YouTube, poll and write pages have no Edit mode here, so they always swipe and always
+        // have neighbours.
+        let hostedPreview = coverPreview || hostsSwipingPage(model)
         guard hostedPreview || (model.hasPageModes && model.pageMode == .preview) else { return }
         let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
         guard let index = slides.firstIndex(where: { $0.id == model.activityId }) else { return }
@@ -721,6 +728,12 @@ struct ActivitiesEditorContainer: View {
                 state.nextPage = neighbourPage(slides[index + 1], slides: slides, app: app)
             }
         }
+    }
+
+    /// The pages the container hosts that have no Edit mode in this editor (a tap opens their own editor), so they are
+    /// always in Preview: they swipe and carry neighbours (rule 1).
+    static func hostsSwipingPage(_ model: Model) -> Bool {
+        [.youtube, .poll, .write].contains(model.canvasContent)
     }
 
     /// The kinds the container hosts in the screen's page slots (poll, write, YouTube) — drawn by the container, never
@@ -748,7 +761,7 @@ struct ActivitiesEditorContainer: View {
     /// cover-editor-polish D2: the cover right before the page on screen, while that page is in Preview.
     @MainActor
     static func previousCover(_ model: Model, app: AppState) -> ContentActivity? {
-        guard (model.hasPageModes && model.pageMode == .preview) || model.canvasContent == .youtube else { return nil }
+        guard (model.hasPageModes && model.pageMode == .preview) || hostsSwipingPage(model) else { return nil }
         let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
         guard let index = slides.firstIndex(where: { $0.id == model.activityId }), index > 0,
               slides[index - 1].kind == "cover" else { return nil }

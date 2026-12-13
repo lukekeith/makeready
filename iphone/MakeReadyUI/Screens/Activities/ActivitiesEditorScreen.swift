@@ -196,6 +196,11 @@ struct ActivitiesEditorScreen: View {
         /// §53.1: the hosted YouTube page (`canvasContent == "youtube"`, §39) follows a sideways swipe
         /// exactly as §47.1 / §51.1 move a page. `false` is the YouTube slot as before (no swipe).
         var youtubePreview: Bool = false
+        /// §37 / §38 + §47 (Every activity behaves the same outside Edit, rule 1): the hosted poll /
+        /// write page follows a sideways swipe exactly as §53 moves the YouTube page, its neighbours
+        /// drawn beside it. `false` is the slot as before (no swipe).
+        var pollPreview: Bool = false
+        var writePreview: Bool = false
         /// §51.3: the cover is being edited — the Idle `backAndLink` header's Done is enabled whatever
         /// `canSave` says and fires `onDone`. `coverTextEditing` (§50) still wins while a text is typed.
         var coverEditing: Bool = false
@@ -854,7 +859,16 @@ struct ActivitiesEditorScreen: View {
     private var isYoutubePreview: Bool { state.youtubePreview && showsYoutubePage && !state.loadFailed }
 
     /// §47 / §51.1 / §53.1: the page shown follows a sideways swipe.
-    private var swipes: Bool { isPreview || isCoverPreview || isYoutubePreview }
+    /// §37 / §38 + §47: the hosted poll / write page swipes (a real poll, never the cover in the poll slot).
+    private var isPollPreview: Bool {
+        state.pollPreview && state.canvasContent == "poll" && !state.coverPreview && !state.loadFailed
+    }
+    private var isWritePreview: Bool { state.writePreview && state.canvasContent == "write" && !state.loadFailed }
+
+    /// The poll slot follows the swipe — the cover hosted there (§51.1) or the poll itself.
+    private var isPollSlotSwiping: Bool { isCoverPreview || isPollPreview }
+
+    private var swipes: Bool { isPreview || isCoverPreview || isYoutubePreview || isPollPreview || isWritePreview }
 
     /// §41.8: a Bible page drawn from `State.blocks` — the objects and the canvas-wide
     /// recognizers take no part in it.
@@ -945,7 +959,7 @@ struct ActivitiesEditorScreen: View {
                                            onEnded: { endSwipe($0, width: proxy.size.width) })
                     }
                     .ignoresSafeArea(.container)
-                } else if isCoverPreview || isYoutubePreview {
+                } else if isCoverPreview || isYoutubePreview || isPollPreview || isWritePreview {
                     // §51.1 / §53.2: the next page slides in beside the hosted cover or YouTube page,
                     // under the header and rail.
                     GeometryReader { proxy in
@@ -1085,8 +1099,9 @@ struct ActivitiesEditorScreen: View {
                     .ui2Element("Poll page")
                     // §51.1: the hosted cover follows a sideways swipe as §47 moves the canvas page;
                     // its taps still reach it and a vertical drag never swipes (§47.2).
-                    .offset(x: isCoverPreview ? swipeOffset * unit : 0)
-                    .horizontalPan(isEnabled: isCoverPreview && swipeTarget == nil, dominance: Self.swipeDominance,
+                    // §37 + §47 (rule 1): a poll in Preview follows the swipe the same way.
+                    .offset(x: isPollSlotSwiping ? swipeOffset * unit : 0)
+                    .horizontalPan(isEnabled: isPollSlotSwiping && swipeTarget == nil, dominance: Self.swipeDominance,
                                    onChanged: { swipe($0, width: unit * Self.referenceWidth) },
                                    onEnded: { endSwipe($0, width: unit * Self.referenceWidth) })
             } else if state.canvasContent == "write" {
@@ -1094,6 +1109,12 @@ struct ActivitiesEditorScreen: View {
                 // chips rail, which both stay; its taps and scrolling are its own (§38.3).
                 hostedPageArea(writePage)
                     .ui2Element("Write page")
+                    // §38 + §47 (rule 1): the write page follows a sideways swipe as §53 moves the YouTube
+                    // page; its taps still reach it and a vertical drag never swipes (§47.2).
+                    .offset(x: isWritePreview ? swipeOffset * unit : 0)
+                    .horizontalPan(isEnabled: isWritePreview && swipeTarget == nil, dominance: Self.swipeDominance,
+                                   onChanged: { swipe($0, width: unit * Self.referenceWidth) },
+                                   onEnded: { endSwipe($0, width: unit * Self.referenceWidth) })
             } else if showsYoutubePage {
                 // §39.2–3: the container's YouTube page fills the page area between the header and
                 // the chips rail, which both stay (as for poll §37.3 and write §38.2); its Done
