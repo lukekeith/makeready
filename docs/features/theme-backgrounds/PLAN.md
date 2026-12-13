@@ -272,7 +272,7 @@ it('browse without collection is unchanged and carries the new fields', async ()
 App: server
 Phase: 2
 Recipe: test-driven-development
-Decisions: D6, D15, D21
+Decisions: D4, D5, D6, D7, D15, D21
 
 **Files:**
 - Create: `server/fixtures/images/backgrounds/` — six of the owner's images from `/Users/lukekeith/MakeReady/AI` (`01-alpenglow.jpg` … `06-copper-dunes.jpg`), each resized to fit 1320×2868, JPEG quality 85 (D6, D15)
@@ -604,7 +604,7 @@ func testOnlyTextBibleAndCoverTakeABackgroundImage() {
 App: iphone
 Phase: 4
 Recipe: /present-overlay
-Decisions: D3, D18, D23, D24
+Decisions: D3, D6, D18, D23, D24
 
 **Build-time risk carried here:** F2/F12 — wires only what Task 5 recorded in `d2m-request.md` §Landed; a name there that differs from Task 5's Interfaces wins.
 

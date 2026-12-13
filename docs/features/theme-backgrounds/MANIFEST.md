@@ -1,14 +1,14 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/theme-backgrounds
-head: 465d4e39
+head: b5d0349f
 ticket: none
 branch: builder/theme-backgrounds
 pr: none
 apps: server+iphone
 contract: open
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-13
 tests: walk=risk review=slice
 target: main
 walk: none
