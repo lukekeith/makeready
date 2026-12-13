@@ -16,5 +16,5 @@ verify: none
 ready: none
 ui2: none
 auto: on 2026-12-13
-blocked: "the new tabbed header and the Backgrounds grid are built but the owner hasn't approved their renders, which the spec requires before the app uses them [D18, D23] — next: approve the PageHeader tabs and media-home collection previews, then /builder:agent"
+blocked: none
 agent-walk: on 2026-12-13

@@ -39,3 +39,4 @@ Look at the PageHeader `tabs` / `tabs-overflow` previews and the media-home `col
 - 2026-12-13 parked: waits on cover-designs, text-themes and bible-themes to land first.
 - 2026-12-13 unparked by the fleet. Those three landed on main.
 - 2026-12-13 parked: owner render approval for the d2m tabs header and Backgrounds grid (D18, D23).
+- 2026-12-13 unparked by a person — named to /builder:agent or /builder:fleet
