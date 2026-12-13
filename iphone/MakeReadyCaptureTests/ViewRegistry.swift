@@ -5530,6 +5530,8 @@ private func buildScreenActivitiesPlayer(_ fixture: CaptureFixture) throws -> An
             pageImageFocalYs: c.pageImageFocalYs ?? [],
             pageWashHexes: c.pageWashHexes ?? [],
             pageWashOpacities: c.pageWashOpacities ?? [],
+            pageThemeIds: c.pageThemeIds ?? [],              // §59 (text themes)
+            pageThemeTiers: c.pageThemeTiers ?? [],
             pageVerticalAnchors: c.pageVerticalAnchors ?? [],
             pageTitles: c.pageTitles ?? [],
             pageBodies: c.pageBodies ?? [],
@@ -6036,6 +6038,10 @@ private func editorPage(_ payload: CaptureEditorPage) throws -> MakeReadyUI.Acti
     page.objectYs = payload.objectYs ?? page.objectYs
     page.objectWidths = payload.objectWidths ?? page.objectWidths
     page.objectHeights = payload.objectHeights ?? page.objectHeights
+    // §59.2: the neighbour's theme and anchor.
+    page.themeId = payload.themeId ?? page.themeId
+    page.themeTier = payload.themeTier.flatMap(MakeReadyUI.TextTheme.Tier.init(rawValue:)) ?? page.themeTier
+    page.verticalAnchor = payload.verticalAnchor == "top" ? .top : page.verticalAnchor
     return page
 }
 
@@ -6208,7 +6214,13 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             previousPage: previousPage ?? sample.previousPage,
             nextPage: nextPage ?? sample.nextPage,
             previewSwipeOffset: c.previewSwipeOffset.map { CGFloat($0) } ?? sample.previewSwipeOffset,
-            photoUploading: c.photoUploading ?? sample.photoUploading
+            photoUploading: c.photoUploading ?? sample.photoUploading,
+            // §59 (text themes).
+            showsThemeTool: c.showsThemeTool ?? sample.showsThemeTool,
+            themeId: c.themeId ?? sample.themeId,
+            themeTier: c.themeTier.flatMap(MakeReadyUI.TextTheme.Tier.init(rawValue:)) ?? sample.themeTier,
+            verticalAnchor: c.verticalAnchor == "top" ? .top : sample.verticalAnchor,
+            placementLocked: c.placementLocked ?? sample.placementLocked
         ),
         // §35.5 `video-recorder-inline`: a stand-in in the slot — the real recorder is the
         // container's (the `video-recorder` screen), which this screen never draws.

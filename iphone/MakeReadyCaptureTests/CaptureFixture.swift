@@ -1213,6 +1213,12 @@ struct CaptureComponent: Codable {
     // activities-editor §53 (chat change 2026-12-12, the hosted YouTube page swipes). Additive:
     let youtubePreview: Bool?                  // the hosted YouTube page swipes as §47; the slot draws
                                                // the real C-162/C-167 page from title/channel/duration/coverURL
+    // activities-editor §59 (chat change 2026-12-12, text themes). Additive; reuses C-091's
+    // `verticalAnchor` and C-175's `tier` is not reused (that one is the swatch grid's):
+    let showsThemeTool: Bool?                  // Theme first in the page control bar
+    let themeId: String?                       // the page's theme id; nil = none
+    let themeTier: String?                     // short · medium · long
+    let placementLocked: Bool?                 // nothing moves, scales or is dragged to delete
     let showsEffectsTool: Bool?
     let showsEyedropper: Bool?
     let showsWell: Bool?                       // C-094 TextColorPalette
@@ -1498,6 +1504,8 @@ struct CaptureComponent: Codable {
     let pageWashHexes: [String]?
     let pageWashOpacities: [Double]?
     let pageVerticalAnchors: [String]?
+    let pageThemeIds: [String]?                // activities-player §59 (text themes): "" = none
+    let pageThemeTiers: [String]?              // short · medium · long
     let pageTitles: [String]?
     let pageBodies: [String]?
     let pagePlaceholders: [String]?
@@ -2044,6 +2052,10 @@ struct CaptureEditorPage: Codable {
     let objectYs: [Double]?
     let objectWidths: [Double]?
     let objectHeights: [Double]?
+    // activities-editor §59.2 (text themes): the neighbour's theme and anchor.
+    let themeId: String?
+    let themeTier: String?
+    let verticalAnchor: String?                // center · top
 }
 
 /// C-091 §4 `widthHandles` — the frame in page-local wu, the rotation in degrees.
