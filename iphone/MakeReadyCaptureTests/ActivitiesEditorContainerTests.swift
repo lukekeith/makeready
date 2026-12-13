@@ -1026,6 +1026,90 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(actions.savedDocuments.last?.raw[path: ["background", "image", "mediaId"]], .string("m-river"))
     }
 
+    // text-themes Task 6: the Themes sheet on a text page (D3, D6, D10, D14, D18, D19)
+
+    /// D18: two taps then Done save once with the last theme.
+    func testTwoTapsOneSave() async {
+        let (model, api) = ActivitiesEditorContainerFixture.textPage(text: "Short")
+        await model.openThemeSheetForTest()
+        await model.selectTextTheme("paper"); await model.selectTextTheme("midnight")
+        await model.closeThemeSheet()
+        XCTAssertEqual(api.putCount, 1); XCTAssertEqual(api.lastPutDocument?.themeId, "midnight")
+    }
+
+    /// D3, D10, D18: the sheet is Blank slate then the 24; an unknown id rings no card, a known one rings itself.
+    func testRinging() {
+        XCTAssertNil(ActivitiesEditorContainerFixture.textPage(text: "x", themeId: "harvest-moon").0.textThemeSelectedId)
+        XCTAssertEqual(ActivitiesEditorContainerFixture.textPage(text: "x", themeId: "paper").0.textThemeSelectedId, "paper")
+        let ids = ActivitiesEditorContainer.textThemeSheetItems().map(\.id)
+        XCTAssertEqual(ids.first, "blank"); XCTAssertEqual(ids.count, 25); XCTAssertEqual(ids[1], "paper")
+    }
+
+    /// D18: the sheet opens on a text page in Edit only, never in Preview, and builds one card per item.
+    func testTextThemeSheetOpensInEditWithACardPerItem() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short")
+        await model.openTextThemeSheet(app: AppState())
+        XCTAssertFalse(model.themeSheetOpen)
+        await model.openThemeSheetForTest()
+        XCTAssertTrue(model.themeSheetOpen)
+        XCTAssertEqual(Set(model.textThemeCards.keys), Set(ActivitiesEditorContainer.textThemeSheetItems().map(\.id)))
+        XCTAssertEqual(model.textThemeCards["paper"]?.themeId, "paper")
+        XCTAssertNil(model.textThemeCards["blank"]?.themeId)
+    }
+
+    /// D18: an empty page's cards draw the proof's medium sample text, which is never stored.
+    func testAnEmptyPagesCardsDrawTheSampleText() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "")
+        let before = model.document
+        await model.openThemeSheetForTest()
+        XCTAssertEqual(model.textThemeCards["paper"]?.document.textObjects.map(\.text), [ActivitiesEditorContainer.textThemeSampleText])
+        XCTAssertEqual(model.document, before)
+    }
+
+    /// D6, D18: Blank slate clears the theme at once and is never ringed.
+    func testBlankSlateClearsTheThemeAndRingsNothing() async {
+        let (model, api) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper")
+        await model.openThemeSheetForTest()
+        await model.selectBlankSlate()
+        XCTAssertNil(model.document.themeId); XCTAssertNil(model.textThemeSelectedId)
+        XCTAssertEqual(model.document.background.color, "#FFFFFF")
+        await model.closeThemeSheet()
+        XCTAssertEqual(api.putCount, 1)
+    }
+
+    /// D14: a photo theme's starter not yet loaded lands once the stock list loads.
+    func testAPhotoThemesStarterLandsWhenTheStockLoads() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short")
+        let app = AppState()
+        guard let photo = TextTheme.catalogue.first(where: {
+            if case .photo(stockID: "ridge", _) = $0.background { return true } else { return false }
+        }) else { return XCTFail("no ridge photo theme") }
+        await model.openThemeSheetForTest()
+        var loaded = false
+        model.loadStock = {
+            loaded = true
+            app.stockPhotos["ridge"] = StockPhoto(id: "ridge", mediaId: "m-ridge", url: "https://x/r.jpg", thumbnailUrl: nil, width: nil, height: nil)
+        }
+        await model.selectTextTheme(photo.id, app: app)
+        XCTAssertTrue(loaded, "the starter was not held, so the list loads after the theme applies")
+        XCTAssertEqual(model.document.themeId, photo.id)
+        XCTAssertEqual(model.document.raw[path: ["background", "image", "mediaId"]], .string("m-ridge"))
+    }
+
+    /// D14: a failed stock load surfaces with Retry and keeps the theme.
+    func testAFailedStarterLoadSurfacesWithRetry() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short")
+        let app = AppState()
+        model.loadStock = { throw URLError(.notConnectedToInternet) }
+        guard let photo = TextTheme.catalogue.first(where: {
+            if case .photo = $0.background { return true } else { return false }
+        }) else { return XCTFail("no photo theme") }
+        await model.openThemeSheetForTest()
+        await model.selectTextTheme(photo.id, app: app)
+        XCTAssertEqual(model.document.themeId, photo.id)
+        XCTAssertEqual(app.errors.last?.surface, true); XCTAssertNotNil(app.errors.last?.retry)
+    }
+
     // cover-editor-polish D5: the right-edge size rail for the title and subtitle
 
     func testCoverSizeRailShowsOnlyForTitleAndSubtitleAndWritesOnLift() async {
@@ -2390,5 +2474,34 @@ extension Array where Element == ContentActivity {
     static func withActivity(id: String, key: String) -> [ContentActivity] {
         [ContentActivity(id: id, lessonVersionId: "v2", activityKey: key, position: 0, kind: "text", title: "Text",
                          document: ActivityNewContainer.textDocument(title: "Text"), estimatedSeconds: nil)]
+    }
+}
+
+/// text-themes: a text page with one object holding `text`, optionally themed, its stock and image loads silenced.
+@MainActor
+enum ActivitiesEditorContainerFixture {
+    static func textPage(text: String, themeId: String? = nil) -> (ActivitiesEditorContainer.Model, ScriptedActivityActions) {
+        let added = ActivitiesEditorMapper.appendObject(to: ActivityNewContainer.textDocument(title: "Text"), centerY: 478)
+        var document = ActivitiesEditorMapper.apply(.init(index: added.index, text: text), to: added.document)
+        if let themeId { document = document.updating { $0[path: ["theme", "id"]] = .string(themeId) } }
+        let actions = ScriptedActivityActions()
+        let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: document, actions: actions)
+        model.seedImages = { _ in }
+        model.loadStock = {}
+        return (model, actions)
+    }
+}
+
+extension ScriptedActivityActions {
+    /// Every successful PUT.
+    var putCount: Int { savedDocuments.count }
+    var lastPutDocument: ActivityDocument? { savedDocuments.last }
+}
+
+extension ActivitiesEditorContainer.Model {
+    /// The page in Edit, then the bar's Theme tapped, on an app of its own.
+    func openThemeSheetForTest() async {
+        enterEdit(at: .zero)
+        await openTextThemeSheet(app: AppState())
     }
 }

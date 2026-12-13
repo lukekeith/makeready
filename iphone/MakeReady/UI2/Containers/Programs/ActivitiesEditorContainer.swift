@@ -116,8 +116,15 @@ struct ActivitiesEditorContainer: View {
             )
         }
         // cover-designs D3, D19: the Design tool's ThemeSheet, through the shell's overlay host — Edit mode only.
-        .themeSheetPresentation(isPresented: model.themeSheetOpen && model.coverPageMode == .edit) { onHidden in
-            themeSheet(onHidden: onHidden)
+        // text-themes D18: a canvas text page's Theme tool opens the same sheet, with its own cards.
+        .themeSheetPresentation(isPresented: model.themeSheetOpen && model.themeSheetInEdit) { onHidden in
+            Group {
+                if model.canvasContent == .cover {
+                    themeSheet(onHidden: onHidden)
+                } else {
+                    textThemeSheet(onHidden: onHidden)
+                }
+            }
         }
         .onAppear {
             model.navigator = LiveNavigator(navigator: navigator, current: route)
@@ -192,7 +199,7 @@ struct ActivitiesEditorContainer: View {
 
     /// The screen, with every handler wired to the model.
     private func editorScreen(state: ActivitiesEditorScreen.State) -> some View {
-        ActivitiesEditorScreen(
+        var screen = ActivitiesEditorScreen(
             state: state,
             onBack: { Task { await model.back() } },
             onCancel: { Task { await model.cancel() } },
@@ -246,6 +253,9 @@ struct ActivitiesEditorContainer: View {
             // A poll, write or YouTube page sliding in is drawn as it is hosted, never a blank ground (rule 2).
             hostedNeighbour: { side in hostedNeighbour(side) }
         )
+        // text-themes D18: the page bar's Theme opens the Themes sheet.
+        screen.onTheme = { Task { await model.openTextThemeSheet() } }
+        return screen
     }
 
     /// cover-designs D3: the sheet — every catalogue design as this lesson's cover, the current one ringed.
@@ -257,6 +267,40 @@ struct ActivitiesEditorContainer: View {
                           onDone: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
             ThemeCard(state: model.themeCards[item.id])
         }
+    }
+
+    /// text-themes D3, D18: the Themes sheet — Blank slate, then every theme as this page; the page's own theme ringed.
+    private func textThemeSheet(onHidden: @escaping () -> Void) -> some View {
+        ThemeSheet(title: "Themes", items: Self.textThemeSheetItems(), selectedID: model.textThemeSelectedId,
+                   visible: model.themeSheetOpen,
+                   onSelect: { id in
+                       Task {
+                           if id == Self.blankSlateItemID { await model.selectBlankSlate() } else { await model.selectTextTheme(id) }
+                       }
+                   },
+                   onDone: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
+            TextThemeCard(state: model.textThemeCards[item.id])
+        }
+    }
+
+    /// D6: Blank slate's card id — an action, not a theme id (`TextTheme.named` never knows it).
+    static let blankSlateItemID = "blank"
+
+    /// D3, D18: Blank slate first, then the catalogue in the proof's order.
+    static func textThemeSheetItems() -> [ThemeSheet<TextThemeCard>.Item] {
+        [.init(id: blankSlateItemID, title: "Blank slate")] + TextTheme.catalogue.map { .init(id: $0.id, title: $0.name) }
+    }
+
+    /// D18: what the cards draw on a page with no text — the proof's `TEXT.medium` (design-proof.html :922), never stored.
+    static let textThemeSampleText = "Jesus didn't come to tidy up our behaviour. He came to change our hearts.\n\nRead the passage again slowly. What does it say about who God is before it says anything about who you are?"
+
+    /// D18: the page the cards draw — this page, or with no text, one object holding the sample text.
+    static func textThemeCardPage(_ page: ActivityDocument) -> ActivityDocument {
+        guard TextThemeEngine.characterCount(page.textObjects.map(\.text)) == 0 else { return page }
+        var sample = page
+        while !ActivitiesEditorMapper.rawObjects(sample).isEmpty { sample = ActivitiesEditorMapper.removeObject(at: 0, from: sample) }
+        let added = ActivitiesEditorMapper.appendObject(to: sample, centerY: 478)
+        return ActivitiesEditorMapper.apply(.init(index: added.index, text: textThemeSampleText), to: added.document)
     }
 
     /// "Middle", "Lake" — the design's name under its card.
@@ -2352,6 +2396,10 @@ struct ActivitiesEditorContainer: View {
         private(set) var themeCardBuilds = 0
         private var themeCardsKey = ""
         private var themeSheetApp: AppState = .shared
+        /// text-themes D3, D18: the Themes sheet's cards by item id (Blank slate's included), built when the sheet opens
+        /// and again only when the page's text or own image changes (F11). The sheet only reads this.
+        private(set) var textThemeCards: [String: TextThemeCard.State] = [:]
+        private var textThemeCardsKey = ""
         /// Puts the sheet's pictures into the image cache; tests swap in their own.
         var seedImages: ([String]) async -> Void = { urls in
             _ = await UI2ImageLoader.seed(urls, context: "ActivitiesEditorContainer.themeSheet")
@@ -2373,6 +2421,8 @@ struct ActivitiesEditorContainer: View {
             themeSheetOpening = false
             themeCards = [:]
             themeCardsKey = ""
+            textThemeCards = [:]
+            textThemeCardsKey = ""
             coverPageMode = .preview
             coverEditingSlot = nil
             coverDraft = ""
@@ -2440,11 +2490,124 @@ struct ActivitiesEditorContainer: View {
             return parts.joined(separator: "|")
         }
 
-        /// The sheet's Done (or a tap on its dim): it closes, and what the designs changed saves.
+        /// The sheet's Done (or a tap on its dim or grabber): it closes, and what the designs or themes changed saves —
+        /// once, one PUT (text-themes D18).
         func closeThemeSheet() async {
             guard themeSheetOpen else { return }
             themeSheetOpen = false
-            _ = await saveCover()
+            if canvasContent == .cover {
+                _ = await saveCover()
+            } else {
+                _ = await saveIfChanged()
+            }
+        }
+
+        /// Whether the open sheet's page is in Edit: the cover's Edit, or a text page's.
+        var themeSheetInEdit: Bool { canvasContent == .cover ? coverPageMode == .edit : pageMode == .edit }
+
+        // MARK: text-themes — the Themes sheet on a text page (D3, D6, D10, D14, D18, D19)
+
+        /// D18: the Theme tool's page — a `text` page drawn as a canvas, in Edit, with nothing being typed.
+        private var takesTextThemes: Bool {
+            phase == .ready && kind == "text" && canvasContent == .activity && document.flow == nil
+                && pageMode == .edit && editingIndex < 0
+        }
+
+        /// D10, D18: the ringed card — the page's theme when this build knows it; unthemed or unknown rings none, and
+        /// Blank slate (an action) never is.
+        var textThemeSelectedId: String? {
+            document.themeId.flatMap { TextTheme.named($0)?.id }
+        }
+
+        /// D18: the bar's Theme. The sheet opens once the stock list is loaded (a failure still opens it), the pictures
+        /// are seeded and the cards are built, so its first frame is complete (cover-designs D19).
+        func openTextThemeSheet(app: AppState? = nil) async {
+            guard takesTextThemes, !themeSheetOpen, !themeSheetOpening else { return }
+            themeSheetOpening = true
+            defer { themeSheetOpening = false }
+            let app = app ?? .shared
+            themeSheetApp = app
+            await loadStockForSheet(app: app)
+            await seedImages(ActivitiesEditorContainer.themeSheetImageURLs(self, app: app))
+            // The leader may have left Edit, or the page, while the pictures loaded.
+            guard takesTextThemes else { return }
+            rebuildTextThemeCards()
+            themeSheetOpen = true
+        }
+
+        /// D3, D18: a theme card tapped — the theme applies to the working copy at once; nothing saves until the sheet
+        /// closes. A photo theme's starter that hasn't loaded lands once the stock list has (D14). An id this build
+        /// doesn't know does nothing.
+        func selectTextTheme(_ id: String, app: AppState? = nil) async {
+            guard takesTextThemes, let theme = TextTheme.named(id) else { return }
+            let app = app ?? themeSheetApp
+            document = TextThemeDocument.apply(theme, to: document, stock: Array(app.stockPhotos.values))
+            refreshTextThemeCards()
+            if Self.starterStockID(of: theme) != nil, document.background.image == nil {
+                await placeTextStarter(for: theme, app: app)
+            }
+        }
+
+        /// D6, D18: Blank slate — no theme, the plain defaults, at once; saved when the sheet closes.
+        func selectBlankSlate() async {
+            guard takesTextThemes else { return }
+            document = TextThemeDocument.blankSlate(document)
+            refreshTextThemeCards()
+        }
+
+        /// D14: loads the stock list, then gives the page the theme's starter when the theme is still the page's and the
+        /// page has no image. A failed load surfaces with Retry and leaves the theme without its photo.
+        private func placeTextStarter(for theme: TextTheme, app: AppState) async {
+            guard let stockID = Self.starterStockID(of: theme) else { return }
+            do {
+                try await loadStock()
+            } catch {
+                if UI2ImageLoader.isCancellation(error) { return }
+                app.recordError(error, context: "ActivitiesEditorContainer.loadStock", surface: true,
+                                friendlyMessage: "Couldn't load the starter photos",
+                                retry: { [weak self] in Task { await self?.placeTextStarter(for: theme, app: app) } })
+                return
+            }
+            // The leader may have chosen another theme, or an image, while the list loaded.
+            guard document.themeId == theme.id, document.background.image == nil,
+                  let mediaId = app.stockPhotos[stockID]?.mediaId else { return }
+            document = document.updating { $0[path: ["background", "image"]] = .object(["mediaId": .string(mediaId)]) }
+            refreshTextThemeCards()
+            // A starter that lands after Done was never saved by it.
+            if !themeSheetOpen { _ = await saveIfChanged() }
+        }
+
+        /// D14: the stock photo a theme starts from; nil for solid and gradient themes.
+        private static func starterStockID(of theme: TextTheme) -> String? {
+            switch theme.background {
+            case .photo(let stockID, _), .tint(let stockID, _), .window(_, let stockID): return stockID
+            case .solid, .gradient: return nil
+            }
+        }
+
+        /// Builds every card once; `refreshTextThemeCards` builds them again only when what they draw has changed.
+        private func rebuildTextThemeCards() {
+            textThemeCardsKey = textThemeCardsKeyNow()
+            let page = ActivitiesEditorContainer.textThemeCardPage(document)
+            let stock = Array(themeSheetApp.stockPhotos.values)
+            let media = themeSheetApp.mediaMap
+            var cards = [ActivitiesEditorContainer.blankSlateItemID: TextThemeCard.state(nil, page: page, stock: stock, media: media)]
+            for theme in TextTheme.catalogue {
+                cards[theme.id] = TextThemeCard.state(theme, page: page, stock: stock, media: media)
+            }
+            textThemeCards = cards
+        }
+
+        private func refreshTextThemeCards() {
+            guard themeSheetOpen, textThemeCardsKeyNow() != textThemeCardsKey else { return }
+            rebuildTextThemeCards()
+        }
+
+        /// What a card draws that a theme tap does not change: the page's words, a leader's own image, the starters held.
+        private func textThemeCardsKeyNow() -> String {
+            let ownImage = TextThemeDocument.isStockImage(document, stock: Array(themeSheetApp.stockPhotos.values))
+                ? "" : document.background.image?.mediaId ?? ""
+            return (document.textObjects.map(\.text) + [ownImage, "\(themeSheetApp.stockPhotos.count)"]).joined(separator: "\u{1F}")
         }
 
         /// cover-designs D4: a card tapped — the design applies at once; its starter photo follows when the stock list

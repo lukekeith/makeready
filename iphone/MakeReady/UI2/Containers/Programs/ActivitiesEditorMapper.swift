@@ -85,6 +85,8 @@ enum ActivitiesEditorMapper {
             loadFailed: false
         )
         state.objectIDs = objects.map(\.id)
+        // text-themes D18: Theme leads the page bar on a canvas text page only.
+        state.showsThemeTool = pageBarTools(kind: kind, isFlow: document.flow != nil).contains(.theme)
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
         if kind == "text" || kind == "bible" { state.toolbarTone = toolbarTone(for: background) }
         if let flow = document.flow, let stack = BibleScripture.stack(of: document) {
@@ -95,6 +97,14 @@ enum ActivitiesEditorMapper {
         // write-activity D3/D15: a write is its own hosted page, never "poll" and never read-only.
         if kind == "write" { state.canvasContent = "write" }
         return state
+    }
+
+    /// The page control bar's tools in order, before the container narrows them (the Actions tool is hidden today).
+    /// text-themes D18: Theme comes first, and only on a `text` page drawn as a canvas — never on a flow page or
+    /// another kind.
+    static func pageBarTools(kind: String, isFlow: Bool) -> [ActivitiesEditorScreen.Tool] {
+        if isFlow { return [.background, .add, .padding, .actions, .verticalAlignment] }
+        return kind == "text" ? [.theme, .background, .actions] : [.background, .actions]
     }
 
     /// activity-preview-edit D5, D7, D10, D20: a flow page — its blocks at the stack's frames (the vertical alignment already

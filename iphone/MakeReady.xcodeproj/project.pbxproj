@@ -187,6 +187,8 @@
 		C4E1A0000000000000000405 /* TextThemeEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000403 /* TextThemeEngine.swift */; };
 		C4E1A0000000000000000504 /* TextThemeDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000503 /* TextThemeDocument.swift */; };
 		C4E1A0000000000000000505 /* TextThemeDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000503 /* TextThemeDocument.swift */; };
+		C4E1A0000000000000000604 /* TextThemeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000603 /* TextThemeCard.swift */; };
+		C4E1A0000000000000000605 /* TextThemeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E1A0000000000000000603 /* TextThemeCard.swift */; };
 		201163AADC88820C87E41BCE /* GroupsHomeContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BE4B0534B18909AF556D0FE /* GroupsHomeContainer.swift */; };
 		2055C55FEC673CC563F647D2 /* RecorderSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E37AC8D6EE22F618ADC9C600 /* RecorderSheet.swift */; };
 		206C3CD3564A4CE21C485C57 /* ScrubTrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07CACD0C9A909CFCA3759A17 /* ScrubTrack.swift */; };
@@ -1726,6 +1728,7 @@
 		04D4505C48C22176562D50FD /* ActivityEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityEntry.swift; sourceTree = "<group>"; };
 		C4E1A0000000000000000403 /* TextThemeEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TextThemeEngine.swift; sourceTree = "<group>"; };
 		C4E1A0000000000000000503 /* TextThemeDocument.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TextThemeDocument.swift; sourceTree = "<group>"; };
+		C4E1A0000000000000000603 /* TextThemeCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TextThemeCard.swift; sourceTree = "<group>"; };
 		05BD15265CCFC498A11AB30B /* YoutubeEditorContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = YoutubeEditorContainer.swift; sourceTree = "<group>"; };
 		064C8DCC17A0C8C7EDBD17C8 /* CoverImageRendering.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoverImageRendering.swift; path = Containers/Groups/CoverImageRendering.swift; sourceTree = "<group>"; };
 		067A81F2D190432AB322B817 /* ContactsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsManager.swift; sourceTree = "<group>"; };
@@ -2847,6 +2850,7 @@
 				04D4505C48C22176562D50FD /* ActivityEntry.swift */,
 				C4E1A0000000000000000403 /* TextThemeEngine.swift */,
 				C4E1A0000000000000000503 /* TextThemeDocument.swift */,
+				C4E1A0000000000000000603 /* TextThemeCard.swift */,
 				CE85B0625A7188FE911BB568 /* ActivityThumbnail.swift */,
 				3034F1DDB0BFDE391D540AB6 /* ActivitiesEditorContainer.swift */,
 				11787A0FCCC21F08EF872E83 /* ActivitiesEditorMapper.swift */,
@@ -5374,6 +5378,7 @@
 				1FEEB46DD3D98E8E1C6C6E11 /* ActivityEntry.swift in Sources */,
 				C4E1A0000000000000000404 /* TextThemeEngine.swift in Sources */,
 				C4E1A0000000000000000504 /* TextThemeDocument.swift in Sources */,
+				C4E1A0000000000000000604 /* TextThemeCard.swift in Sources */,
 				F53D8A161A3969BEA7052D06 /* ActivityThumbnail.swift in Sources */,
 				AE47A81CF458D58BCE4203C1 /* ActivitiesEditorContainer.swift in Sources */,
 				254BCD8783D4C6449FF1DE6E /* ActivityBackgroundPick.swift in Sources */,
@@ -6146,6 +6151,7 @@
 				45436FFE77B2EA60C5DC3141 /* ActivityEntry.swift in Sources */,
 				C4E1A0000000000000000405 /* TextThemeEngine.swift in Sources */,
 				C4E1A0000000000000000505 /* TextThemeDocument.swift in Sources */,
+				C4E1A0000000000000000605 /* TextThemeCard.swift in Sources */,
 				1161B330C9C381327820AFCB /* ActivityThumbnail.swift in Sources */,
 				BA060A3D361068C495730F83 /* ActivitiesEditorContainer.swift in Sources */,
 				669E377E64E1BB604B3A1025 /* ActivityBackgroundPick.swift in Sources */,

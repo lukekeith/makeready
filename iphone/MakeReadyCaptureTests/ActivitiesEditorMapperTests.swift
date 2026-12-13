@@ -13,6 +13,20 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertEqual(s.objectFonts, ["serif", "display"])
     }
 
+    /// text-themes D18: Theme shows first in the page bar on a canvas text page only.
+    func testThemeToolOnTextCanvasOnly() {
+        XCTAssertEqual(ActivitiesEditorMapper.pageBarTools(kind: "text", isFlow: false).first, .theme)
+        XCTAssertFalse(ActivitiesEditorMapper.pageBarTools(kind: "text", isFlow: true).contains(.theme))
+        XCTAssertFalse(ActivitiesEditorMapper.pageBarTools(kind: "bible", isFlow: false).contains(.theme))
+    }
+
+    /// text-themes D18: the page state carries the gate — on for a canvas text page, off for a Bible page.
+    func testPageStateShowsThemeToolOnTextCanvas() {
+        XCTAssertTrue(ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a").showsThemeTool)
+        XCTAssertFalse(ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a",
+                                                    kind: "bible").showsThemeTool)
+    }
+
     /// poll-activity D18: a poll slide hosts the container's poll page, not a canvas.
     func testPollSlideMapsToPollCanvas() {
         let doc = ActivityDocument.poll(.empty, background: "#0E4A4D")
