@@ -1,4 +1,5 @@
 # bible-themes — spec
+> 🤖 AGENT SIGNED OFF 2026-12-13 — 4f744855 · agent walk round 2 · not human-tested · evidence: .builder/bible-themes/agent-walk/round-2/
 > md · no ticket · child 3 of `lesson-themes` (docs/features/lesson-themes/PROGRAM.md) · after `text-themes`
 
 ## Idea
@@ -142,16 +143,6 @@ verse count across two passages (D8); short-tier text stored without quotation m
 | F5 | Blank slate (D5, the proof's `blankBible`: serif 18 `#111111`, citation sans 14 bold below) differs from today's new-page look (classic, `#000000`, 26/22/18 by verse count, reference above — bible-activity-defaults D13). The §Idea and walk step 4 said "today's look"; corrected to D5's values, which the owner ruled from the proof (P1) | stale wording fixed; D5 stands |
 | F6 | build-time risk: theme `pad` values must fall in the document's `padding` bound 16–64 (activity-document.ts:217) — the proof's are in range (e.g. 44) | the recipe task clamps to 16–64 and tests it |
 | F7 | build-time risk: rail thumbnails draw Bible pages from saved styles; decorations need the theme id | the container task bumps ActivityThumbnail's renderVersion |
-
-## Plan
-
-The plan, task by task: `docs/features/bible-themes/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · Precondition (F2) + d2m handover — renderer Bible themes, Theme button, Bible cards
-- Phase 2 · Task 2 · Bible theme catalogue + verse-count tiers
-- Phase 2 · Task 3 · Apply, Blank slate and re-tier writers
-- Phase 3 · Task 4 · The editor applies Bible themes and re-tiers on passage changes
-- Phase 3 · Task 5 · The player and rail thumbnails draw themed Bible pages
 
 ## Fixes
 
