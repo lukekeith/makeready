@@ -152,3 +152,7 @@ The plan, task by task: `docs/features/bible-themes/PLAN.md` (§PLAN.md).
 - Phase 2 · Task 3 · Apply, Blank slate and re-tier writers
 - Phase 3 · Task 4 · The editor applies Bible themes and re-tiers on passage changes
 - Phase 3 · Task 5 · The player and rail thumbnails draw themed Bible pages
+
+## Fixes
+
+- [ ] iphone: applying Violet (or Indigo) to a Bible page — expected the theme saves and is still there on reopen, saw "Couldn't save activity" (`content.blocks.1.weight: Invalid input`); BibleThemeCatalog sets weight 600 and BibleTheming.swift:83 passes it through, but the server accepts only 400/500/700 (server/src/services/activity-document.ts:36) — round it to an allowed weight as TextThemeDocument.swift:99 does (agent walk round 1)

@@ -1,7 +1,7 @@
 size: md
 state: built
-next: /builder:agent-walk --path /Users/lukekeith/www/makeready.fleet/bible-themes/docs/features/bible-themes
-head: c4737456
+next: /builder:resume --path docs/features/bible-themes
+head: 135d660e
 ticket: none
 branch: builder/bible-themes
 pr: none
