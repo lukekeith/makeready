@@ -1,5 +1,5 @@
 # cover-designs — spec
-> 🤖 AGENT SIGNED OFF 2026-12-13 — 1e4d599c · agent walk round 2 · not human-tested · evidence: .builder/cover-designs/agent-walk/round-2/
+> ✅ SHIPPED 2026-12-13 — merged into main · no ticket · 🤖 agent signed off (walk round 2), not human-tested · quick-checked
 > lg · no ticket · child 1 of `lesson-themes` (docs/features/lesson-themes/PROGRAM.md)
 
 ## Idea
@@ -253,6 +253,7 @@ shape; thumbnail key includes the date line; `EditLessonContractTests` updated t
 | F10 | build-time risk: the agent walk env's fixtures reset may skip images when no `R2_*` variable reaches it (`server/fixtures/images.ts:1-22`), leaving no starter photos on the walk | settled by the server fixtures task: confirm the stock import runs in the walk env (it carries `R2_ENDPOINT` etc. in `agent_walk.env`); if it does not, the import reads the env explicitly |
 | F11 | build-time risk: 18 live CoverPage canvases in the sheet may stutter while scrolling (`ActivityCanvas.swift:468` redraws the full image) | settled by the ThemeSheet wiring task: if scrolling stutters, render cards once with `ImageRenderer` as `ActivityThumbnail.renderCover` does (`:216-230`) |
 | F12 | The client ⬜ claim was re-derived and holds: no cover read/write in `client/` | none needed |
+| L1 | lesson for §Standing traps: a new iPhone view that `iphone/MakeReadyCaptureTests/ViewRegistry.swift` references must also be a member of the MakeReadyCapture target, or the agent walk's UI-test host fails to build (cover-designs Task 10 fix round 2) | proposed |
 
 ## Fixes
 
