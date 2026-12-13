@@ -47,6 +47,9 @@ const highlights = z
   .array(z.object({ id: z.string(), noteMarkdown: z.string().nullish() }).passthrough().and(range))
   .optional()
 
+/** One design id rule: a cover's `content.theme` and a text/Bible envelope `theme.id` (an open catalogue, checked by form only). */
+export const DESIGN_ID = z.string().regex(/^[a-z][a-z0-9-]{1,39}$/)
+
 const textObject = z
   .object({
     id: z.string(),
@@ -79,6 +82,8 @@ const textObject = z
       .passthrough(),
     marks,
     highlights,
+    // text-themes D11: which style fields the leader set by hand on a themed page.
+    themeOverrides: z.array(z.enum(['font', 'weight', 'size', 'color', 'alignment'])).optional(),
   })
   .passthrough()
 
@@ -310,7 +315,7 @@ const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
     .object({
       type: z.literal('cover'),
       // cover-designs D21/D10: an open catalogue validated by form only (the app owns the list); top/bottom pass; stored exactly as sent.
-      theme: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
+      theme: DESIGN_ID,
       eyebrow: z
         .object({
           text: z.string().min(1).max(60).nullable().optional(),
@@ -370,6 +375,8 @@ const envelope = z
           .optional(),
       })
       .passthrough(),
+    // text-themes D2/D10: text and Bible pages only (guarded in parseActivityDocument); any well-formed id.
+    theme: z.object({ id: DESIGN_ID }).passthrough().optional(),
     content: z.unknown(),
     actions: z
       .array(action)
@@ -402,6 +409,9 @@ export function parseActivityDocument(input: unknown, kind: string): ParseResult
   }
   if (head.data.kind === 'cover' && (head.data.actions ?? []).length > 0) {
     return { ok: false, code: 'VALIDATION', error: 'actions: a cover has no actions' }
+  }
+  if (head.data.theme !== undefined && head.data.kind !== 'text' && head.data.kind !== 'bible') {
+    return { ok: false, code: 'VALIDATION', error: 'theme: only text and Bible pages take a theme' }
   }
   const body = CONTENT_BY_KIND[head.data.kind].safeParse(head.data.content)
   if (!body.success) {

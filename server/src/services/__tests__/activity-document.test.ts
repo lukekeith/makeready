@@ -8,6 +8,7 @@ import {
   estimateDocumentSeconds,
   hashLessonContent,
   parseActivityDocument,
+  DESIGN_ID,
 } from '../activity-document.js'
 
 const text = (): any => ({
@@ -594,5 +595,47 @@ describe('cover kind', () => {
     expect(documentText(cover({ subtitle: { text: 'Grace' } }))).toBe('Grace')
     expect(documentText(cover())).toBe('')
     expect(estimateDocumentSeconds(cover())).toBe(3)
+  })
+})
+
+describe('text and Bible theme (text-themes)', () => {
+  const coverExample = (): any => ({
+    schemaVersion: 1, kind: 'cover', background: { color: '#1C1C1E' }, actions: [], chrome: { topAction: 'none' },
+    fallback: { title: 'Day 1', body: 'Update the app to see this.' },
+    content: { type: 'cover', theme: 'middle', eyebrow: { text: null }, title: {}, subtitle: { text: '' } },
+  })
+
+  it('theme takes any well-formed id on text and bible', () => {
+    for (const kind of ['text', 'bible']) {
+      const r: any = parseActivityDocument({ ...EXAMPLES[kind], theme: { id: 'future-theme-2', note: 'x' } }, kind)
+      expect(r.ok).toBe(true)
+      expect(r.document.theme).toEqual({ id: 'future-theme-2', note: 'x' })
+    }
+    expect(parseActivityDocument(text(), 'text')).toMatchObject({ ok: true })
+    expect(DESIGN_ID.safeParse('middle').success).toBe(true)
+  })
+
+  it('a malformed, missing or null theme is refused', () => {
+    for (const theme of [{ id: 'Paper' }, { id: '9lives' }, { id: 'a' }, { id: 'x'.repeat(41) }, {}, null]) {
+      expect(parseActivityDocument({ ...text(), theme }, 'text')).toMatchObject({ ok: false, code: 'VALIDATION' })
+    }
+  })
+
+  it('theme on any other kind is refused', () => {
+    for (const kind of ['video', 'youtube', 'write', 'poll']) {
+      const r = parseActivityDocument({ ...EXAMPLES[kind], theme: { id: 'paper' } }, kind)
+      expect(r).toEqual({ ok: false, code: 'VALIDATION', error: 'theme: only text and Bible pages take a theme' })
+    }
+    expect(parseActivityDocument({ ...coverExample(), theme: { id: 'paper' } }, 'cover')).toMatchObject({ ok: false })
+  })
+
+  it('themeOverrides keeps the five keys and refuses others', () => {
+    const ok = text(); ok.content.objects[0].themeOverrides = ['font', 'weight', 'size', 'color', 'alignment']
+    const r: any = parseActivityDocument(ok, 'text')
+    expect(r.ok && r.document.content.objects[0].themeOverrides).toEqual(['font', 'weight', 'size', 'color', 'alignment'])
+    const bad = text(); bad.content.objects[0].themeOverrides = ['rotation']
+    expect(parseActivityDocument(bad, 'text')).toMatchObject({ ok: false })
+    const w600 = { ...text(), theme: { id: 'citrus' } }; w600.content.objects[0].weight = 600
+    expect(parseActivityDocument(w600, 'text')).toMatchObject({ ok: false })
   })
 })
