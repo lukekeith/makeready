@@ -11,6 +11,7 @@ revising
 
 - 2026-12-12 fleet retry — the cause no longer holds: the revision the park waited on landed in 5fa29732 (an open theme catalogue), before the unpark (e84cd497); routed on to the audit
 - 2026-12-12 plan run after the unpark — cause re-checked: state audited (38d77e2f), no OPEN decision, no blocked finding; planned 8 tasks in 4 phases. F8 still a build-time risk: cover-designs is built on `builder/cover-designs` but not yet on this branch — Task 1 checks it first
+- 2026-12-12 build run after the second unpark — cause re-checked: does not hold (state planned, go-ahead taken e819344a, no blocked finding); F8 now satisfied — cover-designs merged into this branch at 252f0138. Building from Task 1
 
 ## Evidence
 - no run log
