@@ -1813,6 +1813,10 @@ struct CaptureComponent: Codable {
     // C-174 ThemeSheet build 2026-12-12. Reused as-is: `title`, `items` (`id` + `title` of each
     // CaptureListItem) and `selectedID` (C-106's). Additive:
     let card: CaptureUI2ThemeSheetCard?        // C-174 — the Card slot's sample: the lesson each C-173 card draws
+    let tier: String?                          // C-175 TextTheme — the swatch grid's tier: short | medium | long
+    // ── preview props ──
+    // C-176 TextThemeDecorations: reuses `theme` (a C-175 catalogue id here) and `tier` as-is. Additive:
+    let contentHeight: Double?                 // C-176 — stacked text height, 440 units (panel themes)
 }
 
 /// C-174 §4 `card` — the sample lesson the capture case draws in every card (a C-173 CoverPage in

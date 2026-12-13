@@ -5076,6 +5076,12 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
     case "component.ui2.C-174":
         // Out of line for the same stack-frame reason as C-083.
         return try buildUI2C174(fixture)
+    case "component.ui2.C-175":
+        // C-175 is a data type; §3's swatch grid is harness-only (nothing ships it).
+        return try buildComponentC175(fixture)
+    case "component.ui2.C-176":
+        // Out of line for the same stack-frame reason as C-175.
+        return try buildComponentC176(fixture)
     default:
         return nil
     }
@@ -8396,6 +8402,7 @@ enum ViewRegistry {
         "component.ui2.C-173",
         "screen.2.0.cover-editor",
         "component.ui2.C-174",
+        "component.ui2.C-176",
     ]
 }
 
@@ -8990,4 +8997,239 @@ private func buildScreenLessonPreview(_ fixture: CaptureFixture) throws -> AnyVi
         ),
         posed: posed
     ))
+}
+
+// MARK: - C-175 TextTheme — the §3 swatch grid (harness only)
+
+/// `component.ui2.C-175` — C-175 TextTheme has no visual states (§3); its previews draw the 24
+/// recipes as a swatch grid, one state per tier. See the case in `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildComponentC175(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("component.ui2.C-175: missing state.component")
+    }
+    // §3: `tier` is the state's only prop and has no default — a nil is a fixture bug.
+    guard let raw = c.tier, let tier = MakeReadyUI.TextTheme.Tier(rawValue: raw) else {
+        throw ViewRegistryError.unknownView("component.ui2.C-175: props.tier must be short, medium or long")
+    }
+    // §3 Swatch: 4 columns × 6 rows, 8 pt gaps, a 16 pt margin — the frame's page margin.
+    return declareCase(
+        UI2TextThemeSwatchGrid(tier: tier, width: 408),
+        PreviewFrame(width: 408)
+    )
+}
+
+/// C-175 §3 Swatch grid: every `TextTheme.catalogue` entry as a 440 × 956 page scaled to its cell.
+/// Decorations are not drawn (C-176's previews own them). Unannotated: `ui2Element` is declared
+/// in both the app and MakeReadyUI, so a harness-side call is ambiguous.
+private struct UI2TextThemeSwatchGrid: View {
+    let tier: MakeReadyUI.TextTheme.Tier
+    let width: CGFloat
+
+    // FLAGGED LITERAL — C-175 §3 Swatch: 4 columns, 8 pt gaps.
+    private static let columns = 4
+    private static let gap: CGFloat = 8
+
+    var body: some View {
+        let cell = (width - Self.gap * CGFloat(Self.columns - 1)) / CGFloat(Self.columns)
+        let themes = MakeReadyUI.TextTheme.catalogue
+        let rowStarts: [Int] = Array(stride(from: 0, to: themes.count, by: Self.columns))
+        VStack(alignment: .leading, spacing: Self.gap) {
+            ForEach(rowStarts, id: \.self) { start in
+                swatchRow(themes, start: start, cell: cell)
+            }
+        }
+        .frame(width: width, alignment: .leading)
+    }
+
+    private func swatchRow(_ themes: [MakeReadyUI.TextTheme], start: Int, cell: CGFloat) -> some View {
+        let end: Int = min(start + Self.columns, themes.count)
+        let indices: [Int] = Array(start..<end)
+        return HStack(spacing: Self.gap) {
+            ForEach(indices, id: \.self) { index in
+                UI2TextThemeSwatch(theme: themes[index], tier: tier, width: cell)
+            }
+        }
+    }
+}
+
+/// One §3 swatch: ground, wash, then the theme's `name` set in the theme's type for `tier`, in
+/// `zone` inset by `panelInset`; short and medium centred in the zone, long at its top (D4).
+private struct UI2TextThemeSwatch: View {
+    let theme: MakeReadyUI.TextTheme
+    let tier: MakeReadyUI.TextTheme.Tier
+    let width: CGFloat
+
+    private var scale: CGFloat { width / 440 }
+    private var pageSize: CGSize { CGSize(width: width, height: 956 * scale) }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ground
+            text
+        }
+        .frame(width: pageSize.width, height: pageSize.height, alignment: .topLeading)
+        .clipped()
+    }
+
+    @ViewBuilder private var ground: some View {
+        switch theme.background {
+        case .solid(let color):
+            hex(color)
+        case .window(let color, _):
+            hex(color)
+        case .gradient(let base, let blobs):
+            ZStack(alignment: .topLeading) {
+                hex(base)
+                MakeReadyUI.ActivityBlobGradient(
+                    gradient: MakeReadyUI.ActivityCanvasGradient(
+                        base: hex(base),
+                        hidden: false,
+                        blobs: blobs.map { .init(x: $0.x, y: $0.y, r: $0.r, color: hex($0.color)) }
+                    ),
+                    pageSize: pageSize
+                )
+            }
+        case .photo(_, let washOpacity):
+            ZStack {
+                // FLAGGED LITERAL — C-175 §3: #5A6470 photo placeholder, the harness loads no stock photo.
+                hex("#5A6470")
+                if let washOpacity { Color.black.opacity(washOpacity) }
+            }
+        case .tint(_, let washColor):
+            ZStack {
+                // FLAGGED LITERAL — C-175 §3: #5A6470 photo placeholder, the harness loads no stock photo.
+                hex("#5A6470")
+                hex(washColor).opacity(MakeReadyUI.TextTheme.tintWashOpacity)
+            }
+        }
+    }
+
+    private var text: some View {
+        let box = theme.zone.insetBy(dx: theme.panelInset, dy: theme.panelInset)
+        let size = theme.size(tier) * scale
+        let key = fontKey
+        let weight = fontWeight
+        let natural = key.naturalLineHeight(weight: weight, size: size)
+        let centred = theme.alignment(tier) == "center"
+        let face: SwiftUI.Font = key.face(weight: weight, italic: theme.italic, size: size)
+        let label: Text = Text(cased(theme.name)).font(face)
+        return label
+            .foregroundStyle(hex(theme.ink))
+            .lineSpacing(max(size * theme.lineHeight(tier) - natural, 0))
+            .multilineTextAlignment(centred ? .center : .leading)
+            .frame(width: box.width * scale, alignment: centred ? .center : .leading)
+            .frame(height: box.height * scale, alignment: tier == .long ? .top : .center)
+            .offset(x: box.minX * scale, y: box.minY * scale)
+    }
+
+    private func cased(_ string: String) -> String {
+        switch theme.textCase(tier) {
+        case .none: return string
+        case .upper: return string.uppercased()
+        case .lower: return string.lowercased()
+        }
+    }
+
+    private var fontKey: MakeReadyUI.CanvasTextObject.Font {
+        switch theme.font {
+        case "display": return .display
+        case "serif": return .serif
+        case "mono": return .mono
+        case "classic": return .classic
+        default: return .sans
+        }
+    }
+
+    private var fontWeight: MakeReadyUI.CanvasTextObject.Weight {
+        switch theme.weight {
+        case 700: return .bold
+        case 500: return .medium
+        default: return .regular
+        }
+    }
+
+    private func hex(_ raw: String) -> Color {
+        ui2C091Hex(raw) ?? .clear
+    }
+}
+
+// MARK: - C-176 TextThemeDecorations
+
+/// `component.ui2.C-176` — C-176 TextThemeDecorations over its §3 preview ground. See the case in
+/// `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildComponentC176(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("component.ui2.C-176: missing state.component")
+    }
+    // C-176 §4 (R-07): `theme`, `tier` and `contentHeight` are all required — a nil or an unknown
+    // value is a fixture bug, not a value to guess.
+    guard let id = c.theme, let theme = MakeReadyUI.TextTheme.named(id) else {
+        throw ViewRegistryError.unknownView("component.ui2.C-176: props.theme must be a C-175 catalogue id")
+    }
+    guard let raw = c.tier, let tier = MakeReadyUI.TextTheme.Tier(rawValue: raw) else {
+        throw ViewRegistryError.unknownView("component.ui2.C-176: props.tier must be short, medium or long")
+    }
+    guard let contentHeight = c.contentHeight else {
+        throw ViewRegistryError.unknownView("component.ui2.C-176: props.contentHeight is required (440 units)")
+    }
+    // §3 Preview ground: the page is the viewport — 440 × 956 on the device, no page margin (the
+    // C-173 precedent). The ground is the capture case's, never the view's.
+    return declareCase(
+        ZStack(alignment: .topLeading) {
+            UI2TextThemePreviewGround(theme: theme)
+            MakeReadyUI.TextThemeDecorations(theme: theme, tier: tier, contentHeight: CGFloat(contentHeight))
+        },
+        PreviewFrame(width: 440, height: 956, margin: 0)
+    )
+}
+
+/// C-176 §3 Preview ground: the theme's solid colour; photo and tint themes the proof's `.bg-m*`
+/// stand-in plus the wash; gradient themes their base colour; Window its photo stand-in (C-176
+/// paints the base colour around the arch, OQ-C-176-3).
+private struct UI2TextThemePreviewGround: View {
+    let theme: MakeReadyUI.TextTheme
+
+    var body: some View {
+        switch theme.background {
+        case .solid(let color):
+            hex(color)
+        case .gradient(let base, _):
+            hex(base)
+        case .window(_, let stockID):
+            standIn(stockID)
+        case .photo(let stockID, let washOpacity):
+            ZStack {
+                standIn(stockID)
+                if let washOpacity { Color.black.opacity(washOpacity) }
+            }
+        case .tint(let stockID, let washColor):
+            ZStack {
+                standIn(stockID)
+                hex(washColor).opacity(MakeReadyUI.TextTheme.tintWashOpacity)
+            }
+        }
+    }
+
+    /// FLAGGED LITERAL — C-176 §3: the proof's `.bg-m*` photo stand-ins (design-proof.html :241-245),
+    /// m1 ridge · m2 river · m3 lake · m5 milkyway (D14); the harness loads no stock photo.
+    private func standIn(_ stockID: String) -> LinearGradient {
+        let stops: [(String, CGFloat)]
+        switch stockID {
+        case "ridge": stops = [("#9FB7C9", 0), ("#6F9A6A", 0.55), ("#2F5A2C", 1)]
+        case "river": stops = [("#8FB1D8", 0), ("#CFD8DE", 0.40), ("#2F4D3A", 1)]
+        case "lake": stops = [("#141A3A", 0), ("#2A3566", 0.60), ("#0D1226", 1)]
+        default: stops = [("#0F1226", 0), ("#3A2A4F", 0.60), ("#1A1424", 1)]
+        }
+        return LinearGradient(
+            stops: stops.map { Gradient.Stop(color: hex($0.0), location: $0.1) },
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private func hex(_ raw: String) -> Color {
+        ui2C091Hex(raw) ?? .clear
+    }
 }
