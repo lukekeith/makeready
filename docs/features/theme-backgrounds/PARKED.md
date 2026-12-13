@@ -28,6 +28,7 @@ all three merged into main at 06ecf6e1.
 - SPEC §Decisions D18: "It is a new `PageHeader` style built by d2m … approved by the owner before the iPhone phase wires it."
 - SPEC §Decisions D23: "one `request_project_change` on screen `media-home` … approved by the owner before the container wires them."
 - PLAN Task 5 Behaviour: "a held item awaiting the owner's render approval → `approve_project_change` only if the SPEC or the owner's instructions in this run already approve it; otherwise stop and report it as a `human-step` park — never wire an unapproved render."
+- 2026-12-13 fleet retry: cause re-checked — D18/D23 still carry the owner's approval (aee0d77e, authored by the owner), so the render-approval park does not hold. Worked the walk's open fix E3 (tile hit area) instead.
 
 ## Where to dig
 - `iphone/MakeReadyUI/PageHeader.swift`: the `.tabs` style. Check the selected tab's collapsed NavTabButton and the scroll-into-view behaviour.
@@ -43,3 +44,4 @@ Look at the PageHeader `tabs` / `tabs-overflow` previews and the media-home `col
 - 2026-12-13 parked: owner render approval for the d2m tabs header and Backgrounds grid (D18, D23).
 - 2026-12-13 unparked by a person — named to /builder:agent or /builder:fleet
 - 2026-12-13 walk lane: park cause confirmed cleared (owner approval in D18/D23); on to the agent walk.
+- 2026-12-13 fleet retry: park cause confirmed cleared again; worked agent-walk fix E3, re-walk next.

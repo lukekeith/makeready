@@ -411,6 +411,9 @@ private struct MediaBrowserLevelGrid: View {
                     .scaledToFill()
                     .frame(width: metrics.side, height: metrics.side)
                     .clipped()
+                    // `.clipped()` only crops drawing; without this a portrait image's
+                    // uncropped frame takes taps meant for the tile below it.
+                    .contentShape(Rectangle())
             } else {
                 // Rule 9: a dark placeholder, never white.
                 Rectangle()
@@ -418,6 +421,8 @@ private struct MediaBrowserLevelGrid: View {
             }
         }
         .frame(width: metrics.side, height: metrics.side)
+        // The tile's hit area is its drawn square (rule 5), never the image's overflow.
+        .contentShape(Rectangle())
         .overlay(alignment: .bottomTrailing) {
             if level.showsBadges, let duration = item.duration {
                 // §2 Badges: "Video duration: bottom-right, white, small semibold, with a soft shadow."
