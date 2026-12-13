@@ -1,7 +1,7 @@
 size: lg
-state: planned
+state: building
 next: /builder:resume --path docs/features/text-themes
-head: 3355284c
+head: 8eb3b7b5
 ticket: none
 branch: builder/text-themes
 pr: none
@@ -13,6 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
+ready: pending "dev env (fleet walk lane)"
 ui2: none
 auto: on 2026-12-12
 agent-walk: on 2026-12-12
