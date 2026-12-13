@@ -12,7 +12,7 @@ final class ActivitySlideMenuTests: XCTestCase {
 
     private func summary(_ id: String, kind: String) -> ActivitySummary {
         ActivitySummary(id: id, activityKey: "k\(id)", position: 0, kind: kind, title: "T",
-                        document: kind == "cover" ? ActivityDocument.cover(theme: .middle) : ActivityNewContainer.textDocument(title: id))
+                        document: kind == "cover" ? ActivityDocument.cover() : ActivityNewContainer.textDocument(title: id))
     }
 
     private func coverSummary() -> ActivitySummary { summary("c", kind: "cover") }

@@ -30,7 +30,8 @@ enum ActivityThumbnail {
     /// 6 = a `youtube` activity's rail chip is its page (D19).
     /// 7 = a flow `bible` page is its block stack (D5).
     /// 8 = a `cover` page is its theme, and its key carries the lesson title and day (lesson-cover D20).
-    /// 9 = the zero state of a new poll, write or YouTube is its glyph alone, 128pt, centred (owner 2026-12-12).
+    /// 9 = the zero state of a new poll, write or YouTube is its glyph alone, 128pt, centred (owner 2026-12-12); a cover's
+    ///     key carries its resolved date line (cover-designs D20d).
     static let renderVersion = 9
     private static let slotWidth: CGFloat = 392
 
@@ -66,9 +67,10 @@ enum ActivityThumbnail {
     /// The cache key for a canvas-kind or poll activity's thumbnail; "" for any other kind. It changes with the
     /// document, so an edited activity renders again, and with `width` (a `w` query item for any width but the
     /// rail's), so the overlay's 220 pt render never replaces a rail image (lesson-sort D20).
-    /// A cover's key also carries `lessonTitle` (`t`) and `day` (`d`), so a rename or a re-sort renders it again (D20).
+    /// A cover's key also carries `lessonTitle` (`t`), `day` (`d`) and its resolved date line (`l`), so a rename, a re-sort
+    /// or a new scheduled date renders it again (D20). A nil `dateLine` is today's, resolved here from the cover itself.
     static func key(for activity: ActivitySummary, width: CGFloat = railWidth,
-                    lessonTitle: String? = nil, day: Int? = nil) -> String {
+                    lessonTitle: String? = nil, day: Int? = nil, dateLine: String? = nil) -> String {
         switch kind(for: activity) {
         case .canvas, .poll, .write, .youtube, .cover: break
         case .other: return ""
@@ -87,24 +89,34 @@ enum ActivityThumbnail {
         if case .cover = kind(for: activity) {
             items.append(URLQueryItem(name: "t", value: lessonTitle ?? ""))
             items.append(URLQueryItem(name: "d", value: day.map(String.init) ?? ""))
+            items.append(URLQueryItem(name: "l", value: dateLine ?? coverDateLine(activity, day: day, date: Date()) ?? ""))
         }
         if width != railWidth { items.append(URLQueryItem(name: "w", value: String(Int(width)))) }
         components.queryItems = items
         return components.string ?? ""
     }
 
+    /// The date line a cover draws for `day` and `date` — the one resolver (`ActivityViewerMapper.coverState`) — or nil for a
+    /// page that is not a cover or whose date line is off.
+    static func coverDateLine(_ activity: ActivitySummary, day: Int?, date: Date) -> String? {
+        guard case .cover(let content) = activity.document.renderable else { return nil }
+        return ActivityViewerMapper.coverState(content, lessonTitle: nil, day: day, date: date, mode: .thumbnail).eyebrow
+    }
+
     /// Renders and caches each canvas-kind activity's thumbnail that is not cached yet, loading its background
     /// image first (a load that is cancelled or fails caches nothing, so a later seed retries). Returns whether any landed.
-    /// A cover is drawn with `lessonTitle` and `day` (D20), so a pass over one lesson's activities carries them.
+    /// A cover is drawn with `lessonTitle`, `day` and the lesson's `date` (D20; nil is today), so a pass over one lesson's
+    /// activities carries them.
     @MainActor
     static func seed(_ activities: [ActivitySummary], media: [String: MediaMapEntry], width: CGFloat = railWidth,
-                     lessonTitle: String? = nil, day: Int? = nil,
+                     lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil,
                      fetch: UI2ImageLoader.Fetch = UI2ImageLoader.live, cache: Ui2ImageCache? = nil) async -> Bool {
         // nil = the shared cache, resolved here on the main actor (a default argument is evaluated nonisolated).
         let cache = cache ?? .shared
         var seeded = false
         for activity in activities {
-            guard let url = URL(string: key(for: activity, width: width, lessonTitle: lessonTitle, day: day)),
+            let dateLine = coverDateLine(activity, day: day, date: date ?? Date())
+            guard let url = URL(string: key(for: activity, width: width, lessonTitle: lessonTitle, day: day, dateLine: dateLine)),
                   cache.image(for: url) == nil else { continue }
             if case .cover(let content) = activity.document.renderable {
                 let background = ActivityViewerMapper.coverBackground(activity.document.background, media: media)
@@ -119,7 +131,7 @@ enum ActivityThumbnail {
                     }
                 }
                 guard let image = renderCover(content, background: background, lessonTitle: lessonTitle, day: day,
-                                              width: width) else { continue }
+                                              date: date ?? Date(), width: width) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -215,10 +227,10 @@ enum ActivityThumbnail {
     /// placeholder): C-173 with the lesson's title and day (D8, D20), scaled from the 440:956 page.
     @MainActor
     static func renderCover(_ content: CoverContent, background: ActivityCanvas<AnyView>.Background,
-                            lessonTitle: String?, day: Int?, width: CGFloat = railWidth) -> UIImage? {
+                            lessonTitle: String?, day: Int?, date: Date = Date(), width: CGFloat = railWidth) -> UIImage? {
         let size = size(width: width)
         let scale = size.width / referenceWidth
-        let state = ActivityViewerMapper.coverState(content, lessonTitle: lessonTitle, day: day, mode: .thumbnail,
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: lessonTitle, day: day, date: date, mode: .thumbnail,
                                                     background: background)
         let page = CoverPage(state: state)
             .frame(width: referenceWidth, height: referenceHeight)

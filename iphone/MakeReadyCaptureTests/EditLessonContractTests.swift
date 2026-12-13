@@ -10,13 +10,16 @@ import XCTest
 
 @MainActor
 final class EditLessonContractTests: XCTestCase {
-    func testCoverThemesAreTheFourWireValuesInOrder() {
-        XCTAssertEqual(CoverTheme.allCases.map(\.rawValue), ["middle", "top", "center", "bottom"])
+    func testCoverThemesAreTheCatalogueWireValuesInOrder() {
+        XCTAssertEqual(CoverTheme.catalogue.map(\.rawValue), [
+            "middle", "center", "poster", "viewfinder", "whisper", "band", "split", "arch", "polaroid", "porthole",
+            "tint", "horizon", "halo", "evergreen", "frame", "numeral", "stack", "notebook",
+            "summit", "stillwaters", "pathway", "doorway", "vine", "northstar"
+        ])
     }
 
-    func testTheEditLessonStateDefaultsToNoCoverAndMiddle() {
+    func testTheEditLessonStateDefaultsToNoCover() {
         let s = EditLessonFixture.state()
         XCTAssertFalse(s.coverOn)
-        XCTAssertEqual(s.coverTheme, .middle)
     }
 }

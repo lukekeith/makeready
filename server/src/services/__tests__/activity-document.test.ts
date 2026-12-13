@@ -523,7 +523,32 @@ describe('cover kind', () => {
   it('a cover validates for each theme and with a null or typed eyebrow', () => {
     for (const theme of ['middle', 'top', 'center', 'bottom']) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
     expect(parseActivityDocument(cover({ eyebrow: { text: 'WEEK ONE', font: 'serif', color: '#FFFFFF' } }), 'cover').ok).toBe(true)
-    expect(parseActivityDocument(cover({ theme: 'left' }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ theme: 'Left' }), 'cover').ok).toBe(false)
+  })
+
+  it('a cover validates for every design id and the two legacy ids', () => {
+    const ids = ['middle','center','poster','viewfinder','whisper','band','split','arch','polaroid','porthole','tint','horizon','halo','evergreen','frame','numeral','stack','notebook','top','bottom']
+    for (const theme of ids) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
+    expect(parseActivityDocument(cover({ theme: 'Left' }), 'cover').ok).toBe(false)
+  })
+
+  it('a cover takes any well-formed design id', () => {
+    for (const theme of ['middle','summit','northstar','top','bottom','lighthouse','a1','x-y']) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(true)
+    for (const theme of ['', 'Halo', '1abc', '-abc', 'a b', 'a'.repeat(41)]) expect(parseActivityDocument(cover({ theme }), 'cover').ok).toBe(false)
+  })
+
+  it('eyebrow text is optional; switches and format validate', () => {
+    expect(parseActivityDocument(cover({ eyebrow: { visible: false, format: 'monthYear' }, subtitle: { text: '', visible: false } }), 'cover').ok).toBe(true)
+    for (const format of ['day','monthDay','weekday','year','monthYear']) expect(parseActivityDocument(cover({ eyebrow: { format } }), 'cover').ok).toBe(true)
+    expect(parseActivityDocument(cover({ eyebrow: { format: 'month' } }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ eyebrow: { visible: 'yes' } }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ subtitle: { text: '', visible: 1 } }), 'cover').ok).toBe(false)
+    expect(parseActivityDocument(cover({ eyebrow: { text: 'x'.repeat(61) } }), 'cover').ok).toBe(false)
+  })
+
+  it('title size widens to 20–72', () => {
+    for (const size of [20, 72]) expect(parseActivityDocument(cover({ title: { size } }), 'cover').ok).toBe(true)
+    for (const size of [19, 73, 40.5]) expect(parseActivityDocument(cover({ title: { size } }), 'cover').ok).toBe(false)
   })
 
   it('cover limits and actions are refused', () => {
@@ -537,13 +562,13 @@ describe('cover kind', () => {
   })
 
   it('cover title and subtitle sizes validate at their range ends', () => {
-    for (const size of [24, 56]) expect(parseActivityDocument(cover({ title: { size } }), 'cover').ok).toBe(true)
+    for (const size of [20, 72]) expect(parseActivityDocument(cover({ title: { size } }), 'cover').ok).toBe(true)
     for (const size of [12, 28]) expect(parseActivityDocument(cover({ subtitle: { text: '', size } }), 'cover').ok).toBe(true)
     expect(parseActivityDocument(cover(), 'cover').ok).toBe(true)
   })
 
   it('cover sizes outside the range or fractional are refused with the path', () => {
-    for (const size of [23, 57, 40.5]) {
+    for (const size of [19, 73, 40.5]) {
       const r: any = parseActivityDocument(cover({ title: { size } }), 'cover')
       expect(r.ok).toBe(false); expect(r.code).toBe('VALIDATION'); expect(r.error).toMatch(/^content\.title\.size/)
     }

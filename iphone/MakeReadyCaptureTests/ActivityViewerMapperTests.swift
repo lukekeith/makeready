@@ -52,16 +52,53 @@ final class ActivityViewerMapperTests: XCTestCase {
 
     func testTheCoverStateResolvesDayAndTitle() {
         let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "")
-        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Day 2", day: 2, mode: .player)
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "DAY 2", day: 2, mode: .player)
         XCTAssertEqual(s.eyebrow, "DAY 2"); XCTAssertEqual(s.title, ""); XCTAssertEqual(s.theme, .center)
         XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player).title, "Grace")
     }
 
+    func testTheCoverStateHidesALineWhoseSwitchIsOff() {
+        let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "Begin here", eyebrowVisible: false, subtitleVisible: false)
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player)
+        XCTAssertEqual(s.eyebrow, ""); XCTAssertEqual(s.subtitle, "")
+    }
+
+    func testTheCoverStateFormatsTheDateLineFromItsDate() {
+        let date = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 3, day: 1).date!
+        let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "", eyebrowFormat: .monthDay)
+        XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "G", day: 2, date: date, mode: .player).eyebrow, "MAR 1")
+    }
+
+    private func decodeCover(_ content: String) throws -> CoverContent {
+        let json = ##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"fallback":{"title":"x","body":"y"},"content":\##(content)}"##
+        let document = try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
+        guard case .cover(let c) = document.renderable else { throw NSError(domain: "not a cover", code: 0) }
+        return c
+    }
+
+    /// D18: the scheduled date beats today, and the format reaches the state.
+    func testCoverStateResolvesScheduledDate() throws {
+        let content = try decodeCover(#"{"type":"cover","theme":"middle","eyebrow":{"format":"monthDay"},"title":{},"subtitle":{"text":""}}"#)
+        let june5 = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 6, day: 5).date!
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: june5, mode: .player)
+        XCTAssertEqual(state.eyebrow.uppercased(), "JUN 5")
+        XCTAssertTrue(state.eyebrowVisible)
+        XCTAssertEqual(state.day, 2)
+        XCTAssertFalse(state.eyebrowIsDay)
+    }
+
+    /// D7: a switched-off text is hidden by its flag.
+    func testCoverStateHidesSwitchedOffTexts() throws {
+        let content = try decodeCover(#"{"type":"cover","theme":"middle","eyebrow":{"visible":false},"title":{},"subtitle":{"text":"s","visible":false}}"#)
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: Date(), mode: .player)
+        XCTAssertFalse(state.eyebrowVisible); XCTAssertFalse(state.subtitleVisible)
+    }
+
     func testTheCoverStateCarriesTypedTextStylesAndMode() {
-        let c = CoverContent(theme: .top, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
+        let c = CoverContent(theme: .numeral, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
                              eyebrowStyle: .init(font: "serif", color: "#FF0000"), titleStyle: .init(color: "#00FF00"))
         let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 4, mode: .thumbnail)
-        XCTAssertEqual(s.eyebrow, "WEEK ONE"); XCTAssertEqual(s.subtitle, "Begin here")
+        XCTAssertEqual(s.eyebrow, "DAY 4"); XCTAssertEqual(s.subtitle, "Begin here")
         XCTAssertEqual(s.eyebrowStyle.font, "serif"); XCTAssertEqual(s.eyebrowStyle.color, "#FF0000")
         XCTAssertEqual(s.titleStyle.color, "#00FF00"); XCTAssertNil(s.subtitleStyle.font)
         XCTAssertEqual(s.mode, .thumbnail)
@@ -117,7 +154,7 @@ final class ActivityViewerMapperTests: XCTestCase {
     func testTheViewerFetchesEveryPagesGroundPictureOnce() {
         let image: JSONValue = .object(["mediaId": .string("m1")])
         let cover = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "cover", title: "Cover",
-                                    document: ActivityDocument.cover(theme: .middle).updating { $0[path: ["background", "image"]] = image },
+                                    document: ActivityDocument.cover().updating { $0[path: ["background", "image"]] = image },
                                     estimatedSeconds: nil)
         let base = LessonVersionPayload.activity(1, kind: "text", content: .object(["objects": .array([])]))
         let text = ContentActivity(id: "a1", lessonVersionId: "v1", activityKey: "k1", position: 1, kind: "text", title: "text",

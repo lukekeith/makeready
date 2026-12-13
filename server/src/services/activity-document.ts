@@ -309,14 +309,21 @@ const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
   cover: z
     .object({
       type: z.literal('cover'),
-      theme: z.enum(['middle', 'top', 'center', 'bottom']),
+      // cover-designs D21/D10: an open catalogue validated by form only (the app owns the list); top/bottom pass; stored exactly as sent.
+      theme: z.string().regex(/^[a-z][a-z0-9-]{1,39}$/),
       eyebrow: z
-        .object({ text: z.string().min(1).max(60).nullable(), font: fontKey.optional(), color: hex.optional() })
+        .object({
+          text: z.string().min(1).max(60).nullable().optional(),
+          visible: z.boolean().optional(),
+          format: z.enum(['day', 'monthDay', 'weekday', 'year', 'monthYear']).optional(),
+          font: fontKey.optional(),
+          color: hex.optional(),
+        })
         .passthrough(),
       // cover-editor-polish D13: an optional whole-point size per text, bounded per text; the small line has none.
-      title: z.object({ font: fontKey.optional(), color: hex.optional(), size: z.number().int().min(24).max(56).optional() }).passthrough(),
+      title: z.object({ font: fontKey.optional(), color: hex.optional(), size: z.number().int().min(20).max(72).optional() }).passthrough(),
       subtitle: z
-        .object({ text: z.string().max(160), font: fontKey.optional(), color: hex.optional(), size: z.number().int().min(12).max(28).optional() })
+        .object({ text: z.string().max(160), visible: z.boolean().optional(), font: fontKey.optional(), color: hex.optional(), size: z.number().int().min(12).max(28).optional() })
         .passthrough(),
     })
     .passthrough(),
