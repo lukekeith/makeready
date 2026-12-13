@@ -1188,6 +1188,9 @@
 		C0E7A11C0DE000000C0E7002 /* CoverContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E7A11C0DE000000C0E7001 /* CoverContent.swift */; };
 		C0E7A11C0DE000000C0E7003 /* CoverContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E7A11C0DE000000C0E7001 /* CoverContent.swift */; };
 		C0E7A11C0DE000000C0E7102 /* CoverDateLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E7A11C0DE000000C0E7101 /* CoverDateLine.swift */; };
+		C0E7A11C0DE000000C0E7202 /* StockPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E7A11C0DE000000C0E7201 /* StockPhoto.swift */; };
+		C0E7A11C0DE000000C0E7203 /* StockPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E7A11C0DE000000C0E7201 /* StockPhoto.swift */; };
+		C0E7A11C0DE000000C0E7212 /* MediaStockPhotosTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E7A11C0DE000000C0E7211 /* MediaStockPhotosTests.swift */; };
 		C0E7A11C0DE000000C0E7103 /* CoverDateLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E7A11C0DE000000C0E7101 /* CoverDateLine.swift */; };
 		C0E7A11C0DE000000C0E7112 /* CoverDateLineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0E7A11C0DE000000C0E7111 /* CoverDateLineTests.swift */; };
 		C0F48887A5A97936E9C402DE /* EnrollSelectProgramMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 015E0430F6964B2304CC0415 /* EnrollSelectProgramMapper.swift */; };
@@ -2314,6 +2317,8 @@
 		C0E7A11C0DE000000C0E7001 /* CoverContent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoverContent.swift; sourceTree = "<group>"; };
 		C0E7A11C0DE000000C0E7101 /* CoverDateLine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoverDateLine.swift; sourceTree = "<group>"; };
 		C0E7A11C0DE000000C0E7111 /* CoverDateLineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CoverDateLineTests.swift; sourceTree = "<group>"; };
+		C0E7A11C0DE000000C0E7201 /* StockPhoto.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StockPhoto.swift; sourceTree = "<group>"; };
+		C0E7A11C0DE000000C0E7211 /* MediaStockPhotosTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MediaStockPhotosTests.swift; sourceTree = "<group>"; };
 		C0FE7A9B12D4E5F601A2B3C5 /* GroupDetailCoverTapTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GroupDetailCoverTapTests.swift; sourceTree = "<group>"; };
 		C0L0R5SW1FT00000001 /* Colors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Colors.swift; sourceTree = "<group>"; };
 		C111B7C6A06D3355AF255EAD /* ActivityCanvasPlacementTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityCanvasPlacementTests.swift; sourceTree = "<group>"; };
@@ -3361,6 +3366,7 @@
 				A7C3E19D5B2F48A6903D1E74 /* YoutubeScreensContractTests.swift */,
 				4403DA2D188FDA565D795364 /* ActivityDocumentTests.swift */,
 				C0E7A11C0DE000000C0E7111 /* CoverDateLineTests.swift */,
+				C0E7A11C0DE000000C0E7211 /* MediaStockPhotosTests.swift */,
 				38E11E1C116D7EB94A4166D6 /* ContentActivityDecodingTests.swift */,
 				111DF2911D8A4CDA71F71191 /* ActivityActionsTests.swift */,
 				ADCD0C37A11323600B9B6C92 /* ProgramActionsPublishTests.swift */,
@@ -4328,6 +4334,7 @@
 				A3C015215ABD632A04211E8A /* ActivityDocument.swift */,
 				C0E7A11C0DE000000C0E7001 /* CoverContent.swift */,
 				C0E7A11C0DE000000C0E7101 /* CoverDateLine.swift */,
+				C0E7A11C0DE000000C0E7201 /* StockPhoto.swift */,
 				0728B6A50C391B9911677EE6 /* JSONValue.swift */,
 				475BCA96F76E3FBDDCE8A767 /* NoteModels.swift */,
 				08CED3761A13C184EEC8914F /* MemoModels.swift */,
@@ -4856,6 +4863,7 @@
 				B8D4F2AE6C3059B7A14E2F85 /* YoutubeScreensContractTests.swift in Sources */,
 				B8E1C05E98EEB150464288A9 /* ActivityDocumentTests.swift in Sources */,
 				C0E7A11C0DE000000C0E7112 /* CoverDateLineTests.swift in Sources */,
+				C0E7A11C0DE000000C0E7212 /* MediaStockPhotosTests.swift in Sources */,
 				8AC8644A3A8D1BB2CA74D7AA /* ContentActivityDecodingTests.swift in Sources */,
 				90DD36FF32695842A81CDA86 /* ActivityActionsTests.swift in Sources */,
 				AC0FC994B873FEF12586E5BF /* ProgramActionsPublishTests.swift in Sources */,
@@ -5336,6 +5344,7 @@
 				5584A7E546F6EB10D1090D4A /* ActivityDocument.swift in Sources */,
 				C0E7A11C0DE000000C0E7003 /* CoverContent.swift in Sources */,
 				C0E7A11C0DE000000C0E7103 /* CoverDateLine.swift in Sources */,
+				C0E7A11C0DE000000C0E7203 /* StockPhoto.swift in Sources */,
 				10449DC9ECCB74553F84449F /* JSONValue.swift in Sources */,
 				AE7ECAC12366A34B32D84B27 /* ActivityActions.swift in Sources */,
 				1FEEB46DD3D98E8E1C6C6E11 /* ActivityEntry.swift in Sources */,
@@ -6103,6 +6112,7 @@
 				0750707FFC9299540EF21D9B /* ActivityDocument.swift in Sources */,
 				C0E7A11C0DE000000C0E7002 /* CoverContent.swift in Sources */,
 				C0E7A11C0DE000000C0E7102 /* CoverDateLine.swift in Sources */,
+				C0E7A11C0DE000000C0E7202 /* StockPhoto.swift in Sources */,
 				3FD93C4A035DE61CD67ECBB1 /* JSONValue.swift in Sources */,
 				756C17679C943ECF7D3768EF /* ActivityActions.swift in Sources */,
 				45436FFE77B2EA60C5DC3141 /* ActivityEntry.swift in Sources */,
