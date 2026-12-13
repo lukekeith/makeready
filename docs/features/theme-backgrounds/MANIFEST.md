@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/theme-backgrounds
-head: 24b38354
+head: 2b0d41ed
 ticket: none
-branch: main
+branch: builder/theme-backgrounds
 pr: none
 apps: server+iphone
 contract: open
@@ -15,5 +15,6 @@ walk: none
 verify: none
 ready: none
 ui2: none
-auto: off
+auto: on 2026-12-13
 blocked: none
+agent-walk: on 2026-12-13
