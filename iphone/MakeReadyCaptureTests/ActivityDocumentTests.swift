@@ -35,6 +35,16 @@ final class ActivityDocumentTests: XCTestCase {
         try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
     }
 
+    // MARK: Theme (text-themes D2, D11)
+
+    func testThemeAccessorsRoundTrip() throws {
+        var doc = try decode(Fixture.textWithFutureFields); doc.themeId = "paper"; doc.textObjects[0].themeOverrides = ["color"]
+        let back = try JSONDecoder().decode(ActivityDocument.self, from: JSONEncoder().encode(doc))
+        XCTAssertEqual(back.themeId, "paper"); XCTAssertEqual(back.textObjects[0].themeOverrides, ["color"])
+        XCTAssertEqual(back.raw[path: ["content", "objects", 0, "glow"]], .string("soft")); XCTAssertEqual(back.raw[path: ["futureField"]], .string("kept"))
+        doc.themeId = nil; XCTAssertNil(doc.raw[path: ["theme"]])
+    }
+
     // MARK: Cover (lesson-cover D2, D7, D8, D13, D18)
 
     func testACoverDecodesWithItsThemeAndTexts() throws {
