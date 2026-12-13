@@ -273,4 +273,4 @@ The plan, task by task: `docs/features/cover-designs/PLAN.md` (§PLAN.md).
 
 ## Fixes
 
-- [ ] iphone: picking Band (or any design with a starter photo) on a cover with no image — expected Band saves with the navy band over the starter photo, saw "Couldn't save activity" and Band never stored; the server rejects it with `background.image.focal: Required` because `CoverEditModel.applyDesign` / `setStarterImage` (iphone/MakeReady/UI2/Containers/Programs/CoverEditModel.swift:85-99) write the starter photo's mediaId without a focal (agent walk round 1)
+- [x] iphone: picking Band (or any design with a starter photo) on a cover with no image — expected Band saves with the navy band over the starter photo, saw "Couldn't save activity" and Band never stored; the server rejects it with `background.image.focal: Required` because `CoverEditModel.applyDesign` / `setStarterImage` (iphone/MakeReady/UI2/Containers/Programs/CoverEditModel.swift:85-99) write the starter photo's mediaId without a focal (agent walk round 1)

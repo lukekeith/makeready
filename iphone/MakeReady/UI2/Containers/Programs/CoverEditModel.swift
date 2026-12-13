@@ -83,7 +83,7 @@ final class CoverEditModel {
             raw[path: ["background", "color"]] = .string(solid)
         } else {
             if raw[path: ["background", "image"]] == nil, let starterMediaId {
-                raw[path: ["background", "image", "mediaId"]] = .string(starterMediaId)
+                raw[path: ["background", "image"]] = Self.starterImage(starterMediaId)
             }
             if let wash = design.wash {
                 raw[path: ["background", "wash"]] = .object(["color": .string(wash.color), "opacity": .number(wash.opacity)])
@@ -98,7 +98,13 @@ final class CoverEditModel {
     /// goes in only while the cover still has no image of its own.
     func setStarterImage(_ mediaId: String) {
         guard document.raw[path: ["background", "image"]] == nil else { return }
-        write(["background", "image", "mediaId"], .string(mediaId))
+        write(["background", "image"], Self.starterImage(mediaId))
+    }
+
+    /// A starter photo as the contract stores an image: the server requires `focal`, so it goes in centred, as the
+    /// Background tool's image pick does (agent walk round 1).
+    private static func starterImage(_ mediaId: String) -> JSONValue {
+        .object(["mediaId": .string(mediaId), "focal": .object(["x": .number(0.5), "y": .number(0.5)])])
     }
 
     /// cover-designs D6: every text's font, colour and size back to the design's, both texts on; background and
