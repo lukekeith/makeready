@@ -11,5 +11,5 @@ go-ahead: Luke 2026-12-12
 ui2: none
 auto: off
 child: cover-designs — shipped
-child: text-themes — spec
+child: text-themes — shipped
 child: bible-themes — shipped
