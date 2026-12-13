@@ -1,5 +1,5 @@
 # bible-themes — spec
-> 🤖 AGENT SIGNED OFF 2026-12-13 — 4f744855 · agent walk round 2 · not human-tested · evidence: .builder/bible-themes/agent-walk/round-2/
+> ✅ SHIPPED 2026-12-13 — merged into main · no ticket · 🤖 agent signed off (walk round 2), not human-tested · quick-checked
 > md · no ticket · child 3 of `lesson-themes` (docs/features/lesson-themes/PROGRAM.md) · after `text-themes`
 
 ## Idea
@@ -143,6 +143,7 @@ verse count across two passages (D8); short-tier text stored without quotation m
 | F5 | Blank slate (D5, the proof's `blankBible`: serif 18 `#111111`, citation sans 14 bold below) differs from today's new-page look (classic, `#000000`, 26/22/18 by verse count, reference above — bible-activity-defaults D13). The §Idea and walk step 4 said "today's look"; corrected to D5's values, which the owner ruled from the proof (P1) | stale wording fixed; D5 stands |
 | F6 | build-time risk: theme `pad` values must fall in the document's `padding` bound 16–64 (activity-document.ts:217) — the proof's are in range (e.g. 44) | the recipe task clamps to 16–64 and tests it |
 | F7 | build-time risk: rail thumbnails draw Bible pages from saved styles; decorations need the theme id | the container task bumps ActivityThumbnail's renderVersion |
+| L1 | lesson for §Standing traps: a style value the iPhone writes into an activity document must pass the server's validator (`server/src/services/activity-document.ts` — e.g. text `weight` is 400/500/700 only, a `background.image` needs `focal`); snap or fill it before saving, as `TextThemeEngine.snapWeight` does, or the save fails with "Couldn't save activity" | proposed |
 
 ## Fixes
 

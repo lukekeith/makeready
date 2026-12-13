@@ -12,4 +12,4 @@ ui2: none
 auto: off
 child: cover-designs — not started
 child: text-themes — spec
-child: bible-themes — spec
+child: bible-themes — shipped
