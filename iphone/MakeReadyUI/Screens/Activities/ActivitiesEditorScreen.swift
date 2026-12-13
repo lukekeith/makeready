@@ -275,6 +275,25 @@ struct ActivitiesEditorScreen: View {
         /// §59.3 (D19): the page places its objects — no move, rotate, scale or drag-to-delete;
         /// an empty-canvas tap still reports. The container sets it while a theme is set.
         var placementLocked: Bool = false
+        /// §60.1 (bible-themes): the Bible page's theme, render-only — decorations, panel, split,
+        /// band, citation styling and scroll-on-overflow here; verse styles, quotes, drop cap and
+        /// italic by C-092. Each neighbour page carries its own. nil draws today's page exactly.
+        var flowTheme: FlowThemeStyle?
+        /// §60.2 (D10): a Bible theme is set — the Bible bars hide verse numbers, line height,
+        /// padding and vertical alignment.
+        var bibleThemed: Bool = false
+
+        /// §60.4: the Bible page control bar's tools, in order — Theme first when `showsThemeTool`,
+        /// then the bar's own; `bibleThemed` removes Padding and Vertical alignment (and the
+        /// scripture bar's Line height and Verse numbers, §60.2).
+        var bibleTools: [Tool] {
+            var tools: [Tool] = showsThemeTool ? [.theme] : []
+            tools += [.background, .add]
+            if !bibleThemed { tools.append(.padding) }
+            if showsActionsTool { tools.append(.actions) }
+            if !bibleThemed { tools.append(.verticalAlignment) }
+            return tools
+        }
 
         /// §41.1: one block of a Bible page. `frame` is in wu, page coordinates.
         struct Block: Equatable {
@@ -1627,7 +1646,8 @@ struct ActivitiesEditorScreen: View {
             // §11 (D24): otherwise (`text` pages) the canvas is fixed to the screen in every mode —
             // no scroll range, no scroll insets, no autoscroll. The header and bottom area stay
             // opaque over it.
-            scrolls: isPaged || isTallPage,
+            // §60.1 (D3): a themed Bible page never scrolls unless it is the passage tier and overflows.
+            scrolls: state.flowTheme != nil && isBlockPage ? themedOverflows(unit: unit) : isPaged || isTallPage,
             // §41: a page in Preview or Edit opens resting below the header — page y 0 just under it.
             restAtInsetTop: isPaged,
             // §59.2 (D8, D13): the theme's decorations, italic, case and line height.
@@ -1695,7 +1715,18 @@ struct ActivitiesEditorScreen: View {
                                topInset: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
             if isBlockPage {
+                if let flow = state.flowTheme {
+                    // §60.1: the theme's layers under the blocks.
+                    FlowThemeLayers(style: flow, pageHeight: max(viewport, Self.referenceHeight,
+                                                                   stackFrames.last?.maxY ?? 0),
+                                    content: flow.panel == nil ? nil : themedContentRect,
+                                    bandCitation: bandCitationIndex.map { shownBlocks[$0].text })
+                }
                 blockStack
+                    // §60.1: verse styles, quotes, drop cap and italic are C-092's.
+                    .environment(\.flowThemeStyle, state.flowTheme)
+                    // §60.1 (D3): the passage tier's fade, only while it overflows.
+                    .modifier(FlowThemeFadeMask(active: themedOverflows(unit: unit), viewport: viewport))
             } else {
                 ForEach(objects.indices, id: \.self) { index in
                     canvasObject(objects[index], index: index, unit: unit, viewport: viewport)
@@ -2510,6 +2541,42 @@ struct ActivitiesEditorScreen: View {
         return first.minY...max(last.maxY, first.minY)
     }
 
+    /// §60.1: how a citation block draws on a themed page — the band's (the first pair under
+    /// `.band`) or styled in place. nil = not a citation.
+    private enum CitationRole { case band, styled }
+
+    private func citationRole(_ block: State.Block) -> CitationRole? {
+        guard let index = shownBlocks.firstIndex(where: { $0.id == block.id }),
+              themedCitationIndexes.contains(index) else { return nil }
+        return index == bandCitationIndex ? .band : .styled
+    }
+
+    /// §60.1: every citation of the page's citation / scripture pairs.
+    private var themedCitationIndexes: [Int] {
+        FlowThemeStyle.citationIndexes(kinds: shownBlocks.map(\.kind))
+    }
+
+    /// §60.1 (D4, D9): under `.band`, only the first pair's citation draws in the band.
+    private var bandCitationIndex: Int? {
+        guard state.flowTheme?.citePlacement == .band else { return nil }
+        return themedCitationIndexes.first
+    }
+
+    /// §60.1 panel: what the stack draws, across the blocks' width.
+    private var themedContentRect: CGRect? {
+        let frames = stackFrames
+        let drawn = zip(shownBlocks, frames).filter { $0.0.kind != "spacer" }.map(\.1)
+        guard let first = drawn.first else { return nil }
+        return drawn.dropFirst().reduce(first) { $0.union($1) }
+    }
+
+    /// §60.1 (D3): the passage tier's page overflows the viewport.
+    private func themedOverflows(unit: CGFloat) -> Bool {
+        guard let flow = state.flowTheme, flow.scrolls else { return false }
+        _ = unit
+        return (stackFrames.last?.maxY ?? 0) + shownPadding > Self.referenceHeight
+    }
+
     /// §41.8 (D11): the gap nearest `y` — how many blocks have their middle above it.
     static func insertionGap(at y: CGFloat, frames: [CGRect]) -> Int {
         frames.prefix { $0.midY < y }.count
@@ -2553,6 +2620,14 @@ struct ActivitiesEditorScreen: View {
         return Group {
             if block.kind == "spacer" {
                 spacerBand
+            } else if let flow = state.flowTheme, !typing, let role = citationRole(block) {
+                // §60.1: a themed citation — in the band it draws there instead (first pair only).
+                if role == .band {
+                    Color.clear
+                } else {
+                    FlowThemeCitation(text: block.text, style: flow, alignment: block.alignment)
+                        .ui2Element("Themed citation")
+                }
             } else {
                 blockText(block, typing: typing, highlighting: highlighting)
                     .fixedSize(horizontal: false, vertical: true)
@@ -2862,15 +2937,17 @@ struct ActivitiesEditorScreen: View {
         HStack(spacing: Token.Space.elementGap) {
             fittingBar {
                 // §59.1 (D18): Theme first, when the host passes it — reported, never a rail.
-                if state.showsThemeTool && !isBlockPage { barTool(.theme) }
-                barTool(.background)
                 if isBlockPage {
-                    // §45.3: disabled only when every row of its panel is.
-                    barTool(.add, disabled: !state.canAddVerse && !state.canAddBlock)
-                    barTool(.padding)
+                    // §60.3 / §60.4: the Bible bar is `bibleTools`, Theme first when shown.
+                    ForEach(state.bibleTools, id: \.self) { tool in
+                        // §45.3: + Add is disabled only when every row of its panel is.
+                        barTool(tool, disabled: tool == .add && !state.canAddVerse && !state.canAddBlock)
+                    }
+                } else {
+                    if state.showsThemeTool { barTool(.theme) }
+                    barTool(.background)
+                    if state.showsActionsTool { barTool(.actions) }
                 }
-                if state.showsActionsTool { barTool(.actions) }
-                if isBlockPage { barTool(.verticalAlignment) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             barContainer {
@@ -2898,8 +2975,11 @@ struct ActivitiesEditorScreen: View {
                 barTool(.alignment)
             }
             if block.kind == "scripture" {
-                barTool(.lineHeight)
-                barTool(.verseNumbers)
+                // §60.2 (D10): a themed page's theme owns line height and verse numbers.
+                if !state.bibleThemed {
+                    barTool(.lineHeight)
+                    barTool(.verseNumbers)
+                }
                 barButton(.textHighlight, "Highlight", selected: mode == .highlighting) {
                     endField()
                     setOpenTool(nil)
@@ -5187,6 +5267,13 @@ extension ActivitiesEditorScreen.State {
         }
         return s
     }()
+
+    /// §60.4: a Bible flow page in Edit with the Theme tool, for tests and previews.
+    static func biblePageFixture() -> Self {
+        var s = bibleEditEmpty
+        s.showsThemeTool = true
+        return s
+    }
 
     private static let johnOneThree = "All things were made by him; and without him was not any thing made that was made."
 

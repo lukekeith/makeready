@@ -1219,6 +1219,9 @@ struct CaptureComponent: Codable {
     let themeId: String?                       // the page's theme id; nil = none
     let themeTier: String?                     // short · medium · long
     let placementLocked: Bool?                 // nothing moves, scales or is dragged to delete
+    // activities-editor §60 (chat change 2026-12-13, Bible themes). Additive:
+    let flowTheme: CaptureFlowTheme?           // the Bible page's FlowThemeStyle; nil = none
+    let bibleThemed: Bool?                     // the Bible bars hide the four theme-owned tools
     let showsEffectsTool: Bool?
     let showsEyedropper: Bool?
     let showsWell: Bool?                       // C-094 TextColorPalette
@@ -1506,6 +1509,7 @@ struct CaptureComponent: Codable {
     let pageVerticalAnchors: [String]?
     let pageThemeIds: [String]?                // activities-player §59 (text themes): "" = none
     let pageThemeTiers: [String]?              // short · medium · long
+    let pageFlowThemes: [CaptureFlowTheme?]?   // activities-player §60 (Bible themes): null = none
     let pageTitles: [String]?
     let pageBodies: [String]?
     let pagePlaceholders: [String]?
@@ -2056,6 +2060,29 @@ struct CaptureEditorPage: Codable {
     let themeId: String?
     let themeTier: String?
     let verticalAnchor: String?                // center · top
+    // activities-editor §60.1 (Bible themes): the neighbour's own flow theme.
+    let flowTheme: CaptureFlowTheme?
+}
+
+/// activities-editor §60.6 `FlowThemeStyle` — every field optional; a missing one takes the
+/// type's default (Blank slate's look).
+struct CaptureFlowTheme: Codable {
+    let verseStyle: String?                    // superscript · lines · margin · pill · none · plain
+    let citePlacement: String?                 // top · bottom · badge · band
+    let ink: String?
+    let accent: String?
+    let badgeInk: String?
+    let citeFont: String?
+    let citeSmallCaps: Bool?
+    let italic: Bool?
+    let quoteMarks: Bool?
+    let dropCap: Bool?
+    let panelTop: Bool?
+    let scrolls: Bool?
+    let decorations: [String]?
+    let panel: String?
+    let split: String?
+    let band: String?
 }
 
 /// C-091 §4 `widthHandles` — the frame in page-local wu, the rotation in degrees.

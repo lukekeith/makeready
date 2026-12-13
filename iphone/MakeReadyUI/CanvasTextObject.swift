@@ -184,6 +184,11 @@ struct CanvasTextObject: View {
     /// §4 (text-themes D13) — the theme's italic, case and line height; nil = none, so the block
     /// draws exactly as without it. When nil, a themed C-091 page's style (the environment) applies.
     let theme: ThemeStyle?
+    /// §4 (bible-themes D2, activities-editor §60.1) — a `bibleVerse` block's Bible theme: verse
+    /// numbers in its style, curly quotes, the drop cap and the italic, none of it stored. nil =
+    /// none, so the block draws exactly as without it; when nil, a themed flow page's style (the
+    /// environment) applies. Ignored for the other list styles.
+    let flowTheme: FlowThemeStyle?
     /// §4 — the glyph fill (the label fill under solidLight).
     let color: Color
     /// §4 — line alignment within the width.
@@ -252,6 +257,7 @@ struct CanvasTextObject: View {
         size: CGFloat,
         lineHeight: CGFloat? = nil,
         theme: ThemeStyle? = nil,
+        flowTheme: FlowThemeStyle? = nil,
         color: Color = Token.textPrimary,
         alignment: Alignment = .center,
         label: Label = .none,
@@ -285,6 +291,7 @@ struct CanvasTextObject: View {
         self.size = size
         self.lineHeight = lineHeight
         self.theme = theme
+        self.flowTheme = flowTheme
         self.color = color
         self.alignment = alignment
         self.label = label
@@ -326,6 +333,8 @@ struct CanvasTextObject: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// §4 `theme` (text-themes D13): the style a themed C-091 page hands its objects.
     @Environment(\.canvasTextThemeStyle) private var canvasThemeStyle
+    /// §4 `flowTheme` (bible-themes): the style a themed Bible flow page hands its blocks.
+    @Environment(\.flowThemeStyle) private var pageFlowTheme
 
     /// The block's own space: the selection gesture and each item's measured origin share it.
     private static let selectionSpace = "CanvasTextObject.selection"
@@ -350,6 +359,16 @@ struct CanvasTextObject: View {
     /// 0.6 opacity (no token).
     private let gutterNumberScale: CGFloat = 0.7
     private let gutterNumberOpacity: Double = 0.6
+    /// FLAGGED LITERAL — §4 `flowTheme` (bible-themes D1, design-proof.html `.vn*`): theme
+    /// verse-number scales and gaps, in em of `size` (theme data, no token).
+    private let flowSuperScale: CGFloat = 0.6
+    private let flowLinesScale: CGFloat = 0.78
+    private let flowMarginScale: CGFloat = 0.62
+    private let flowPillScale: CGFloat = 0.6
+    private let flowLinesGap: CGFloat = 0.45
+    private let flowMarginGap: CGFloat = 0.4
+    private let flowMarginIndent: CGFloat = 1.6
+    private let flowDropCapScale: CGFloat = 3.2
 
     /// §2 Modes: `editing` is ignored in `viewer`; §4 Locked and highlighting: and while
     /// `isLocked` or `isHighlighting` — the block never becomes first responder.
@@ -448,7 +467,7 @@ struct CanvasTextObject: View {
             let motion = CanvasTextRenderer.Motion(elapsed: elapsed, graphemes: graphemes, words: words)
             // §4 `lineHeight`: the extra leading over the face's natural line, between wrapped lines
             // and between items alike, so every line of the block keeps the same pitch.
-            VStack(alignment: stackAlignment, spacing: lineGap) {
+            VStack(alignment: stackAlignment, spacing: lineGap + flowVerseGap) {
                 if text.isEmpty {
                     placeholderRow(motion)
                 } else if runsOn {
@@ -488,7 +507,38 @@ struct CanvasTextObject: View {
     }
 
     /// §4 `verseNumbers = .inline` / `.hidden` (SPEC D41): the verses run on as one paragraph.
-    private var runsOn: Bool { listStyle == .bibleVerse && verseNumbers != .gutter }
+    private var runsOn: Bool {
+        guard listStyle == .bibleVerse else { return false }
+        // §4 `flowTheme`: superscript and none run on; lines, margin and pill are one verse a line.
+        switch flowStyle?.verseStyle {
+        case .superscript?, .none?: return true
+        case .lines?, .margin?, .pill?: return false
+        case .plain?, nil: return verseNumbers != .gutter
+        }
+    }
+
+    /// §4 `flowTheme`: the prop, else the themed flow page's, on a `bibleVerse` block only.
+    private var flowStyle: FlowThemeStyle? {
+        listStyle == .bibleVerse ? (flowTheme ?? pageFlowTheme) : nil
+    }
+
+    /// §4 `flowTheme`: the verse style when it changes today's drawing (`plain` does not).
+    private var flowVerse: FlowThemeStyle.VerseStyle? {
+        guard let style = flowStyle?.verseStyle, style != .plain else { return nil }
+        return style
+    }
+
+    /// §4 `flowTheme`: the extra gap between verse lines (lines 0.45 em, margin and pill 0.4 em).
+    private var flowVerseGap: CGFloat {
+        switch flowVerse {
+        case .lines?: return size * flowLinesGap
+        case .margin?, .pill?: return size * flowMarginGap
+        default: return 0
+        }
+    }
+
+    /// §4 `flowTheme` accent — verse numbers.
+    private var flowAccent: Color { flowStyle.map { FlowThemeStyle.color($0.accent) } ?? glyphColor }
 
     /// §4 `lineHeight`: `lineHeight × size` less the face's natural line; nil = natural leading.
     private var lineGap: CGFloat {
@@ -517,6 +567,9 @@ struct CanvasTextObject: View {
             if inGutter {
                 gutterNumber(index: index, motion: motion)
             }
+            if flowVerse == .margin || flowVerse == .pill {
+                flowHangingNumber(index: index)
+            }
             if let marker = marker(for: index) {
                 marker
                     .foregroundStyle(glyphColor)
@@ -524,7 +577,7 @@ struct CanvasTextObject: View {
                     .ui2Element("Marker \(index + 1)")
             }
             CanvasTextRow(
-                text: itemText(item)
+                text: linesPrefixed(itemText(item), index: index)
                     .foregroundStyle(glyphColor)
                     // §4 `.gutter`: lines are left-aligned in the text column whatever `alignment` says.
                     .multilineTextAlignment(inGutter ? .leading : textAlignment)
@@ -537,7 +590,7 @@ struct CanvasTextObject: View {
                     selectionItem: isHighlighting ? index : nil
                 )
             )
-                .frame(maxWidth: inGutter ? .infinity : nil, alignment: .leading)
+                .frame(maxWidth: inGutter || flowVerse != nil ? .infinity : nil, alignment: .leading)
                 // §4 `isHighlighting`: the item's origin in the block, so its drawn glyph runs
                 // can be hit-tested. Markers and the reference line are never recorded.
                 .onGeometryChange(for: CGPoint.self) { proxy in
@@ -551,7 +604,45 @@ struct CanvasTextObject: View {
 
     /// §4 `verseNumbers = .gutter`: each verse on its own line, its number right-aligned in a
     /// column to the left; every text line shares one left edge.
-    private var inGutter: Bool { listStyle == .bibleVerse && verseNumbers == .gutter }
+    private var inGutter: Bool { listStyle == .bibleVerse && flowVerse == nil && verseNumbers == .gutter }
+
+    /// §4 `flowTheme` `.lines`: the number in the accent at 0.78 em, then a 0.45 em gap, inside
+    /// the verse's own Text so wrapped lines run under it.
+    private func linesPrefixed(_ text: SwiftUI.Text, index: Int) -> SwiftUI.Text {
+        guard flowVerse == .lines else { return text }
+        let number = SwiftUI.Text(verbatim: "\(startNumber + index)")
+            .font(font.face(weight: .bold, size: size * flowLinesScale))
+            .foregroundColor(flowAccent)
+        // The face's own space (~0.25 em) widened to 0.45 em by tracking, so the line keeps its pitch.
+        let gap = SwiftUI.Text(verbatim: " ").font(typeface).kerning(size * (flowLinesGap - 0.25))
+        return SwiftUI.Text("\(number)\(gap)\(text)")
+    }
+
+    /// §4 `flowTheme` `.margin` (0.62 em, accent, hanging in a 1.6 em column) and `.pill` (0.6 em
+    /// in `ink` on an accent capsule). Never highlighted or selectable.
+    @ViewBuilder
+    private func flowHangingNumber(index: Int) -> some View {
+        let label = "\(startNumber + index)"
+        if flowVerse == .margin {
+            SwiftUI.Text(verbatim: label)
+                .font(font.face(weight: .bold, size: size * flowMarginScale))
+                .foregroundStyle(flowAccent)
+                .frame(width: size * flowMarginIndent, alignment: .leading)
+                .ui2Element("Verse number \(index + 1)")
+        } else {
+            let numberSize = size * flowPillScale
+            SwiftUI.Text(verbatim: label)
+                .font(font.face(weight: .bold, size: numberSize))
+                .foregroundStyle(flowStyle.map { FlowThemeStyle.color($0.ink) } ?? glyphColor)
+                .padding(.horizontal, numberSize * 0.45)
+                .padding(.vertical, numberSize * 0.3)
+                .background(Capsule().fill(flowAccent))
+                // design-proof `.pill .vn`: raised 0.2 em off the verse's baseline.
+                .alignmentGuide(.firstTextBaseline) { $0[.firstTextBaseline] + numberSize * 0.2 }
+                .padding(.trailing, numberSize * 0.3)
+                .ui2Element("Verse number \(index + 1)")
+        }
+    }
 
     /// The gutter number: 0.7 × size in the glyph colour at 0.6 opacity, right-aligned in a column
     /// as wide as the widest number of the passage. Never highlighted or selectable.
@@ -579,13 +670,50 @@ struct CanvasTextObject: View {
     /// a single space; under `.inline` each verse's superscript number sits immediately before its
     /// first word. `text` and every offset are unchanged — the markers and joining spaces are
     /// drawn, never segments, so they are never highlighted, selected or counted.
+    @ViewBuilder
     private func paragraphRow(items: [Item], motion: CanvasTextRenderer.Motion) -> some View {
+        // §4 `flowTheme` `dropCap`: the first letter drawn large beside the passage; the verse it
+        // opens drops its number. Not while selecting, so every drawn glyph stays hit-testable.
+        if let cap = dropCap(items) {
+            HStack(alignment: .top, spacing: size * flowDropCapScale * 0.08) {
+                SwiftUI.Text(verbatim: cased(cap.letter))
+                    .font(font.face(weight: .bold, italic: themeItalic, size: size * flowDropCapScale))
+                    .foregroundStyle(glyphColor)
+                    .fixedSize()
+                    .ui2Element("Drop cap")
+                paragraphText(items: cap.rest, motion: motion, dropsFirstNumber: true)
+            }
+        } else {
+            paragraphText(items: items, motion: motion, dropsFirstNumber: false)
+        }
+    }
+
+    /// §4 `flowTheme` `dropCap`: the passage's first letter and the items without it.
+    private func dropCap(_ items: [Item]) -> (letter: String, rest: [Item])? {
+        guard flowStyle?.dropCap == true, !isHighlighting, !isEditing,
+              let first = items.first, let segment = first.segments.first,
+              let letter = segment.text.first else { return nil }
+        let trimmed = Segment(
+            text: String(segment.text.dropFirst()), word: segment.word, grapheme: segment.grapheme + 1,
+            highlighted: segment.highlighted, selecting: segment.selecting,
+            offset: segment.offset + String(letter).utf16.count,
+            bold: segment.bold, italic: segment.italic, href: segment.href
+        )
+        let head = Item(segments: [trimmed] + first.segments.dropFirst(), graphemes: first.graphemes - 1)
+        return (String(letter), [head] + items.dropFirst())
+    }
+
+    private func paragraphText(items: [Item], motion: CanvasTextRenderer.Motion, dropsFirstNumber: Bool) -> some View {
         var pieces: [SwiftUI.Text] = []
+        // §4 `flowTheme` `quoteMarks`: the run-on passage between curly quotes.
+        let quoted = flowStyle?.quoteMarks == true
+        if quoted && !dropsFirstNumber { pieces.append(SwiftUI.Text(verbatim: "\u{201C}").font(typeface)) }
         for (index, item) in items.enumerated() {
             if index > 0 { pieces.append(SwiftUI.Text(verbatim: " ").font(typeface)) }
-            if let marker = marker(for: index) { pieces.append(marker) }
+            if !(dropsFirstNumber && index == 0), let marker = marker(for: index) { pieces.append(marker) }
             pieces.append(itemText(item))
         }
+        if quoted { pieces.append(SwiftUI.Text(verbatim: "\u{201D}").font(typeface)) }
         return CanvasTextRow(
             text: joined(pieces[...])
                 .foregroundStyle(glyphColor)
@@ -658,6 +786,18 @@ struct CanvasTextObject: View {
             // §4 `startNumber`: the number of the first item.
             return SwiftUI.Text(verbatim: "\(startNumber + index). ").font(typeface)
         case .bibleVerse:
+            // §4 `flowTheme`: superscript in the accent at 0.6 em, raised, a 0.2 em gap; every
+            // other theme style draws its number itself (or none).
+            if let style = flowVerse {
+                guard style == .superscript else { return nil }
+                let numberSize = size * flowSuperScale
+                let number = SwiftUI.Text(verbatim: "\(startNumber + index)")
+                    .font(font.face(weight: .bold, size: numberSize))
+                    .foregroundColor(flowAccent)
+                    .baselineOffset(size * 0.33)
+                let gap = SwiftUI.Text(verbatim: " ").font(font.face(weight: weight, size: size * 0.8))
+                return SwiftUI.Text("\(number)\(gap)")
+            }
             // §4 `verseNumbers`: only `.inline` draws the superscript marker.
             guard verseNumbers == .inline else { return nil }
             // §2 List: a superscript verse number in the Bible reader's verse-number style;
@@ -988,7 +1128,7 @@ struct CanvasTextObject: View {
     private var themeStyle: ThemeStyle? { theme ?? canvasThemeStyle }
 
     /// §4 `theme` `italic` (D13): the whole block in the face's italic.
-    private var themeItalic: Bool { themeStyle?.italic ?? false }
+    private var themeItalic: Bool { (themeStyle?.italic ?? false) || (flowStyle?.italic ?? false) }
 
     /// §4 `theme` `textCase` (D13): drawn only — `text`, its offsets and the input are unchanged.
     private func cased(_ string: String) -> String {

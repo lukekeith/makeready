@@ -619,6 +619,7 @@
 		69311BB53C6BD4D59149E4DE /* EnvironmentActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF04F853C6A69D8FD9C1187A /* EnvironmentActions.swift */; };
 		69ACB4AD5141C2752CA7DAB0 /* RailTool.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7E93F580C92683100EC5EF7 /* RailTool.swift */; };
 		69BC4FF6CDCD18DEE169D0F5 /* TextThemeDecorations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D73B2DA3CD4C816A46EA92F /* TextThemeDecorations.swift */; };
+		7661799767552D513D6845BA /* FlowThemeStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C402EB86504D663C6FAFD3EB /* FlowThemeStyle.swift */; };
 		69D6D4C80C7C2302C4DBBC13 /* SavedToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6853EC04E183355CA778C2DF /* SavedToast.swift */; };
 		69DAFA7DE9F2EC87444C60E9 /* ActivityViewerMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = B784FDCBFA5F86673202055F /* ActivityViewerMapper.swift */; };
 		69E3E2513C8A8D8F8D6C2E05 /* GroupFieldEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D13E32E27A2ABE5B1A0D3485 /* GroupFieldEditor.swift */; };
@@ -890,6 +891,7 @@
 		93B11BABEDC5686B4A403DE6 /* ActivitiesPlayerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A77A9BA802859DDF7528A29 /* ActivitiesPlayerScreen.swift */; };
 		93D3AEBB2CB32FCC7D4FB6F8 /* VideoModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = STMM0002000000000000002 /* VideoModels.swift */; };
 		93DDB7B7C04AD08CFC995765 /* TextThemeDecorations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D73B2DA3CD4C816A46EA92F /* TextThemeDecorations.swift */; };
+		F11710DDDD0347B42F0935E7 /* FlowThemeStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C402EB86504D663C6FAFD3EB /* FlowThemeStyle.swift */; };
 		93F7AADB669CC2269398E275 /* Inter-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9A73219F8C0E0DE29936FBD0 /* Inter-Italic.ttf */; };
 		942712F7F9F5AB4142DDD5BF /* VideoEditorTopBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD70668BF077254185686C2 /* VideoEditorTopBar.swift */; };
 		94568F64253AEC1CEFFF2871 /* LessonPageImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE57FD53934C21465269A0D /* LessonPageImages.swift */; };
@@ -2113,6 +2115,7 @@
 		8D0ECF2A1DDC14B1655EB6C7 /* VideoStreamTransport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VideoStreamTransport.swift; sourceTree = "<group>"; };
 		8D20FF73E08C4628B3C64417 /* CardGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardGroup.swift; sourceTree = "<group>"; };
 		8D73B2DA3CD4C816A46EA92F /* TextThemeDecorations.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TextThemeDecorations.swift; sourceTree = "<group>"; };
+		C402EB86504D663C6FAFD3EB /* FlowThemeStyle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FlowThemeStyle.swift; sourceTree = "<group>"; };
 		8E3ACD1139BCF88E011DE69D /* ActivityActions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityActions.swift; sourceTree = "<group>"; };
 		8E86F9A523291E3C7E3A3CF7 /* ViewerChrome.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ViewerChrome.swift; sourceTree = "<group>"; };
 		8EADB43EEB3864563E630F71 /* StudyProgramRow.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StudyProgramRow.swift; sourceTree = "<group>"; };
@@ -3978,6 +3981,7 @@
 				1F9E4BC119B54BEE10F9F749 /* ThemeSheet.swift */,
 				3902EEB76B3C9D6D98343CD3 /* TextTheme.swift */,
 				8D73B2DA3CD4C816A46EA92F /* TextThemeDecorations.swift */,
+				C402EB86504D663C6FAFD3EB /* FlowThemeStyle.swift */,
 			);
 			path = MakeReadyUI;
 			sourceTree = "<group>";
@@ -5540,6 +5544,7 @@
 				6AD58D44F6176FA550A9A819 /* ThemeSheet.swift in Sources */,
 				C7119FE06B3B560D3F3C1D7A /* TextTheme.swift in Sources */,
 				93DDB7B7C04AD08CFC995765 /* TextThemeDecorations.swift in Sources */,
+				F11710DDDD0347B42F0935E7 /* FlowThemeStyle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5785,6 +5790,7 @@
 				D56615B653757BE29413A04D /* ThemeSheet.swift in Sources */,
 				E14CA8D7952B841B266E8575 /* TextTheme.swift in Sources */,
 				69BC4FF6CDCD18DEE169D0F5 /* TextThemeDecorations.swift in Sources */,
+				7661799767552D513D6845BA /* FlowThemeStyle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

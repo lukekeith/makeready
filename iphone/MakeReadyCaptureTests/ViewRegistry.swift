@@ -5532,6 +5532,7 @@ private func buildScreenActivitiesPlayer(_ fixture: CaptureFixture) throws -> An
             pageWashOpacities: c.pageWashOpacities ?? [],
             pageThemeIds: c.pageThemeIds ?? [],              // §59 (text themes)
             pageThemeTiers: c.pageThemeTiers ?? [],
+            pageFlowThemes: (c.pageFlowThemes ?? []).map { $0.map(editorFlowTheme) },  // §60 (Bible themes)
             pageVerticalAnchors: c.pageVerticalAnchors ?? [],
             pageTitles: c.pageTitles ?? [],
             pageBodies: c.pageBodies ?? [],
@@ -6042,7 +6043,34 @@ private func editorPage(_ payload: CaptureEditorPage) throws -> MakeReadyUI.Acti
     page.themeId = payload.themeId ?? page.themeId
     page.themeTier = payload.themeTier.flatMap(MakeReadyUI.TextTheme.Tier.init(rawValue:)) ?? page.themeTier
     page.verticalAnchor = payload.verticalAnchor == "top" ? .top : page.verticalAnchor
+    // §60.1: the neighbour's own Bible theme.
+    page.flowTheme = payload.flowTheme.map(editorFlowTheme) ?? page.flowTheme
     return page
+}
+
+/// activities-editor §60.6: a fixture flow theme as `FlowThemeStyle`; a missing field takes the
+/// type's default.
+func editorFlowTheme(_ payload: CaptureFlowTheme) -> MakeReadyUI.FlowThemeStyle {
+    let base = MakeReadyUI.FlowThemeStyle()
+    return MakeReadyUI.FlowThemeStyle(
+        verseStyle: payload.verseStyle.flatMap(MakeReadyUI.FlowThemeStyle.VerseStyle.init(rawValue:)) ?? base.verseStyle,
+        citePlacement: payload.citePlacement.flatMap(MakeReadyUI.FlowThemeStyle.CitePlacement.init(rawValue:))
+            ?? base.citePlacement,
+        ink: payload.ink ?? base.ink,
+        accent: payload.accent ?? base.accent,
+        badgeInk: payload.badgeInk ?? base.badgeInk,
+        citeFont: payload.citeFont ?? base.citeFont,
+        citeSmallCaps: payload.citeSmallCaps ?? base.citeSmallCaps,
+        italic: payload.italic ?? base.italic,
+        quoteMarks: payload.quoteMarks ?? base.quoteMarks,
+        dropCap: payload.dropCap ?? base.dropCap,
+        panelTop: payload.panelTop ?? base.panelTop,
+        scrolls: payload.scrolls ?? base.scrolls,
+        decorations: payload.decorations ?? base.decorations,
+        panel: payload.panel,
+        split: payload.split,
+        band: payload.band
+    )
 }
 
 /// `screen.2.0.activities-editor` — the Activity Editor screen preview. See the case in
@@ -6220,7 +6248,10 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             themeId: c.themeId ?? sample.themeId,
             themeTier: c.themeTier.flatMap(MakeReadyUI.TextTheme.Tier.init(rawValue:)) ?? sample.themeTier,
             verticalAnchor: c.verticalAnchor == "top" ? .top : sample.verticalAnchor,
-            placementLocked: c.placementLocked ?? sample.placementLocked
+            placementLocked: c.placementLocked ?? sample.placementLocked,
+            // §60 (Bible themes).
+            flowTheme: c.flowTheme.map(editorFlowTheme) ?? sample.flowTheme,
+            bibleThemed: c.bibleThemed ?? sample.bibleThemed
         ),
         // §35.5 `video-recorder-inline`: a stand-in in the slot — the real recorder is the
         // container's (the `video-recorder` screen), which this screen never draws.

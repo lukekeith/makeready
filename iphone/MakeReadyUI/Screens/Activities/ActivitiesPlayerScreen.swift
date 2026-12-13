@@ -84,6 +84,9 @@ struct ActivitiesPlayerScreen: View {
         /// `medium` · `long`. "" (or past the end) = none, today's look; an unknown id draws nothing.
         var pageThemeIds: [String] = []
         var pageThemeTiers: [String] = []
+        /// activities-editor §60 (bible-themes D4): each Bible page's render-only theme, drawn the
+        /// same way as the editor draws it. nil (or past the end) = none, today's page exactly.
+        var pageFlowThemes: [FlowThemeStyle?] = []
         /// `content.verticalAnchor`: `center` · `top`.
         var pageVerticalAnchors: [String]
         /// `end`: the lesson title. `fallback`: `fallback.title`.
@@ -471,8 +474,14 @@ struct ActivitiesPlayerScreen: View {
     /// C-091's slot, in wu: the objects at their transforms, then the inline rows.
     private func canvasContent(_ page: Page, layout: ContentLayout, unit: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
+            if let flow = page.flowTheme {
+                // §60 (activities-editor §60.1): the theme's layers under the objects.
+                FlowThemeLayers(style: flow, pageHeight: max(page.height, Self.referenceHeight),
+                                content: flow.panel == nil ? nil : themedContentRect(page),
+                                bandCitation: bandCitation(page).map { page.objects[$0].text })
+            }
             ForEach(page.objects, id: \.index) { object in
-                textObject(object)
+                themedObject(object, on: page)
                     .frame(width: object.inset.map { Self.referenceWidth - 2 * $0 } ?? object.transform.width ?? Self.slotWidth)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeights[object.index] = $0 }
                     .ui2Element(objectName(object))
@@ -495,6 +504,59 @@ struct ActivitiesPlayerScreen: View {
             }
         }
         .frame(width: Self.referenceWidth, alignment: .topLeading)
+        // §60: verse styles, quotes, drop cap and italic are C-092's.
+        .environment(\.flowThemeStyle, page.flowTheme)
+        // §60 (D3): the passage tier's fade, only while the page overflows.
+        .modifier(FlowThemeFadeMask(active: page.flowTheme?.scrolls == true && page.height > Self.referenceHeight,
+                                    viewport: Self.referenceHeight))
+    }
+
+    /// §60: a citation on a themed page is drawn in the theme's style — in the band (nothing in
+    /// place) for the first pair under `.band`; every other object as today.
+    @ViewBuilder
+    private func themedObject(_ object: TextObject, on page: Page) -> some View {
+        if let flow = page.flowTheme, let position = page.objects.firstIndex(where: { $0.index == object.index }),
+           citations(page).contains(position) {
+            if position == bandCitation(page) {
+                Color.clear.frame(height: object.seedHeight)
+            } else {
+                FlowThemeCitation(text: object.text, style: flow, alignment: Self.alignmentKey(object.alignment))
+                    .ui2Element("Themed citation")
+            }
+        } else {
+            textObject(object)
+        }
+    }
+
+    /// §60: the page's citation / scripture pairs, by position in `page.objects`.
+    private func citations(_ page: Page) -> [Int] {
+        FlowThemeStyle.citationIndexes(kinds: page.objects.map { $0.listStyle == .bibleVerse ? "scripture" : "text" })
+    }
+
+    /// §60 (D4, D9): under `.band`, only the first pair's citation draws in the band.
+    private func bandCitation(_ page: Page) -> Int? {
+        guard page.flowTheme?.citePlacement == .band else { return nil }
+        return citations(page).first
+    }
+
+    /// §60 panel: the objects' frames, at their measured heights.
+    private func themedContentRect(_ page: Page) -> CGRect? {
+        let rects = page.objects.map { object -> CGRect in
+            let width = object.inset.map { Self.referenceWidth - 2 * $0 } ?? object.transform.width ?? Self.slotWidth
+            let height = measuredHeights[object.index] ?? object.seedHeight
+            return CGRect(x: object.transform.position.x - width / 2, y: object.transform.position.y - height / 2,
+                          width: width, height: height)
+        }
+        guard let first = rects.first else { return nil }
+        return rects.dropFirst().reduce(first) { $0.union($1) }
+    }
+
+    private static func alignmentKey(_ alignment: CanvasTextObject.Alignment) -> String {
+        switch alignment {
+        case .left: return "left"
+        case .right: return "right"
+        case .center: return "center"
+        }
     }
 
     private func textObject(_ object: TextObject) -> CanvasTextObject {
@@ -735,6 +797,8 @@ extension ActivitiesPlayerScreen {
         /// §59 (D20): the page's theme id and tier; nil = none.
         var themeId: String?
         var themeTier: TextTheme.Tier?
+        /// §60 (bible-themes): the Bible page's flow theme; nil = none.
+        var flowTheme: FlowThemeStyle?
         var title: String
         var body: String
         var video: Video
@@ -763,6 +827,7 @@ extension ActivitiesPlayerScreen {
                 verticalAnchor: v(state.pageVerticalAnchors) == "top" ? .top : .center,
                 themeId: v(state.pageThemeIds).isEmpty ? nil : v(state.pageThemeIds),
                 themeTier: TextTheme.Tier(rawValue: v(state.pageThemeTiers)),
+                flowTheme: Self.value(state.pageFlowThemes, position, nil),
                 title: v(state.pageTitles),
                 body: v(state.pageBodies),
                 video: Video(
