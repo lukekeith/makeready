@@ -485,6 +485,66 @@ final class ActivityViewerMapperTests: XCTestCase {
     func testTheClassicFaceIsPlayfairDisplay() {
         XCTAssertEqual(ActivityViewerMapper.measuringFont(key: "classic", weight: 400, size: 18).familyName, "Playfair Display")
     }
+
+    // MARK: text-themes D13, D20: a themed page in the player
+    /// D13: the player passes the tier's line height on a themed page only.
+    func testPlayerLineHeight() {
+        let themed = ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper"))
+        XCTAssertEqual(themed.objects[0].lineHeight, 1.18); XCTAssertEqual(themed.themeId, "paper")
+        let plain = ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short"))
+        XCTAssertNil(plain.themeId)
+    }
+
+    /// D20: the page carries the drawn tier — the stored `top` anchor draws long.
+    func testThePlayerPageCarriesTheDrawnTier() {
+        let top = ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper", verticalAnchor: "top"))
+        XCTAssertEqual(top.themeTier, "long"); XCTAssertEqual(top.objects[0].lineHeight, 1.35)
+        XCTAssertEqual(ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper")).themeTier, "short")
+    }
+
+    /// D10: an unknown id is carried, with no tier and the object's own line height.
+    func testAnUnknownIdDrawsNoThemeStyle() {
+        let unknown = ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "harvest-moon"))
+        XCTAssertEqual(unknown.themeId, "harvest-moon"); XCTAssertEqual(unknown.themeTier, "")
+        XCTAssertNil(unknown.objects[0].lineHeight)
+    }
+
+    /// The other pages (here the completion page) carry no theme, so the arrays stay parallel to the pages.
+    func testThemeArraysStayParallelToThePages() {
+        let s = ActivityViewerMapper.playerState(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper"))
+        XCTAssertEqual(s.pageThemeIds, ["paper", ""]); XCTAssertEqual(s.pageThemeTiers, ["short", ""])
+    }
+}
+
+extension ActivityViewerMapper {
+    /// Test-only: the first page of a one-activity lesson, as the player state carries it.
+    struct TestPage {
+        struct Object { let lineHeight: CGFloat? }
+        let themeId: String?
+        /// The raw tier string ("" = none).
+        let themeTier: String
+        let objects: [Object]
+    }
+
+    static func playerState(_ doc: ActivityDocument) -> ActivitiesPlayerScreen.State {
+        let activity = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "text",
+                                       title: "T", document: doc, estimatedSeconds: nil)
+        let payload = LessonVersionPayload(
+            version: LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft,
+                                   title: "Day 1", estimatedSeconds: nil, publishedAt: nil),
+            activities: [activity], media: [:])
+        return state(payload: payload, engine: ViewerEngine(viewportHeight: 956, pageHeights: [956, 956]),
+                     viewport: 440, playback: .idle)
+    }
+
+    static func page(_ doc: ActivityDocument) -> TestPage {
+        let s = playerState(doc)
+        let id = s.pageThemeIds.first ?? ""
+        return TestPage(
+            themeId: id.isEmpty ? nil : id,
+            themeTier: s.pageThemeTiers.first ?? "",
+            objects: s.objectTexts.indices.filter { s.objectPages[$0] == 0 }.map { .init(lineHeight: s.objectLineHeights[$0]) })
+    }
 }
 
 // MARK: - Fixtures

@@ -378,10 +378,16 @@ enum ActivityViewerMapper {
         switch document.renderable {
         case .canvas(let canvas):
             s.pageKinds.append("canvas")
+            // text-themes D20, D10, D13: a themed text page carries its id and drawn tier (none for an unknown id), and
+            // its objects the tier's line height; it is drawn as stored, never re-resolved.
+            let themeId = ActivitiesEditorMapper.isThemedTextPage(document) ? document.themeId : nil
+            let tier = TextThemeEngine.drawTier(document)
             s.appendPage(background: document.background, media: media, verticalAnchor: canvas.verticalAnchor,
-                         height: referenceHeight)
+                         height: referenceHeight, themeId: themeId ?? "", themeTier: tier?.rawValue ?? "")
+            var lineHeight: CGFloat?
+            if let theme = themeId.flatMap(TextTheme.named), let tier { lineHeight = theme.lineHeight(tier) }
             for (object, raw) in zip(canvas.objects, rawObjects(document.raw)) {
-                s.appendObject(object, raw: raw, page: index)
+                s.appendObject(object, raw: raw, page: index, themeLineHeight: lineHeight)
             }
         case .write:
             // write-activity D16: the screen draws the page's ground; the container hosts the write itself in its write slot.
@@ -485,8 +491,11 @@ enum ActivityViewerMapper {
 private extension ActivitiesPlayerScreen.State {
     mutating func appendPage(title: String = "", body: String = "", background: ActivityBackground,
                              media: [String: MediaMapEntry], verticalAnchor: String = "center", placeholder: String = "",
-                             height: Double = ActivityViewerMapper.referenceHeight, contentBottom: CGFloat? = nil) {
+                             height: Double = ActivityViewerMapper.referenceHeight, contentBottom: CGFloat? = nil,
+                             themeId: String = "", themeTier: String = "") {
         pageHeights.append(height)
+        pageThemeIds.append(themeId)
+        pageThemeTiers.append(themeTier)
         pageContentBottoms.append(contentBottom)
         pageColorHexes.append(background.color)
         pageGradients.append(ActivityThumbnail.canvasGradient(background.gradient))
@@ -531,8 +540,9 @@ private extension ActivitiesPlayerScreen.State {
 
     /// One C-092 object, its marks and highlights (UTF-16 offsets, passed as stored — 02 §3).
     /// A flow page's block (D35) is handed in as `block`: its own leading, nil when absent, and no inset.
+    /// text-themes D13: an object on a themed text page takes the tier's `themeLineHeight`.
     mutating func appendObject(_ object: TextObject, raw: JSONValue, page: Int, pageLaidOut: Bool = false,
-                               block: FlowBlock? = nil) {
+                               block: FlowBlock? = nil, themeLineHeight: CGFloat? = nil) {
         let index = objectTexts.count
         func string(_ key: String, _ fallback: String) -> String {
             if case .string(let value)? = raw[path: [.key(key)]] { return value }
@@ -543,6 +553,8 @@ private extension ActivitiesPlayerScreen.State {
         // D26/D27/D28: the player lays a page-laid-out passage out the way the editor does; other objects keep today's drawing.
         if let block {
             objectLineHeights.append(block.lineHeight.map { CGFloat($0) })
+        } else if let themeLineHeight {
+            objectLineHeights.append(themeLineHeight)
         } else {
             objectLineHeights.append(pageLaidOut ? CGFloat(object.lineHeight) : nil)
         }

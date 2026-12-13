@@ -89,6 +89,14 @@ enum ActivitiesEditorMapper {
         state.showsThemeTool = pageBarTools(kind: kind, isFlow: document.flow != nil).contains(.theme)
         // text-themes D19: a theme id, known or not, owns the placement — nothing moves, scales or is dragged to delete.
         state.placementLocked = kind == "text" && isThemedTextPage(document)
+        // text-themes D20, D10: the page's theme id and the tier it is drawn at (none for an unknown id), never re-resolved;
+        // the canvas draws the decorations and the tier's italic, case and line height (D13) from them.
+        if kind == "text" && isThemedTextPage(document) {
+            state.themeId = document.themeId
+            state.themeTier = TextThemeEngine.drawTier(document)
+        }
+        // D20: a canvas page sits at its stored anchor, as the player places it — no longer a hardcoded `.center`.
+        if case .canvas(let canvas) = document.renderable { state.verticalAnchor = canvas.verticalAnchor == "top" ? .top : .center }
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
         if kind == "text" || kind == "bible" { state.toolbarTone = toolbarTone(for: background) }
         if let flow = document.flow, let stack = BibleScripture.stack(of: document) {

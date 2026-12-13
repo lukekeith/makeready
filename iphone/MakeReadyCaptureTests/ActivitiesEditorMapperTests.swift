@@ -435,6 +435,70 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertFalse(locked(.fixtureTwoObjects))
         XCTAssertFalse(locked(unknown, kind: "bible"))
     }
+
+    /// text-themes D20, D10: the editor page state carries theme id, tier and the stored anchor; an unknown id has no tier.
+    func testEditorPageStateCarriesTheme() {
+        let doc = ActivityDocumentFixture.text(objectText: String(repeating: "a", count: 400), themeId: "paper", verticalAnchor: "top")
+        let s = ActivitiesEditorMapper.pageState(doc)
+        XCTAssertEqual(s.themeId, "paper"); XCTAssertEqual(s.themeTier, .long); XCTAssertEqual(s.verticalAnchor, .top)
+        XCTAssertNil(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "x", themeId: "harvest-moon")))
+    }
+
+    /// D20: the drawn tier is the stored anchor's (`top` → long) or else the count's — the page is never re-resolved.
+    func testTheDrawnTierFollowsTheStoredAnchorThenTheCount() {
+        XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper", verticalAnchor: "top")), .long)
+        XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper")), .short)
+        XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: String(repeating: "a", count: 200), themeId: "paper")), .medium)
+        XCTAssertNil(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short")))
+    }
+
+    /// D10, D20: an unknown id is carried with no tier (no decorations); an unthemed page carries neither.
+    func testAnUnknownIdIsCarriedWithoutATier() {
+        let unknown = ActivitiesEditorMapper.pageState(ActivityDocumentFixture.text(objectText: "x", themeId: "harvest-moon"))
+        XCTAssertEqual(unknown.themeId, "harvest-moon"); XCTAssertNil(unknown.themeTier)
+        let plain = ActivitiesEditorMapper.pageState(ActivityDocumentFixture.text(objectText: "x"))
+        XCTAssertNil(plain.themeId); XCTAssertNil(plain.themeTier); XCTAssertEqual(plain.verticalAnchor, .center)
+    }
+
+    /// D20: a Bible page with a theme id draws nothing from it.
+    func testABiblePageCarriesNoTheme() {
+        let s = ActivitiesEditorMapper.state(document: ActivityDocumentFixture.text(objectText: "x", themeId: "paper"),
+                                             media: [:], slides: [], activeID: "", kind: "bible")
+        XCTAssertNil(s.themeId); XCTAssertNil(s.themeTier)
+    }
+}
+
+// MARK: - text-themes fixtures
+
+/// A one-object canvas `text` page, optionally themed — the text-themes Task 8 tests' document.
+enum ActivityDocumentFixture {
+    static func text(objectText: String, themeId: String? = nil, verticalAnchor: String = "center") -> ActivityDocument {
+        var raw: [String: JSONValue] = [
+            "schemaVersion": .number(1),
+            "kind": .string("text"),
+            "background": .object(["color": .string("#F4EFE3")]),
+            "content": .object([
+                "type": .string("canvas"),
+                "verticalAnchor": .string(verticalAnchor),
+                "objects": .array([.object([
+                    "id": .string("o1"), "text": .string(objectText), "font": .string("serif"), "weight": .number(400),
+                    "size": .number(26), "color": .string("#111111"), "alignment": .string("center"),
+                    "transform": .object(["x": .number(220), "y": .number(478), "width": .number(392),
+                                          "scale": .number(1), "rotation": .number(0)])
+                ])])
+            ]),
+            "actions": .array([])
+        ]
+        if let themeId { raw["theme"] = .object(["id": .string(themeId)]) }
+        return ActivityDocument(raw: .object(raw))
+    }
+}
+
+extension ActivitiesEditorMapper {
+    /// Test-only: a `text` page's Idle state with no media and no rail.
+    static func pageState(_ doc: ActivityDocument) -> ActivitiesEditorScreen.State {
+        state(document: doc, media: [:], slides: [], activeID: "")
+    }
 }
 
 // MARK: - Fixtures

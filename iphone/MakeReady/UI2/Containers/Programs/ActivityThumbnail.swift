@@ -32,7 +32,9 @@ enum ActivityThumbnail {
     /// 8 = a `cover` page is its theme, and its key carries the lesson title and day (lesson-cover D20).
     /// 9 = the zero state of a new poll, write or YouTube is its glyph alone, 128pt, centred (owner 2026-12-12); a cover's
     ///     key carries its resolved date line (cover-designs D20d).
-    static let renderVersion = 9
+    /// 10 = a themed `text` page draws its theme's decorations and the tier's italic, case and line height, and its key
+    ///     carries the theme id (text-themes D20).
+    static let renderVersion = 10
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
@@ -91,6 +93,8 @@ enum ActivityThumbnail {
             items.append(URLQueryItem(name: "d", value: day.map(String.init) ?? ""))
             items.append(URLQueryItem(name: "l", value: dateLine ?? coverDateLine(activity, day: day, date: Date()) ?? ""))
         }
+        // text-themes D20: the slide draws the theme, so the key names it.
+        if let themeId = activity.document.themeId { items.append(URLQueryItem(name: "theme", value: themeId)) }
         if width != railWidth { items.append(URLQueryItem(name: "w", value: String(Int(width)))) }
         components.queryItems = items
         return components.string ?? ""
@@ -278,7 +282,7 @@ enum ActivityThumbnail {
         // D30: a tall `bible` page is drawn whole and the slide shows its top 440 x 956.
         let height = max(referenceHeight, CGFloat(BibleScripture.stack(of: document)?.height ?? 0))
         let page = Page(background: document.background, backgroundImage: backgroundImage, objects: objects(for: document),
-                        height: height)
+                        height: height, theme: textTheme(of: document))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             .clipped()
             .scaleEffect(scale)
@@ -298,7 +302,17 @@ enum ActivityThumbnail {
             return BibleScripture.stackObjects(of: document).map { Page.canvasObject($0.object, pageLaidOut: true, block: $0.block) }
         }
         guard case .canvas = document.renderable else { return [] }
-        return document.textObjects.map { Page.canvasObject($0, pageLaidOut: false) }
+        // text-themes D13: a themed text page's objects take the tier's italic, case and line height.
+        let style = textTheme(of: document).map { CanvasTextObject.ThemeStyle(theme: $0.theme, tier: $0.tier) }
+        return document.textObjects.map { Page.canvasObject($0, pageLaidOut: false, theme: style) }
+    }
+
+    /// text-themes D20: the theme a canvas `text` page is drawn with, at its drawn tier, and the stacked text's height
+    /// for C-176's card panel; nil for an unthemed page or an id this build doesn't know (D10: drawn as stored).
+    private static func textTheme(of document: ActivityDocument) -> Page.Theme? {
+        guard let theme = document.themeId.flatMap(TextTheme.named), let tier = TextThemeEngine.drawTier(document) else { return nil }
+        let extent = ActivityViewerMapper.objectExtent(of: document)
+        return Page.Theme(theme: theme, tier: tier, contentHeight: extent.map { $0.upperBound - $0.lowerBound } ?? 0)
     }
 
     /// A canvas document or a flow page: what the slide draws with C-092.
@@ -333,10 +347,18 @@ enum ActivityThumbnail {
     }
 
     private struct Page: View {
+        /// text-themes D8: the theme whose decorations the slide draws under its text.
+        struct Theme {
+            let theme: TextTheme
+            let tier: TextTheme.Tier
+            let contentHeight: CGFloat
+        }
+
         let background: ActivityBackground
         let backgroundImage: UIImage?
         let objects: [CanvasTextObject]
         let height: CGFloat
+        var theme: Theme?
 
         var body: some View {
             ZStack(alignment: .topLeading) {
@@ -355,6 +377,10 @@ enum ActivityThumbnail {
                 if let wash = background.wash {
                     ActivityThumbnail.color(wash.color).opacity(wash.opacity)
                 }
+                if let theme {
+                    TextThemeDecorations(theme: theme.theme, tier: theme.tier, contentHeight: theme.contentHeight)
+                        .frame(width: ActivityThumbnail.referenceWidth, height: height, alignment: .topLeading)
+                }
                 ForEach(Array(objects.enumerated()), id: \.offset) { _, object in
                     object
                         .frame(width: object.transform.width)
@@ -365,12 +391,13 @@ enum ActivityThumbnail {
         }
 
         /// `block` is a flow page's block: its own leading (nil when absent, for text as for scripture).
-        static func canvasObject(_ object: TextObject, pageLaidOut: Bool = false, block: FlowBlock? = nil) -> CanvasTextObject {
+        static func canvasObject(_ object: TextObject, pageLaidOut: Bool = false, block: FlowBlock? = nil,
+                                 theme: CanvasTextObject.ThemeStyle? = nil) -> CanvasTextObject {
             let lineHeight: CGFloat? = block.map { $0.lineHeight.map { CGFloat($0) } }
                 ?? (pageLaidOut && object.role == "scripture" ? CGFloat(object.lineHeight) : nil)
             return CanvasTextObject(
                 text: object.text, mode: .viewer, font: font(object.font), weight: weight(object.weight),
-                size: CGFloat(object.size), lineHeight: lineHeight,
+                size: CGFloat(object.size), lineHeight: lineHeight, theme: theme,
                 color: ActivityThumbnail.color(object.color), alignment: alignment(object.alignment),
                 listStyle: listStyle(object.listStyle), startNumber: object.startNumber ?? 1,
                 verseNumbers: verseNumbers(object.verseNumbers), marks: marks(object.marks),

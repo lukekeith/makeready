@@ -83,6 +83,16 @@ enum TextThemeEngine {
         return .long
     }
 
+    /// D20: the tier a themed canvas `text` page is drawn at — read, never re-resolved (D12): a stored `top` anchor is
+    /// long, otherwise the characters' tier. nil for an unthemed page, an id this build doesn't know (D10), a flow
+    /// page or another kind.
+    static func drawTier(_ doc: ActivityDocument) -> TextTheme.Tier? {
+        guard let id = doc.themeId, TextTheme.named(id) != nil, TextThemeDocument.isTextCanvas(doc),
+              case .canvas(let canvas) = doc.renderable else { return nil }
+        if canvas.verticalAnchor == "top" { return .long }
+        return tier(forCount: characterCount(doc.textObjects.map(\.text)))
+    }
+
     /// D9: the server stores 400, 500 and 700; 600 and 800 are 700, anything else is the nearest.
     static func snapWeight(_ w: Int) -> Int {
         if w == 600 || w == 800 { return 700 }
