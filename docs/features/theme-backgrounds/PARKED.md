@@ -45,3 +45,4 @@ Look at the PageHeader `tabs` / `tabs-overflow` previews and the media-home `col
 - 2026-12-13 unparked by a person — named to /builder:agent or /builder:fleet
 - 2026-12-13 walk lane: park cause confirmed cleared (owner approval in D18/D23); on to the agent walk.
 - 2026-12-13 fleet retry: park cause confirmed cleared again; worked agent-walk fix E3, re-walk next.
+- 2026-12-13 walk lane (unpark retry): park cause re-checked — D18/D23 still record the owner's render approval; E3 fix landed (d61f2cdc); readiness green; on to the re-walk.

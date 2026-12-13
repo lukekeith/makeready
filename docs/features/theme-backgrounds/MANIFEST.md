@@ -1,7 +1,7 @@
 size: lg
 state: built
 next: /builder:agent-walk --path docs/features/theme-backgrounds
-head: d61f2cdc
+head: 3e32ed0e
 ticket: none
 branch: builder/theme-backgrounds
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-13 3e32ed0e
 ui2: none
 auto: on 2026-12-13
 blocked: none
