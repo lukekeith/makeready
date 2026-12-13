@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:agent-walk --path /Users/lukekeith/www/makeready.fleet/cover-designs/docs/features/cover-designs
-head: 4e9e755f
+next: /builder:resume --path docs/features/cover-designs
+head: 3562e4d7
 ticket: none
 branch: builder/cover-designs
 pr: none
