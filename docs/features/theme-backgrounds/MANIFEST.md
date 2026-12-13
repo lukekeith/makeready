@@ -1,7 +1,7 @@
 size: lg
-state: planned
+state: building
 next: /builder:resume --path docs/features/theme-backgrounds
-head: 8c3f98b5
+head: f90cc21b
 ticket: none
 branch: builder/theme-backgrounds
 pr: none
@@ -16,5 +16,5 @@ verify: none
 ready: none
 ui2: none
 auto: on 2026-12-13
-blocked: none
+blocked: "the new tabbed header and the Backgrounds grid are built but the owner hasn't approved their renders, which the spec requires before the app uses them [D18, D23] — next: approve the PageHeader tabs and media-home collection previews, then /builder:agent"
 agent-walk: on 2026-12-13
