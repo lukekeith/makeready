@@ -502,6 +502,42 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper")).themeTier, "short")
     }
 
+    /// D13: a long themed page is measured at the line height it is drawn at (1.35), so its extent — and the
+    /// player's page height — covers its last lines; the same page unthemed keeps the natural leading. Slate's face
+    /// (Inter) has a natural line under 1.35 × size, so C-092 opens a gap between its lines.
+    func testALongThemedPageIsMeasuredAtTheThemesLineHeight() {
+        let themed = Self.longPage(themeId: "slate", font: "sans")
+        let plain = Self.longPage(themeId: nil, font: "sans")
+        XCTAssertGreaterThan(Self.span(themed), Self.span(plain))
+        let size = CGSize(width: 440, height: 300)
+        XCTAssertGreaterThan(ActivityViewerMapper.pageHeights(Self.payload(themed), size: size)[0],
+                             ActivityViewerMapper.pageHeights(Self.payload(plain), size: size)[0])
+    }
+
+    /// D13: Paper's face (Source Serif 4) has a natural line taller than 1.35 × size, so C-092's gap is zero and the
+    /// page measures — and draws — at its natural leading.
+    func testAFaceTallerThanTheThemesLineMeasuresAtItsNaturalLeading() {
+        XCTAssertEqual(Self.span(Self.longPage(themeId: "paper", font: "serif")), Self.span(Self.longPage(themeId: nil, font: "serif")))
+    }
+
+    private static func longPage(themeId: String?, font: String) -> ActivityDocument {
+        ActivityDocumentFixture.text(objectText: String(repeating: "word ", count: 90), themeId: themeId, verticalAnchor: "top")
+            .updating { $0[path: ["content", "objects", .index(0), "font"]] = .string(font) }
+    }
+
+    private static func span(_ doc: ActivityDocument) -> CGFloat {
+        ActivityViewerMapper.objectExtent(of: doc).map { $0.upperBound - $0.lowerBound } ?? 0
+    }
+
+    private static func payload(_ doc: ActivityDocument) -> LessonVersionPayload {
+        let activity = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "text",
+                                       title: "T", document: doc, estimatedSeconds: nil)
+        return LessonVersionPayload(
+            version: LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft,
+                                   title: "Day 1", estimatedSeconds: nil, publishedAt: nil),
+            activities: [activity], media: [:])
+    }
+
     /// D10: an unknown id is carried, with no tier and the object's own line height.
     func testAnUnknownIdDrawsNoThemeStyle() {
         let unknown = ActivityViewerMapper.page(ActivityDocumentFixture.text(objectText: "Short", themeId: "harvest-moon"))

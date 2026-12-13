@@ -452,6 +452,28 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertNil(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short")))
     }
 
+    /// D17, D12: ten short lines that overflowed the short tier were stored at the medium size; the page draws the tier
+    /// apply chose, read from the stored size, not the count's.
+    func testASteppedDownPageDrawsTheTierApplyChose() {
+        let lines = (1...10).map { "Line \($0)" }.joined(separator: "\n")
+        let paper = TextTheme.named("paper")!
+        // The short size overflows the zone; the medium size fits.
+        let overflowsShort: TextThemeEngine.Measure = { _, _, _, size, _, _ in size >= paper.size(.short) ? 2000 : 100 }
+        let applied = TextThemeDocument.apply(paper, to: ActivityDocumentFixture.text(objectText: lines), stock: [], measure: overflowsShort)
+        XCTAssertEqual(TextThemeEngine.tier(forCount: TextThemeEngine.characterCount([lines])), .short)
+        XCTAssertEqual(applied.textObjects[0].size, Double(paper.size(.medium)))
+        XCTAssertEqual(TextThemeEngine.drawTier(applied), .medium)
+    }
+
+    /// D11: a size the leader set by hand says nothing about the tier — the page draws the count's.
+    func testAnOverriddenSizeFallsBackToTheCount() {
+        let doc = ActivityDocumentFixture.text(objectText: "Short", themeId: "paper").updating { raw in
+            raw[path: ["content", "objects", .index(0), "size"]] = .number(21)
+            raw[path: ["content", "objects", .index(0), "themeOverrides"]] = .array([.string("size")])
+        }
+        XCTAssertEqual(TextThemeEngine.drawTier(doc), .short)
+    }
+
     /// D10, D20: an unknown id is carried with no tier (no decorations); an unthemed page carries neither.
     func testAnUnknownIdIsCarriedWithoutATier() {
         let unknown = ActivitiesEditorMapper.pageState(ActivityDocumentFixture.text(objectText: "x", themeId: "harvest-moon"))

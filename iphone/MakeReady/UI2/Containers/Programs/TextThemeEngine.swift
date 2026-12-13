@@ -83,14 +83,30 @@ enum TextThemeEngine {
         return .long
     }
 
-    /// D20: the tier a themed canvas `text` page is drawn at — read, never re-resolved (D12): a stored `top` anchor is
-    /// long, otherwise the characters' tier. nil for an unthemed page, an id this build doesn't know (D10), a flow
-    /// page or another kind.
+    /// D20: the tier a themed canvas `text` page is drawn at — read from what is stored, never re-resolved (D12): a
+    /// stored `top` anchor is long; otherwise, from the characters' tier down, the first tier whose size is the stored
+    /// size of the first object without a size override — the tier an overflow step-down (D17) chose. No such object
+    /// or no match → the characters' tier. nil for an unthemed page, an id this build doesn't know (D10), a flow page
+    /// or another kind.
     static func drawTier(_ doc: ActivityDocument) -> TextTheme.Tier? {
-        guard let id = doc.themeId, TextTheme.named(id) != nil, TextThemeDocument.isTextCanvas(doc),
+        guard let id = doc.themeId, let theme = TextTheme.named(id), TextThemeDocument.isTextCanvas(doc),
               case .canvas(let canvas) = doc.renderable else { return nil }
         if canvas.verticalAnchor == "top" { return .long }
-        return tier(forCount: characterCount(doc.textObjects.map(\.text)))
+        let counted = tier(forCount: characterCount(doc.textObjects.map(\.text)))
+        guard let stored = doc.textObjects.first(where: { !$0.themeOverrides.contains("size") })?.size else { return counted }
+        var candidate: TextTheme.Tier? = counted
+        while let tier = candidate {
+            if abs(theme.size(tier) - CGFloat(stored)) <= 0.5 { return tier }
+            candidate = nextTier(after: tier)
+        }
+        return counted
+    }
+
+    /// D13: the line height a themed canvas `text` page's objects are drawn (and so measured) at — the drawn tier's;
+    /// nil wherever `drawTier` is nil.
+    static func drawLineHeight(_ doc: ActivityDocument) -> CGFloat? {
+        guard let tier = drawTier(doc), let theme = doc.themeId.flatMap(TextTheme.named) else { return nil }
+        return theme.lineHeight(tier)
     }
 
     /// D9: the server stores 400, 500 and 700; 600 and 800 are 700, anything else is the nearest.

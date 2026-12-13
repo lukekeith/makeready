@@ -281,21 +281,24 @@ enum ActivityViewerMapper {
 
     /// D29: a canvas document's content extent in wu — its objects' rotated, scaled boxes, without the action
     /// rows — or nil when it has no canvas objects. The player's `pageHeights` and the editor's Preview both start here.
+    /// text-themes D13: a themed text page is measured at the drawn tier's line height, the one its objects are drawn at.
     static func objectExtent(of document: ActivityDocument) -> ClosedRange<CGFloat>? {
         guard case .canvas(let canvas) = document.renderable else { return nil }
-        return contentExtent(objects: objects(canvas: canvas, raw: document.raw), inlineRows: 0, unit: 1)
+        return contentExtent(objects: objects(canvas: canvas, raw: document.raw), inlineRows: 0, unit: 1,
+                             lineHeight: TextThemeEngine.drawLineHeight(document))
     }
 
     /// `ActivitiesPlayerScreen`'s §2 Canvas placement, from measured text: the objects' rotated,
-    /// scaled box, then the inline rows. In wu.
+    /// scaled box, then the inline rows. In wu. `lineHeight` (a ratio of each object's size) is a themed page's;
+    /// nil measures at the face's natural leading.
     static func contentExtent(objects: [(TextObject, Bool)], inlineRows: Int,
-                              unit: CGFloat) -> ClosedRange<CGFloat>? {
+                              unit: CGFloat, lineHeight: CGFloat? = nil) -> ClosedRange<CGFloat>? {
         var top = CGFloat.infinity
         var bottom = -CGFloat.infinity
         for (object, labeled) in objects {
             let radians = object.transform.rotation * .pi / 180
             let width = CGFloat(layoutWidth(object)) * object.transform.scale
-            let height = CGFloat(textHeight(object, labeled: labeled)) * object.transform.scale
+            let height = CGFloat(textHeight(object, labeled: labeled, lineHeight: lineHeight)) * object.transform.scale
             let half = (abs(width * sin(radians)) + abs(height * cos(radians))) / 2
             top = min(top, object.transform.y - half)
             bottom = max(bottom, object.transform.y + half)
@@ -323,14 +326,22 @@ enum ActivityViewerMapper {
 
     /// One object's laid-out text height in wu: its text set in its face at its size, wrapped at its
     /// layout width (C-092 draws at the face's natural line height). A label box adds 8 / 4 wu padding.
-    static func textHeight(_ object: TextObject, labeled: Bool) -> Double {
+    /// With a `lineHeight` (a themed page, D13) each line after the first adds C-092's `lineGap`:
+    /// `lineHeight × size` less the face's natural line, never below zero.
+    static func textHeight(_ object: TextObject, labeled: Bool, lineHeight: CGFloat? = nil) -> Double {
         let font = uiFont(key: object.font, weight: ActivitiesEditorMapper.weightName(object.weight), size: object.size)
         let width = max(1, layoutWidth(object) - (labeled ? 2 * Layout.labelPaddingX : 0))
         let text = object.text.isEmpty ? " " : object.text
         let box = (text as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
                                                   options: [.usesLineFragmentOrigin, .usesFontLeading],
                                                   attributes: [.font: font], context: nil)
-        return Double(ceil(box.height)) + (labeled ? 2 * Layout.labelPaddingY : 0)
+        var height = Double(ceil(box.height))
+        if let lineHeight {
+            let natural = Double(font.lineHeight)
+            let lines = max(1, Int((Double(box.height) / natural).rounded()))
+            height += Double(lines - 1) * max(Double(lineHeight) * object.size - natural, 0)
+        }
+        return height + (labeled ? 2 * Layout.labelPaddingY : 0)
     }
 
     /// The face C-092 draws a font key and weight (400 · 500 · 700) in, for measuring a page-laid-out scripture.
@@ -384,8 +395,7 @@ enum ActivityViewerMapper {
             let tier = TextThemeEngine.drawTier(document)
             s.appendPage(background: document.background, media: media, verticalAnchor: canvas.verticalAnchor,
                          height: referenceHeight, themeId: themeId ?? "", themeTier: tier?.rawValue ?? "")
-            var lineHeight: CGFloat?
-            if let theme = themeId.flatMap(TextTheme.named), let tier { lineHeight = theme.lineHeight(tier) }
+            let lineHeight = TextThemeEngine.drawLineHeight(document)
             for (object, raw) in zip(canvas.objects, rawObjects(document.raw)) {
                 s.appendObject(object, raw: raw, page: index, themeLineHeight: lineHeight)
             }
