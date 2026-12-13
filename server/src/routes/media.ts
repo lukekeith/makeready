@@ -348,7 +348,7 @@ router.get('/media/stock', requireAuth, async (_req, res) => {
  * /api/media/browse:
  *   get:
  *     summary: Browse MakeReady's library and the caller's organizations in one list (media-library D4/D16)
- *     description: Cursor-paged like /organizations/{id}/media/library; each item adds organizationId and isMakeReady. limit 1-200 (default 200).
+ *     description: Cursor-paged like /organizations/{id}/media/library; each item adds organizationId and isMakeReady. limit 1-200 (default 200). `collection=backgrounds` lists MakeReady's active Background photos by collectionKey ascending with a key cursor; `sources` and `type` are ignored. Every item carries collection and collectionKey.
  *     tags: [Media Library]
  *     security:
  *       - userSession: []
@@ -356,13 +356,13 @@ router.get('/media/stock', requireAuth, async (_req, res) => {
  *       200:
  *         description: "{ success, data, limit, hasMore, nextCursor }"
  *       400:
- *         description: Bad limit
+ *         description: Bad limit, unknown collection, or a cursor of the wrong kind
  *       403:
  *         description: A source the caller cannot browse
  */
 router.get('/media/browse', requireAuth, async (req, res) => {
   try {
-    const { sources, type, tags, q, cursor, limit } = req.query
+    const { sources, type, tags, q, cursor, limit, collection } = req.query
     const list = (v: unknown) => (v ? String(v).split(',').map((x) => x.trim()).filter(Boolean) : undefined)
     const result = await listBrowse({
       userId: (req.user as any).id,
@@ -372,6 +372,7 @@ router.get('/media/browse', requireAuth, async (req, res) => {
       q: q as string | undefined,
       cursor: cursor as string | undefined,
       limit: limit !== undefined ? Number(limit) : undefined,
+      collection: collection as string | undefined,
     })
     res.json({ success: true, ...result })
   } catch (error) {

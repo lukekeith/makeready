@@ -11,7 +11,7 @@
 import { prisma } from '../lib/prisma.js'
 import { analyzeImage } from './claude.js'
 import { parseTakenAt } from './media-metadata.js'
-import { ensureMakeReadyOrg, MAKEREADY_ORG_ID } from './makeready-library.js'
+import { ensureMakeReadyOrg, MAKEREADY_ORG_ID, toWireCollection, fromWireCollection } from './makeready-library.js'
 import { getUserOrganizations } from './organization.js'
 import { hasPermission } from './permission.js'
 
@@ -68,6 +68,9 @@ export interface LibraryFilters {
   /// exact total from their initial page-1 response (M1.4: this keeps
   /// count(*) off the hot deep-paging path entirely).
   cursor?: string
+  /// theme-backgrounds D13/D20: browse one collection — photos only, ordered by
+  /// `collectionKey` ascending and paged by a key cursor (`encodeKeyCursor`).
+  collection?: 'BACKGROUNDS'
 }
 
 // MARK: Keyset cursor codec (M1.2). Opaque to clients; composes with every
@@ -91,6 +94,20 @@ export function decodeLibraryCursor(cursor: string): { createdAt: Date; id: stri
   } catch {
     return null
   }
+}
+
+// Key cursor (theme-backgrounds D20): `k|<collectionKey>`, a different kind from the
+// `createdAt|id` cursor so a pager that drops `collection=` fails loudly.
+const KEY_CURSOR_PREFIX = `k${CURSOR_SEPARATOR}`
+
+export function encodeKeyCursor(key: string): string {
+  return Buffer.from(`${KEY_CURSOR_PREFIX}${key}`).toString('base64url')
+}
+
+export function decodeKeyCursor(cursor: string): string | null {
+  const raw = Buffer.from(cursor, 'base64url').toString('utf8')
+  if (!raw.startsWith(KEY_CURSOR_PREFIX)) return null
+  return raw.slice(KEY_CURSOR_PREFIX.length) || null
 }
 
 
@@ -343,6 +360,7 @@ export async function listLibrary(filters: LibraryFilters) {
     page = 1,
     limit = 20,
     cursor,
+    collection,
   } = filters
 
   const skip = (page - 1) * limit
@@ -358,6 +376,7 @@ export async function listLibrary(filters: LibraryFilters) {
     isActive,
     ...uploadedByClause,
     ...(type && { type }),
+    ...(collection && { collection, type: 'photo' }),
     ...(uploadStatus && { uploadStatus }),
     ...(search && {
       OR: [
@@ -390,7 +409,7 @@ export async function listLibrary(filters: LibraryFilters) {
   // Keyset predicate (M1.2): strictly-after the cursor row in
   // (createdAt DESC, id DESC) order. AND'd so it composes with every filter
   // above — including the q/search OR clauses — without clobbering them.
-  const decodedCursor = cursor ? decodeLibraryCursor(cursor) : null
+  const decodedCursor = cursor && !collection ? decodeLibraryCursor(cursor) : null
   if (decodedCursor) {
     where.AND = [
       ...(where.AND ?? []),
@@ -423,8 +442,25 @@ export async function listLibrary(filters: LibraryFilters) {
     ...m,
     tags: m.tags.map((t: any) => t.tag),
     usageCount: m._count.usages,
+    collection: toWireCollection(m.collection),
     _count: undefined,
   })
+
+  if (collection) {
+    // Collection mode (D13/D20): ordered by the owner's numbering, paged by key.
+    const afterKey = cursor ? decodeKeyCursor(cursor) : null
+    if (afterKey) where.AND = [...(where.AND ?? []), { collectionKey: { gt: afterKey } }]
+    const rows = await prisma.media.findMany({ where, include, orderBy: { collectionKey: 'asc' }, take: limit + 1 })
+    const hasMore = rows.length > limit
+    const pageRows = hasMore ? rows.slice(0, limit) : rows
+    const last = pageRows[pageRows.length - 1]
+    return {
+      data: pageRows.map(mapRow),
+      limit,
+      hasMore,
+      nextCursor: hasMore && last?.collectionKey ? encodeKeyCursor(last.collectionKey) : null,
+    }
+  }
 
   if (decodedCursor) {
     // Cursor mode (M1.2): fetch limit+1 to derive an exact hasMore without
@@ -567,16 +603,31 @@ export class BrowseError extends Error {
   }
 }
 
-export interface BrowseFilters extends Omit<LibraryFilters, 'organizationId' | 'page'> {
+export interface BrowseFilters extends Omit<LibraryFilters, 'organizationId' | 'page' | 'collection'> {
   userId: string
   sources?: string[]
+  /// The wire value: only `backgrounds` is known (D13).
+  collection?: string
 }
 
 /** D16/D17: one cursor-paged list over MakeReady + the caller's orgs (or the given subset of them). */
 export async function listBrowse(filters: BrowseFilters) {
-  const { userId, sources, ...rest } = filters
+  const { userId, sources, collection, ...rest } = filters
   const limit = rest.limit ?? 200
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new BrowseError(400, 'limit must be 1-200')
+  if (collection !== undefined && fromWireCollection(collection as any) === null) throw new BrowseError(400, 'unknown collection')
+  if (collection !== undefined) {
+    // D20: a cursor of the wrong kind is a 400, not a silent restart at page 1.
+    if (rest.cursor && decodeKeyCursor(rest.cursor) === null) throw new BrowseError(400, 'bad cursor')
+    const result = await listLibrary({ ...rest, organizationId: MAKEREADY_ORG_ID, collection: 'BACKGROUNDS', limit })
+    return {
+      data: result.data.map((item: any) => ({ ...item, isMakeReady: true })),
+      limit: result.limit,
+      hasMore: result.hasMore,
+      nextCursor: result.nextCursor,
+    }
+  }
+  if (rest.cursor && decodeKeyCursor(rest.cursor) !== null) throw new BrowseError(400, 'bad cursor')
   const allowed = (await listSources(userId)).map((s) => s.id)
   const ids = sources && sources.length > 0 ? sources : allowed
   if (ids.some((id) => !allowed.includes(id))) throw new BrowseError(403, 'Not a source you can browse')
