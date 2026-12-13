@@ -282,7 +282,7 @@ enum ActivityThumbnail {
         // D30: a tall `bible` page is drawn whole and the slide shows its top 440 x 956.
         let height = max(referenceHeight, CGFloat(BibleScripture.stack(of: document)?.height ?? 0))
         let page = Page(background: document.background, backgroundImage: backgroundImage, objects: objects(for: document),
-                        height: height, theme: textTheme(of: document))
+                        height: height, theme: textTheme(of: document), flow: flowThemeLayout(of: document))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             .clipped()
             .scaleEffect(scale)
@@ -313,6 +313,26 @@ enum ActivityThumbnail {
         guard let theme = document.themeId.flatMap(TextTheme.named), let tier = TextThemeEngine.drawTier(document) else { return nil }
         let extent = ActivityViewerMapper.objectExtent(of: document)
         return Page.Theme(theme: theme, tier: tier, contentHeight: extent.map { $0.upperBound - $0.lowerBound } ?? 0)
+    }
+
+    /// bible-themes F7: the Bible theme a flow page's slide is drawn with, at its verse count's tier — the editor's and the
+    /// player's one resolver; nil for an unthemed page, an id this build doesn't know (drawn as stored) or a non-flow document.
+    static func flowThemeStyle(of document: ActivityDocument) -> FlowThemeStyle? {
+        document.flow == nil ? nil : ActivitiesEditorMapper.flowTheme(for: document)
+    }
+
+    /// What a themed flow page's slide draws besides its blocks: the style, the panel's content rect and the citations, found
+    /// as the player finds them (`FlowThemeStyle.citationIndexes` over the drawn objects), each block at its stack frame.
+    private static func flowThemeLayout(of document: ActivityDocument) -> Page.Flow? {
+        guard let style = flowThemeStyle(of: document), let stack = BibleScripture.stack(of: document) else { return nil }
+        let drawn = BibleScripture.stackObjects(of: document)
+        let frames = Dictionary(uniqueKeysWithValues: stack.frames.map { ($0.id, $0) })
+        let rects = drawn.compactMap { frames[$0.block.id] }
+            .map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+        let citations = FlowThemeStyle.citationIndexes(kinds: drawn.map { $0.object.listStyle == "bibleVerse" ? "scripture" : "text" })
+        let band = style.citePlacement == .band ? citations.first : nil
+        return Page.Flow(style: style, content: rects.first.map { rects.dropFirst().reduce($0) { $0.union($1) } },
+                         citations: Set(citations), band: band, bandText: band.map { drawn[$0].object.text })
     }
 
     /// A canvas document or a flow page: what the slide draws with C-092.
@@ -359,6 +379,16 @@ enum ActivityThumbnail {
         let objects: [CanvasTextObject]
         let height: CGFloat
         var theme: Theme?
+        var flow: Flow?
+
+        /// bible-themes F7: a themed flow page's style, panel content, and which drawn objects are citations.
+        struct Flow {
+            let style: FlowThemeStyle
+            let content: CGRect?
+            let citations: Set<Int>
+            let band: Int?
+            let bandText: String?
+        }
 
         var body: some View {
             ZStack(alignment: .topLeading) {
@@ -381,13 +411,41 @@ enum ActivityThumbnail {
                     TextThemeDecorations(theme: theme.theme, tier: theme.tier, contentHeight: theme.contentHeight)
                         .frame(width: ActivityThumbnail.referenceWidth, height: height, alignment: .topLeading)
                 }
-                ForEach(Array(objects.enumerated()), id: \.offset) { _, object in
-                    object
+                if let flow {
+                    FlowThemeLayers(style: flow.style, pageHeight: max(height, ActivityThumbnail.referenceHeight),
+                                    content: flow.style.panel == nil ? nil : flow.content, bandCitation: flow.bandText)
+                }
+                ForEach(Array(objects.enumerated()), id: \.offset) { position, object in
+                    drawn(object, at: position)
                         .frame(width: object.transform.width)
                         .position(object.transform.position)
                 }
             }
+            .environment(\.flowThemeStyle, flow?.style)
             .frame(width: ActivityThumbnail.referenceWidth, height: height, alignment: .topLeading)
+        }
+
+        /// The object as C-092 draws it, or, on a themed Bible page, its citation in the theme's style (the band's own is
+        /// drawn by the layers, so it takes its place with nothing).
+        @ViewBuilder
+        private func drawn(_ object: CanvasTextObject, at position: Int) -> some View {
+            if let flow, flow.citations.contains(position) {
+                if position == flow.band {
+                    Color.clear.frame(height: 1)
+                } else {
+                    FlowThemeCitation(text: object.text, style: flow.style, alignment: Self.alignmentKey(object.alignment))
+                }
+            } else {
+                object
+            }
+        }
+
+        private static func alignmentKey(_ alignment: CanvasTextObject.Alignment) -> String {
+            switch alignment {
+            case .left: return "left"
+            case .right: return "right"
+            case .center: return "center"
+            }
         }
 
         /// `block` is a flow page's block: its own leading (nil when absent, for text as for scripture).

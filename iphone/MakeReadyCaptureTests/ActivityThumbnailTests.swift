@@ -36,6 +36,18 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertEqual(objects.map { Double($0.transform.position.y) }, frames.map { $0.y + $0.height / 2 })
     }
 
+    /// bible-themes F7: a themed Bible page's slide carries the theme's style; unthemed, unknown or non-flow carries none.
+    func testAThemedBibleThumbnailCarriesTheStyle() {
+        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: BibleEditorTests.bibleDoc)
+        let style = try! XCTUnwrap(ActivityThumbnail.flowThemeStyle(of: themed))
+        XCTAssertEqual(style.quoteMarks, ActivitiesEditorMapper.flowTheme(for: themed)?.quoteMarks)
+        XCTAssertEqual(style.verseStyle, ActivitiesEditorMapper.flowTheme(for: themed)?.verseStyle)
+        XCTAssertNil(ActivityThumbnail.flowThemeStyle(of: BibleEditorTests.bibleDoc))
+        let unknown = themed.updating { $0[path: ["theme", "id"]] = .string("future-theme") }
+        XCTAssertNil(ActivityThumbnail.flowThemeStyle(of: unknown))
+        XCTAssertNil(ActivityThumbnail.flowThemeStyle(of: Self.bibleDoc))
+    }
+
     /// D30: a tall page's thumbnail is still the top 440x956, drawn at the slide's size.
     func testATallPagesThumbnailCropsToTheTopPage() throws {
         let image = try XCTUnwrap(ActivityThumbnail.render(BibleEditorTests.john3AllDoc, backgroundImage: nil))
