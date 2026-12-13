@@ -197,6 +197,14 @@ final class LessonTitleEditModelTests: XCTestCase {
         }
     }
 
+    /// D15: the shape includes `theme: middle` — a picked design (here with its starter photo never placed) is not the default.
+    func testACoverWithAPickedDesignIsNotDefault() {
+        let banded = coverActivity { content, _ in content["theme"] = .string("band") }
+        XCTAssertEqual(StoredCover.from([banded])?.isDefault, false)
+        let legacy = coverActivity { content, _ in content["theme"] = .string("bottom") }
+        XCTAssertEqual(StoredCover.from([legacy])?.isDefault, false)
+    }
+
     /// D15: a legacy `eyebrow.text` neither makes a cover non-default nor is compared.
     func testIsDefaultIgnoresLegacyEyebrowText() {
         let legacy = coverActivity { content, _ in content["eyebrow"] = .object(["text": .string("WEEK ONE"), "visible": .bool(true), "format": .string("day")]) }

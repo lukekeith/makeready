@@ -14,7 +14,7 @@ import Observation
 /// lesson-cover D10: the lesson's stored cover as Edit lesson sees it.
 struct StoredCover: Equatable {
     var activityId: String
-    /// True while its subtitle, date line (any legacy `eyebrow.text` ignored, D15), fonts, colours and background are a new cover's defaults (D13) — turning it
+    /// True while its subtitle, date line (any legacy `eyebrow.text` ignored, D15), fonts, colours and background are a new cover's defaults (D13) and its theme is `middle` (D15) — turning it
     /// off then loses nothing, so it asks nothing.
     var isDefault: Bool
 
@@ -25,6 +25,7 @@ struct StoredCover: Equatable {
             return StoredCover(activityId: activity.id, isDefault: false)
         }
         let isDefault = activity.document.background == ActivityDocument.cover().background
+            && CoverContent.theme(forStoredId: content.theme.rawValue) == .middle
             && content.eyebrowVisible && content.eyebrowFormat == .day && content.subtitleVisible && content.subtitleText.isEmpty
             && content.eyebrowStyle == CoverContent.Style() && content.titleStyle == CoverContent.Style()
             && content.subtitleStyle == CoverContent.Style()
