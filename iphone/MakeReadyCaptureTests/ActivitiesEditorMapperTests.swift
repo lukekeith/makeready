@@ -425,6 +425,40 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorMapper.apply(move, to: .fixtureTwoObjects).textObjects[0].transform.x, 10)
     }
 
+    /// D12 ruling (final review): a style edit that changes the measured height re-places the stack inside the zone, so
+    /// a size override on the first object pushes the second below it with the theme's gap.
+    func testASizeOverrideOnAThemedPageReplacesTheStack() throws {
+        let paper = try XCTUnwrap(TextTheme.named("paper"))
+        let applied = TextThemeDocument.apply(paper, to: .fixtureTwoObjects, stock: [])
+        let edited = ActivitiesEditorMapper.apply(.init(index: 0, size: 60), to: applied)
+        let tier = try XCTUnwrap(TextThemeEngine.drawTier(edited))
+        let objects = edited.textObjects
+        func height(_ o: TextObject) -> CGFloat {
+            TextThemeEngine.measureWithUIKit(o.text, o.font, o.weight, CGFloat(o.size), paper.lineHeight(tier), CGFloat(o.transform.width))
+        }
+        XCTAssertEqual(objects[0].size, 60)
+        XCTAssertEqual(objects[0].themeOverrides, ["size"])
+        let firstBottom = CGFloat(objects[0].transform.y) + height(objects[0]) / 2
+        let secondTop = CGFloat(objects[1].transform.y) - height(objects[1]) / 2
+        XCTAssertEqual(secondTop - firstBottom, 12 * TextTheme.wu(1), accuracy: 0.01)
+    }
+
+    /// D12: a colour override changes no height, so placement stays as stored.
+    func testAColourOverrideOnAThemedPageKeepsPlacement() throws {
+        let paper = try XCTUnwrap(TextTheme.named("paper"))
+        let applied = TextThemeDocument.apply(paper, to: .fixtureTwoObjects, stock: [])
+        let moved = applied.updating { $0[path: ["content", "objects", 1, "transform", "y"]] = .number(777) }
+        let edited = ActivitiesEditorMapper.apply(.init(index: 0, color: "#FF0000"), to: moved)
+        XCTAssertEqual(edited.textObjects[1].transform.y, 777)
+    }
+
+    /// D10: a style edit on a page of an unknown theme id re-places nothing.
+    func testASizeOverrideOnAnUnknownThemeKeepsPlacement() {
+        let unknown = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["theme", "id"]] = .string("harvest-moon") }
+        let edited = ActivitiesEditorMapper.apply(.init(index: 0, size: 60), to: unknown)
+        XCTAssertEqual(edited.textObjects.map(\.transform), unknown.textObjects.map(\.transform))
+    }
+
     /// D19: the state locks placement on a text page with any theme id, known or not, and never on a Bible page.
     func testPlacementLockedFollowsTheThemeId() {
         func locked(_ doc: ActivityDocument, kind: String = "text") -> Bool {

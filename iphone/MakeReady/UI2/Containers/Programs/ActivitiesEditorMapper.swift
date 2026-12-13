@@ -233,7 +233,9 @@ enum ActivitiesEditorMapper {
 
     /// One object edit, written into that object's raw JSON field by field.
     /// text-themes: on a themed page each style the edit carries is added to the object's `themeOverrides` (D7, D11),
-    /// placement edits are ignored (D19) and a text change re-resolves the page (D12) — for an unknown id that is a no-op.
+    /// placement edits are ignored (D19), and a text change or a font, weight, size or alignment edit re-resolves the page
+    /// (D12; the overrides stay pinned, so only placement moves) — for an unknown id that is a no-op. A colour edit
+    /// changes no height and leaves placement as stored.
     static func apply(_ edit: ActivitiesEditorScreen.ObjectEdit, to doc: ActivityDocument) -> ActivityDocument {
         guard rawObjects(doc).indices.contains(edit.index) else { return doc }
         let base: [JSONPathComponent] = ["content", "objects", .index(edit.index)]
@@ -259,7 +261,8 @@ enum ActivitiesEditorMapper {
                 raw[path: base + ["transform", "rotation"]] = .number(Double(transform.rotation))
             }
         }
-        return themed && edit.text != nil ? TextThemeDocument.reresolve(updated) : updated
+        return themed && (edit.text != nil || !overrides.subtracting(["color"]).isEmpty)
+            ? TextThemeDocument.reresolve(updated) : updated
     }
 
     /// text-themes D11: the `themeOverrides` keys a style edit names — one per style field it carries. Text, width and
