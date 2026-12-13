@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// lesson-polish D8, lesson-cover D1/D10/D11: the `.editLessonTitle` destination — EditLessonScreen over one lesson's
-/// title, cover toggle and cover theme. The model owns the Save rule and the saving and error state; this joins it
-/// to the store, the navigator and sign-out. Back discards all three silently: the typed text lives only in the
-/// screen and the toggle and theme only in the model.
+/// title and cover toggle (no theme picker, D16). The model owns the Save rule and the saving and error state; this joins it
+/// to the store, the navigator and sign-out. Back discards both silently: the typed text lives only in the
+/// screen and the toggle only in the model.
 struct LessonTitleEditContainer: View {
     let programId: String
     let lessonId: String
@@ -108,15 +108,12 @@ struct LessonTitleEditContainer: View {
     }
 }
 
-/// The cover to change is not in the store (it was deleted elsewhere); the save fails and says so.
-private struct MissingCover: Error {}
-
 extension LessonTitleEditModel.CoverOps {
     /// The cover writes on the lesson's draft, loaded first when it is not in state (as the New Activity page does).
     static func live(lessonId: String) -> Self {
         let drafts = ActivityNewContainer.Actions.live
         return Self(
-            create: { _ in
+            create: {
                 let versionId = try await drafts.draftVersionId(lessonId)
                 try await ActivityActions().create(versionId: versionId, kind: "cover", title: ActivityDocument.coverTitle,
                                                    document: .cover())
@@ -124,11 +121,6 @@ extension LessonTitleEditModel.CoverOps {
                 do { _ = try await ActivityActions().reloadVersion(id: versionId) } catch {
                     AppState.shared.recordError(error, context: "LessonTitleEditContainer.createCover", surface: false)
                 }
-            },
-            setTheme: { activityId, theme in
-                guard let activity = AppState.shared.activities[activityId] else { throw MissingCover() }
-                let document = activity.document.updating { $0[path: ["content", "theme"]] = .string(theme.rawValue) }
-                try await ActivityActions().save(activityId: activityId, title: nil, document: document)
             },
             delete: { activityId in
                 try await ActivityActions().delete(activityId: activityId)

@@ -3,7 +3,7 @@
 //  MakeReady
 //
 //  lesson-polish D8, D14 and lesson-cover D1, D9-D11, D13: the Edit lesson page's state, its Save rule and what
-//  a save means — the title, the cover toggle and the cover theme saved together. The screen reports the typed
+//  a save means — the title and the cover toggle saved together (cover-designs D16: no theme here). The screen reports the typed
 //  text; this decides what it does. Pure over an injected `rename` and `coverOps`, so every rule is tested
 //  without a screen.
 //
@@ -14,8 +14,7 @@ import Observation
 /// lesson-cover D10: the lesson's stored cover as Edit lesson sees it.
 struct StoredCover: Equatable {
     var activityId: String
-    var theme: CoverTheme
-    /// True while its subtitle, small line, fonts, colours and background are a new cover's defaults (D13) — turning it
+    /// True while its subtitle, date line (any legacy `eyebrow.text` ignored, D15), fonts, colours and background are a new cover's defaults (D13) — turning it
     /// off then loses nothing, so it asks nothing.
     var isDefault: Bool
 
@@ -23,28 +22,28 @@ struct StoredCover: Equatable {
     static func from(_ activities: [ContentActivity]) -> StoredCover? {
         guard let activity = activities.first(where: { $0.kind == "cover" }) else { return nil }
         guard case .cover(let content) = activity.document.renderable else {
-            return StoredCover(activityId: activity.id, theme: .middle, isDefault: false)
+            return StoredCover(activityId: activity.id, isDefault: false)
         }
         let isDefault = activity.document.background == ActivityDocument.cover().background
-            && content.eyebrowText == nil && content.eyebrowVisible && content.eyebrowFormat == .day && content.subtitleVisible && content.subtitleText.isEmpty
+            && content.eyebrowVisible && content.eyebrowFormat == .day && content.subtitleVisible && content.subtitleText.isEmpty
             && content.eyebrowStyle == CoverContent.Style() && content.titleStyle == CoverContent.Style()
             && content.subtitleStyle == CoverContent.Style()
-        return StoredCover(activityId: activity.id, theme: content.theme, isDefault: isDefault)
+        return StoredCover(activityId: activity.id, isDefault: isDefault)
     }
 }
 
 @MainActor
 @Observable
 final class LessonTitleEditModel {
-    /// The three cover writes as a seam: the live ones go through `ActivityActions` on the lesson's draft.
+    /// The cover writes as a seam: the live ones go through `ActivityActions` on the lesson's draft. `create` writes
+    /// a D15 cover.
     struct CoverOps {
-        var create: @MainActor (_ theme: CoverTheme) async throws -> Void
-        var setTheme: @MainActor (_ activityId: String, _ theme: CoverTheme) async throws -> Void
+        var create: @MainActor () async throws -> Void
         var delete: @MainActor (_ activityId: String) async throws -> Void
         /// Reloads the lesson's draft and returns the cover it holds. Read when a create answers 409 `COVER_EXISTS`.
         var existing: @MainActor () async throws -> StoredCover? = { nil }
 
-        static let noop = CoverOps(create: { _ in }, setTheme: { _, _ in }, delete: { _ in })
+        static let noop = CoverOps(create: {}, delete: { _ in })
     }
 
     enum Outcome: Equatable { case saved, failed, gone, signOut, cancelled, ignored }
@@ -65,7 +64,6 @@ final class LessonTitleEditModel {
 
     /// D11: the draft cover state, until Save sends it. Back discards it with the model.
     private(set) var coverOn: Bool
-    private(set) var coverTheme: CoverTheme
     /// False while the lesson's draft is still being read: the toggle and picker wait for it.
     private(set) var isCoverLoaded: Bool
 
@@ -83,18 +81,16 @@ final class LessonTitleEditModel {
         storedCover = cover
         self.coverOps = coverOps
         coverOn = cover != nil
-        coverTheme = cover?.theme ?? .middle
         isCoverLoaded = coverLoaded
     }
 
     /// The draft arrived: adopt its cover, unless the leader already touched the controls.
     func adoptStoredCover(_ cover: StoredCover?) {
-        let untouched = !isCoverLoaded && coverOn == (storedCover != nil) && coverTheme == (storedCover?.theme ?? .middle)
+        let untouched = !isCoverLoaded && coverOn == (storedCover != nil)
         storedCover = cover
         isCoverLoaded = true
         if untouched {
             coverOn = cover != nil
-            coverTheme = cover?.theme ?? .middle
         }
     }
 
@@ -118,12 +114,11 @@ final class LessonTitleEditModel {
     }
 
     /// D1, D10, D13: turns the cover on or off. Returns true when the toggle must ask first (a cover that holds
-    /// edits, D10) — nothing changes until `confirmRemoveCover`; Keep changes nothing. Turning on preselects `middle`.
+    /// edits, D10) — nothing changes until `confirmRemoveCover`; Keep changes nothing. Turning on creates a D15 cover at Save.
     func setCover(_ on: Bool) -> Bool {
         if on {
             if !coverOn {
                 coverOn = true
-                if storedCover == nil { coverTheme = .middle }
             }
             return false
         }
@@ -137,12 +132,7 @@ final class LessonTitleEditModel {
         coverOn = false
     }
 
-    /// D9: the picker's choice.
-    func setTheme(_ theme: CoverTheme) {
-        coverTheme = theme
-    }
-
-    /// D11: the title is valid (D8: not blank, within 200 characters) and the title, the toggle or the theme differs.
+    /// D11: the title is valid (D8: not blank, within 200 characters) and the title or the toggle differs.
     func canSave(_ typed: String) -> Bool {
         let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= 200 else { return false }
@@ -150,11 +140,10 @@ final class LessonTitleEditModel {
     }
 
     private var coverChanged: Bool {
-        guard let storedCover else { return coverOn }
-        return !coverOn || coverTheme != storedCover.theme
+        storedCover == nil ? coverOn : !coverOn
     }
 
-    /// D11: title PATCH, then the cover create, theme update or delete. A failure stops there; what already worked
+    /// D11: title PATCH, then the cover create or delete. A failure stops there; what already worked
     /// is remembered, so the next save sends only what still differs. A second save while one runs, or one that
     /// `canSave` refuses, sends nothing.
     func save(_ typed: String) async -> Outcome {
@@ -189,25 +178,18 @@ final class LessonTitleEditModel {
         switch (storedCover, coverOn) {
         case (nil, true):
             do {
-                try await coverOps.create(coverTheme)
+                try await coverOps.create()
                 // The created cover's id is only needed by a later edit page, which reads it from the draft.
-                storedCover = StoredCover(activityId: "", theme: coverTheme, isDefault: true)
+                storedCover = StoredCover(activityId: "", isDefault: true)
             } catch let error as APIHTTPError where error.status == 409 && error.details["code"] == "COVER_EXISTS" {
-                // An earlier create reached the server but its answer was lost: the cover is there. Take it, and give
-                // it the chosen theme; with no cover found the conflict is a failure like any other.
+                // An earlier create reached the server but its answer was lost: the cover is there. Take it;
+                // with no cover found the conflict is a failure like any other.
                 guard let found = try await coverOps.existing() else { throw error }
                 storedCover = found
-                if found.theme != coverTheme {
-                    try await coverOps.setTheme(found.activityId, coverTheme)
-                    storedCover?.theme = coverTheme
-                }
             }
         case (let stored?, false):
             try await coverOps.delete(stored.activityId)
             storedCover = nil
-        case (let stored?, true) where stored.theme != coverTheme:
-            try await coverOps.setTheme(stored.activityId, coverTheme)
-            storedCover?.theme = coverTheme
         default:
             break
         }
