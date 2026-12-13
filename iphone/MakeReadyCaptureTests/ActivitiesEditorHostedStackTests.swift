@@ -329,6 +329,31 @@ extension ActivitiesEditorHostedStackTests {
         XCTAssertNil(map.elements.first { $0.name == "Hosted previous" })
     }
 
+    /// Owner 2026-12-12 (rule 1): a poll or write page in Preview follows a sideways swipe as a text page does — the page
+    /// moves with the finger and the next activity comes in beside it.
+    func testThePollAndWritePagesFollowTheSwipeWithTheirNeighbourBeside() throws {
+        for kind in ["poll", "write"] {
+            var state = ActivitiesEditorScreen.State.previewSwipeMid        // half-way to the next activity (-220 wu)
+            state.canvasContent = kind
+            state.pollPreview = kind == "poll"
+            state.writePreview = kind == "write"
+            state.nextPage = []
+            state.nextHosted = true
+            let map = UI2ElementMap()
+            let page = Color.gray.ui2Element("Hosted page")
+            let window = hostedWindow(
+                ActivitiesEditorScreen(state: state, pollPage: { page }, writePage: { page }, hostedNeighbour: { _ in
+                    Color.gray.ui2Element("Hosted next")
+                }).ui2ElementMap(map))
+            addTeardownBlock { @MainActor in window.isHidden = true }
+            let outgoing = try XCTUnwrap(map.elements.first { $0.name == "Hosted page" }?.rect, kind)
+            let incoming = try XCTUnwrap(map.elements.first { $0.name == "Hosted next" }?.rect,
+                                         "\(kind): no neighbour in \(map.elements.map(\.name))")
+            XCTAssertEqual(outgoing.minX, -220, accuracy: 0.5, "\(kind): the page does not follow the swipe")
+            XCTAssertEqual(incoming.minX, outgoing.maxX, accuracy: 0.5, kind)
+        }
+    }
+
     func testEveryHostedKindKeepsTheRailWhereATextPageHasIt() throws {
         let reference = try textPageRail()
         XCTAssertLessThanOrEqual(reference.maxY, 956.5, "the rail runs off the window")
