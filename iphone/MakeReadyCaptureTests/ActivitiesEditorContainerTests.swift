@@ -1110,6 +1110,111 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(app.errors.last?.surface, true); XCTAssertNotNil(app.errors.last?.retry)
     }
 
+    // text-themes Task 7: editing a themed page (D7, D9, D10, D11, D12, D17, D19)
+    // The fixture opens in Preview and Idle, so each test enters Edit (and, where it ends or cancels a text edit,
+    // taps the object) before the plan's steps; the assertions are the plan's.
+
+    /// D11, D9: a size edit pins the size and survives the next text change and save.
+    func testSizeOverrideSurvives() async {
+        let (model, api) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper")
+        model.enterEdit(at: .zero); await model.tapObject(0)
+        model.edit(.init(index: 0, size: 50))
+        model.edit(.init(index: 0, text: String(repeating: "a", count: 400)))
+        await model.commitEdit()
+        let o = api.lastPutDocument!.textObjects[0]
+        XCTAssertEqual(o.size, 50); XCTAssertEqual(o.themeOverrides, ["size"]); XCTAssertEqual(o.alignment, "left")
+        XCTAssertTrue([400, 500, 700].contains(o.weight))
+    }
+
+    /// D12: opening a themed page placed by an old build moves nothing.
+    func testNoReresolveOnOpen() {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper", x: 300, rotation: 10)
+        XCTAssertEqual(model.document.textObjects[0].transform.x, 300); XCTAssertEqual(model.document.textObjects[0].transform.rotation, 10)
+    }
+
+    /// D4, D12: crossing 350 characters re-resolves to the long tier.
+    func testTypingCrossesTier() {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper")
+        model.enterEdit(at: .zero)
+        model.edit(.init(index: 0, text: String(repeating: "a", count: 351)))
+        XCTAssertEqual(model.document.raw[path: "content.verticalAnchor"] as? String, "top")
+    }
+
+    /// D19: a themed page locks placement and ignores a transform edit.
+    func testPlacementLocked() {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper")
+        model.enterEdit(at: .zero)
+        XCTAssertTrue(model.screenState.placementLocked)
+        let x = model.document.textObjects[0].transform.x
+        model.edit(.init(index: 0, transform: .init(x: 10, y: 10, scale: 2, rotation: 30)))
+        XCTAssertEqual(model.document.textObjects[0].transform.x, x)
+    }
+
+    /// D19: tapEmpty on a themed page stacks the new object in the zone.
+    func testTapEmptyStacks() {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper")
+        model.enterEdit(at: .zero)
+        model.tapEmpty(at: CGPoint(x: 30, y: 900))
+        XCTAssertEqual(model.document.textObjects.count, 2); XCTAssertEqual(model.document.textObjects[1].transform.x, 220, accuracy: 0.01)
+        // Not at the tap: stacked below the first object, inside the zone.
+        let objects = model.document.textObjects
+        XCTAssertNotEqual(objects[1].transform.y, 900); XCTAssertGreaterThan(objects[1].transform.y, objects[0].transform.y)
+    }
+
+    /// D19: Cancel also undoes what a re-resolve changed outside the edited object (the page's anchor).
+    func testCancelRestoresThePageAnchor() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper")
+        model.enterEdit(at: .zero); await model.tapObject(0)
+        let before = model.document
+        model.edit(.init(index: 0, text: String(repeating: "a", count: 351)))
+        XCTAssertEqual(model.document.raw[path: ["content", "verticalAnchor"]], .string("top"))
+        await model.cancel()
+        XCTAssertEqual(model.document, before)
+    }
+
+    /// D19: Cancel restores theme and objects from the edit's start.
+    func testCancelRestores() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper")
+        model.enterEdit(at: .zero); await model.tapObject(0)
+        let before = model.document
+        model.edit(.init(index: 0, text: "Changed")); model.edit(.init(index: 0, color: "#FF0000"))
+        await model.cancel()
+        XCTAssertEqual(model.document, before)
+    }
+
+    /// D10, D19: on an unknown id tapEmpty appends at today's default, nothing re-resolves, and overrides still record.
+    func testUnknownIdAppendsAtTheTapAndStillRecordsOverrides() {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "harvest-moon", x: 300)
+        model.enterEdit(at: .zero)
+        XCTAssertTrue(model.screenState.placementLocked)
+        model.tapEmpty(at: CGPoint(x: 30, y: 900))
+        XCTAssertEqual(model.document.textObjects.count, 2)
+        XCTAssertEqual(model.document.textObjects[1].transform.y, 900); XCTAssertEqual(model.document.textObjects[0].transform.x, 300)
+        model.edit(.init(index: 1, text: "Hi", color: "#FF0000"))
+        XCTAssertEqual(model.document.textObjects[1].themeOverrides, ["color"])
+        XCTAssertEqual(model.document.textObjects[0].transform.x, 300)
+    }
+
+    /// D19: on a themed page an existing object emptied of its words and closed with Done is removed.
+    func testAnEmptiedObjectIsRemovedByDone() async {
+        let (model, api) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper")
+        model.enterEdit(at: .zero); await model.tapObject(0)
+        model.edit(.init(index: 0, text: "  "))
+        await model.done()
+        XCTAssertTrue(model.document.textObjects.isEmpty)
+        XCTAssertEqual(api.lastPutDocument?.textObjects.count, 0)
+    }
+
+    /// D12: a save with no text change sends the document as stored.
+    func testAnUnrelatedSaveSendsTheDocumentAsStored() async {
+        let (model, api) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper", x: 300, rotation: 10)
+        model.enterEdit(at: .zero); await model.tapObject(0)
+        model.edit(.init(index: 0, color: "#FF0000"))
+        await model.commitEdit()
+        let o = api.lastPutDocument!.textObjects[0]
+        XCTAssertEqual(o.transform.x, 300); XCTAssertEqual(o.transform.rotation, 10); XCTAssertEqual(o.color, "#FF0000")
+    }
+
     // cover-editor-polish D5: the right-edge size rail for the title and subtitle
 
     func testCoverSizeRailShowsOnlyForTitleAndSubtitleAndWritesOnLift() async {
@@ -2480,9 +2585,15 @@ extension Array where Element == ContentActivity {
 /// text-themes: a text page with one object holding `text`, optionally themed, its stock and image loads silenced.
 @MainActor
 enum ActivitiesEditorContainerFixture {
-    static func textPage(text: String, themeId: String? = nil) -> (ActivitiesEditorContainer.Model, ScriptedActivityActions) {
+    /// `x` and `rotation` place the object as an old build may have left it.
+    static func textPage(text: String, themeId: String? = nil, x: Double = 220, rotation: Double = 0)
+        -> (ActivitiesEditorContainer.Model, ScriptedActivityActions) {
         let added = ActivitiesEditorMapper.appendObject(to: ActivityNewContainer.textDocument(title: "Text"), centerY: 478)
         var document = ActivitiesEditorMapper.apply(.init(index: added.index, text: text), to: added.document)
+        document = document.updating {
+            $0[path: ["content", "objects", 0, "transform", "x"]] = .number(x)
+            $0[path: ["content", "objects", 0, "transform", "rotation"]] = .number(rotation)
+        }
         if let themeId { document = document.updating { $0[path: ["theme", "id"]] = .string(themeId) } }
         let actions = ScriptedActivityActions()
         let model = ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: document, actions: actions)
@@ -2503,5 +2614,20 @@ extension ActivitiesEditorContainer.Model {
     func openThemeSheetForTest() async {
         enterEdit(at: .zero)
         await openTextThemeSheet(app: AppState())
+    }
+
+    /// The screen's state on an app of its own.
+    var screenState: ActivitiesEditorScreen.State { ActivitiesEditorContainer.screenState(self, app: AppState()) }
+}
+
+extension JSONValue {
+    /// Test-only: the value at a dotted key path, unwrapped to a Swift string, number or bool.
+    subscript(path path: String) -> Any? {
+        switch self[path: path.split(separator: ".").map { JSONPathComponent.key(String($0)) }] {
+        case .string(let value)?: return value
+        case .number(let value)?: return value
+        case .bool(let value)?: return value
+        default: return nil
+        }
     }
 }

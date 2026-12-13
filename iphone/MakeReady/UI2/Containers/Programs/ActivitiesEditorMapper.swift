@@ -87,6 +87,8 @@ enum ActivitiesEditorMapper {
         state.objectIDs = objects.map(\.id)
         // text-themes D18: Theme leads the page bar on a canvas text page only.
         state.showsThemeTool = pageBarTools(kind: kind, isFlow: document.flow != nil).contains(.theme)
+        // text-themes D19: a theme id, known or not, owns the placement — nothing moves, scales or is dragged to delete.
+        state.placementLocked = kind == "text" && isThemedTextPage(document)
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
         if kind == "text" || kind == "bible" { state.toolbarTone = toolbarTone(for: background) }
         if let flow = document.flow, let stack = BibleScripture.stack(of: document) {
@@ -222,16 +224,25 @@ enum ActivitiesEditorMapper {
     // MARK: - D33: edits → document patches
 
     /// One object edit, written into that object's raw JSON field by field.
+    /// text-themes: on a themed page each style the edit carries is added to the object's `themeOverrides` (D7, D11),
+    /// placement edits are ignored (D19) and a text change re-resolves the page (D12) — for an unknown id that is a no-op.
     static func apply(_ edit: ActivitiesEditorScreen.ObjectEdit, to doc: ActivityDocument) -> ActivityDocument {
         guard rawObjects(doc).indices.contains(edit.index) else { return doc }
         let base: [JSONPathComponent] = ["content", "objects", .index(edit.index)]
-        return doc.updating { raw in
+        let themed = isThemedTextPage(doc)
+        let overrides = themed ? overrideKeys(for: edit) : []
+        let updated = doc.updating { raw in
             if let text = edit.text { raw[path: base + ["text"]] = .string(text) }
             if let font = edit.font { raw[path: base + ["font"]] = .string(font) }
             if let weight = edit.weight { raw[path: base + ["weight"]] = .number(Double(weight)) }
             if let size = edit.size { raw[path: base + ["size"]] = .number(Double(size)) }
             if let color = edit.color { raw[path: base + ["color"]] = .string(color) }
             if let alignment = edit.alignment { raw[path: base + ["alignment"]] = .string(alignment) }
+            if !overrides.isEmpty {
+                let listed = doc.textObjects.indices.contains(edit.index) ? doc.textObjects[edit.index].themeOverrides : []
+                raw[path: base + ["themeOverrides"]] = .array(listed.union(overrides).sorted().map { .string($0) })
+            }
+            guard !themed else { return }
             if let width = edit.width { raw[path: base + ["transform", "width"]] = .number(Double(width)) }
             if let transform = edit.transform {
                 raw[path: base + ["transform", "x"]] = .number(Double(transform.x))
@@ -240,10 +251,30 @@ enum ActivitiesEditorMapper {
                 raw[path: base + ["transform", "rotation"]] = .number(Double(transform.rotation))
             }
         }
+        return themed && edit.text != nil ? TextThemeDocument.reresolve(updated) : updated
+    }
+
+    /// text-themes D11: the `themeOverrides` keys a style edit names — one per style field it carries. Text, width and
+    /// transform name none.
+    static func overrideKeys(for edit: ActivitiesEditorScreen.ObjectEdit) -> Set<String> {
+        var keys: Set<String> = []
+        if edit.font != nil { keys.insert("font") }
+        if edit.weight != nil { keys.insert("weight") }
+        if edit.size != nil { keys.insert("size") }
+        if edit.color != nil { keys.insert("color") }
+        if edit.alignment != nil { keys.insert("alignment") }
+        return keys
+    }
+
+    /// text-themes D19: a text page carrying a theme id, known to this build or not — its placement belongs to the theme.
+    static func isThemedTextPage(_ doc: ActivityDocument) -> Bool {
+        doc.themeId != nil && TextThemeDocument.isTextCanvas(doc)
     }
 
     /// A tap on the empty canvas: a new, empty object at the tap's height, appended last (on top).
     /// Its colour contrasts with the page so the leader sees what they type.
+    /// text-themes D19: on a themed page the new object is re-resolved into the zone's stack instead (an unknown id
+    /// leaves it at the tap, as here).
     static func appendObject(to doc: ActivityDocument, centerY: Double) -> (document: ActivityDocument, index: Int) {
         let objects = rawObjects(doc)
         let object: JSONValue = .object([
@@ -264,7 +295,7 @@ enum ActivitiesEditorMapper {
             "highlights": .array([])
         ])
         let updated = doc.updating { $0[path: ["content", "objects"]] = .array(objects + [object]) }
-        return (updated, objects.count)
+        return (isThemedTextPage(updated) ? TextThemeDocument.reresolve(updated) : updated, objects.count)
     }
 
     /// Removes one object (a new object Done leaves empty).

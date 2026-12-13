@@ -388,6 +388,53 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         let clip = try JSONDecoder.apiDecoder.decode(ContentActivity.self, from: Data(json.utf8))
         XCTAssertEqual(ActivitiesEditorMapper.slideSummaries([clip]).first?.youtube?.title, "Genesis")
     }
+
+    // MARK: - text-themes D7, D11, D19: edits on a themed page
+
+    /// D11: each style an edit carries names its own override key; text and placement name none.
+    func testOverrideKeysNameEachStyleTheEditCarries() {
+        XCTAssertEqual(ActivitiesEditorMapper.overrideKeys(for: .init(index: 0, font: "serif", weight: 700, size: 30)),
+                       ["font", "weight", "size"])
+        XCTAssertEqual(ActivitiesEditorMapper.overrideKeys(for: .init(index: 0, color: "#FF0000", alignment: "left")),
+                       ["color", "alignment"])
+        XCTAssertEqual(ActivitiesEditorMapper.overrideKeys(
+            for: .init(index: 0, text: "x", width: 200, transform: .init(x: 1, y: 1, scale: 1, rotation: 0))), [])
+    }
+
+    /// D7, D11: on a themed page an edit adds its keys to the object's list, keeping the ones already there.
+    func testAThemedEditAddsItsKeysToTheObjectsOverrides() {
+        let themed = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["theme", "id"]] = .string("harvest-moon") }
+        var doc = ActivitiesEditorMapper.apply(.init(index: 1, size: 30), to: themed)
+        doc = ActivitiesEditorMapper.apply(.init(index: 1, color: "#FF0000"), to: doc)
+        XCTAssertEqual(doc.textObjects[1].themeOverrides, ["size", "color"])
+        XCTAssertEqual(doc.textObjects[0].themeOverrides, [])
+    }
+
+    /// D11: an unthemed page records no overrides.
+    func testAnUnthemedEditRecordsNoOverrides() {
+        let doc = ActivitiesEditorMapper.apply(.init(index: 0, size: 30), to: .fixtureTwoObjects)
+        XCTAssertEqual(doc.textObjects[0].themeOverrides, [])
+        XCTAssertNil(doc.raw[path: ["content", "objects", 0, "themeOverrides"]])
+    }
+
+    /// D19: a themed page ignores a move, scale, rotation or width edit; an unthemed one takes it.
+    func testAThemedPageIgnoresPlacementEdits() {
+        let themed = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["theme", "id"]] = .string("harvest-moon") }
+        let move = ActivitiesEditorScreen.ObjectEdit(index: 0, width: 200, transform: .init(x: 10, y: 10, scale: 2, rotation: 30))
+        XCTAssertEqual(ActivitiesEditorMapper.apply(move, to: themed), themed)
+        XCTAssertEqual(ActivitiesEditorMapper.apply(move, to: .fixtureTwoObjects).textObjects[0].transform.x, 10)
+    }
+
+    /// D19: the state locks placement on a text page with any theme id, known or not, and never on a Bible page.
+    func testPlacementLockedFollowsTheThemeId() {
+        func locked(_ doc: ActivityDocument, kind: String = "text") -> Bool {
+            ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "", kind: kind).placementLocked
+        }
+        let unknown = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["theme", "id"]] = .string("harvest-moon") }
+        XCTAssertTrue(locked(unknown))
+        XCTAssertFalse(locked(.fixtureTwoObjects))
+        XCTAssertFalse(locked(unknown, kind: "bible"))
+    }
 }
 
 // MARK: - Fixtures

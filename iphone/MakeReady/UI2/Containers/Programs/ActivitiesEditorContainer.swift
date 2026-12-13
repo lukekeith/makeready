@@ -1196,11 +1196,15 @@ struct ActivitiesEditorContainer: View {
 
         /// Cancel restores only the edited object — an added one is removed, an existing one goes back
         /// to how it was — and keeps every page edit made meanwhile, saving them if any (text-activity-v2 D19).
+        /// text-themes D19: on a themed page a re-resolve moved every object and the anchor, so Cancel restores the whole
+        /// document from the edit's start, theme included.
         func cancel() async {
             if cancelBlockEdit() { return }
             if canvasContent == .cover, coverEditingSlot != nil { return cancelCoverTextEdit() }
             guard editingIndex >= 0, !isDeleting else { return }
-            if editAddedObject {
+            if let editStart, ActivitiesEditorMapper.isThemedTextPage(editStart) {
+                document = editStart
+            } else if editAddedObject {
                 document = ActivitiesEditorMapper.removeObject(at: editingIndex, from: document)
             } else if let editStart {
                 let originals = ActivitiesEditorMapper.rawObjects(editStart)
@@ -1263,8 +1267,10 @@ struct ActivitiesEditorContainer: View {
         func commitEdit() async -> Int? {
             guard editingIndex >= 0 else { return nil }
             var dropped: Int?
-            if isAddedObjectEmpty {
+            if isAddedObjectEmpty || isThemedObjectEmpty {
                 document = ActivitiesEditorMapper.removeObject(at: editingIndex, from: document)
+                // text-themes D12: one object fewer is a text change — the rest restack in the zone.
+                if ActivitiesEditorMapper.isThemedTextPage(document) { document = TextThemeDocument.reresolve(document) }
                 dropped = editingIndex
             }
             endEditing()
@@ -1275,6 +1281,13 @@ struct ActivitiesEditorContainer: View {
         /// The text being edited was added by this edit and holds no words.
         private var isAddedObjectEmpty: Bool {
             guard editingIndex >= 0, editAddedObject, let text = ActivitiesEditorMapper.text(at: editingIndex, in: document) else { return false }
+            return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+
+        /// text-themes D19: on a themed page, where nothing is dragged to delete, any object left without words is removed.
+        private var isThemedObjectEmpty: Bool {
+            guard editingIndex >= 0, ActivitiesEditorMapper.isThemedTextPage(document),
+                  let text = ActivitiesEditorMapper.text(at: editingIndex, in: document) else { return false }
             return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
 

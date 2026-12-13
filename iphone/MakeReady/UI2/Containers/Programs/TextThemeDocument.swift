@@ -83,7 +83,7 @@ enum TextThemeDocument {
     }
 
     /// SPEC §iphone: scoped to `kind == "text"` pages drawn as a canvas; a Bible (or any other) page is never touched.
-    private static func isTextCanvas(_ doc: ActivityDocument) -> Bool {
+    static func isTextCanvas(_ doc: ActivityDocument) -> Bool {
         guard case .canvas = doc.renderable, case .string("text")? = doc.raw[path: ["kind"]] else { return false }
         return true
     }
