@@ -8,6 +8,7 @@ revising
 
 ## What was tried
 - 0 fleet run(s) in all — `git log --oneline -- docs/features/bible-themes` lists what each changed
+- 2026-12-12 retry: the cause no longer held — the revision the park waited on had already landed (e6741619, 556ea62f: the open theme catalogue, D7). Audited instead (2b69af57)
 
 ## Evidence
 - no run log
@@ -25,3 +26,4 @@ revising
 ## History
 - 2026-12-12 parked — revising
 - 2026-12-12 unparked by a person — named to /builder:agent or /builder:fleet
+- 2026-12-12 retried by the fleet — cause gone (revision landed); audited, on to the plan
