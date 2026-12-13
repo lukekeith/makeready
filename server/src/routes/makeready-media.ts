@@ -31,6 +31,13 @@ const createSchema = z.object({
   altText: z.string().max(2000).optional(),
   tags: tagsSchema.optional(),
   d2mSlug: z.string().min(1).max(200).optional(),
+  collection: z.enum(['backgrounds']).optional(),
+  collectionKey: z.string().min(1).max(120).regex(/^[a-z0-9-]+$/).optional(),
+}).superRefine((value, ctx) => {
+  // theme-backgrounds D14: a Background has both fields or neither.
+  if (!!value.collection !== !!value.collectionKey) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'collection and collectionKey go together', path: ['collection'] })
+  }
 })
 
 const patchSchema = z.object({
@@ -38,6 +45,8 @@ const patchSchema = z.object({
   description: z.string().max(2000).nullable().optional(),
   altText: z.string().max(2000).nullable().optional(),
   tags: tagsSchema.optional(),
+  collection: z.enum(['backgrounds']).nullable().optional(),
+  isActive: z.boolean().optional(),
 })
 
 function fail(res: any, error: unknown, what: string) {

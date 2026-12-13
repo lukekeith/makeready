@@ -148,3 +148,8 @@ enums:
     values:
       - DRAFT
       - PUBLISHED
+
+  # theme-backgrounds D1: marks a MakeReady Media row as part of a named collection.
+  MediaCollection:
+    values:
+      - BACKGROUNDS
