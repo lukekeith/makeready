@@ -1,7 +1,7 @@
 size: lg
-state: building
-next: /builder:resume --path docs/features/text-themes
-head: 8eb3b7b5
+state: built
+next: /builder:agent-walk --path /Users/lukekeith/www/makeready.fleet/text-themes/docs/features/text-themes
+head: fc562244
 ticket: none
 branch: builder/text-themes
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-13 fc562244
 ui2: none
 auto: on 2026-12-12
 agent-walk: on 2026-12-12
