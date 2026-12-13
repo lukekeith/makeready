@@ -1,7 +1,7 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/text-themes
-head: 65c74453
+head: a99ca8d8
 ticket: none
 branch: builder/text-themes
 pr: none
@@ -14,4 +14,5 @@ target: main
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-12
+agent-walk: on 2026-12-12
