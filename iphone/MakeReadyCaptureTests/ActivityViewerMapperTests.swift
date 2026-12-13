@@ -69,6 +69,31 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "G", day: 2, date: date, mode: .player).eyebrow, "MAR 1")
     }
 
+    private func decodeCover(_ content: String) throws -> CoverContent {
+        let json = ##"{"schemaVersion":1,"kind":"cover","background":{"color":"#1C1C1E"},"actions":[],"fallback":{"title":"x","body":"y"},"content":\##(content)}"##
+        let document = try JSONDecoder().decode(ActivityDocument.self, from: Data(json.utf8))
+        guard case .cover(let c) = document.renderable else { throw NSError(domain: "not a cover", code: 0) }
+        return c
+    }
+
+    /// D18: the scheduled date beats today, and the format reaches the state.
+    func testCoverStateResolvesScheduledDate() throws {
+        let content = try decodeCover(#"{"type":"cover","theme":"middle","eyebrow":{"format":"monthDay"},"title":{},"subtitle":{"text":""}}"#)
+        let june5 = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 6, day: 5).date!
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: june5, mode: .player)
+        XCTAssertEqual(state.eyebrow.uppercased(), "JUN 5")
+        XCTAssertTrue(state.eyebrowVisible)
+        XCTAssertEqual(state.day, 2)
+        XCTAssertFalse(state.eyebrowIsDay)
+    }
+
+    /// D7: a switched-off text is hidden by its flag.
+    func testCoverStateHidesSwitchedOffTexts() throws {
+        let content = try decodeCover(#"{"type":"cover","theme":"middle","eyebrow":{"visible":false},"title":{},"subtitle":{"text":"s","visible":false}}"#)
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: Date(), mode: .player)
+        XCTAssertFalse(state.eyebrowVisible); XCTAssertFalse(state.subtitleVisible)
+    }
+
     func testTheCoverStateCarriesTypedTextStylesAndMode() {
         let c = CoverContent(theme: .numeral, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
                              eyebrowStyle: .init(font: "serif", color: "#FF0000"), titleStyle: .init(color: "#00FF00"))

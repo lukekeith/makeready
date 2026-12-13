@@ -19,7 +19,7 @@ enum ActivitiesEditorMapper {
     /// save/load flags on top. D17: the highlight tool, the effects tool and the eyedropper are off.
     static func state(document: ActivityDocument, media: [String: MediaMapEntry], slides: [ContentActivity],
                       activeID: String, kind: String = "text",
-                      lessonTitle: String? = nil, day: Int? = nil) -> ActivitiesEditorScreen.State {
+                      lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil) -> ActivitiesEditorScreen.State {
         let objects = document.textObjects
         let raw = rawObjects(document)
         let background = document.background
@@ -42,7 +42,7 @@ enum ActivitiesEditorMapper {
             showsEyedropper: false,
             slideIDs: ordered.map(\.id),
             slideLabels: ordered.map(\.title),
-            slideImages: slideImages(slides, media: media, lessonTitle: lessonTitle, day: day),
+            slideImages: slideImages(slides, media: media, lessonTitle: lessonTitle, day: day, date: date),
             activeID: activeID,
             objectTexts: objects.map(\.text),
             objectFonts: objects.map { fontKey($0.font) },
@@ -286,8 +286,8 @@ enum ActivitiesEditorMapper {
     /// Each chip's screenshot URL, parallel to the chips ("" = none): the rendered thumbnail for a canvas
     /// kind, the poster for a video, the still for YouTube — the program-home rail's own rule.
     static func slideImages(_ slides: [ContentActivity], media: [String: MediaMapEntry],
-                            lessonTitle: String? = nil, day: Int? = nil) -> [String] {
-        slideSummaries(slides).map { StudyProgramHomeMapper.slideImage($0, media: media, lessonTitle: lessonTitle, day: day) }
+                            lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil) -> [String] {
+        slideSummaries(slides).map { StudyProgramHomeMapper.slideImage($0, media: media, lessonTitle: lessonTitle, day: day, date: date) }
     }
 
     // MARK: - video-recorder D18: videos on their way to the lesson

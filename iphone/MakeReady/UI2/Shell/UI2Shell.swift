@@ -354,11 +354,12 @@ struct UI2Shell: View {
         case let .activityNew(programId, lessonId): ActivityNewContainer(programId: programId, lessonId: lessonId)  // program-lesson-add-activity D2
         case let .activitySort(programId, lessonId): ActivitySortContainer(programId: programId, lessonId: lessonId)  // activity-sort D14
         case let .lessonSort(programId): LessonSortContainer(programId: programId)  // lesson-sort D15
-        case let .activitiesEditor(activityId, pinnedVersionId): ActivitiesEditorContainer(activityId: activityId, pinnedVersionId: pinnedVersionId)  // text-activity D39
+        case let .activitiesEditor(activityId, pinnedVersionId, scheduledDate):
+            ActivitiesEditorContainer(activityId: activityId, pinnedVersionId: pinnedVersionId, scheduledDate: scheduledDate)  // text-activity D39
         case let .lessonVideo(lessonId, versionId):
             ActivitiesEditorContainer(recordingIn: lessonId, versionId: versionId)  // video-recorder D18
-        case let .activityViewer(lessonVersionId, activityId):
-            ActivityViewerContainer(lessonVersionId: lessonVersionId, activityId: activityId)  // text-activity D39
+        case let .activityViewer(lessonVersionId, activityId, scheduledDate):
+            ActivityViewerContainer(lessonVersionId: lessonVersionId, activityId: activityId, scheduledDate: scheduledDate)  // text-activity D39
         case let .chooseActivityBackground(activityId): MediaHomeContainer(mode: .pickActivityBackground(activityId: activityId))  // D40
         // bible-verse-picker D2: the four picker pages.
         case let .bibleBooks(flowId): BibleBooksContainer(flowId: flowId)

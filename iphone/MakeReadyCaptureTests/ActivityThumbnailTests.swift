@@ -231,7 +231,16 @@ final class ActivityThumbnailTests: XCTestCase {
         let k = ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2)
         XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Mercy", day: 2))
         XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 3))
-        XCTAssertTrue(k.contains("r=8"))
+        XCTAssertTrue(k.contains("r=9"))
+    }
+
+    /// D20d: the resolved date line is part of a cover's key.
+    func testCoverThumbnailKeyCarriesDateLine() {
+        let coverSummary = summary(kind: "cover", document: .cover())
+        let a = ActivityThumbnail.key(for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 5")
+        let b = ActivityThumbnail.key(for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 6")
+        XCTAssertNotEqual(a, b)
+        XCTAssertTrue(a.contains("r=9"))
     }
 
     func testACoverRendersAtTheSlideSize() throws {

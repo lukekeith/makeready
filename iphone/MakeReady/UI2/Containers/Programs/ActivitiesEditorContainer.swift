@@ -62,9 +62,12 @@ struct ActivitiesEditorContainer: View {
 
     /// `pinnedVersionId` is the calendar's: the editor then stays on that one version (calendar-lesson-edit D16).
     /// The route carries it, so Done and Back pop this very page.
-    init(activityId: String, pinnedVersionId: String? = nil) {
-        route = .activitiesEditor(activityId: activityId, pinnedVersionId: pinnedVersionId)
-        _model = State(initialValue: Model.resolving(activityId: activityId, pinnedVersionId: pinnedVersionId))
+    /// cover-designs D18: `scheduledDate` is the calendar's date for the lesson — its covers' date line; nil is today.
+    init(activityId: String, pinnedVersionId: String? = nil, scheduledDate: Date? = nil) {
+        route = .activitiesEditor(activityId: activityId, pinnedVersionId: pinnedVersionId, scheduledDate: scheduledDate)
+        let model = Model.resolving(activityId: activityId, pinnedVersionId: pinnedVersionId)
+        model.scheduledDate = scheduledDate
+        _model = State(initialValue: model)
     }
 
     /// video-recorder D18: the `.lessonVideo` destination — the editor on the inline recorder, for a new video activity.
@@ -147,9 +150,9 @@ struct ActivitiesEditorContainer: View {
             let slides = app.activities(forVersion: model.lessonVersionId)
             let context = ActivityThumbnail.lessonContext(model.lessonId)
             var seeded = await ActivityThumbnail.seed(ActivitiesEditorMapper.slideSummaries(slides), media: app.mediaMap,
-                                                      lessonTitle: context.title, day: context.day)
-            let others = ActivitiesEditorMapper.slideImages(slides, media: app.mediaMap,
-                                                            lessonTitle: context.title, day: context.day).filter { $0.hasPrefix("http") }
+                                                      lessonTitle: context.title, day: context.day, date: model.scheduledDate)
+            let others = ActivitiesEditorMapper.slideImages(slides, media: app.mediaMap, lessonTitle: context.title,
+                                                            day: context.day, date: model.scheduledDate).filter { $0.hasPrefix("http") }
             if await UI2ImageLoader.seed(others, context: "ActivitiesEditorContainer.chips") { seeded = true }
             if seeded { imagesSeeded += 1 }
         }
@@ -244,7 +247,7 @@ struct ActivitiesEditorContainer: View {
     /// cover-editor-polish D2: the cover sliding back in from the activity after it, drawn as Preview draws it.
     @ViewBuilder private var coverNeighbour: some View {
         if let cover = Self.previousCover(model, app: AppState.shared),
-           let state = Self.coverNeighbourState(cover, lessonId: model.lessonId, app: AppState.shared) {
+           let state = Self.coverNeighbourState(cover, lessonId: model.lessonId, date: model.scheduledDate, app: AppState.shared) {
             CoverPage(state: state)
         }
     }
@@ -564,7 +567,8 @@ struct ActivitiesEditorContainer: View {
     private var chipImageKey: [String] {
         let context = ActivityThumbnail.lessonContext(model.lessonId)
         return ActivitiesEditorMapper.slideImages(AppState.shared.activities(forVersion: model.lessonVersionId),
-                                                  media: AppState.shared.mediaMap, lessonTitle: context.title, day: context.day)
+                                                  media: AppState.shared.mediaMap, lessonTitle: context.title, day: context.day,
+                                                  date: model.scheduledDate)
     }
 
     /// D37: the chips with the new activity's empty placeholder right after `after` (at the end when it is not a
@@ -586,7 +590,7 @@ struct ActivitiesEditorContainer: View {
         var state = ActivitiesEditorMapper.state(document: model.document, media: app.mediaMap,
                                                  slides: app.activities(forVersion: model.lessonVersionId),
                                                  activeID: model.activityId, kind: model.kind,
-                                                 lessonTitle: context.title, day: context.day)
+                                                 lessonTitle: context.title, day: context.day, date: model.scheduledDate)
         state = ActivitiesEditorMapper.withBackgroundRail(state, document: model.document)
         state.editorMode = model.editingIndex >= 0 ? "editing" : "idle"
         // activity-preview-edit D8: Highlight enters the mode on one scripture block, by its id.
@@ -771,11 +775,12 @@ struct ActivitiesEditorContainer: View {
 
     /// cover-editor-polish D2: a stored cover as Preview draws it — C-173 in `player` mode, resolved as the player does.
     @MainActor
-    static func coverNeighbourState(_ activity: ContentActivity, lessonId: String, app: AppState) -> CoverPage.State? {
+    static func coverNeighbourState(_ activity: ContentActivity, lessonId: String, date: Date? = nil,
+                                    app: AppState) -> CoverPage.State? {
         guard case .cover(let content) = activity.document.renderable else { return nil }
         let context = ActivityThumbnail.lessonContext(lessonId)
         return ActivityViewerMapper.coverState(
-            content, lessonTitle: context.title, day: context.day, mode: .player,
+            content, lessonTitle: context.title, day: context.day, date: date ?? Date(), mode: .player,
             background: ActivityViewerMapper.coverBackground(activity.document.background, media: app.mediaMap))
     }
 
@@ -783,7 +788,7 @@ struct ActivitiesEditorContainer: View {
     @MainActor
     static func coverNeighbourImageURLs(_ model: Model) -> [String] {
         guard let cover = previousCover(model, app: .shared),
-              let state = coverNeighbourState(cover, lessonId: model.lessonId, app: .shared),
+              let state = coverNeighbourState(cover, lessonId: model.lessonId, date: model.scheduledDate, app: .shared),
               let url = state.background.image?.imageURL else { return [] }
         return [url.absoluteString]
     }
@@ -864,6 +869,8 @@ struct ActivitiesEditorContainer: View {
         /// calendar-lesson-edit D16: the one version this editor loads, reloads, remaps, creates in and deletes from —
         /// never the lesson's draft. Nil for every program entry.
         let pinnedVersionId: String?
+        /// cover-designs D18: the calendar's date for this lesson, which its covers' date line shows; nil is today.
+        var scheduledDate: Date?
         /// The open activity's kind: `bible` shows the highlight tool and locks its scripture (D21).
         private(set) var kind: String
         /// The edit buffer: the whole document, as the next Done will PUT it.
@@ -2423,7 +2430,7 @@ struct ActivitiesEditorContainer: View {
         private func coverText(of slot: CoverPage.Slot) -> String {
             guard case .cover(let content) = document.renderable else { return "" }
             switch slot {
-            case .eyebrow: return content.dateLine(day: ActivityThumbnail.lessonContext(lessonId).day, date: Date(), uppercase: true) ?? ""
+            case .eyebrow: return content.dateLine(day: ActivityThumbnail.lessonContext(lessonId).day, date: scheduledDate ?? Date(), uppercase: true) ?? ""
             case .title: return cover?.lessonTitle ?? ""
             case .subtitle: return content.subtitleText
             }
@@ -2742,7 +2749,8 @@ extension ActivitiesEditorContainer {
         guard case .cover(let content) = model.document.renderable else { return nil }
         let context = ActivityThumbnail.lessonContext(model.lessonId)
         let page = ActivityViewerMapper.coverState(
-            content, lessonTitle: model.cover?.lessonTitle ?? context.title, day: context.day, mode: .editor,
+            content, lessonTitle: model.cover?.lessonTitle ?? context.title, day: context.day, date: model.scheduledDate ?? Date(),
+            mode: .editor,
             background: ActivityViewerMapper.coverBackground(model.document.background, media: app.mediaMap))
         var state = CoverEditorScreen.State(theme: page.theme, eyebrow: page.eyebrow, title: page.title,
                                             subtitle: page.subtitle, background: page.background)
@@ -2785,7 +2793,8 @@ extension ActivitiesEditorContainer {
         guard case .cover(let content) = model.document.renderable else { return nil }
         let context = ActivityThumbnail.lessonContext(model.lessonId)
         return ActivityViewerMapper.coverState(
-            content, lessonTitle: model.cover?.lessonTitle ?? context.title, day: context.day, mode: .player,
+            content, lessonTitle: model.cover?.lessonTitle ?? context.title, day: context.day, date: model.scheduledDate ?? Date(),
+            mode: .player,
             background: ActivityViewerMapper.coverBackground(model.document.background, media: app.mediaMap))
     }
 }

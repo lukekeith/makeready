@@ -173,7 +173,8 @@ enum ActivityViewerMapper {
         }
     }
 
-    /// lesson-cover D7, D8, D20: C-173's state for a cover. The date line is the cover's format (D8); the title is
+    /// lesson-cover D7, D8, D18, D20: C-173's state for a cover — the one date-line resolver. The date line is the cover's
+    /// format over `date` (the lesson's scheduled date, else today); the title is
     /// the lesson's own, none when it is blank or "Day n" (`showsTitle`), so the player draws no title line. The
     /// subtitle is the cover's; C-173 hides it in `player` while empty.
     static func coverState(_ content: CoverContent, lessonTitle: String?, day: Int?, date: Date = Date(), mode: CoverPage.Mode,
@@ -186,8 +187,12 @@ enum ActivityViewerMapper {
             theme: content.theme,
             // The proof draws the date line in caps in every design (D8), and no recipe sets the case itself.
             eyebrow: content.dateLine(day: day, date: date, uppercase: true) ?? "",
+            eyebrowVisible: content.eyebrowVisible,
+            day: day,
+            eyebrowIsDay: content.eyebrowFormat == .day,
             title: CoverContent.showsTitle(lessonTitle) ? lessonTitle ?? "" : "",
             subtitle: content.subtitleVisible ? content.subtitleText : "",
+            subtitleVisible: content.subtitleVisible,
             eyebrowStyle: style(content.eyebrowStyle),
             titleStyle: style(content.titleStyle),
             subtitleStyle: style(content.subtitleStyle),
