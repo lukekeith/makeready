@@ -153,7 +153,7 @@ must now include the date line (D20). The member viewer (not built) reads §Cont
 | SC3 | ADD | cover `content.subtitle.visible` | additive, default true | D7 | ✅ 4ddba13 (zod schema, no migration) |
 | SC4 | EDIT | cover `content.title.size` | 24–56 → 20–72 | D12 | ✅ 4ddba13 (zod schema, no migration) |
 | SC5 | EDIT | cover `content.eyebrow.text` | required → optional; still stored when sent; removed only by D9 | D7, D10 | ✅ 4ddba13 (zod schema, no migration) |
-| SC6 | ~~ADD `Media.stockId`~~ | — | dropped 2026-12-12: stock rows live in the MakeReady library keyed by `exifData.stockId` (D11) | D11 | — |
+| SC6 | ~~ADD `Media.stockId`~~ | — | dropped 2026-12-12: stock rows live in the MakeReady library keyed by `exifData.stockId` (D11) | D11 | n/a — dropped 2026-12-12 (D11), nothing to migrate |
 | SC7 | ADD | `GET /api/media/stock` | new endpoint (the `use` endpoint is dropped, D11) | D11 | ✅ 55edd6d |
 
 No Prisma/Atlas schema change (established 2026-12-12): every change is JSON inside
