@@ -122,6 +122,9 @@ export const ACTIVITIES_EDITOR_IDS = {
   /** cover-designs D9, D10: "Cover Samples — Old layout", a cover stored raw as `top` (the walk's step 6). */
   coverLegacyLessonId: fixtureId('lesson', 210_004),
   coverLegacyLessonVersionId: fixtureId('lessonVersion', 210_004),
+  /** text-themes D9, D10: "Text Theme Samples", six raw text pages for the walk's steps 1–7. */
+  textThemeLessonId: fixtureId('lesson', 210_005),
+  textThemeLessonVersionId: fixtureId('lessonVersion', 210_005),
 }
 export const ACTIVITIES_PLAYER_IDS = {
   programId: fixtureId('program', 211),
