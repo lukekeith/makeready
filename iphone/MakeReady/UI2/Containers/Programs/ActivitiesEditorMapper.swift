@@ -122,14 +122,6 @@ enum ActivitiesEditorMapper {
         return BibleTier.style(theme, tier: BibleTier.of(verseCount: BibleTier.verseCount(in: flow)))
     }
 
-    /// bible-themes D5: Blank slate, then the 24 — each card's document is this page themed (a copy, never saved).
-    static func bibleThemeCards(for document: ActivityDocument, stock: [StockPhoto] = [])
-        -> [(id: String, title: String, document: ActivityDocument)] {
-        BibleThemeCatalog.all.map { theme in
-            (id: theme.id, title: theme.isBlank ? "Blank slate" : theme.name, document: BibleTheming.apply(theme, to: document, stock: stock))
-        }
-    }
-
     /// The page control bar's tools in order, before the container narrows them (the Actions tool is hidden today).
     /// text-themes D18: Theme comes first, and only on a `text` page drawn as a canvas — never on a flow page or
     /// another kind.

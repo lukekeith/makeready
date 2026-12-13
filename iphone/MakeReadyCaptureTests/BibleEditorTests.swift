@@ -949,13 +949,18 @@ final class BibleEditorTests: XCTestCase {
     }
 
     /// D5: Blank slate, then the 24, each card this page themed.
-    func testThemeCardsAreBlankThenTheTwentyFour() {
-        let cards = ActivitiesEditorMapper.bibleThemeCards(for: themeableDocument(verses: 1))
-        XCTAssertEqual(cards.count, 25)
-        XCTAssertEqual(cards.first?.id, "blank")
-        XCTAssertEqual(cards.last?.id, "minimal")
-        XCTAssertEqual(cards[1].document.themeId, cards[1].id)
-        XCTAssertNil(cards[0].document.themeId)
+    func testThemeCardsAreBlankThenTheTwentyFour() async {
+        let (model, _) = editing(themeableDocument(verses: 1))
+        model.loadStock = {}
+        model.seedImages = { _ in }
+        await model.openBibleThemeSheet()
+        let items = ActivitiesEditorContainer.bibleThemeSheetItems()
+        XCTAssertEqual(items.count, 25)
+        XCTAssertEqual(items.first?.id, "blank")
+        XCTAssertEqual(items.last?.id, "minimal")
+        XCTAssertEqual(model.bibleThemeCards.count, 25)
+        XCTAssertEqual(model.bibleThemeCards[items[1].id]?.document.themeId, items[1].id)
+        XCTAssertNil(model.bibleThemeCards["blank"]?.document.themeId)
     }
 
     /// The Theme tool shows on a Bible page and the sheet's ring follows the page's own id.
@@ -975,7 +980,8 @@ final class BibleEditorTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorMapper.flowTheme(for: model.document)?.scrolls, true)
     }
 
-    /// D3, D8: tapping a theme applies it at once to the working copy; Done saves it once; Blank slate removes it.
+    /// D3, D8: tapping a theme applies it at once to the working copy; Blank slate removes it. Controller ruling: a tap
+    /// does NOT save — closing the sheet does, once, however it closes (Done, dim, grabber, escape all call onDone).
     func testSelectingAThemeAppliesAtOnceAndBlankSlateClearsIt() async {
         let (model, actions) = editing(themeableDocument(verses: 3))
         model.loadStock = {}
@@ -990,6 +996,19 @@ final class BibleEditorTests: XCTestCase {
         await model.selectBibleTheme("redletter")
         await model.closeThemeSheet()
         XCTAssertEqual(actions.savedDocuments.last?.themeId, "redletter")
+    }
+
+    /// Controller ruling: a dismissal other than the Done button (dim, grabber, header Done) still saves the applied theme.
+    func testDismissingTheSheetAnyOtherWayStillSavesTheTheme() async {
+        let (model, actions) = editing(themeableDocument(verses: 3))
+        model.loadStock = {}
+        model.seedImages = { _ in }
+        await model.openBibleThemeSheet()
+        await model.selectBibleTheme("psalter")
+        XCTAssertEqual(actions.savedDocuments.count, 0)
+        await model.done()
+        XCTAssertEqual(actions.savedDocuments.last?.themeId, "psalter")
+        XCTAssertFalse(model.themeSheetOpen)
     }
 
     /// Adding a passage re-counts the page (D8).

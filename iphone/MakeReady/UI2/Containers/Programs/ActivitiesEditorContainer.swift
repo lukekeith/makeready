@@ -1162,6 +1162,7 @@ struct ActivitiesEditorContainer: View {
         func exitEdit() async {
             guard hasPageModes else { return }
             pageMode = .preview
+            themeSheetOpen = false  // leaving Edit closes an open Themes sheet; the saves below carry its choice
             let ended = finishBlockEdit()
             select("")
             if ended { _ = await saveIfChanged() }
