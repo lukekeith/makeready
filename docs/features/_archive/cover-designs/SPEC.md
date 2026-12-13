@@ -1,4 +1,5 @@
 # cover-designs — spec
+> ✅ SHIPPED 2026-12-13 — merged into main · no ticket · 🤖 agent signed off (walk round 2), not human-tested · quick-checked
 > lg · no ticket · child 1 of `lesson-themes` (docs/features/lesson-themes/PROGRAM.md)
 
 ## Idea
@@ -152,7 +153,7 @@ must now include the date line (D20). The member viewer (not built) reads §Cont
 | SC3 | ADD | cover `content.subtitle.visible` | additive, default true | D7 | ✅ 4ddba13 (zod schema, no migration) |
 | SC4 | EDIT | cover `content.title.size` | 24–56 → 20–72 | D12 | ✅ 4ddba13 (zod schema, no migration) |
 | SC5 | EDIT | cover `content.eyebrow.text` | required → optional; still stored when sent; removed only by D9 | D7, D10 | ✅ 4ddba13 (zod schema, no migration) |
-| SC6 | ~~ADD `Media.stockId`~~ | — | dropped 2026-12-12: stock rows live in the MakeReady library keyed by `exifData.stockId` (D11) | D11 | — |
+| SC6 | ~~ADD `Media.stockId`~~ | — | dropped 2026-12-12: stock rows live in the MakeReady library keyed by `exifData.stockId` (D11) | D11 | n/a — dropped 2026-12-12 (D11), nothing to migrate |
 | SC7 | ADD | `GET /api/media/stock` | new endpoint (the `use` endpoint is dropped, D11) | D11 | ✅ 55edd6d |
 
 No Prisma/Atlas schema change (established 2026-12-12): every change is JSON inside
@@ -252,24 +253,7 @@ shape; thumbnail key includes the date line; `EditLessonContractTests` updated t
 | F10 | build-time risk: the agent walk env's fixtures reset may skip images when no `R2_*` variable reaches it (`server/fixtures/images.ts:1-22`), leaving no starter photos on the walk | settled by the server fixtures task: confirm the stock import runs in the walk env (it carries `R2_ENDPOINT` etc. in `agent_walk.env`); if it does not, the import reads the env explicitly |
 | F11 | build-time risk: 18 live CoverPage canvases in the sheet may stutter while scrolling (`ActivityCanvas.swift:468` redraws the full image) | settled by the ThemeSheet wiring task: if scrolling stutters, render cards once with `ImageRenderer` as `ActivityThumbnail.renderCover` does (`:216-230`) |
 | F12 | The client ⬜ claim was re-derived and holds: no cover read/write in `client/` | none needed |
-
-## Plan
-
-The plan, task by task: `docs/features/cover-designs/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · Cover schema — 18 designs, switches, date format, stored as sent
-- Phase 1 · Task 2 · Stock photos in the MakeReady library + `GET /api/media/stock`
-- Phase 1 · Task 3 · One-time migration script `migrate:cover-designs`
-- Phase 1 · Task 4 · Fixtures — stock import on reset, the walk's covers; freeze the contract
-- Phase 2 · Task 5 · d2m handover — CoverPage designs, ThemeSheet, cover bars, Edit lesson, C-172 removed
-- Phase 3 · Task 12 · Cover schema — an open design id
-- Phase 4 · Task 13 · d2m handover — an open CoverTheme, unknown ids as Middle, six line-art designs
-- Phase 5 · Task 6 · CoverContent reads the new fields; the date-line resolver; a D15 new cover
-- Phase 5 · Task 7 · CoverEditModel — apply a design, Reset to it, Elements, size range
-- Phase 5 · Task 8 · Stock photos in AppState — `MediaActions.loadStockPhotos()`
-- Phase 6 · Task 9 · The scheduled date reaches every cover; one date-line resolver; thumbnail key
-- Phase 6 · Task 10 · Editor wiring — ThemeSheet, apply, Elements panel, Reset, tone and lift
-- Phase 6 · Task 11 · Edit lesson — a D15 cover, no theme change
+| L1 | lesson for §Standing traps: a new iPhone view that `iphone/MakeReadyCaptureTests/ViewRegistry.swift` references must also be a member of the MakeReadyCapture target, or the agent walk's UI-test host fails to build (cover-designs Task 10 fix round 2) | proposed |
 
 ## Fixes
 
