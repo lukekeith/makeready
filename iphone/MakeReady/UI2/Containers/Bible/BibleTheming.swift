@@ -48,10 +48,14 @@ enum BibleTheming {
             guard kind != .spacer else { return block }
             let old = isCitation ? before.citationSize : before.scriptureSize
             let new = isCitation ? now.citationSize : now.scriptureSize
-            var fields: [(String, JSONValue?)] = [("alignment", .string(now.alignment))]
+            var fields: [(String, JSONValue?)] = []
             var stored: Double?
             if case .number(let size)? = block[path: ["size"]] { stored = size }
             if stored == nil || stored == old { fields.append(("size", .number(new))) }
+            // A leader's alignment choice (D10) stays, as a size override does.
+            var storedAlignment: String?
+            if case .string(let align)? = block[path: ["alignment"]] { storedAlignment = align }
+            if storedAlignment == nil || storedAlignment == before.alignment { fields.append(("alignment", .string(now.alignment))) }
             if !isCitation {
                 fields.append(("lineHeight", .number(now.lineHeight)))
                 if kind == .scripture { fields.append(("verseNumbers", .string(now.storedVerseNumbers.rawValue))) }
@@ -78,8 +82,7 @@ enum BibleTheming {
         var fields: [(String, JSONValue?)] = [
             ("font", .string(theme.font)), ("weight", .number(Double(theme.weight))), ("size", .number(resolved.scriptureSize)),
             ("color", .string(theme.ink)), ("alignment", .string(resolved.alignment)),
-            // Blank slate leaves the face's natural leading, as a new page does.
-            ("lineHeight", theme.isBlank ? nil : .number(resolved.lineHeight))]
+            ("lineHeight", .number(resolved.lineHeight))]
         if kind == .scripture { fields.append(("verseNumbers", .string(resolved.storedVerseNumbers.rawValue))) }
         return patched(block, fields)
     }
@@ -153,9 +156,17 @@ enum BibleTheming {
             fields["image"] = TextThemeDocument.image(stockID, doc: document, stock: stock)
             return .object(fields)
         case .gradient(let css):
-            guard let gradient = blobGradient(fromLinear: css) else { return .object(["color": .string(theme.ink)]) }
+            // A string that doesn't parse still gets a ground: its first stop, else white — never the ink.
+            guard let gradient = blobGradient(fromLinear: css) else {
+                return .object(["color": .string(firstHex(in: css) ?? "#FFFFFF")])
+            }
             return .object(["color": .string(gradient.base), "gradient": gradient.jsonValue])
         }
+    }
+
+    private static func firstHex(in css: String) -> String? {
+        guard let range = css.range(of: "#[0-9A-Fa-f]{6}", options: .regularExpression) else { return nil }
+        return String(css[range])
     }
 
     /// The proof's `"r,g,b"` as `#RRGGBB`.
@@ -167,7 +178,7 @@ enum BibleTheming {
 
     /// A CSS `linear-gradient(<angle>deg, <#hex> [<n>%], …)` as the document's blob gradient: the first stop is the base
     /// and every stop is a blob placed along the gradient's axis. nil when the string isn't that shape.
-    private static func blobGradient(fromLinear css: String) -> ActivityBackground.Gradient? {
+    static func blobGradient(fromLinear css: String) -> ActivityBackground.Gradient? {
         guard let open = css.firstIndex(of: "("), let close = css.lastIndex(of: ")") else { return nil }
         var parts = css[css.index(after: open)..<close].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         guard parts.count > 2, let degrees = Double(parts.removeFirst().replacingOccurrences(of: "deg", with: "")) else { return nil }

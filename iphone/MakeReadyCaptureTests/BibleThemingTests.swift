@@ -86,6 +86,12 @@ final class BibleThemingTests: XCTestCase {
         XCTAssertEqual(flow.padding, 32); XCTAssertEqual(flow.verticalAlignment.rawValue, "top")
     }
 
+    func testBlankSlateResetsLineHeightToTheThemes() {
+        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: bibleDoc(verses: 3, citationFirst: true))
+        let blank = BibleTheming.apply(BibleThemeCatalog.theme(id: "blank")!, to: themed)
+        XCTAssertEqual(scripture(blank).lineHeight, 1.35)
+    }
+
     func testShortTierStoresNoQuotesNoItalicsHiddenNumbers() {
         let source = bibleDoc(verses: 1, citationFirst: true)
         let doc = BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: source)
@@ -110,5 +116,21 @@ final class BibleThemingTests: XCTestCase {
         XCTAssertNil(BibleTheming.theme(of: doc))
         let moved = withPassage(doc, verses: 9)
         XCTAssertEqual(BibleTheming.retier(moved, from: doc), moved)
+    }
+
+    func testRetierKeepsALeadersAlignment() {
+        let one = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: bibleDoc(verses: 1, citationFirst: true))
+        let index = scripture(one).rawIndex
+        let aligned = one.updating { $0[path: ["content", "blocks", .index(index), "alignment"]] = .string("right") }
+        let moved = BibleTheming.retier(withPassage(aligned, verses: 14), from: aligned)
+        XCTAssertEqual(scripture(moved).alignment, "right")
+    }
+
+    func testEveryCatalogueGradientParses() {
+        for theme in BibleThemeCatalog.all {
+            if case .gradient(let css) = theme.background {
+                XCTAssertNotNil(BibleTheming.blobGradient(fromLinear: css), theme.id)
+            }
+        }
     }
 }
