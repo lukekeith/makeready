@@ -31,4 +31,7 @@ The owner approves both renders before the container wires them.
 
 ## Landed
 
-(to be filled by Task 5 step 4)
+- C-040 `PageHeader.Style.tabs` with props `tabs: [PageHeader.Tab]` (`id`, `label`), `selectedTabID: String`, `onTabSelect: (String) -> Void`; previews `tabs` and `tabs-overflow` (d2m change cmxm2d8kb0005v0t5qwdhaugn).
+- `MediaHomeScreen.State.presentation` `.dated` (default) | `.collection`; C-129 `MediaBrowser` `anchor: .top | .bottom` (default `.bottom`); previews `collection` and `collection-empty` (d2m change cmxm2m2r80012v0t5uq9y0z0r).
+- Both landed on this branch at commit f90cc21b.
+- Verified against the code: every name above matches the declarations in `PageHeader.swift`, `MediaHomeScreen.swift` and `MediaBrowser.swift`. The `tabs` and `tabs-overflow` previews are not `#Preview` blocks in `PageHeader.swift`; they are capture-fixture states (`ViewRegistry.swift` maps `props.style: "tabs"`). `collection` and `collection-empty` are `#Preview`s in `MediaHomeScreen.swift`.
