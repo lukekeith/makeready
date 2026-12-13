@@ -112,4 +112,61 @@ final class TextThemeDocumentTests: XCTestCase {
         let bible = bibleDocument()
         XCTAssertEqual(TextThemeDocument.reresolve(bible, measure: flat), bible)
     }
+
+    /// A text page with several canvas objects, each carrying overrides.
+    private func multiDocument(_ texts: [String]) -> ActivityDocument {
+        let objects: [JSONValue] = texts.enumerated().map { index, text in
+            .object([
+                "id": .string("o\(index)"), "text": .string(text), "font": .string("sans"), "weight": .number(400),
+                "size": .number(16), "lineHeight": .number(1.2), "color": .string("#FFFFFF"), "alignment": .string("left"),
+                "themeOverrides": .array([.string("size"), .string("color")]),
+                "transform": .object(["x": .number(100), "y": .number(100), "width": .number(300), "scale": .number(1), "rotation": .number(0)]),
+                "marks": .array([]), "highlights": .array([])
+            ])
+        }
+        return ActivityDocument(raw: .object([
+            "schemaVersion": .number(1), "kind": .string("text"), "background": .object(["color": .string("#000000")]), "actions": .array([]),
+            "content": .object(["type": .string("canvas"), "verticalAnchor": .string("top"), "objects": .array(objects)])
+        ]))
+    }
+
+    func testBlankSlateStacksSeveralObjects() {
+        let out = TextThemeDocument.blankSlate(multiDocument(["a", "b", "c"]), measure: flat)
+        let gap = 12 * TextTheme.wu(1)
+        let ys = out.textObjects.map { CGFloat($0.transform.y) }
+        XCTAssertEqual(ys[1] - ys[0], 40 + gap, accuracy: 0.01); XCTAssertEqual(ys[2] - ys[1], 40 + gap, accuracy: 0.01)
+        XCTAssertEqual((ys[0] + ys[2]) / 2, 478, accuracy: 0.01)
+        for o in out.textObjects {
+            XCTAssertTrue(o.themeOverrides.isEmpty); XCTAssertEqual(o.transform.x, 220); XCTAssertEqual(o.transform.width, 392)
+        }
+    }
+
+    func testApplyClearsThemeOverrides() {
+        let seeded = multiDocument(["a", "b"])
+        XCTAssertEqual(seeded.textObjects[0].themeOverrides, ["size", "color"])
+        let out = TextThemeDocument.apply(TextTheme.named("paper")!, to: seeded, stock: [], measure: flat)
+        XCTAssertTrue(out.textObjects.allSatisfy { $0.themeOverrides.isEmpty })
+        XCTAssertNil(out.raw[path: ["content", "objects", 0, "themeOverrides"]])
+    }
+
+    func testReresolvePinsAnOverriddenSizeAndRewritesTheRest() {
+        var doc = TextThemeDocument.apply(TextTheme.named("paper")!, to: textDocument(objectText: "Short"), stock: [], measure: flat)
+        doc.textObjects[0].text = String(repeating: "a", count: 400)
+        doc.textObjects[0].font = "mono"; doc.textObjects[0].size = 33; doc.textObjects[0].themeOverrides = ["size"]
+        let pinned = TextThemeDocument.reresolve(doc, measure: flat).textObjects[0]
+        XCTAssertEqual(pinned.size, 33); XCTAssertEqual(pinned.font, "serif")
+        doc.textObjects[0].themeOverrides = []
+        let free = TextThemeDocument.reresolve(doc, measure: flat).textObjects[0]
+        XCTAssertNotEqual(free.size, 33); XCTAssertEqual(free.font, "serif")
+    }
+
+    func testCanvasBibleKindUnaffected() {
+        var raw = textDocument(objectText: "Hi").raw
+        raw[path: ["kind"]] = .string("bible")
+        let bible = ActivityDocument(raw: raw)
+        var themed = bible; themed.themeId = "paper"
+        XCTAssertEqual(TextThemeDocument.apply(TextTheme.named("paper")!, to: bible, stock: [], measure: flat), bible)
+        XCTAssertEqual(TextThemeDocument.blankSlate(bible, measure: flat), bible)
+        XCTAssertEqual(TextThemeDocument.reresolve(themed, measure: flat), themed)
+    }
 }

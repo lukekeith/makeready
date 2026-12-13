@@ -582,6 +582,8 @@ struct ActivityDocument: Codable, Hashable {
 
     /// The canvas's text objects.
     /// Assigning writes each object's fields back over the raw object at its index; keys this build doesn't know are kept.
+    /// Objects are matched by index: a shorter array deletes nothing and extra objects in a longer one are ignored,
+    /// so a caller adds or removes objects through the raw document, not here.
     var textObjects: [TextObject] {
         get {
             guard case .canvas(let canvas) = renderable else { return [] }

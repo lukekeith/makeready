@@ -14,9 +14,10 @@ enum TextThemeDocument {
         _ theme: TextTheme, to doc: ActivityDocument, stock: [StockPhoto],
         measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
     ) -> ActivityDocument {
-        guard case .canvas = doc.renderable else { return doc }
+        guard isTextCanvas(doc) else { return doc }
         let result = TextThemeEngine.resolve(
             theme: theme, texts: doc.textObjects.map(\.text), overrides: [], current: [], measure: measure)
+        // The background is replaced whole: a theme owns the ground, so no earlier colour, wash or gradient may linger.
         let background = background(for: theme, doc: doc, stock: stock)
         return doc.updating { raw in
             raw[path: ["theme", "id"]] = .string(theme.id)
@@ -29,7 +30,7 @@ enum TextThemeDocument {
     static func blankSlate(
         _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
     ) -> ActivityDocument {
-        guard case .canvas = doc.renderable else { return doc }
+        guard isTextCanvas(doc) else { return doc }
         let plain = TextThemeEngine.blankSlate
         let objects = doc.textObjects
         let gap = 12 * TextTheme.wu(1)
@@ -64,7 +65,7 @@ enum TextThemeDocument {
     static func reresolve(
         _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
     ) -> ActivityDocument {
-        guard let id = doc.themeId, let theme = TextTheme.named(id), case .canvas = doc.renderable else { return doc }
+        guard let id = doc.themeId, let theme = TextTheme.named(id), isTextCanvas(doc) else { return doc }
         let objects = doc.textObjects
         let result = TextThemeEngine.resolve(
             theme: theme, texts: objects.map(\.text), overrides: objects.map(\.themeOverrides),
@@ -79,6 +80,12 @@ enum TextThemeDocument {
     static func isStockImage(_ doc: ActivityDocument, stock: [StockPhoto]) -> Bool {
         guard let mediaId = doc.background.image?.mediaId else { return false }
         return stock.contains { $0.mediaId == mediaId }
+    }
+
+    /// SPEC §iphone: scoped to `kind == "text"` pages drawn as a canvas; a Bible (or any other) page is never touched.
+    private static func isTextCanvas(_ doc: ActivityDocument) -> Bool {
+        guard case .canvas = doc.renderable, case .string("text")? = doc.raw[path: ["kind"]] else { return false }
+        return true
     }
 
     // MARK: Writing
@@ -141,6 +148,7 @@ enum TextThemeDocument {
                 base: base, blobs: blobs.map { .init(x: $0.x, y: $0.y, r: $0.r, color: $0.color) })
             return .object(["color": .string(base), "gradient": gradient.jsonValue])
         case .window(let color, let stockID):
+            // Window follows the same D14 keep-own-image rule as the other photo themes: lake is its starter, not a mandate.
             var fields: [String: JSONValue] = ["color": .string(color)]
             fields["image"] = image(stockID, doc: doc, stock: stock)
             return .object(fields)
