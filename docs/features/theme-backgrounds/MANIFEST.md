@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/theme-backgrounds
-head: 2b0d41ed
+head: 465d4e39
 ticket: none
 branch: builder/theme-backgrounds
 pr: none

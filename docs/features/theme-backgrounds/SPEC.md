@@ -295,3 +295,17 @@ header passes every source as a tab with the stored one selected, and selecting 
 | F10 | Pre-existing, not this feature: the generic `PATCH /api/media/:mediaId` (`routes/media.ts:938-962`) has no `refuseMakeReady`, so a super admin can edit MakeReady media through it; it picks fields explicitly, so it cannot set `collection` | Left as is (media-library's gap); recorded so nobody relies on it to unhide — D19's MakeReady PATCH is the way |
 | F11 | The Backgrounds row and *Choose from library* both use glyph `image` (`Glyph.swift:124`) | Kept per D9; the d2m request may propose a distinct glyph — a nit, not a gate |
 | F12 | d2m reports C-040 PageHeader's build blocked: "4 references changed after the contract"; the D18 request will re-spec C-040 first. C-069 has no contract file of its own (it lives in `C-019-top-nav.md` §2b) | build-time risk — the iPhone phase's first task (the d2m requests) expects a C-040 re-spec before the build; nothing else in the phase waits except the header and grid swaps |
+
+## Plan
+
+The plan, task by task: `docs/features/theme-backgrounds/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · Schema + the Background writer (create, patch)
+- Phase 1 · Task 2 · Browse by collection with its own cursor
+- Phase 2 · Task 3 · Fixture Backgrounds and `importBackgrounds`
+- Phase 2 · Task 4 · `npm run media:backgrounds:import` — and the contract freeze
+- Phase 3 · Task 5 · d2m — the tabs header and the Backgrounds presentation of `media-home`
+- Phase 3 · Task 6 · AppState's Backgrounds store and `loadBackgrounds`
+- Phase 3 · Task 7 · The pure rules — three sources, the collection order, which kinds take an image
+- Phase 4 · Task 8 · The Choose image page — tabs, the Backgrounds grid, the pick
+- Phase 4 · Task 9 · Backgrounds in the group and program cover menus
