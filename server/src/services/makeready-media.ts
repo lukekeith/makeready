@@ -24,6 +24,8 @@ export interface MakeReadyMediaInput {
   d2mSlug?: string | null
   /** cover-designs D11: marks a starter photo; stored as exifData.stockId and looked up by findByStockId. */
   stockId?: string | null
+  /** sha256 of the committed stock file, stored as exifData.stockHash so a changed file is noticed on re-import. */
+  stockHash?: string | null
 }
 
 const normalizeTags = (tags: string[] = []) => [...new Set(tags.map((t) => t.toLowerCase().trim()).filter(Boolean))]
@@ -74,7 +76,7 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
       aspectRatio: meta.aspectRatio,
       dominantColor: meta.dominantColor,
       fileHash: meta.fileHash,
-      exifData: input.d2mSlug ? { d2mSlug: input.d2mSlug } : input.stockId ? { stockId: input.stockId } : undefined,
+      exifData: input.d2mSlug ? { d2mSlug: input.d2mSlug } : input.stockId ? { stockId: input.stockId, ...(input.stockHash ? { stockHash: input.stockHash } : {}) } : undefined,
     },
   })
   const tags = normalizeTags(input.tags)

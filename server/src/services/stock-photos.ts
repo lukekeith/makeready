@@ -4,12 +4,14 @@
  * (assertDocumentMediaAllowed always allows the MakeReady org) and no schema changes.
  * The originals and their source/licence manifest live in server/fixtures/images/stock/.
  */
+import { createHash } from 'node:crypto'
 import { readFile as fsReadFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { prisma } from '../lib/prisma.js'
 import { ensureMakeReadyOrg, MAKEREADY_ORG_ID } from './makeready-library.js'
 import { createMakeReadyMedia, writeVariants } from './makeready-media.js'
+import { extractImageMetadata } from './media-metadata.js'
 import { extractKeyFromUrl, objectExists } from './storage.js'
 
 export interface StockPhoto {
@@ -39,30 +41,56 @@ export async function findByStockId(id: string) {
   })
 }
 
+const sha256 = (file: Buffer) => createHash('sha256').update(file).digest('hex')
+
 /**
- * Idempotent: a stock id with a row is skipped — unless its R2 object is gone (a walk reset empties the
- * bucket while rows survive), when its variants are re-written under the same key.
+ * Idempotent: a stock id whose row carries the committed file's hash is skipped — unless its R2 object is
+ * gone (a walk reset empties the bucket while rows survive), when its variants are re-written under the
+ * same key ("repaired"). A row whose hash differs from (or lacks) the committed file's is "replaced": the
+ * new photo is written to the row's key and its metadata refreshed, so the SAME mediaId serves it.
  */
 export async function importStockPhotos(
   readFile: (file: string) => Promise<Buffer> = defaultReadFile,
-): Promise<{ created: number; skipped: number; repaired: number }> {
+): Promise<{ created: number; skipped: number; repaired: number; replaced: number }> {
   await ensureMakeReadyOrg()
-  const out = { created: 0, skipped: 0, repaired: 0 }
+  const out = { created: 0, skipped: 0, repaired: 0, replaced: 0 }
   for (const photo of STOCK_PHOTOS) {
     const existing = await findByStockId(photo.id)
-    const image = existing && (await objectExists(extractKeyFromUrl(existing.url) ?? '')) ? null : await readFile(photo.file)
+    const image = await readFile(photo.file)
+    const stockHash = sha256(image)
     if (!existing) {
-      await createMakeReadyMedia({ image: image!, title: photo.title, altText: photo.title, tags: ['stock'], stockId: photo.id })
+      await createMakeReadyMedia({ image, title: photo.title, altText: photo.title, tags: ['stock'], stockId: photo.id, stockHash })
       out.created++
-    } else if (image) {
-      const key = extractKeyFromUrl(existing.url)
-      if (key) {
-        await writeVariants(key.replace(/^makeready\//, '').replace(/\.jpeg$/, ''), image)
-        out.repaired++
-      } else out.skipped++
-    } else {
-      out.skipped++
+      continue
     }
+    const key = extractKeyFromUrl(existing.url)
+    if (!key) {
+      out.skipped++
+      continue
+    }
+    const exif = (existing.exifData ?? {}) as Record<string, unknown>
+    const changed = exif.stockHash !== stockHash
+    if (!changed && (await objectExists(key))) {
+      out.skipped++
+      continue
+    }
+    const { size } = await writeVariants(key.replace(/^makeready\//, '').replace(/\.jpeg$/, ''), image)
+    if (changed) {
+      const meta = await extractImageMetadata(image)
+      await prisma.media.update({
+        where: { id: existing.id },
+        data: {
+          exifData: { ...exif, stockHash },
+          fileSize: size,
+          width: meta.width,
+          height: meta.height,
+          aspectRatio: meta.aspectRatio,
+          dominantColor: meta.dominantColor,
+          fileHash: meta.fileHash,
+        },
+      })
+      out.replaced++
+    } else out.repaired++
   }
   return out
 }
