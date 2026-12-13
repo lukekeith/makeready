@@ -6,7 +6,7 @@ ticket: none
 branch: builder/theme-backgrounds
 pr: none
 apps: server+iphone
-contract: open
+contract: frozen 2026-12-13
 hold: none
 go-ahead: auto (recommended) 2026-12-13
 tests: walk=risk review=slice
