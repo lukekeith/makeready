@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:agent-walk --path /Users/lukekeith/www/makeready.fleet/text-themes/docs/features/text-themes
-head: fc562244
+state: signed-off
+next: /builder:resume --path docs/features/text-themes
+head: 6bca6e2d
 ticket: none
 branch: builder/text-themes
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-12
 tests: walk=risk review=slice
 target: main
-walk: none
+walk: agent-pass 2026-12-13 6bca6e2d
 verify: none
 ready: yes 2026-12-13 fc562244
 ui2: none
