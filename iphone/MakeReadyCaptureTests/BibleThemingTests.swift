@@ -139,6 +139,19 @@ final class BibleThemingTests: XCTestCase {
         }
     }
 
+    /// agent walk round 1: the server takes only 400/500/700 (activity-document.ts `fontWeight`), so a 600 theme
+    /// (Indigo, Violet) must store a snapped weight or the save fails.
+    func testEveryThemeStoresAWeightTheServerAccepts() {
+        for theme in BibleThemeCatalog.all {
+            let doc = BibleTheming.apply(theme, to: bibleDoc(verses: 3, citationFirst: true))
+            for block in doc.flow!.blocks where block.kind != .spacer {
+                XCTAssertTrue([400, 500, 700].contains(block.weight), "\(theme.id): \(block.weight)")
+            }
+        }
+        let violet = BibleTheming.apply(BibleThemeCatalog.theme(id: "tintviolet")!, to: bibleDoc(verses: 3, citationFirst: true))
+        XCTAssertEqual(scripture(violet).weight, 700)
+    }
+
     func testEveryCatalogueGradientParses() {
         for theme in BibleThemeCatalog.all {
             if case .gradient(let css) = theme.background {

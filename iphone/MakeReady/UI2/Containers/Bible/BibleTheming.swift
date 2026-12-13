@@ -80,7 +80,9 @@ enum BibleTheming {
                 ("color", .string(colour)), ("alignment", .string(resolved.alignment))])
         }
         var fields: [(String, JSONValue?)] = [
-            ("font", .string(theme.font)), ("weight", .number(Double(theme.weight))), ("size", .number(resolved.scriptureSize)),
+            // The server stores only 400/500/700 (activity-document.ts); a 600 theme snaps as text themes do.
+            ("font", .string(theme.font)), ("weight", .number(Double(TextThemeEngine.snapWeight(theme.weight)))),
+            ("size", .number(resolved.scriptureSize)),
             ("color", .string(theme.ink)), ("alignment", .string(resolved.alignment)),
             ("lineHeight", .number(resolved.lineHeight))]
         if kind == .scripture { fields.append(("verseNumbers", .string(resolved.storedVerseNumbers.rawValue))) }

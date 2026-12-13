@@ -155,4 +155,4 @@ The plan, task by task: `docs/features/bible-themes/PLAN.md` (§PLAN.md).
 
 ## Fixes
 
-- [ ] iphone: applying Violet (or Indigo) to a Bible page — expected the theme saves and is still there on reopen, saw "Couldn't save activity" (`content.blocks.1.weight: Invalid input`); BibleThemeCatalog sets weight 600 and BibleTheming.swift:83 passes it through, but the server accepts only 400/500/700 (server/src/services/activity-document.ts:36) — round it to an allowed weight as TextThemeDocument.swift:99 does (agent walk round 1)
+- [x] iphone: applying Violet (or Indigo) to a Bible page — expected the theme saves and is still there on reopen, saw "Couldn't save activity" (`content.blocks.1.weight: Invalid input`); BibleThemeCatalog sets weight 600 and BibleTheming.swift:83 passes it through, but the server accepts only 400/500/700 (server/src/services/activity-document.ts:36) — round it to an allowed weight as TextThemeDocument.swift:99 does (agent walk round 1) — fixed: BibleTheming snaps the scripture weight with TextThemeEngine.snapWeight (600→700); test testEveryThemeStoresAWeightTheServerAccepts
