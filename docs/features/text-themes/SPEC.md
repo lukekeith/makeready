@@ -186,3 +186,16 @@ unaffected; an unknown id draws resolved styles and rings no card.
 | F9 | The editor hardcodes `.center` placement (`ActivitiesEditorScreen.swift:2717, 4115`) while the player honours `top` | resolved — D20 (anchor in page state) |
 | F10 | Pass 1 changed contracts (SC2, the kind guard, weight snap); the cap leaves pass 2 unrun | build-time risk — the server phase's tests (§Testing server) settle them before the freeze; the d2m handover task restates D11–D20 in its request |
 | F11 | `check_project_change` not run at audit — no d2m-channel tool in an audit sweep | build-time risk — the d2m handover task runs it first, in the main context (cover-designs precedent) |
+
+## Plan
+
+The plan, task by task: `docs/features/text-themes/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · Envelope `theme` on text and Bible, a shared `DESIGN_ID`, text object `themeOverrides`
+- Phase 1 · Task 2 · Fixtures — Text Theme Samples lesson; freeze the contract
+- Phase 2 · Task 3 · d2m handover — TextTheme catalogue, decorations, the Theme tool, page state
+- Phase 3 · Task 4 · The tier engine — characters → tier → resolved styles and placement
+- Phase 3 · Task 5 · The document's theme — accessors, apply a theme, Blank slate, re-resolve
+- Phase 4 · Task 6 · The Themes sheet on a text page — gate, cards, apply, one save
+- Phase 4 · Task 7 · Editing a themed page — overrides, re-resolve on text change, narrowed placement, Cancel
+- Phase 4 · Task 8 · Themed pages draw everywhere — editor, Preview neighbours, player, rail thumbnail

@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/text-themes
-head: a99ca8d8
+head: 38d77e2f
 ticket: none
 branch: builder/text-themes
 pr: none
