@@ -77,10 +77,13 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
       where: { lessonVersionId: ids.activitiesEditor.textThemeLessonVersionId, kind: 'text' }, orderBy: { position: 'asc' },
     })
     expect(pages).toHaveLength(6)
+    expect(pages.map((p) => p.title)).toEqual(['Short line', 'Rotated', 'Paper', 'Unknown theme', 'Long note', 'Ten short lines'])
     for (const p of pages) expect(parseActivityDocument(p.document, 'text')).toMatchObject({ ok: true })
     expect((pages[2].document as any).theme).toEqual({ id: 'paper' })
     expect((pages[2].document as any).content.objects[0]).toMatchObject({ font: 'serif', weight: 700 })
+    expect((pages[2].document as any).background).toEqual({ color: '#F4EFE3' })
     expect((pages[3].document as any).theme).toEqual({ id: 'harvest-moon' })
+    expect((pages[5].document as any).content.objects[0].text.split('\n')).toHaveLength(10)
     expect((pages[4].document as any).content.objects[0].text.length).toBeGreaterThan(350)
     expect((pages[1].document as any).content.objects[0].transform.rotation).toBe(14)
   }, 180_000)

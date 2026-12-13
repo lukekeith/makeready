@@ -130,10 +130,10 @@ function rawTextPage(
 /** The walk's six pages, in order (text-themes walk steps 1–7). */
 export const textThemeActivities = (): ActivitySeed[] => [
   rawTextPage(1, 'Short line', SHORT_LINE),
-  rawTextPage(2, 'Rotated', 'Turn this one straight.', { object: { size: 30, transform: { x: 260, y: 420, width: 300, scale: 1.2, rotation: 14 } } }),
+  rawTextPage(2, 'Rotated', 'Turn this one straight.', { object: { transform: { x: 260, y: 420, width: 300, scale: 1.2, rotation: 14 } } }),
   rawTextPage(3, 'Paper', SHORT_LINE, {
     theme: { id: 'paper' },
-    background: { color: '#F3EEE3' },
+    background: { color: '#F4EFE3' },
     object: { font: 'serif', weight: 700, size: 35.8, color: '#2A2620', alignment: 'center', transform: { x: 220, y: 493.7, width: 377.3, scale: 1, rotation: 0 } },
   }),
   rawTextPage(4, 'Unknown theme', 'A theme this build has never heard of.', { theme: { id: 'harvest-moon' }, background: { color: '#3B2A1A' } }),
