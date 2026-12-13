@@ -948,6 +948,14 @@ final class BibleEditorTests: XCTestCase {
         XCTAssertNil(state(themeableDocument(verses: 3), kind: "bible").flowTheme)
     }
 
+    /// D3, D7: the player draws the page's theme at its tier; an id this build doesn't know draws saved styles only.
+    func testPlayerDrawsTheTheme() {
+        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: themeableDocument(verses: 1))
+        XCTAssertEqual(ActivityViewerMapper.playerState(themed).pageFlowThemes.first??.quoteMarks, true)
+        let future = withThemeId(themeableDocument(verses: 1), "future-theme")
+        XCTAssertNil(ActivityViewerMapper.playerState(future).pageFlowThemes.first.flatMap { $0 })
+    }
+
     /// D5: Blank slate, then the 24, each card this page themed.
     func testThemeCardsAreBlankThenTheTwentyFour() async {
         let (model, _) = editing(themeableDocument(verses: 1))

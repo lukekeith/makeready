@@ -427,8 +427,10 @@ enum ActivityViewerMapper {
             // D5/D30: the stack's text and scripture blocks, each placed by the page; the anchor stays `center`.
             s.pageKinds.append("bible")
             let stack = BibleScripture.stack(of: document)
+            // bible-themes D3, D7: the page's theme at its tier; nil (saved styles only) for an id this build doesn't know.
             s.appendPage(background: document.background, media: media, verticalAnchor: "center",
-                         height: stack?.height ?? referenceHeight, contentBottom: stack.flatMap(blocksBottom))
+                         height: stack?.height ?? referenceHeight, contentBottom: stack.flatMap(blocksBottom),
+                         flowTheme: ActivitiesEditorMapper.flowTheme(for: document))
             for drawn in BibleScripture.stackObjects(of: document) {
                 s.appendObject(drawn.object, raw: .null, page: index, pageLaidOut: true, block: drawn.block)
             }
@@ -502,8 +504,9 @@ private extension ActivitiesPlayerScreen.State {
     mutating func appendPage(title: String = "", body: String = "", background: ActivityBackground,
                              media: [String: MediaMapEntry], verticalAnchor: String = "center", placeholder: String = "",
                              height: Double = ActivityViewerMapper.referenceHeight, contentBottom: CGFloat? = nil,
-                             themeId: String = "", themeTier: String = "") {
+                             themeId: String = "", themeTier: String = "", flowTheme: FlowThemeStyle? = nil) {
         pageHeights.append(height)
+        pageFlowThemes.append(flowTheme)
         pageThemeIds.append(themeId)
         pageThemeTiers.append(themeTier)
         pageContentBottoms.append(contentBottom)

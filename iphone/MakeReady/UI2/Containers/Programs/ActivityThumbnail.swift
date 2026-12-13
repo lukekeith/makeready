@@ -33,7 +33,7 @@ enum ActivityThumbnail {
     /// 9 = the zero state of a new poll, write or YouTube is its glyph alone, 128pt, centred (owner 2026-12-12); a cover's
     ///     key carries its resolved date line (cover-designs D20d).
     /// 10 = a themed `text` page draws its theme's decorations and the tier's italic, case and line height, and its key
-    ///     carries the theme id (text-themes D20).
+    ///     carries the theme id (text-themes D20); a themed Bible page re-renders with it (bible-themes F7).
     static let renderVersion = 10
     private static let slotWidth: CGFloat = 392
 

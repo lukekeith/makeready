@@ -183,6 +183,9 @@ final class ActivityThumbnailTests: XCTestCase {
                         document: .write(WriteContent(title: title), background: "#FFFFFF"))
     }
 
+    /// bible-themes F7: slides cached before Bible themes drew re-render once.
+    func testThumbnailRenderVersionBumped() { XCTAssertEqual(ActivityThumbnail.renderVersion, 10) }
+
     /// write-activity D19: a write's slide is its write page; `renderVersion` is 10 since themed pages draw (text-themes D20).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
