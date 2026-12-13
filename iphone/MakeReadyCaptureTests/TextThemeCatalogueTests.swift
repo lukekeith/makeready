@@ -1,0 +1,30 @@
+import XCTest
+@testable import MakeReady
+
+/// text-themes D1, D5, D9, D13: the TextTheme catalogue carries the proof's values × 440/393.
+final class TextThemeCatalogueTests: XCTestCase {
+    func testCatalogueIsTheProofsTwentyFour() {
+        XCTAssertEqual(TextTheme.catalogue.map(\.id), ["paper", "midnight", "sage", "citrus", "coral", "notebook", "chalkboard",
+            "blush", "slate", "gallery", "sunday", "indexcard", "summit", "nightwatch", "stillwater", "glass", "meadow",
+            "window", "violethour", "deepteal", "wine", "forest", "dawn", "aurora"])
+        XCTAssertTrue(TextTheme.catalogue.allSatisfy { [400, 500, 700].contains($0.weight) })
+        XCTAssertNil(TextTheme.named("blank")); XCTAssertNil(TextTheme.named("harvest-moon"))
+    }
+
+    func testPaperValues() {
+        let p = TextTheme.named("paper")!
+        XCTAssertEqual(p.font, "serif"); XCTAssertEqual(p.weight, 700); XCTAssertEqual(p.ink, "#2A2620")
+        XCTAssertEqual(p.size(.short), 32 * 440 / 393, accuracy: 0.01)
+        XCTAssertEqual(p.size(.long), 17 * 440 / 393, accuracy: 0.01)
+        XCTAssertEqual(p.alignment(.short), "center"); XCTAssertEqual(p.alignment(.medium), "left")
+        XCTAssertEqual(p.zone.minY, 140 * 440 / 393, accuracy: 0.01)
+        XCTAssertEqual(p.lineHeight(.short), 1.18); XCTAssertEqual(p.lineHeight(.long), 1.35)
+    }
+
+    func testCaseShortTierOnly() {
+        XCTAssertEqual(TextTheme.named("sunday")!.textCase(.short), .upper)
+        XCTAssertEqual(TextTheme.named("sunday")!.textCase(.medium), .none)
+        XCTAssertEqual(TextTheme.named("citrus")!.textCase(.short), .lower)
+        XCTAssertTrue(TextTheme.named("wine")!.italic)
+    }
+}
