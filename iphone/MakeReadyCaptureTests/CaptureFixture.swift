@@ -1213,6 +1213,12 @@ struct CaptureComponent: Codable {
     // activities-editor §53 (chat change 2026-12-12, the hosted YouTube page swipes). Additive:
     let youtubePreview: Bool?                  // the hosted YouTube page swipes as §47; the slot draws
                                                // the real C-162/C-167 page from title/channel/duration/coverURL
+    // activities-editor §59 (chat change 2026-12-12, text themes). Additive; reuses C-091's
+    // `verticalAnchor` and C-175's `tier` is not reused (that one is the swatch grid's):
+    let showsThemeTool: Bool?                  // Theme first in the page control bar
+    let themeId: String?                       // the page's theme id; nil = none
+    let themeTier: String?                     // short · medium · long
+    let placementLocked: Bool?                 // nothing moves, scales or is dragged to delete
     let showsEffectsTool: Bool?
     let showsEyedropper: Bool?
     let showsWell: Bool?                       // C-094 TextColorPalette
@@ -1498,6 +1504,8 @@ struct CaptureComponent: Codable {
     let pageWashHexes: [String]?
     let pageWashOpacities: [Double]?
     let pageVerticalAnchors: [String]?
+    let pageThemeIds: [String]?                // activities-player §59 (text themes): "" = none
+    let pageThemeTiers: [String]?              // short · medium · long
     let pageTitles: [String]?
     let pageBodies: [String]?
     let pagePlaceholders: [String]?
@@ -1790,14 +1798,16 @@ struct CaptureComponent: Codable {
     // Reused as-is: `title`, `label`, `placeholder`, `text`, `loadedValue`, `focused`, `saving`,
     // `errorMessage` (same names, same types).
     let coverOn: Bool?
-    let coverTheme: String?                    // CoverTheme raw value: middle | top | center | bottom
     let coverToggleEnabled: Bool?
     // ── preview props ──
     // C-173 CoverPage build 2026-12-11. Reused as-is under the contract's own names: `title`,
     // `subtitle`, `mode` (`String?`), `background` (C-091's payload) and the harness keys
     // `__frameWidth` / `__frameHeight`. Additive:
-    let theme: String?                         // C-173 — CoverTheme raw value: middle | top | center | bottom
-    let eyebrow: String?                       // C-173 — the small line, already resolved
+    let theme: String?                         // C-173 — CoverTheme raw value: any design id; outside the 24-design catalogue draws as middle (top/bottom read as numeral/band)
+    let eyebrow: String?                       // C-173 — the date line, already resolved
+    let eyebrowVisible: Bool?                  // C-173 — cover-designs D7; absent = true
+    let subtitleVisible: Bool?                 // C-173 — cover-designs D7; absent = true
+    let eyebrowIsDay: Bool?                    // C-173 — cover-designs D20c; `day` (above) is the lesson's day
     let eyebrowStyle: CaptureUI2CoverTextStyle?    // C-173 — `CoverPage.TextStyle`
     let titleStyle: CaptureUI2CoverTextStyle?
     let subtitleStyle: CaptureUI2CoverTextStyle?
@@ -1805,8 +1815,27 @@ struct CaptureComponent: Codable {
     // ── screen cover-editor ──
     // Reused as-is: `theme`, `eyebrow`, `title`, `subtitle`, the three styles, `background` and
     // `toolbarTone` and `editingSlot` (same names, same types).
-    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | theme | reset
+    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | design | elements | reset
     let sizeValue: Double?                     // cover-editor §3 — 0…1, 1 at the top; absent = no size rail
+    // ── preview props ──
+    // C-174 ThemeSheet build 2026-12-12. Reused as-is: `title`, `items` (`id` + `title` of each
+    // CaptureListItem) and `selectedID` (C-106's). Additive:
+    let card: CaptureUI2ThemeSheetCard?        // C-174 — the Card slot's sample: the lesson each C-173 card draws
+    let tier: String?                          // C-175 TextTheme — the swatch grid's tier: short | medium | long
+    // ── preview props ──
+    // C-176 TextThemeDecorations: reuses `theme` (a C-175 catalogue id here) and `tier` as-is. Additive:
+    let contentHeight: Double?                 // C-176 — stacked text height, 440 units (panel themes)
+}
+
+/// C-174 §4 `card` — the sample lesson the capture case draws in every card (a C-173 CoverPage in
+/// the item's design, D3: this lesson's title, subtitle, date line and the cover's own image).
+struct CaptureUI2ThemeSheetCard: Codable {
+    let eyebrow: String?
+    let eyebrowIsDay: Bool?
+    let day: Int?
+    let title: String?
+    let subtitle: String?
+    let imageURL: String?
 }
 
 /// C-173 §4 `CoverPage.TextStyle` — a C-092 font key and a #rrggbb colour, both optional.
@@ -2023,6 +2052,10 @@ struct CaptureEditorPage: Codable {
     let objectYs: [Double]?
     let objectWidths: [Double]?
     let objectHeights: [Double]?
+    // activities-editor §59.2 (text themes): the neighbour's theme and anchor.
+    let themeId: String?
+    let themeTier: String?
+    let verticalAnchor: String?                // center · top
 }
 
 /// C-091 §4 `widthHandles` — the frame in page-local wu, the rotation in degrees.

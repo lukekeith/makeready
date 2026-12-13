@@ -22,10 +22,14 @@ struct ActivityViewerContainer: View {
     /// Bumped when a page's ground picture lands in Ui2ImageCache, which SwiftUI does not observe.
     @State private var imagesSeeded = 0
 
-    init(lessonVersionId: String, activityId: String) {
+    /// cover-designs D18: `scheduledDate` is the calendar's date for the lesson — its cover's date line; nil is today.
+    let scheduledDate: Date?
+
+    init(lessonVersionId: String, activityId: String, scheduledDate: Date? = nil) {
         self.lessonVersionId = lessonVersionId
         self.activityId = activityId
-        _model = State(initialValue: Model(lessonVersionId: lessonVersionId, activityId: activityId))
+        self.scheduledDate = scheduledDate
+        _model = State(initialValue: Model(lessonVersionId: lessonVersionId, activityId: activityId, scheduledDate: scheduledDate))
     }
 
     var body: some View {
@@ -96,7 +100,7 @@ struct ActivityViewerContainer: View {
 
     private func close() {
         model.stop()
-        navigator.popIfTop(.activityViewer(lessonVersionId: lessonVersionId, activityId: activityId))
+        navigator.popIfTop(.activityViewer(lessonVersionId: lessonVersionId, activityId: activityId, scheduledDate: scheduledDate))
     }
 
     /// An `openUrl` action or a link mark: web links only.
@@ -139,6 +143,8 @@ struct ActivityViewerContainer: View {
 
         let lessonVersionId: String
         let activityId: String
+        /// cover-designs D18: the calendar's date for this lesson; nil is today.
+        let scheduledDate: Date?
         private(set) var phase: Phase = .loading
         private(set) var engine: ViewerEngine?
         private(set) var railVisible = true
@@ -158,9 +164,10 @@ struct ActivityViewerContainer: View {
         /// The page the rail's capsule is travelling to.
         @ObservationIgnored private var railPage = 0
 
-        init(lessonVersionId: String, activityId: String) {
+        init(lessonVersionId: String, activityId: String, scheduledDate: Date? = nil) {
             self.lessonVersionId = lessonVersionId
             self.activityId = activityId
+            self.scheduledDate = scheduledDate
             clock.onTick = { [weak self] dt in self?.tick(dt: dt) }
             // B2a: a cached version shows from the first frame; `layout` then builds the engine.
             if payload != nil { phase = .ready }
@@ -285,6 +292,7 @@ struct ActivityViewerContainer: View {
             let background = ActivityViewerMapper.coverBackground(activity.document.background, media: payload.media)
             let state = ActivityViewerMapper.coverState(content, lessonTitle: payload.version.title,
                                                         day: Self.day(ofLesson: payload.version.lessonId),
+                                                        date: scheduledDate ?? Date(),
                                                         mode: .player, background: background)
             return AnyView(CoverPage(state: state))
         }

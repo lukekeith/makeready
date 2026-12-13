@@ -13,7 +13,7 @@ import SwiftUI
 
 /// cover-editor — the leader editor's cover mode: C-173 CoverPage in `editor` mode, filling the
 /// whole screen, under a floating control bar laid out as the Bible page control bar — C-102
-/// IconButtons, Background · Theme · Reset when nothing is being edited, Font · Colour while a text
+/// IconButtons, Design · Background · Elements · Reset when nothing is being edited, Font · Colour while a text
 /// is, against the left margin, and the ✓ alone against the right — and, while `sizeValue` is set,
 /// the C-093 size rail on the trailing edge.
 ///
@@ -26,7 +26,7 @@ import SwiftUI
 struct CoverEditorScreen: View {
     /// §3 `Tool` — the bar's tools; the raw values are the tool ids.
     enum Tool: String, CaseIterable {
-        case font, colour, background, theme, reset
+        case font, colour, background, design, elements, reset
     }
 
     /// One §3 state's inputs. Every §3 state is reachable by these alone.
@@ -42,9 +42,19 @@ struct CoverEditorScreen: View {
         var titleStyle = CoverPage.TextStyle()
         var subtitleStyle = CoverPage.TextStyle()
         var background: ActivityCanvas<AnyView>.Background
+        /// §3: C-173's `eyebrowVisible`, `subtitleVisible`, `day` and `eyebrowIsDay`, passed to
+        /// C-173 unchanged (types and defaults are C-173's). A hidden text is not drawn, gets no
+        /// placeholder and no tap target; a tap where it would be is a tap on the page. The
+        /// container maps the cover document's `eyebrow.visible`, `subtitle.visible` and the
+        /// resolved date line into them (D7, D20).
+        var eyebrowVisible = true
+        var subtitleVisible = true
+        var day: Int?
+        var eyebrowIsDay = false
         /// §3: the text being edited, or nil when nothing is. Passed to C-173 unchanged, and it
-        /// picks the bar state: nil → idle (Background · Theme · Reset | ✓), non-nil → editing
-        /// (Font · Colour | ✓).
+        /// picks the bar state: nil → idle (Design · Background · Elements · Reset | ✓), non-nil → editing
+        /// (Font · Colour | ✓). The eyebrow is never a tap target in this screen (D7), so a tap
+        /// never sets it to the eyebrow.
         var editingSlot: CoverPage.Slot?
         /// §3: `.dark` draws every tool glyph in `color-black` for a light ground; the container
         /// computes it from the background (relative luminance ≥ 0.5 gives `.dark`).
@@ -71,16 +81,21 @@ struct CoverEditorScreen: View {
     var onFont: () -> Void = {}
     var onColour: () -> Void = {}
     var onBackground: () -> Void = {}
-    var onTheme: () -> Void = {}
-    /// §3: fired by Reset. The container returns the cover to its defaults.
+    /// §3: fired by Design (was Theme). The container opens the Design sheet.
+    var onDesign: () -> Void = {}
+    /// §3: fired by Elements. The container opens the Elements panel.
+    var onElements: () -> Void = {}
+    /// §3: fired by Reset. The container returns the cover to the current design's defaults.
     var onReset: () -> Void = {}
     /// §3: fired by the ✓. The container ends the edit and returns the page to Preview.
     var onDone: () -> Void = {}
-    /// §3: a tap on a text of the page, placeholder included, forwarded from C-173 unchanged.
+    /// §3: a tap on a visible text of the page, placeholder included, never the eyebrow,
+    /// forwarded from C-173 unchanged.
     var onTapText: (CoverPage.Slot) -> Void = { _ in }
     /// §3: an edit of the text being edited, forwarded from C-173 unchanged.
     var onChangeText: (CoverPage.Slot, String) -> Void = { _, _ in }
-    /// §3: a tap on the page that is not on a text, forwarded from C-173 unchanged.
+    /// §3: a tap on the page that is not on a text (the eyebrow and any hidden text included),
+    /// forwarded from C-173 unchanged.
     var onTapPage: () -> Void = {}
     /// §3: every movement of the size rail, forwarded from C-093 (0…1, 1 at the top).
     var onSizeChange: (CGFloat) -> Void = { _ in }
@@ -122,8 +137,12 @@ struct CoverEditorScreen: View {
                 state: .init(
                     theme: state.theme,
                     eyebrow: state.eyebrow,
+                    eyebrowVisible: state.eyebrowVisible,
+                    day: state.day,
+                    eyebrowIsDay: state.eyebrowIsDay,
                     title: state.title,
                     subtitle: state.subtitle,
+                    subtitleVisible: state.subtitleVisible,
                     eyebrowStyle: state.eyebrowStyle,
                     titleStyle: state.titleStyle,
                     subtitleStyle: state.subtitleStyle,
@@ -175,7 +194,7 @@ struct CoverEditorScreen: View {
     // MARK: - §2 layer 2: the cover control bar
 
     /// §2: the Bible page control bar's layout (`activities-editor` §41.5 `pageControlBar`) — the
-    /// tools container leading (idle 136 × 40, editing 88 × 40), the ✓ alone in the done container
+    /// tools container leading (idle 184 × 40, editing 88 × 40), the ✓ alone in the done container
     /// trailing (40 × 40).
     private var bar: some View {
         HStack(spacing: Token.Space.elementGap) {
@@ -188,7 +207,7 @@ struct CoverEditorScreen: View {
         .ui2Element("Cover control bar")
     }
 
-    /// §2: Idle: Background · Theme · Reset. Editing: Font · Colour.
+    /// §2: Idle: Design · Background · Elements · Reset. Editing: Font · Colour.
     private var toolsContainer: some View {
         HStack(spacing: Strip.gap) {
             ForEach(Array(Self.tools(editing: state.editingSlot != nil).enumerated()), id: \.element) { index, tool in
@@ -256,7 +275,8 @@ struct CoverEditorScreen: View {
         case .font: onFont()
         case .colour: onColour()
         case .background: onBackground()
-        case .theme: onTheme()
+        case .design: onDesign()
+        case .elements: onElements()
         case .reset: onReset()
         }
     }
@@ -267,7 +287,8 @@ struct CoverEditorScreen: View {
         case .font: return .textFont
         case .colour: return .colorSphere
         case .background: return .image
-        case .theme: return .layoutDashboard
+        case .design: return .layoutDashboard
+        case .elements: return .listChecks
         case .reset: return .rotateCcw
         }
     }
@@ -278,7 +299,8 @@ struct CoverEditorScreen: View {
         case .font: return "Font"
         case .colour: return "Colour"
         case .background: return "Background"
-        case .theme: return "Theme"
+        case .design: return "Design"
+        case .elements: return "Elements"
         case .reset: return "Reset"
         }
     }
@@ -288,15 +310,15 @@ struct CoverEditorScreen: View {
     /// §3: the ✓'s id in `CoverToolStripFixture.toolIds`.
     fileprivate static let doneID = "done"
 
-    /// §2: the bar's tools before the ✓ — idle Background · Theme · Reset, editing Font · Colour.
+    /// §2: the bar's tools before the ✓ — idle Design · Background · Elements · Reset, editing Font · Colour.
     fileprivate static func tools(editing: Bool) -> [Tool] {
-        editing ? [.font, .colour] : [.background, .theme, .reset]
+        editing ? [.font, .colour] : [.design, .background, .elements, .reset]
     }
 }
 
 /// d2m's capture fixture for the cover control bar (d2m-cover-page.md; §3).
 enum CoverToolStripFixture {
-    /// The ids of the bar as drawn, in bar order: idle `["background", "theme", "reset", "done"]`,
+    /// The ids of the bar as drawn, in bar order: idle `["design", "background", "elements", "reset", "done"]`,
     /// editing `["font", "colour", "done"]`.
     static func toolIds(editing: Bool = false) -> [String] {
         CoverEditorScreen.tools(editing: editing).map(\.rawValue) + [CoverEditorScreen.doneID]
@@ -329,9 +351,9 @@ extension CoverEditorScreen.State {
     }
 
     /// §3 `top`, `center`, `bottom`: one per theme.
-    static let top = sample { $0.theme = .top }
+    static let top = sample { $0.theme = .numeral }
     static let center = sample { $0.theme = .center }
-    static let bottom = sample { $0.theme = .bottom }
+    static let bottom = sample { $0.theme = .band }
 
     /// §3 `new-cover`: theme `middle`, `title` and `subtitle` empty; eyebrow "DAY 1".
     static let newCover = sample {
@@ -344,7 +366,7 @@ extension CoverEditorScreen.State {
     /// with a wash (C-173 `Image and wash`: `color-black` at 40%). The image is the catalog's
     /// `john-lazarus-called`.
     static let styled = sample {
-        $0.theme = .top
+        $0.theme = .numeral
         $0.eyebrow = "WEEK ONE"
         $0.eyebrowStyle = .init(font: "mono", color: "#FFD60A")
         $0.titleStyle = .init(font: "serif", color: "#FFD60A")
@@ -365,13 +387,13 @@ extension CoverEditorScreen.State {
         $0.toolbarTone = .dark
     }
 
-    /// §3 `tool-selected`: `selectedTool = .theme`.
-    static let toolSelected = sample { $0.selectedTool = .theme }
+    /// §3 `tool-selected`: `selectedTool = .design`.
+    static let toolSelected = sample { $0.selectedTool = .design }
 
     /// §3 `editing` (kept from the earlier build; no longer a §3 state): `editingSlot = .title`.
     static let editing = sample { $0.editingSlot = .title }
 
-    /// §3 `idle`: the default idle bar with Reset shown.
+    /// §3 `idle`: the default idle bar.
     static let idle = middle
 
     /// §3 `typing-title`: `editingSlot = .title`, `sizeValue = 0.5` — Font · Colour | ✓ and the rail.
@@ -380,8 +402,40 @@ extension CoverEditorScreen.State {
         $0.sizeValue = 0.5
     }
 
-    /// §3 `typing-eyebrow`: `editingSlot = .eyebrow`, `sizeValue = nil` — Font · Colour | ✓, no rail.
-    static let typingEyebrow = sample { $0.editingSlot = .eyebrow }
+    /// §3 `elements-hidden`: `eyebrowVisible = false`, `subtitleVisible = false` (idle bar) — the
+    /// page draws the date line and the subtitle neither as text nor as placeholder.
+    static let elementsHidden = sample {
+        $0.eyebrowVisible = false
+        $0.subtitleVisible = false
+    }
+
+    /// §3 `shaped`: the shaped design `arch`, which clips the image (C-173), idle bar. The image is
+    /// the catalog's `john-lazarus-called`.
+    static let shaped = sample {
+        $0.theme = .arch
+        $0.background.image = URL(string: "http://localhost:5961/api/projects/makeready/images/john-lazarus-called")
+            .map { .init(imageURL: $0, focal: CGPoint(x: 0.5, y: 0.5)) }
+    }
+
+    /// §3 `typing-subtitle`: `editingSlot = .subtitle`, `sizeValue = nil` — Font · Colour | ✓, no rail.
+    static let typingSubtitle = sample { $0.editingSlot = .subtitle }
+
+    /// §3 per-design state `numeral`: idle bar, `eyebrowIsDay = true`, `day` set.
+    static let numeral = sample {
+        $0.theme = .numeral
+        $0.eyebrowIsDay = true
+        $0.day = 3
+    }
+
+    /// §3 per-design state `split-date`: the split date-line design, idle bar, `eyebrowIsDay = true`,
+    /// `day` set. The image is the catalog's `john-lazarus-called`.
+    static let splitDate = sample {
+        $0.theme = .split
+        $0.eyebrowIsDay = true
+        $0.day = 3
+        $0.background.image = URL(string: "http://localhost:5961/api/projects/makeready/images/john-lazarus-called")
+            .map { .init(imageURL: $0, focal: CGPoint(x: 0.5, y: 0.5)) }
+    }
 }
 
 // The device canvas (D22): iphone-16-pro-max, 440 × 956, top inset 59, bottom inset 34. The page
@@ -464,8 +518,36 @@ extension CoverEditorScreen.State {
         .frame(width: 440, height: 956, alignment: .top)
 }
 
-#Preview("typing-eyebrow") {
-    CoverEditorScreen(state: .typingEyebrow)
+#Preview("typing-subtitle") {
+    CoverEditorScreen(state: .typingSubtitle)
+        .safeAreaPadding(.top, 59)
+        .safeAreaPadding(.bottom, 34)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("elements-hidden") {
+    CoverEditorScreen(state: .elementsHidden)
+        .safeAreaPadding(.top, 59)
+        .safeAreaPadding(.bottom, 34)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("shaped") {
+    CoverEditorScreen(state: .shaped)
+        .safeAreaPadding(.top, 59)
+        .safeAreaPadding(.bottom, 34)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("numeral") {
+    CoverEditorScreen(state: .numeral)
+        .safeAreaPadding(.top, 59)
+        .safeAreaPadding(.bottom, 34)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("split-date") {
+    CoverEditorScreen(state: .splitDate)
         .safeAreaPadding(.top, 59)
         .safeAreaPadding(.bottom, 34)
         .frame(width: 440, height: 956, alignment: .top)

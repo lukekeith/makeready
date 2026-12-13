@@ -107,13 +107,16 @@ final class CalendarLessonMenuTests: XCTestCase {
     func testPreviewPushesTheViewerOnTheFirstActivity() async {
         let t = make(); await run(t, "Preview lesson")
         XCTAssertEqual(t.calls, ["load v1"])
-        XCTAssertEqual(t.pushed, [.activityViewer(lessonVersionId: "v1", activityId: "a")])
+        XCTAssertEqual(t.pushed, [.activityViewer(lessonVersionId: "v1", activityId: "a",
+                                         scheduledDate: CalendarLessonMenu.Model.scheduledDate(of: lesson()))])
+        XCTAssertNotNil(CalendarLessonMenu.Model.scheduledDate(of: lesson()))
     }
 
     func testEditPushesTheEditorPinnedToTheReturnedVersion() async {
         let t = make(); await run(t, "Edit lesson")
         XCTAssertEqual(t.calls, ["open s1"])
-        XCTAssertEqual(t.pushed, [.activitiesEditor(activityId: "a", pinnedVersionId: "own")])
+        XCTAssertEqual(t.pushed, [.activitiesEditor(activityId: "a", pinnedVersionId: "own",
+                                            scheduledDate: CalendarLessonMenu.Model.scheduledDate(of: lesson()))])
     }
 
     // MARK: rows and lessons that do nothing, and Done (D5, D3, D15, D22)

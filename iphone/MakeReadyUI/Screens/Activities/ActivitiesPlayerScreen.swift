@@ -80,6 +80,10 @@ struct ActivitiesPlayerScreen: View {
         /// `background.gradient` (text-activity-v2 D1, D12): each page's blob gradient, C-091's
         /// type, passed through uninterpreted. nil (or past the end) = no gradient, today's look.
         var pageGradients: [ActivityCanvas<AnyView>.Background.Gradient?] = []
+        /// §59 (text-themes D20): each page's `theme.id` and the tier the app chose — `short` ·
+        /// `medium` · `long`. "" (or past the end) = none, today's look; an unknown id draws nothing.
+        var pageThemeIds: [String] = []
+        var pageThemeTiers: [String] = []
         /// `content.verticalAnchor`: `center` · `top`.
         var pageVerticalAnchors: [String]
         /// `end`: the lesson title. `fallback`: `fallback.title`.
@@ -445,7 +449,9 @@ struct ActivitiesPlayerScreen: View {
             verticalAnchor: page.verticalAnchor,
             contentExtent: extent,
             pinnedAction: pinned != nil,
-            scrollOffset: CGFloat(page.inner)
+            scrollOffset: CGFloat(page.inner),
+            // §59 (D8, D13, D20): the theme's decorations, italic, case and line height.
+            textTheme: page.themeId.flatMap { id in page.themeTier.map { (id, $0) } }
         )
         .ui2Element(canvasName(page))
         .overlay(alignment: .bottom) {
@@ -726,6 +732,9 @@ extension ActivitiesPlayerScreen {
         var contentBottom: CGFloat?
         var background: ActivityCanvas<AnyView>.Background
         var verticalAnchor: ActivityCanvas<AnyView>.VerticalAnchor
+        /// §59 (D20): the page's theme id and tier; nil = none.
+        var themeId: String?
+        var themeTier: TextTheme.Tier?
         var title: String
         var body: String
         var video: Video
@@ -752,6 +761,8 @@ extension ActivitiesPlayerScreen {
                 contentBottom: Self.value(state.pageContentBottoms, position, nil),
                 background: pageBackground(position),
                 verticalAnchor: v(state.pageVerticalAnchors) == "top" ? .top : .center,
+                themeId: v(state.pageThemeIds).isEmpty ? nil : v(state.pageThemeIds),
+                themeTier: TextTheme.Tier(rawValue: v(state.pageThemeTiers)),
                 title: v(state.pageTitles),
                 body: v(state.pageBodies),
                 video: Video(

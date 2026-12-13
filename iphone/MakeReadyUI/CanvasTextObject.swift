@@ -144,6 +144,28 @@ struct CanvasTextObject: View {
         var note: String?
     }
 
+    /// §4 `theme` (text-themes D13) — a text theme's italic, case and line height, drawn from the
+    /// theme id and never stored: `text` and every offset are unchanged.
+    struct ThemeStyle: Equatable {
+        /// Every glyph of the block in the face's italic (Sage, Stillwater, Wine).
+        var italic: Bool
+        /// Caps or lowercase drawn over `text` (Sunday / Citrus, short tier).
+        var textCase: TextTheme.TextCase
+        /// Line height as a ratio of `size`; wins over `lineHeight`.
+        var lineHeight: CGFloat
+
+        init(italic: Bool = false, textCase: TextTheme.TextCase = .none, lineHeight: CGFloat) {
+            self.italic = italic
+            self.textCase = textCase
+            self.lineHeight = lineHeight
+        }
+
+        /// The theme's style for one tier (C-175 `italic`, `textCase(_:)`, `lineHeight(_:)`).
+        init(theme: TextTheme, tier: TextTheme.Tier) {
+            self.init(italic: theme.italic, textCase: theme.textCase(tier), lineHeight: theme.lineHeight(tier))
+        }
+    }
+
     /// §4 — multi-line content, one item per line when `listStyle` is not none.
     let text: String
     /// §4 — the caller stores every edit (R-01).
@@ -159,6 +181,9 @@ struct CanvasTextObject: View {
     /// §4 (SPEC D26) — line height as a ratio of `size` (1.0–2.0), in every mode, to body lines,
     /// markers and the reference line; nil = the face's natural leading.
     let lineHeight: CGFloat?
+    /// §4 (text-themes D13) — the theme's italic, case and line height; nil = none, so the block
+    /// draws exactly as without it. When nil, a themed C-091 page's style (the environment) applies.
+    let theme: ThemeStyle?
     /// §4 — the glyph fill (the label fill under solidLight).
     let color: Color
     /// §4 — line alignment within the width.
@@ -226,6 +251,7 @@ struct CanvasTextObject: View {
         weight: Weight = .bold,
         size: CGFloat,
         lineHeight: CGFloat? = nil,
+        theme: ThemeStyle? = nil,
         color: Color = Token.textPrimary,
         alignment: Alignment = .center,
         label: Label = .none,
@@ -258,6 +284,7 @@ struct CanvasTextObject: View {
         self.weight = weight
         self.size = size
         self.lineHeight = lineHeight
+        self.theme = theme
         self.color = color
         self.alignment = alignment
         self.label = label
@@ -297,6 +324,8 @@ struct CanvasTextObject: View {
     @State private var selectionGeometry = CanvasTextSelectionGeometry()
     /// §2 Animation: Reduce Motion ignores the clock and holds the rest pose.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// §4 `theme` (text-themes D13): the style a themed C-091 page hands its objects.
+    @Environment(\.canvasTextThemeStyle) private var canvasThemeStyle
 
     /// The block's own space: the selection gesture and each item's measured origin share it.
     private static let selectionSpace = "CanvasTextObject.selection"
@@ -463,7 +492,7 @@ struct CanvasTextObject: View {
 
     /// §4 `lineHeight`: `lineHeight × size` less the face's natural line; nil = natural leading.
     private var lineGap: CGFloat {
-        guard let lineHeight else { return 0 }
+        guard let lineHeight = themeStyle?.lineHeight ?? lineHeight else { return 0 }
         return max(lineHeight * size - font.naturalLineHeight(weight: weight, size: size), 0)
     }
 
@@ -583,7 +612,7 @@ struct CanvasTextObject: View {
     private func itemText(_ item: Item) -> SwiftUI.Text {
         let pieces = item.segments.map { segment in
             let piece = segmentText(segment)
-                .font(font.face(weight: segment.bold ? .bold : weight, italic: segment.italic, size: size))
+                .font(font.face(weight: segment.bold ? .bold : weight, italic: segment.italic || themeItalic, size: size))
                 .underline(segment.href != nil)
                 .customAttribute(CanvasTextSegment(
                     word: segment.word,
@@ -610,10 +639,11 @@ struct CanvasTextObject: View {
 
     /// §2 Marks: a link is only a real link in the viewer; in the editor it is drawn, not tappable.
     private func segmentText(_ segment: Segment) -> SwiftUI.Text {
+        let drawn = cased(segment.text)
         guard mode == .viewer, let href = segment.href, let url = URL(string: href) else {
-            return SwiftUI.Text(verbatim: segment.text)
+            return SwiftUI.Text(verbatim: drawn)
         }
-        var linked = AttributedString(segment.text)
+        var linked = AttributedString(drawn)
         linked.link = url
         return SwiftUI.Text(linked)
     }
@@ -949,9 +979,24 @@ struct CanvasTextObject: View {
 
     // MARK: - Style
 
-    /// §2 Typeface + Weight, at the object's size.
+    /// §2 Typeface + Weight, at the object's size; italic under a theme that sets it (D13).
     private var typeface: SwiftUI.Font {
-        font.face(weight: weight, size: size)
+        font.face(weight: weight, italic: themeItalic, size: size)
+    }
+
+    /// §4 `theme`: the prop, else the themed canvas's style, else none.
+    private var themeStyle: ThemeStyle? { theme ?? canvasThemeStyle }
+
+    /// §4 `theme` `italic` (D13): the whole block in the face's italic.
+    private var themeItalic: Bool { themeStyle?.italic ?? false }
+
+    /// §4 `theme` `textCase` (D13): drawn only — `text`, its offsets and the input are unchanged.
+    private func cased(_ string: String) -> String {
+        switch themeStyle?.textCase ?? .none {
+        case .none: return string
+        case .upper: return string.uppercased()
+        case .lower: return string.lowercased()
+        }
     }
 
     /// §2 Label: solidLight draws the glyphs black on a box filled with `color`.
@@ -1636,5 +1681,20 @@ private struct CanvasTextRenderer: TextRenderer {
         path.addLine(to: CGPoint(x: centre.x - waist, y: centre.y - waist))
         path.closeSubpath()
         return path
+    }
+}
+
+// MARK: - §4 `theme` from a themed canvas (text-themes D13)
+
+private struct CanvasTextThemeStyleKey: EnvironmentKey {
+    static let defaultValue: CanvasTextObject.ThemeStyle? = nil
+}
+
+extension EnvironmentValues {
+    /// The theme style a themed C-091 page (`textTheme`) hands every C-092 in its slot; nil (the
+    /// default) draws every object as it is.
+    var canvasTextThemeStyle: CanvasTextObject.ThemeStyle? {
+        get { self[CanvasTextThemeStyleKey.self] }
+        set { self[CanvasTextThemeStyleKey.self] = newValue }
     }
 }

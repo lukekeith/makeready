@@ -263,6 +263,18 @@ struct ActivitiesEditorScreen: View {
         /// §55.3 (kept from §54.4): a photo is uploading — the Image option's chip (Choose image or
         /// Change image) reads "Uploading…", reports no taps and carries the disabled trait.
         var photoUploading: Bool = false
+        /// §59.1 (text-themes D18): the page control bar's Theme tool, first — shown only when set.
+        /// The container sets it on canvas `text` pages; off (the default) the bar is unchanged.
+        var showsThemeTool: Bool = false
+        /// §59.2 (D10): the page's theme id; nil = none. An unknown id draws no decorations.
+        var themeId: String?
+        /// §59.2 (D4, D17): the tier the app chose from the page's characters; nil = none.
+        var themeTier: TextTheme.Tier?
+        /// §59.2 (D4, D20): where C-091 anchors the page — short and medium centred, long at the top.
+        var verticalAnchor: ActivityCanvas<AnyView>.VerticalAnchor = .center
+        /// §59.3 (D19): the page places its objects — no move, rotate, scale or drag-to-delete;
+        /// an empty-canvas tap still reports. The container sets it while a theme is set.
+        var placementLocked: Bool = false
 
         /// §41.1: one block of a Bible page. `frame` is in wu, page coordinates.
         struct Block: Equatable {
@@ -401,6 +413,9 @@ struct ActivitiesEditorScreen: View {
         case verticalAlignment, verseNumbers
         /// §45: the Bible page control bar's + Add — its panel lists what can be added.
         case add
+        /// §59.1 (D18): the text page control bar's Theme — reports `onTheme`; the sheet is the
+        /// container's.
+        case theme
     }
 
     /// `actions[]` element (D8; 02 §7).
@@ -494,6 +509,8 @@ struct ActivitiesEditorScreen: View {
     /// §41.8: an empty-page tap — the gap index, 0 before the first block, `blocks.count` after the last.
     var onInsertBlock: (Int) -> Void = { _ in }
     var onPageCommand: (PageCommand) -> Void = { _ in }
+    /// §59.1 (D18): the page control bar's Theme tool was tapped; the container opens its sheet.
+    var onTheme: () -> Void = {}
     /// §41.9: the block's id, and its command.
     var onBlockCommand: (String, BlockCommand) -> Void = { _, _ in }
     /// §36.2: the container's live player layer, over the still; nil draws nothing.
@@ -876,6 +893,12 @@ struct ActivitiesEditorScreen: View {
 
     /// §41.7: a text page in Preview or Edit.
     private var isPagedText: Bool { isPaged && !state.blockPage }
+
+    /// §59.2: C-091 `textTheme` — both the id and the tier, or none.
+    private var themeForCanvas: (id: String, tier: TextTheme.Tier)? {
+        guard let id = state.themeId, let tier = state.themeTier else { return nil }
+        return (id, tier)
+    }
 
     var body: some View {
         Group {
@@ -1582,7 +1605,8 @@ struct ActivitiesEditorScreen: View {
             // §32.1 (D50): the zone the dragged object's frame is tested against.
             onDeleteTargetFrame: { zone in if zone != deleteZone { deleteZone = zone } },
             bottomSafeArea: safeBottom,
-            verticalAnchor: .center,
+            // §59.2 (D20): the page's anchor, no longer a hardcoded `.center`.
+            verticalAnchor: state.verticalAnchor,
             contentExtent: extent,
             // §2 (D3): the screen only turns the guides on — §18.7 (D33): only while the
             // dragged layer enters a zone.
@@ -1605,7 +1629,11 @@ struct ActivitiesEditorScreen: View {
             // opaque over it.
             scrolls: isPaged || isTallPage,
             // §41: a page in Preview or Edit opens resting below the header — page y 0 just under it.
-            restAtInsetTop: isPaged
+            restAtInsetTop: isPaged,
+            // §59.2 (D8, D13): the theme's decorations, italic, case and line height.
+            textTheme: themeForCanvas,
+            // §59.3 (D19): nothing on the page moves, scales or is dragged to delete.
+            placementLocked: state.placementLocked
         )
         // §41.7: scrolling the page with a text or a block open never takes its keyboard away.
         .scrollDismissesKeyboard(isPaged ? .never : .automatic)
@@ -1836,7 +1864,8 @@ struct ActivitiesEditorScreen: View {
             accepts: { point in point.y > top && point.y < bottom },
             canBegin: { kind in
                 // §41.3 / §41.8 (D5): nothing moves in Preview, and no block ever does.
-                guard !isPreview, !isBlockPage else { return false }
+                // §59.3 (D19): nor anything on a placement-locked page.
+                guard !isPreview, !isBlockPage, !state.placementLocked else { return false }
                 guard manipulationTarget != nil, !isImageRailOpen else { return false }
                 // §10.10: while editing, two fingers pinch and rotate the edited object; it never moves.
                 return kind != .move || editedIndex == nil
@@ -2714,7 +2743,7 @@ struct ActivitiesEditorScreen: View {
 
     private func pagedPlacement(viewport: CGFloat, unit: CGFloat) -> (offset: CGFloat, pageHeight: CGFloat) {
         ActivityCanvas<AnyView>.placement(viewportHeight: viewport, contentExtent: pagedExtent(unit: unit),
-                                          verticalAnchor: .center, pinnedAction: hasPinnedAction, unit: 1)
+                                          verticalAnchor: state.verticalAnchor, pinnedAction: hasPinnedAction, unit: 1)
     }
 
     /// The scroll range past the page's ends. Top: only what the header covers of the clear band
@@ -2832,6 +2861,8 @@ struct ActivitiesEditorScreen: View {
     private var pageControlBar: some View {
         HStack(spacing: Token.Space.elementGap) {
             fittingBar {
+                // §59.1 (D18): Theme first, when the host passes it — reported, never a rail.
+                if state.showsThemeTool && !isBlockPage { barTool(.theme) }
                 barTool(.background)
                 if isBlockPage {
                     // §45.3: disabled only when every row of its panel is.
@@ -3723,7 +3754,8 @@ struct ActivitiesEditorScreen: View {
             case .animation: return state.showsEffectsTool
             // §41.7 (D3): both are on the page control bar instead.
             case .background, .actions: return !isPaged
-            case .size, .lineHeight, .padding, .verticalAlignment, .verseNumbers, .add: return false
+            // §59.1: Theme is the page control bar's alone.
+            case .size, .lineHeight, .padding, .verticalAlignment, .verseNumbers, .add, .theme: return false
             default: return true
             }
         }
@@ -3785,6 +3817,10 @@ struct ActivitiesEditorScreen: View {
         case .highlight:
             // §20.2: tool 5 again ends an object's highlighting mode.
             if highlightingIndex != nil { onEndHighlighting() } else { onToggleHighlight() }
+        case .theme:
+            // §59.1 (D18): reported, as the cover's Design is; any open rail closes first.
+            setOpenTool(nil)
+            onTheme()
         default:
             // §10.1: tapping the open tool again closes its rails.
             setOpenTool(openTool == tool ? nil : tool)
@@ -4112,7 +4148,7 @@ struct ActivitiesEditorScreen: View {
         let pinned = actions.contains { $0.placement == .pinned }
         let layoutOffset = ActivityCanvas<AnyView>.placement(
             viewportHeight: viewport, contentExtent: tallPageExtent(pinned: pinned),
-            verticalAnchor: .center, pinnedAction: pinned, unit: 1).offset
+            verticalAnchor: state.verticalAnchor, pinnedAction: pinned, unit: 1).offset
         return canvasPageScroll + pageOffset(viewport: viewport, unit: unit) - layoutOffset
     }
 
@@ -4393,6 +4429,8 @@ struct ActivitiesEditorScreen: View {
         case .verseNumbers: return .listOrdered
         // §45.2.
         case .add: return .plus
+        // §59.1 (D3): the cover's Design glyph — "the same theme control icon button".
+        case .theme: return .layoutDashboard
         }
     }
 
@@ -4433,6 +4471,7 @@ struct ActivitiesEditorScreen: View {
         case .verticalAlignment: return "Vertical alignment"
         case .verseNumbers: return "Verse numbers"
         case .add: return "Add"
+        case .theme: return "Theme"
         }
     }
 

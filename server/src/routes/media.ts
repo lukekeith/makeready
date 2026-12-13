@@ -28,6 +28,7 @@ import { isMakeReadyOrg, mediaOrganizationId, scopeUsagesForCaller } from '../se
 import { BrowseError, listBrowse, listSources } from '../services/media-library.js'
 import { getUserOrganizations } from '../services/organization.js'
 import { isSuperAdmin } from '../services/permission.js'
+import { listStock } from '../services/stock-photos.js'
 import { uploadImageVariants } from '../services/storage.js'
 import { createDirectUploadUrl } from '../services/cloudflare.js'
 
@@ -315,6 +316,30 @@ router.get('/media/sources', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('Error listing media sources:', error)
     res.status(500).json({ success: false, error: 'Internal server error' })
+  }
+})
+
+/**
+ * @openapi
+ * /api/media/stock:
+ *   get:
+ *     summary: The five starter photos in MakeReady's library (cover-designs D11)
+ *     description: In fixed order; a stock id whose library row is missing is omitted.
+ *     tags: [Media Library]
+ *     security:
+ *       - userSession: []
+ *     responses:
+ *       200:
+ *         description: "{ success, stock: [{ id, mediaId, url, thumbnailUrl, width, height }] }"
+ *       401:
+ *         description: Not signed in
+ */
+router.get('/media/stock', requireAuth, async (_req, res) => {
+  try {
+    res.json({ success: true, stock: await listStock() })
+  } catch (error) {
+    console.error('Error listing stock photos:', error)
+    res.status(500).json({ success: false, error: 'Failed to list stock photos' })
   }
 })
 

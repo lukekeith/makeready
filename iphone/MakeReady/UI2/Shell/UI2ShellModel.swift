@@ -84,12 +84,14 @@ enum UI2Destination: Hashable {
     /// and from a canvas or video slide tap; the Background and Actions sheets are drawn in-screen.
     /// calendar-lesson-edit D16: `pinnedVersionId` pins the editor to one version (the calendar's, a group's own
     /// lesson); nil is every program entry. Reached only by pushing — no deep link or notification target.
-    case activitiesEditor(activityId: String, pinnedVersionId: String? = nil)
+    /// cover-designs D18: `scheduledDate` is the calendar's date for the lesson — its covers' date line; nil is today.
+    case activitiesEditor(activityId: String, pinnedVersionId: String? = nil, scheduledDate: Date? = nil)
     /// video-recorder D18: the editor, opened on the inline recorder for a lesson's new video activity (the
     /// activity does not exist until the upload attaches it). Reached only from the Video tile.
     case lessonVideo(lessonId: String, versionId: String)
     /// text-activity D39/D22: the full-screen viewer on one activity of a lesson version.
-    case activityViewer(lessonVersionId: String, activityId: String)
+    /// cover-designs D18: `scheduledDate` is the calendar's date for the lesson, nil elsewhere (today).
+    case activityViewer(lessonVersionId: String, activityId: String, scheduledDate: Date? = nil)
     /// text-activity D40: the Media grid in pick mode, above the editor; a pick goes back to it by
     /// `ActivityBackgroundPick` and the page pops.
     case chooseActivityBackground(activityId: String)

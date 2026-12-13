@@ -70,6 +70,9 @@ struct TextObject: Codable, Hashable, Identifiable {
     /// D32: where a scripture's block sits between the page's 96 pt insets. nil = the field is absent, which reads
     /// `.top` and is never written until the leader picks one.
     var verticalAlignment: VerticalAlignment?
+    /// text-themes D11: the style keys (`font`, `weight`, `size`, `color`, `alignment`) the leader set by hand on a themed
+    /// page; a re-resolve and a save leave them as they are. Empty = the field is absent and is never written.
+    var themeOverrides: Set<String> = []
     /// The `verseNumbers` the document carries; nil = the field is absent and is never written.
     var writtenVerseNumbers: VerseNumbers?
 
@@ -90,8 +93,14 @@ struct TextObject: Codable, Hashable, Identifiable {
 extension TextObject {
     private enum CodingKeys: String, CodingKey {
         case id, text, font, weight, size, lineHeight, color, alignment, transform, marks, highlights
-        case role, listStyle, startNumber, reference, verseNumbers, inset, verticalAlignment
+        case role, listStyle, startNumber, reference, verseNumbers, inset, verticalAlignment, themeOverrides
     }
+
+    /// Every field this type reads and writes, as it is named in the document's JSON.
+    static let storedKeys = [
+        "id", "text", "font", "weight", "size", "lineHeight", "color", "alignment", "transform", "marks", "highlights",
+        "role", "listStyle", "startNumber", "reference", "verseNumbers", "inset", "verticalAlignment", "themeOverrides"
+    ]
 
     /// Only `id`, `text` and `transform` are required; the rest take the editor's defaults.
     init(from decoder: Decoder) throws {
@@ -114,6 +123,7 @@ extension TextObject {
         writtenVerseNumbers = try? c.decodeIfPresent(VerseNumbers.self, forKey: .verseNumbers)
         inset = try? c.decodeIfPresent(Double.self, forKey: .inset)
         verticalAlignment = try? c.decodeIfPresent(VerticalAlignment.self, forKey: .verticalAlignment)
+        themeOverrides = Set((try? c.decodeIfPresent([String].self, forKey: .themeOverrides)) ?? [])
     }
 
     func encode(to encoder: Encoder) throws {
@@ -136,6 +146,7 @@ extension TextObject {
         try c.encodeIfPresent(writtenVerseNumbers, forKey: .verseNumbers)
         try c.encodeIfPresent(inset, forKey: .inset)
         try c.encodeIfPresent(verticalAlignment, forKey: .verticalAlignment)
+        if !themeOverrides.isEmpty { try c.encode(themeOverrides.sorted(), forKey: .themeOverrides) }
     }
 }
 
@@ -535,9 +546,9 @@ struct ActivityDocument: Codable, Hashable {
     /// D18: the cover activity's own title — never shown on the page, which shows the lesson's (D8).
     static let coverTitle = "Cover sheet"
 
-    /// D13: a new cover — the tapped theme, a solid `#1C1C1E` ground, an automatic small line and an empty subtitle.
-    /// The server overwrites `fallback` for released builds (D12).
-    static func cover(theme: CoverTheme) -> ActivityDocument {
+    /// cover-designs D15: a new cover — `middle` on a solid `#1C1C1E` ground, the date line on as `day`, an empty
+    /// subtitle on. No `eyebrow.text`. The server overwrites `fallback` for released builds (D12).
+    static func cover() -> ActivityDocument {
         ActivityDocument(raw: .object([
             "schemaVersion": .number(1),
             "kind": .string("cover"),
@@ -547,10 +558,10 @@ struct ActivityDocument: Codable, Hashable {
             "fallback": .object(["title": .string("Cover"), "body": .string(fallbackBody)]),
             "content": .object([
                 "type": .string("cover"),
-                "theme": .string(theme.rawValue),
-                "eyebrow": .object(["text": .null]),
+                "theme": .string(CoverTheme.middle.rawValue),
+                "eyebrow": .object(["visible": .bool(true), "format": .string(CoverDateLine.Format.day.rawValue)]),
                 "title": .object([:]),
-                "subtitle": .object(["text": .string("")])
+                "subtitle": .object(["text": .string(""), "visible": .bool(true)])
             ])
         ]))
     }
@@ -570,9 +581,38 @@ struct ActivityDocument: Codable, Hashable {
     }
 
     /// The canvas's text objects.
+    /// Assigning writes each object's fields back over the raw object at its index; keys this build doesn't know are kept.
+    /// Objects are matched by index: a shorter array deletes nothing and extra objects in a longer one are ignored,
+    /// so a caller adds or removes objects through the raw document, not here.
     var textObjects: [TextObject] {
-        guard case .canvas(let canvas) = renderable else { return [] }
-        return canvas.objects
+        get {
+            guard case .canvas(let canvas) = renderable else { return [] }
+            return canvas.objects
+        }
+        set {
+            guard case .canvas = renderable, case .array(var items)? = raw[path: ["content", "objects"]] else { return }
+            for (index, object) in newValue.enumerated() where items.indices.contains(index) {
+                guard case .object(var fields) = items[index], let data = try? JSONEncoder().encode(object),
+                      case .object(let written)? = try? JSONDecoder().decode(JSONValue.self, from: data) else { continue }
+                for key in TextObject.storedKeys { fields[key] = written[key] }
+                items[index] = .object(fields)
+            }
+            self = updating { $0[path: ["content", "objects"]] = .array(items) }
+        }
+    }
+
+    /// text-themes D2: the page's theme, `theme.id` at the envelope; nil = unthemed. Assigning nil removes the `theme` key.
+    /// Any other key inside `theme` is kept.
+    var themeId: String? {
+        get {
+            guard case .string(let id)? = raw[path: ["theme", "id"]] else { return nil }
+            return id
+        }
+        set {
+            self = updating { raw in
+                if let newValue { raw[path: ["theme", "id"]] = .string(newValue) } else { raw[path: ["theme"]] = nil }
+            }
+        }
     }
 
     /// `content.passages`, skipping any entry missing a required int (D22).

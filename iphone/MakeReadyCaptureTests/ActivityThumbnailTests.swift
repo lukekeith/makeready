@@ -183,11 +183,11 @@ final class ActivityThumbnailTests: XCTestCase {
                         document: .write(WriteContent(title: title), background: "#FFFFFF"))
     }
 
-    /// write-activity D19: a write's slide is its write page; `renderVersion` is 9 since the glyph-only zero state (owner 2026-12-12).
+    /// write-activity D19: a write's slide is its write page; `renderVersion` is 10 since themed pages draw (text-themes D20).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
         XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
-        XCTAssertEqual(ActivityThumbnail.renderVersion, 9)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 10)
     }
 
     /// D3/D19: the filled page and the zero state both render.
@@ -226,12 +226,21 @@ final class ActivityThumbnailTests: XCTestCase {
     // MARK: Cover (lesson-cover D20)
 
     func testTheCoverKeyChangesWithTitleAndDay() {
-        let s = summary(kind: "cover", document: .cover(theme: .middle))
+        let s = summary(kind: "cover", document: .cover())
         XCTAssertEqual(ActivityThumbnail.kind(for: s), .cover)
         let k = ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2)
         XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Mercy", day: 2))
         XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 3))
-        XCTAssertTrue(k.contains("r=8"))
+        XCTAssertTrue(k.contains("r=10"))
+    }
+
+    /// D20d: the resolved date line is part of a cover's key.
+    func testCoverThumbnailKeyCarriesDateLine() {
+        let coverSummary = summary(kind: "cover", document: .cover())
+        let a = ActivityThumbnail.key(for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 5")
+        let b = ActivityThumbnail.key(for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 6")
+        XCTAssertNotEqual(a, b)
+        XCTAssertTrue(a.contains("r=10"))
     }
 
     func testACoverRendersAtTheSlideSize() throws {
@@ -243,7 +252,7 @@ final class ActivityThumbnailTests: XCTestCase {
     func testSeedRendersACoverUnderItsTitleAndDayKey() async {
         let cache = Ui2ImageCache.shared   // its init is private (d2m-owned MakeReadyUI); keys here are unique per test
         let s = ActivitySummary(id: "cover-seed-1", activityKey: "k", position: 0, kind: "cover", title: "Cover sheet",
-                                document: .cover(theme: .bottom))
+                                document: .cover())
         let landed = await ActivityThumbnail.seed([s], media: [:], lessonTitle: "Seeded Grace", day: 7, cache: cache)
         XCTAssertTrue(landed)
         XCTAssertNotNil(cache.image(for: URL(string: ActivityThumbnail.key(for: s, lessonTitle: "Seeded Grace", day: 7))!))
@@ -252,7 +261,7 @@ final class ActivityThumbnailTests: XCTestCase {
 
     func testTheSlideImageOfACoverCarriesTitleAndDay() {
         let s = ActivitySummary(id: "cover-slide", activityKey: "k", position: 0, kind: "cover", title: "Cover sheet",
-                                document: .cover(theme: .top))
+                                document: .cover())
         XCTAssertEqual(StudyProgramHomeMapper.slideImage(s, media: [:], lessonTitle: "Grace", day: 2),
                        ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2))
     }
@@ -292,5 +301,41 @@ final class ActivityThumbnailTests: XCTestCase {
         let landed = await ActivityThumbnail.seed([s], media: [:], fetch: { _, _ in throw URLError(.badServerResponse) }, cache: cache)
         XCTAssertFalse(landed)
         XCTAssertNil(cache.image(for: URL(string: ActivityThumbnail.key(for: s))!))
+    }
+
+    // MARK: text-themes D20: a themed page's slide
+    /// D20: the thumbnail key changes with the theme and the render version moved.
+    func testThumbnailKey() {
+        let a = ActivityThumbnail.cacheKey(ActivityDocumentFixture.text(objectText: "x", themeId: "paper"))
+        let b = ActivityThumbnail.cacheKey(ActivityDocumentFixture.text(objectText: "x", themeId: "midnight"))
+        XCTAssertNotEqual(a, b); XCTAssertGreaterThanOrEqual(ActivityThumbnail.renderVersion, 10)
+    }
+
+    /// D20: the key names the theme id, so a slide never stands in for another theme's.
+    func testTheKeyNamesTheTheme() {
+        XCTAssertTrue(ActivityThumbnail.cacheKey(ActivityDocumentFixture.text(objectText: "x", themeId: "paper")).contains("theme=paper"))
+        XCTAssertFalse(ActivityThumbnail.cacheKey(ActivityDocumentFixture.text(objectText: "x")).contains("theme="))
+    }
+
+    /// D13, D20: a themed slide draws its text in the tier's style; an unknown id or an unthemed page draws none.
+    func testThemedObjectsCarryTheTiersStyle() {
+        let themed = ActivityThumbnail.objects(for: ActivityDocumentFixture.text(objectText: "Short", themeId: "paper"))
+        XCTAssertEqual(themed[0].theme?.lineHeight, 1.18)
+        XCTAssertNil(ActivityThumbnail.objects(for: ActivityDocumentFixture.text(objectText: "Short", themeId: "harvest-moon"))[0].theme)
+        XCTAssertNil(ActivityThumbnail.objects(for: ActivityDocumentFixture.text(objectText: "Short"))[0].theme)
+    }
+
+    /// A themed page renders at the slide's size.
+    func testAThemedPageRenders() throws {
+        let image = try XCTUnwrap(ActivityThumbnail.render(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper"),
+                                                           backgroundImage: nil))
+        XCTAssertEqual(image.size.width, 112, accuracy: 0.5)
+    }
+}
+
+extension ActivityThumbnail {
+    /// Test-only: the rail key of a `text` activity holding `doc`.
+    static func cacheKey(_ doc: ActivityDocument) -> String {
+        key(for: ActivitySummary(id: "t1", activityKey: "k", position: 0, kind: "text", title: "T", document: doc))
     }
 }
