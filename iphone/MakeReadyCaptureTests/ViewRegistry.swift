@@ -197,9 +197,10 @@ private func buildCaptureViewPart5(_ fixture: CaptureFixture, authManager: AuthM
         case "textButtons": ui2C040Style = .textButtons
         case "twoIcons": ui2C040Style = .twoIcons
         case "backAndLink": ui2C040Style = .backAndLink
+        case "tabs": ui2C040Style = .tabs               // theme-backgrounds D18
         default:
             throw ViewRegistryError.unknownView(
-                "component.ui2.C-040: props.style must be default|textButtons|twoIcons|backAndLink"
+                "component.ui2.C-040: props.style must be default|textButtons|twoIcons|backAndLink|tabs"
             )
         }
         guard let ui2C040RightRaw = c.rightButtons else {
@@ -229,6 +230,10 @@ private func buildCaptureViewPart5(_ fixture: CaptureFixture, authManager: AuthM
             showsDone: c.showsDone ?? false,         // §4 default false (owner, 2026-11-21)
             leadingGlyph: ui2C040Leading,
             rightButtons: ui2C040Right,
+            // §4 `tabs` / `selectedTabID` (D18): defaults [] and "". A fixture tab is its label,
+            // which doubles as its id.
+            tabs: (c.tabs ?? []).map { MakeReadyUI.PageHeader.Tab(id: $0, label: $0) },
+            selectedTabID: c.selectedTabID ?? "",
             leadingLabel: c.leadingLabel ?? "Cancel",
             leadingEnabled: c.leadingEnabled ?? true,
             trailingLabel: c.trailingLabel ?? "Done",
@@ -8708,6 +8713,14 @@ private func buildScreenMediaHome(_ fixture: CaptureFixture) throws -> AnyView {
     } else {
         phase = sample.phase
     }
+    // §3b: `presentation` — dated (default) | collection.
+    var presentation = MakeReadyUI.MediaHomeScreen.Presentation.dated
+    if let raw = c.presentation {
+        guard let parsed = MakeReadyUI.MediaHomeScreen.Presentation(rawValue: raw) else {
+            throw ViewRegistryError.unknownView("screen.2.0.media-home: props.presentation must be dated | collection")
+        }
+        presentation = parsed
+    }
     let photoURLs = c.photoURLs ?? sample.photoURLs
     // Seed the preview module's image cache synchronously so the snapshot's single layout pass
     // draws the tiles (the C-033 / C-129 photo-seeding reason). The view only reads the cache.
@@ -8733,7 +8746,8 @@ private func buildScreenMediaHome(_ fixture: CaptureFixture) throws -> AnyView {
             sourceLabel: c.sourceLabel,
             sourceActive: c.sourceActive ?? false,
             dateLabelVisible: c.dateLabelVisible,
-            searchFocused: c.focused ?? false             // capture state searchActiveEmpty
+            searchFocused: c.focused ?? false,            // capture state searchActiveEmpty
+            presentation: presentation
         )
     )
     // The harness proposes no height; the screen fills its host, so the capture gives it the

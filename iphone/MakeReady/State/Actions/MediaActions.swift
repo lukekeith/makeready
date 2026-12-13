@@ -246,6 +246,50 @@ private let api: APIClientProtocol
         return .completed
     }
 
+    /// theme-backgrounds D24: the endpoint for one Backgrounds page (200 at a time, then by cursor).
+    static func backgroundsEndpoint(cursor: String?) -> String {
+        var endpoint = "/api/media/browse?collection=backgrounds&limit=200"
+        if let cursor { endpoint += "&cursor=\(DashboardActions.queryValue(cursor))" }
+        return endpoint
+    }
+
+    /// theme-backgrounds D24: loads MakeReady's Backgrounds into `AppState.backgrounds` + `backgroundIds`
+    /// (server order). Collects every page, then swaps once, so a failure or cancel keeps what was
+    /// there. Same generation and org guards as `loadAllMedia`; an error is console-only.
+    @MainActor
+    func loadBackgrounds() async -> PhotoLoadOutcome {
+        guard let orgId = state.organizationId else { return .stopped }
+        let generation = state.initialLoad.generation
+        var cursor: String?
+        var collected: [MediaLibraryItem] = []
+        while true {
+            let response: MediaLibraryResponse
+            do {
+                response = try await api.get(Self.backgroundsEndpoint(cursor: cursor), responseType: MediaLibraryResponse.self)
+            } catch {
+                if Task.isCancelled || UI2ImageLoader.isCancellation(error) { return .stopped }
+                if AuthStatusPolicy.shouldSignOut(after: error) {
+                    await onUnauthorized()
+                    return .stopped
+                }
+                state.recordError(error, context: "MediaActions.loadBackgrounds", surface: false)
+                return .failed
+            }
+            guard !Task.isCancelled, state.initialLoad.isCurrent(generation), state.organizationId == orgId else { return .stopped }
+            guard let items = response.data else {
+                state.recordError(APIError.serverError(response.error ?? "Failed to load backgrounds"),
+                                  context: "MediaActions.loadBackgrounds", surface: false)
+                return .failed
+            }
+            collected.append(contentsOf: items)
+            guard response.hasMore == true, let next = response.nextCursor else { break }
+            cursor = next
+        }
+        state.backgrounds.replaceAll(collected)
+        state.backgroundIds = collected.map(\.id)
+        return .completed
+    }
+
     /// media-library D4/D8: the sources the Media page filters by and uploads into. A failure keeps the
     /// last list (console-only: the grid still loads; upload falls back to the primary org).
     @MainActor

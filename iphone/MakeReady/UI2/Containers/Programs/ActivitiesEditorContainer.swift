@@ -54,6 +54,15 @@ struct ActivitiesEditorContainer: View {
         case thumbnail(uploading: Bool)
     }
 
+    /// theme-backgrounds D22: only text and Bible pages (`.activity`) and the lesson cover have a background-image
+    /// control; poll, write, YouTube and video pages are colour only.
+    static func offersBackgroundImage(canvasContent: Model.CanvasContent) -> Bool {
+        switch canvasContent {
+        case .activity, .cover: return true
+        case .typeGrid, .readOnly, .videoRecorder, .videoPending, .poll, .write, .youtube: return false
+        }
+    }
+
     static func imageControl(option: String, hasImage: Bool, uploading: Bool) -> ImageControl {
         guard option == "image" else { return .none }
         if hasImage { return .thumbnail(uploading: uploading) }

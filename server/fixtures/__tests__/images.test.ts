@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureContext } from '../context.js'
 import { FIXTURE_PROGRAM_IDS } from '../ids.js'
+import { FIXTURE_BACKGROUNDS } from '../images/backgrounds/index.js'
 import {
   AVATAR_COUNT,
   type D2mImage,
@@ -161,5 +162,15 @@ describe('fixture avatars (ui2-members-browse D13)', () => {
   it('never takes a cover or library image as an avatar, nor an avatar as a cover', () => {
     const covers = new Set([...s.groups, ...Object.values(s.programs), ...s.library].map((i) => i?.slug))
     for (const a of s.avatars) expect(covers.has(a.slug)).toBe(false)
+  })
+})
+
+describe('fixture Backgrounds (theme-backgrounds D15, D21)', () => {
+  it('the fixture Backgrounds are six, ordered, each with text and a file', () => {
+    expect(FIXTURE_BACKGROUNDS.map((b) => b.key)).toEqual(['01-alpenglow', '02-midnight-rift', '03-fern-falls', '04-afterglow', '05-boreal-light', '06-copper-dunes'])
+    for (const b of FIXTURE_BACKGROUNDS) {
+      expect(b.title && b.altText && b.tags.length).toBeTruthy()
+      expect(existsSync(new URL(`../images/backgrounds/${b.file}`, import.meta.url))).toBe(true)
+    }
   })
 })

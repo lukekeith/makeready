@@ -5,6 +5,16 @@ import XCTest
 /// text-activity Task 25 (D16, D46; the Idle Done per the owner, 2026-11-08): the editor's save, conflict retry and back-out.
 @MainActor
 final class ActivitiesEditorContainerTests: XCTestCase {
+    /// theme-backgrounds D22: only text, Bible and the cover take a background image.
+    func testOnlyTextBibleAndCoverTakeABackgroundImage() {
+        typealias C = ActivitiesEditorContainer.Model.CanvasContent
+        XCTAssertTrue(ActivitiesEditorContainer.offersBackgroundImage(canvasContent: .activity))   // text, bible
+        XCTAssertTrue(ActivitiesEditorContainer.offersBackgroundImage(canvasContent: .cover))
+        for c: C in [.poll, .write, .youtube, .readOnly, .videoRecorder, .videoPending, .typeGrid] {   // poll, write, youtube, video
+            XCTAssertFalse(ActivitiesEditorContainer.offersBackgroundImage(canvasContent: c), "\(c)")
+        }
+    }
+
 
     func testNotDraftRefetchesRemapsAndRePutsOnce() async {
         let actions = ScriptedActivityActions(save: [.failure(.notDraft), .success], draft: .withActivity(id: "a2", key: "k1"))

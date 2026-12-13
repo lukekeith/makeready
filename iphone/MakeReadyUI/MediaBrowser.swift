@@ -83,6 +83,14 @@ struct MediaBrowser: View {
         var favorite: Bool = false
     }
 
+    /// The end the grid opens at and returns to (media-home §3b).
+    enum Anchor: String {
+        case top, bottom
+
+        var edge: Edge { self == .top ? .top : .bottom }
+        var unitPoint: UnitPoint { self == .top ? .top : .bottom }
+    }
+
     // §4, in the contract's order (R-05). Callbacks are on-prefixed no-op defaults (R-03, R-33).
     let items: [Item]
     let image: (String) -> UIImage?
@@ -95,6 +103,10 @@ struct MediaBrowser: View {
     var hiddenItemID: String? = nil
     var frozen: Bool = false
     var scrollToNewestToken: Int = 0
+    /// Which end the grid rests at. `.bottom` (default): the newest end (rule 2). `.top`: the first
+    /// item, with the first row at the grid's top edge; `scrollToNewestToken` then scrolls to the top
+    /// (media-home §3b `.collection`, theme-backgrounds D23).
+    var anchor: Anchor = .bottom
     var timeZone: TimeZone = .current
     var refreshing: Bool = false
     var onVisibleRangeChange: (Range<Int>) -> Void = { _ in }
@@ -125,6 +137,7 @@ struct MediaBrowser: View {
                     hiddenItemID: hiddenItemID,
                     frozen: frozen,
                     scrollToNewestToken: scrollToNewestToken,
+                    anchor: anchor,
                     refreshing: refreshing,
                     sections: sections,
                     size: size,
@@ -189,6 +202,7 @@ private struct MediaBrowserLevelGrid: View {
     let hiddenItemID: String?
     let frozen: Bool
     let scrollToNewestToken: Int
+    let anchor: MediaBrowser.Anchor
     let refreshing: Bool
     let sections: [MediaBrowserSection]
     let size: CGSize
@@ -213,6 +227,7 @@ private struct MediaBrowserLevelGrid: View {
         hiddenItemID: String?,
         frozen: Bool,
         scrollToNewestToken: Int,
+        anchor: MediaBrowser.Anchor,
         refreshing: Bool,
         sections: [MediaBrowserSection],
         size: CGSize,
@@ -232,6 +247,7 @@ private struct MediaBrowserLevelGrid: View {
         self.hiddenItemID = hiddenItemID
         self.frozen = frozen
         self.scrollToNewestToken = scrollToNewestToken
+        self.anchor = anchor
         self.refreshing = refreshing
         self.sections = sections
         self.size = size
@@ -243,10 +259,10 @@ private struct MediaBrowserLevelGrid: View {
         self.onRefresh = onRefresh
         let metrics = MediaBrowserMetrics(level: level, width: size.width, count: items.count, refreshing: refreshing)
         self.metrics = metrics
-        // Rule 2: the first appearance rests at the newest end. A level change rests where the
-        // anchor puts it (rule 13).
-        let startOffset = initialOffset ?? metrics.maxOffset(viewport: size.height)
-        _position = State(initialValue: initialOffset.map { ScrollPosition(y: $0) } ?? ScrollPosition(edge: .bottom))
+        // Rule 2: the first appearance rests at the newest end (`.top` anchor: at the first item).
+        // A level change rests where the pinch anchor puts it (rule 13).
+        let startOffset = initialOffset ?? (anchor == .top ? 0 : metrics.maxOffset(viewport: size.height))
+        _position = State(initialValue: initialOffset.map { ScrollPosition(y: $0) } ?? ScrollPosition(edge: anchor.edge))
         _window = State(initialValue: metrics.window(visibleTop: startOffset, viewport: size.height))
         // Rule 14: pills fade in after the new level settles, never during the crossfade.
         _pillsShown = State(initialValue: !fadePillsIn)
@@ -281,7 +297,7 @@ private struct MediaBrowserLevelGrid: View {
         .scrollPosition($position)
         .scrollIndicators(.hidden)
         .scrollDisabled(frozen)
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        .defaultScrollAnchor(anchor.unitPoint, for: .sizeChanges)
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { tracker.globalFrame = $0 })
         .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }, action: { _, geometry in
             scrolled(geometry)
@@ -301,8 +317,8 @@ private struct MediaBrowserLevelGrid: View {
         }
         .onChange(of: scrollToNewestToken) {
             // §2b: "It never jumps to the newest end on its own, only on a
-            // `scrollToNewestToken` change (rule 4)."
-            position.scrollTo(edge: .bottom)
+            // `scrollToNewestToken` change (rule 4)." A `.top` grid returns to its first item.
+            position.scrollTo(edge: anchor.edge)
         }
         .onAppear {
             guard !pillsShown else { return }
@@ -395,6 +411,9 @@ private struct MediaBrowserLevelGrid: View {
                     .scaledToFill()
                     .frame(width: metrics.side, height: metrics.side)
                     .clipped()
+                    // `.clipped()` only crops drawing; without this a portrait image's
+                    // uncropped frame takes taps meant for the tile below it.
+                    .contentShape(Rectangle())
             } else {
                 // Rule 9: a dark placeholder, never white.
                 Rectangle()
@@ -402,6 +421,8 @@ private struct MediaBrowserLevelGrid: View {
             }
         }
         .frame(width: metrics.side, height: metrics.side)
+        // The tile's hit area is its drawn square (rule 5), never the image's overflow.
+        .contentShape(Rectangle())
         .overlay(alignment: .bottomTrailing) {
             if level.showsBadges, let duration = item.duration {
                 // §2 Badges: "Video duration: bottom-right, white, small semibold, with a soft shadow."

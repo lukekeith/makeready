@@ -134,6 +134,8 @@ struct GroupDetailContainer: View {
         case change = "Change image", edit = "Edit image", view = "View image"
         /// media-library D9: the library picker, and (no cover yet) the phone's Photos.
         case library = "Choose from library", photos = "Photos"
+        /// theme-backgrounds D9: the Backgrounds collection, in the same cover-pick mode.
+        case backgrounds = "Backgrounds"
         init?(label: String) { self.init(rawValue: label) }
     }
 
@@ -144,13 +146,15 @@ struct GroupDetailContainer: View {
         .init(glyph: "edit", label: CoverChoice.edit.rawValue),
         .init(glyph: "upload", label: CoverChoice.change.rawValue),
         .init(glyph: "image", label: CoverChoice.library.rawValue),
+        .init(glyph: "image", label: CoverChoice.backgrounds.rawValue),
         .init(glyph: "eye", label: CoverChoice.view.rawValue)
     ]
 
     /// media-library D9: with no cover the tap that opened Photos directly now offers both sources.
     static let noCoverActions: [ActionMenuOverlay.ActionItem] = [
         .init(glyph: "upload", label: CoverChoice.photos.rawValue),
-        .init(glyph: "image", label: CoverChoice.library.rawValue)
+        .init(glyph: "image", label: CoverChoice.library.rawValue),
+        .init(glyph: "image", label: CoverChoice.backgrounds.rawValue)
     ]
 
     /// D1/D2/F7: read from AppState's group — inert until it has loaded.
@@ -177,6 +181,7 @@ struct GroupDetailContainer: View {
         switch choice {
         case .change, .photos: pickerOpen = true
         case .library: navigator.push(.chooseCoverFromLibrary(owner: .group(groupId)))
+        case .backgrounds: navigator.push(.chooseCoverFromLibrary(owner: .group(groupId), source: .backgrounds))
         case .edit: navigator.push(.editGroupCover(groupId: groupId, source: .stored))
         case .view: viewerURL = AppState.shared.groups[groupId].flatMap(CoverViewerOverlay.viewerURL(group:))
         }

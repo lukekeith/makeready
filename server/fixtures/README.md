@@ -125,7 +125,7 @@ progress; base enrollment 4's progress (home-dashboard) is spread over days.
 
 `screens/memo-detail.ts` — memo-screens D19: gives the 1 h `ready` memo 3 transcript segments and uploads its short committed `audio/memo-detail.m4a` to the walk bucket once (same switches as images).
 
-`screens/media-home.ts` — 360 library photos over 3 years for the Media page (media-page D14); empty without base images.
+`screens/media-home.ts` — 360 library photos over 3 years for the Media page (media-page D14); empty without base images. The Backgrounds source it shows (six, `images/backgrounds/`) comes from the reset's image step and needs R2 like every fixture image.
 
 ### What `full` makes non-empty on the activity picker
 

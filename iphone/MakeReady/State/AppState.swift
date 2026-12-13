@@ -128,6 +128,12 @@ final class AppState {
     /// Media library items
     let mediaLibrary = EntityStore<MediaLibraryItem>()
 
+    /// theme-backgrounds D24: MakeReady's Backgrounds collection and its server order. Written only by
+    /// `MediaActions.loadBackgrounds()`, never upserted into `mediaLibrary` (whose page-1 swap would
+    /// drop them) and never persisted.
+    let backgrounds = EntityStore<MediaLibraryItem>()
+    var backgroundIds: [String] = []
+
     /// The leader's notes (`GET /api/notes`). In memory it holds every loaded note; the disk snapshot
     /// keeps only the 200 most recently updated (notes D26).
     let studyNotes = EntityStore<StudyNote>()
@@ -1055,6 +1061,11 @@ final class AppState {
 
     /// Clear all state (for logout) — wipes memory AND the current
     /// environment's persisted file.
+    /// theme-backgrounds D24: resolves a media id for a pick — the library first, then Backgrounds.
+    func mediaItem(id: String) -> MediaLibraryItem? {
+        mediaLibrary[id] ?? backgrounds[id]
+    }
+
     func clearAllData() {
         // SPEC D24/D26: the next sign-in loads its own initial data (org included); a load
         // still in flight is cancelled and its late results are dropped.
@@ -1104,6 +1115,8 @@ final class AppState {
         templates.clear()
         notifications.clear()
         mediaLibrary.clear()
+        backgrounds.clear()
+        backgroundIds = []
         studyNotes.clear()
         voiceMemos.clear()
         voiceMemoDetails.clear()

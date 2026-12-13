@@ -279,4 +279,12 @@ extension StudyProgramHomeContainerTests {
         for child in view.subviews { if let found = scrollView(in: child) { return found } }
         return nil
     }
+
+    /// theme-backgrounds D9/D24: the Backgrounds row pushes the Backgrounds cover pick.
+    func testProgramBackgroundsChoicePushesTheBackgroundsPick() {
+        XCTAssertEqual(StudyProgramHomeContainer.route(for: .backgrounds, owner: .program("p")),
+                       .chooseCoverFromLibrary(owner: .program("p"), source: .backgrounds))
+        XCTAssertEqual(StudyProgramHomeContainer.route(for: .library, owner: .program("p")),
+                       .chooseCoverFromLibrary(owner: .program("p")))
+    }
 }

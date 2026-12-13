@@ -1268,6 +1268,9 @@ struct CaptureComponent: Codable {
     let trailingLoading: Bool?                 // C-040 — textButtons / backAndLink saving spinner; nil = §4's false
     // C-040 update 2026-11-21 (owner). Additive; no field of this name existed.
     let showsDone: Bool?                       // C-040 — the trailing done check circle; nil = §4's false
+    // C-040 `tabs` style (theme-backgrounds D18): the row reuses `tabs` ([String], each entry its
+    // own id and label); `selectedTabID` is the selected entry. nil = §4's "".
+    let selectedTabID: String?
     // ── preview props ──
     // C-045 TextInput rebuild 2026-10-19. Additive; reuses `kind` and `alignment` (same names,
     // same String type); no field named countryCode existed.

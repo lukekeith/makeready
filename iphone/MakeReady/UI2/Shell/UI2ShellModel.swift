@@ -64,7 +64,8 @@ enum UI2Destination: Hashable {
     case enrollSelectAccess(flowId: UUID)
     /// media-library D9: the Media grid in pick mode, above a group's or program's page; a pick
     /// replaces it with that owner's Edit cover page.
-    case chooseCoverFromLibrary(owner: CoverOwner)
+    /// theme-backgrounds D24: `source` is the library the pick browses — the Backgrounds menu row opens `.backgrounds`.
+    case chooseCoverFromLibrary(owner: CoverOwner, source: CoverLibrarySource = .all)
     /// master-search D9: the Media page, pushed by a tapped video; the TabBar stays.
     case mediaHome
     /// master-search D27: the Programs list, pushed by a tapped template; the TabBar stays.

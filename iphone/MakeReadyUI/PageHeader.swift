@@ -10,6 +10,8 @@
 //  DEPENDENCY: C-076 ActivitySpinner, level 1 — replaces the `textButtons` / `backAndLink`
 //  trailing label while `trailingLoading` is true (D66; activity-sort D18).
 //  DEPENDENCY: C-159 DoneCheck, level 1 — the `showsDone` check.
+//  DEPENDENCY: C-069 NavTabButton, level 1 — one per tab of the `tabs` style, collapsed,
+//  `hasAdd` false (theme-backgrounds D18).
 //
 
 import SwiftUI
@@ -28,6 +30,16 @@ struct PageHeader: View {
         /// check on `selectedMenuID`; picking reports the id through `onMenuSelect`. No trailing
         /// control. Every other style is unchanged.
         case titleMenu
+        /// theme-backgrounds D18 (owner, 2026-12-13) — the back glyph, then a horizontally
+        /// scrolling row of collapsed C-069 tabs; the selected tab is active and scrolled into
+        /// view. No title, no trailing slot, `showsDone` ignored.
+        case tabs
+    }
+
+    /// §4 `PageHeader.Tab` — one entry of the `tabs` row.
+    struct Tab: Identifiable, Equatable {
+        let id: String
+        let label: String
     }
 
     /// `titleMenu`'s dropdown entry (image-source-picker D8).
@@ -62,6 +74,10 @@ struct PageHeader: View {
     /// §4 `rightButtons` — trailing glyphs in order. Required. Designed: `[settings]` for
     /// `default`, `[export, settings]` for `twoIcons`.
     let rightButtons: [GlyphButton.Glyph]
+    /// §4 `tabs` — the `tabs` style's row, in order (D18). Ignored by every other style.
+    var tabs: [Tab] = []
+    /// §4 `selectedTabID` — the selected tab's `id`: drawn active and scrolled into view.
+    var selectedTabID: String = ""
     /// §4 `leadingLabel` — `textButtons` leading label (OQ-C-040-4).
     var leadingLabel: String = "Cancel"
     /// §4 `leadingEnabled` — whether the `textButtons` leading label is tappable. `false`:
@@ -90,6 +106,8 @@ struct PageHeader: View {
     // promoted view keeps its real signature. Shape confirmed by OQ-C-040-8.
     var onLeading: () -> Void = {}
     var onRightButton: (GlyphButton.Glyph) -> Void = { _ in }
+    /// §4 `onTabSelect` — a tab tap, with that tab's `id`; the caller flips `selectedTabID` (R-01).
+    var onTabSelect: (String) -> Void = { _ in }
     var onCancel: () -> Void = {}
     var onDone: () -> Void = {}
     /// `titleMenu` inputs (image-source-picker D8, D11). Defaults off: every other style ignores
@@ -109,6 +127,9 @@ struct PageHeader: View {
             leading.ui2Element("Leading").layoutValue(key: PageHeaderSlot.self, value: .leading)
             trailing.ui2Element("Trailing").layoutValue(key: PageHeaderSlot.self, value: .trailing)
             titleView.layoutValue(key: PageHeaderSlot.self, value: .title)
+            if style == .tabs {
+                tabRow.ui2Element("Tab row").layoutValue(key: PageHeaderSlot.self, value: .row)
+            }
         }
         // §2: the done check enters / exits and the trailing controls slide, on the house spring.
         .animation(Token.Motion.sheetSnap, value: showsDone)
@@ -127,7 +148,7 @@ struct PageHeader: View {
 
     @ViewBuilder private var leading: some View {
         switch style {
-        case .default, .twoIcons, .backAndLink:
+        case .default, .twoIcons, .backAndLink, .tabs:
             glyphButton(leadingGlyph, action: onLeading)
         case .titleMenu:
             // D8: the back glyph, then the title menu left-aligned beside it.
@@ -149,7 +170,7 @@ struct PageHeader: View {
     private var trailing: some View {
         HStack(spacing: Token.Space.rowGap) {
             styleTrailing
-            if showsDone {
+            if showsDone, style != .tabs {               // §2: `tabs` ignores the check
                 doneCheck
                     .transition(.scale(scale: 0.5).combined(with: .opacity))   // §2: enter / exit
             }
@@ -173,8 +194,8 @@ struct PageHeader: View {
 
     @ViewBuilder private var styleTrailing: some View {
         switch style {
-        case .titleMenu:
-            EmptyView()                                  // D8: no trailing control
+        case .titleMenu, .tabs:
+            EmptyView()                                  // D8 / D18: no trailing control
         case .default, .twoIcons:
             if showIcons {                               // OQ-C-040-1: gates both glyph styles
                 HStack(spacing: Token.Space.rowGap) {    // §2: gap 24
@@ -270,8 +291,32 @@ struct PageHeader: View {
         .ui2Element("Title menu")
     }
 
+    /// §2 Tab row (`tabs` only, D18): collapsed C-069 tabs, `space-element-gap` apart, no
+    /// indicator, clipped at its edges; it scrolls only when they do not fit (a HorizontalRail,
+    /// so a vertical swipe still reaches the page). The selected tab
+    /// is scrolled fully into view on appear and on every `selectedTabID` change (house spring).
+    private var tabRow: some View {
+        ScrollViewReader { proxy in
+            HorizontalRail(showsIndicators: false) {         // horizontal-scroll-yield
+                HStack(spacing: Token.Space.elementGap) {
+                    ForEach(tabs) { tab in
+                        NavTabButton(label: tab.label, expansion: 0, active: tab.id == selectedTabID,
+                                     hasAdd: false, onTap: { onTabSelect(tab.id) })
+                            .id(tab.id)
+                    }
+                }
+                .frame(maxHeight: .infinity)             // §2: vertically centred in the bar
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .onAppear { proxy.scrollTo(selectedTabID) }
+            .onChange(of: selectedTabID) { _, id in
+                withAnimation(Token.Motion.sheetSnap) { proxy.scrollTo(id) }
+            }
+        }
+    }
+
     @ViewBuilder private var titleView: some View {
-        if style != .titleMenu, showTitle, let title {
+        if style != .titleMenu, style != .tabs, showTitle, let title {   // D18: `tabs` has no title
             Text(title)
                 .designTextStyle(Token.TypeStyle.pageTitle)
                 .foregroundStyle(isDark ? Token.black : Token.textPrimary)   // §4 toolbarTone
@@ -303,7 +348,7 @@ private struct LabelHitShape: Shape {
 /// Which §2 slot a subview of `PageHeaderLayout` fills. Keyed by role, not position: a slot
 /// that renders nothing (`showIcons` / `showTitle` false) drops out of the subviews entirely.
 private enum PageHeaderSlot: LayoutValueKey {
-    enum Role { case leading, trailing, title }
+    enum Role { case leading, trailing, title, row }
     static let defaultValue: Role = .title
 }
 
@@ -318,7 +363,7 @@ private struct PageHeaderLayout: Layout {
     let contentHeight: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let slots = subviews.filter { $0[PageHeaderSlot.self] != .title }.map { $0.sizeThatFits(.unspecified) }
+        let slots = subviews.filter { $0[PageHeaderSlot.self] == .leading || $0[PageHeaderSlot.self] == .trailing }.map { $0.sizeThatFits(.unspecified) }
         let content = max(contentHeight, slots.map(\.height).max() ?? 0)
         let width = proposal.width ?? (slots.map(\.width).reduce(0, +) + margin * 2)
         return CGSize(width: width, height: content + verticalMargin * 2)
@@ -336,9 +381,16 @@ private struct PageHeaderLayout: Layout {
             case .trailing:
                 trailingWidth = size.width
                 subview.place(at: CGPoint(x: bounds.maxX - margin, y: bounds.midY), anchor: .trailing, proposal: ProposedViewSize(size))
-            case .title:
+            case .title, .row:
                 break
             }
+        }
+        // §2 Tab row (D18): from `space-element-gap` after the leading glyph to the trailing margin.
+        let rowStart = bounds.minX + margin + leadingWidth + Token.Space.elementGap
+        let rowWidth = max(0, bounds.maxX - margin - rowStart)
+        for subview in subviews where subview[PageHeaderSlot.self] == .row {
+            subview.place(at: CGPoint(x: rowStart, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: rowWidth, height: bounds.height))
         }
         let inset = margin + max(leadingWidth, trailingWidth)
         let room = max(0, bounds.width - inset * 2)

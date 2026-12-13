@@ -110,6 +110,27 @@ enum MediaHomeMapper {
                       isEmptyLibrary: photos.isEmpty, isNoResults: !photos.isEmpty && tiles.isEmpty)
     }
 
+    /// theme-backgrounds D23: a collection (Backgrounds) in the order the server sent — its key order — never
+    /// re-sorted by date. Photos only; search and Tags filter exactly as `output` does; no date range.
+    static func collectionOutput(items: [MediaLibraryItem], selection: Selection, categories: [TagCategory]) -> Output {
+        let photos = items.filter { $0.type == "photo" }
+        let tagSections = tagSections(tags: Set(photos.flatMap { $0.tags.map { $0.lowercased() } }), categories: categories)
+        let query = selection.search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let wantedTags = wantedSpellings(selection.tags, categories: categories)
+        let shown = photos.filter { item in
+            if !query.isEmpty, !matches(item, query: query) { return false }
+            if !wantedTags.isEmpty, wantedTags.isDisjoint(with: item.tags.map(normalizeTag)) { return false }
+            return true
+        }
+        let tiles = shown.map { item -> Tile in
+            let urls = tileURLs(url: item.url, thumbnailUrl: item.thumbnailUrl)
+            return Tile(id: item.id, mediumURL: urls.medium, thumbURL: urls.thumb, fullURL: item.url,
+                        date: item.sortDate, title: item.displayTitle)
+        }
+        return Output(tiles: tiles, tagSections: tagSections, leaderOptions: [], dateRange: nil,
+                      isEmptyLibrary: photos.isEmpty, isNoResults: !photos.isEmpty && tiles.isEmpty)
+    }
+
     /// media-library D22: MakeReady's covers sit at the oldest end (before every org item), A–Z by title,
     /// so a fresh import never fills the newest end the grid opens on; org items keep D5's order.
     static func gridOrder(_ a: MediaLibraryItem, _ b: MediaLibraryItem) -> Bool {

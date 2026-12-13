@@ -5,8 +5,16 @@
  */
 import sharp from 'sharp'
 import { prisma } from '../lib/prisma.js'
-import { ensureMakeReadyOrg, MAKEREADY_ORG_ID, MAKEREADY_SYSTEM_USER_ID } from './makeready-library.js'
-import { extractImageMetadata } from './media-metadata.js'
+import { enrichMediaWithAI } from './media-library.js'
+import {
+  ensureMakeReadyOrg,
+  fromWireCollection,
+  MAKEREADY_ORG_ID,
+  MAKEREADY_SYSTEM_USER_ID,
+  toWireCollection,
+  type WireCollection,
+} from './makeready-library.js'
+import { computeFileHash, extractImageMetadata } from './media-metadata.js'
 import { extractKeyFromUrl, objectExists, uploadImageVariants } from './storage.js'
 
 export class MakeReadyMediaError extends Error {
@@ -26,7 +34,20 @@ export interface MakeReadyMediaInput {
   stockId?: string | null
   /** sha256 of the committed stock file, stored as exifData.stockHash so a changed file is noticed on re-import. */
   stockHash?: string | null
+  /** theme-backgrounds D1/D14: a Background carries both, or neither. */
+  collection?: WireCollection
+  collectionKey?: string
 }
+
+/** The box a stored original must fit inside (never enlarged). */
+export interface SizeLimit {
+  width: number
+  height: number
+}
+/** Every MakeReady import but a Background keeps this cap. */
+export const STANDARD_LIMIT: SizeLimit = { width: 1200, height: 1200 }
+/** theme-backgrounds D6: a Background fills the phone screen. */
+export const BACKGROUND_LIMIT: SizeLimit = { width: 1320, height: 2868 }
 
 const normalizeTags = (tags: string[] = []) => [...new Set(tags.map((t) => t.toLowerCase().trim()).filter(Boolean))]
 
@@ -37,15 +58,22 @@ export async function findBySlug(slug: string) {
   })
 }
 
-/** Writes the JPEG ladder (+ WebP) under `makeready/<baseName>` and returns its public URL. */
-export async function writeVariants(baseName: string, image: Buffer): Promise<{ url: string; size: number }> {
+/**
+ * Writes the JPEG ladder (+ WebP) under `makeready/<baseName>` and returns its public URL, plus the
+ * stored original's bytes (callers measure it, D25). `limit` is the box the original fits inside.
+ */
+export async function writeVariants(
+  baseName: string,
+  image: Buffer,
+  limit: SizeLimit = STANDARD_LIMIT,
+): Promise<{ url: string; size: number; original: Buffer }> {
   const [original, medium, thumb] = await Promise.all([
-    sharp(image).rotate().resize(1200, 1200, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(),
+    sharp(image).rotate().resize(limit.width, limit.height, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer(),
     sharp(image).rotate().resize(400, null, { withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer(),
     sharp(image).rotate().resize(150, null, { withoutEnlargement: true }).jpeg({ quality: 75 }).toBuffer(),
   ])
   const { url } = await uploadImageVariants('makeready', baseName, 'jpeg', original, medium, thumb)
-  return { url, size: original.length }
+  return { url, size: original.length, original }
 }
 
 export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
@@ -53,9 +81,14 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
   if (input.d2mSlug && (await findBySlug(input.d2mSlug))) {
     throw new MakeReadyMediaError(409, `d2m image ${input.d2mSlug} is already imported`)
   }
-  const stem = (input.d2mSlug ?? input.stockId ?? 'upload').replace(/[^a-z0-9-]/gi, '-').toLowerCase()
+  if (input.collectionKey && (await prisma.media.findUnique({ where: { collectionKey: input.collectionKey }, select: { id: true } }))) {
+    throw new MakeReadyMediaError(409, `background ${input.collectionKey} is already imported`)
+  }
+  const isBackground = input.collection === 'backgrounds'
+  const stem = (input.collectionKey ?? input.d2mSlug ?? input.stockId ?? 'upload').replace(/[^a-z0-9-]/gi, '-').toLowerCase()
   const baseName = `${stem}-${Date.now()}`
-  const [{ url, size }, meta] = await Promise.all([writeVariants(baseName, input.image), extractImageMetadata(input.image)])
+  const { url, size, original } = await writeVariants(baseName, input.image, isBackground ? BACKGROUND_LIMIT : STANDARD_LIMIT)
+  const meta = await extractImageMetadata(original)
   const media = await prisma.media.create({
     data: {
       title: input.title,
@@ -75,13 +108,21 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
       height: meta.height,
       aspectRatio: meta.aspectRatio,
       dominantColor: meta.dominantColor,
-      fileHash: meta.fileHash,
+      fileHash: computeFileHash(input.image),
+      collection: fromWireCollection(input.collection),
+      collectionKey: input.collectionKey ?? undefined,
       exifData: input.d2mSlug ? { d2mSlug: input.d2mSlug } : input.stockId ? { stockId: input.stockId, ...(input.stockHash ? { stockHash: input.stockHash } : {}) } : undefined,
     },
   })
   const tags = normalizeTags(input.tags)
   if (tags.length) await prisma.mediaTag.createMany({ data: tags.map((tag) => ({ mediaId: media.id, tag })), skipDuplicates: true })
-  return { ...media, tags }
+  // D7/D21: a Background given neither alt text nor tags is enriched by the AI, without waiting for it.
+  if (isBackground && !input.altText && !tags.length) {
+    Promise.resolve(enrichMediaWithAI(media.id, media.url, { title: media.title })).catch((error) =>
+      console.error(`AI enrichment of background ${media.id} failed:`, error),
+    )
+  }
+  return { ...media, collection: toWireCollection(media.collection), tags }
 }
 
 async function requireMakeReadyMedia(id: string) {
@@ -95,14 +136,22 @@ export interface MakeReadyMediaPatch {
   description?: string | null
   altText?: string | null
   tags?: string[]
+  /** `null` removes the row from its collection; the key stays (D19). */
+  collection?: 'backgrounds' | null
+  isActive?: boolean
 }
 
 /** Edits a MakeReady row; `tags`, when given, replace the row's tags. */
 export async function updateMakeReadyMedia(id: string, patch: MakeReadyMediaPatch) {
-  await requireMakeReadyMedia(id)
+  const existing = await requireMakeReadyMedia(id)
+  if (patch.collection === 'backgrounds' && !existing.collectionKey) {
+    throw new MakeReadyMediaError(400, 'a Background needs a collectionKey')
+  }
   const media = await prisma.media.update({
     where: { id },
     data: {
+      ...(patch.collection !== undefined && { collection: fromWireCollection(patch.collection) }),
+      ...(patch.isActive !== undefined && { isActive: patch.isActive }),
       ...(patch.title !== undefined && { title: patch.title }),
       ...(patch.description !== undefined && { description: patch.description }),
       ...(patch.altText !== undefined && { altText: patch.altText }),
@@ -114,7 +163,7 @@ export async function updateMakeReadyMedia(id: string, patch: MakeReadyMediaPatc
     if (tags.length) await prisma.mediaTag.createMany({ data: tags.map((tag) => ({ mediaId: id, tag })) })
   }
   const tags = await prisma.mediaTag.findMany({ where: { mediaId: id }, select: { tag: true } })
-  return { ...media, tags: tags.map((t) => t.tag) }
+  return { ...media, collection: toWireCollection(media.collection), tags: tags.map((t) => t.tag) }
 }
 
 /** D18: hides a MakeReady row (isActive false). Covers made from it keep their own rendered copy. */
@@ -150,6 +199,49 @@ export async function importFromCatalog(items: CatalogItem[]): Promise<{ created
     if (key && !(await objectExists(key))) {
       const baseName = key.replace(/^makeready\//, '').replace(/\.jpeg$/, '')
       await writeVariants(baseName, item.file)
+      out.repaired++
+    } else {
+      out.skipped++
+    }
+  }
+  return out
+}
+
+export interface BackgroundItem {
+  key: string
+  title: string
+  altText: string
+  tags: string[]
+  file: Buffer
+}
+
+/**
+ * theme-backgrounds D21: imports Backgrounds idempotently, as importFromCatalog does covers. A key
+ * already imported is skipped — unless its R2 object is gone, when its variants are re-written under
+ * the same name with the Background box. Items carry alt text and tags, so the AI is never called.
+ */
+export async function importBackgrounds(items: BackgroundItem[]): Promise<{ created: number; skipped: number; repaired: number }> {
+  await ensureMakeReadyOrg()
+  const out = { created: 0, skipped: 0, repaired: 0 }
+  for (const item of items) {
+    const existing = await prisma.media.findUnique({ where: { collectionKey: item.key } })
+    if (!existing) {
+      await createMakeReadyMedia({
+        image: item.file,
+        title: item.title,
+        altText: item.altText,
+        description: item.altText,
+        tags: item.tags,
+        collection: 'backgrounds',
+        collectionKey: item.key,
+      })
+      out.created++
+      continue
+    }
+    const key = extractKeyFromUrl(existing.url)
+    if (key && !(await objectExists(key))) {
+      const baseName = key.replace(/^makeready\//, '').replace(/\.jpeg$/, '')
+      await writeVariants(baseName, item.file, BACKGROUND_LIMIT)
       out.repaired++
     } else {
       out.skipped++

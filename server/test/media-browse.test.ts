@@ -5,6 +5,7 @@ import request from 'supertest'
 const { app } = await import('../src/index.js')
 const { prisma } = await import('../src/lib/prisma.js')
 const { createUserWithApiKey, bearer } = await import('./helpers/api-auth.js')
+const { encodeLibraryCursor, encodeKeyCursor } = await import('../src/services/media-library.js')
 const { ensureMakeReadyOrg, MAKEREADY_ORG_ID, MAKEREADY_SYSTEM_USER_ID } = await import('../src/services/makeready-library.js')
 
 describe('media browse across sources (media-library D16)', () => {
@@ -83,5 +84,81 @@ describe('media browse across sources (media-library D16)', () => {
     expect(p1.body.hasMore).toBe(true)
     const p2 = await request(app).get(`/api/media/browse?limit=1&sources=${orgA},${orgB}&cursor=${encodeURIComponent(p1.body.nextCursor)}`).set('Authorization', bearer(leader.token))
     expect(p2.body.data[0].id).not.toBe(p1.body.data[0].id)
+  })
+})
+
+describe('browse with collection (theme-backgrounds)', () => {
+  const stamp = Date.now()
+  let leader: { userId: string; token: string }
+  let orgA: string
+  const made: string[] = []
+
+  const bg = async (key: string, extra: Record<string, unknown> = {}) => {
+    const m = await prisma.media.create({
+      data: {
+        title: `bg-${stamp}-${key.slice(-1)}`, url: `https://img.test/${key}.jpeg`, type: 'photo', organizationId: MAKEREADY_ORG_ID,
+        uploadedBy: MAKEREADY_SYSTEM_USER_ID, collection: 'BACKGROUNDS', collectionKey: key, ...extra,
+      },
+    })
+    made.push(m.id)
+    return m
+  }
+
+  beforeAll(async () => {
+    await ensureMakeReadyOrg()
+    leader = await createUserWithApiKey({ email: `mbc-l-${stamp}@cl.test`, name: 'Leader' })
+    orgA = (await prisma.organization.create({ data: { name: `Alpha ${stamp}`, ownerId: leader.userId } })).id
+    await bg(`${stamp}-03-c`)
+    const b = await bg(`${stamp}-01-a`)
+    const c = await bg(`${stamp}-02-b`)
+    await prisma.mediaTag.create({ data: { mediaId: c.id, tag: `dawn-${stamp}` } })
+    void b
+    await bg(`${stamp}-00-x`, { isActive: false })
+    const plain = await prisma.media.create({
+      data: { title: `mbc-${stamp}-plain`, url: 'https://img.test/plain.jpeg', type: 'photo', organizationId: MAKEREADY_ORG_ID, uploadedBy: MAKEREADY_SYSTEM_USER_ID },
+    })
+    made.push(plain.id)
+  })
+
+  afterAll(async () => {
+    await prisma.media.deleteMany({ where: { id: { in: made } } })
+    await prisma.apiKey.deleteMany({ where: { user: { email: { contains: `-${stamp}@cl.test` } } } })
+    await prisma.organization.deleteMany({ where: { id: orgA } })
+    await prisma.user.deleteMany({ where: { email: { contains: `-${stamp}@cl.test` } } })
+  })
+
+  it('only active MakeReady Backgrounds, in key order, paged by key', async () => {
+    const p1 = await request(app).get(`/api/media/browse?collection=backgrounds&q=${stamp}&limit=2`).set('Authorization', bearer(leader.token))
+    expect(p1.status).toBe(200)
+    expect(p1.body.data.map((i: any) => i.collectionKey)).toEqual([`${stamp}-01-a`, `${stamp}-02-b`])
+    expect(p1.body.hasMore).toBe(true)
+    const p2 = await request(app).get(`/api/media/browse?collection=backgrounds&q=${stamp}&limit=2&cursor=${p1.body.nextCursor}`).set('Authorization', bearer(leader.token))
+    expect(p2.body.data.map((i: any) => i.collectionKey)).toEqual([`${stamp}-03-c`])
+    expect(p2.body.data.every((i: any) => i.collection === 'backgrounds' && i.isMakeReady)).toBe(true)
+  })
+
+  it('tags and q narrow; sources and type are ignored', async () => {
+    const get = (qs: string) => request(app).get(`/api/media/browse?collection=backgrounds&${qs}`).set('Authorization', bearer(leader.token))
+    expect((await get(`tags=dawn-${stamp}`)).body.data.map((i: any) => i.collectionKey)).toEqual([`${stamp}-02-b`])
+    expect((await get(`q=${stamp}-c`)).body.data.map((i: any) => i.collectionKey)).toEqual([`${stamp}-03-c`])
+    const ignored = await get(`q=${stamp}&sources=${orgA}&type=video`)
+    expect(ignored.status).toBe(200)
+    expect(ignored.body.data).toHaveLength(3)
+  })
+
+  it('unknown collection and wrong-kind cursors are 400', async () => {
+    const get = (qs: string) => request(app).get(`/api/media/browse?${qs}`).set('Authorization', bearer(leader.token))
+    expect((await get('collection=other')).status).toBe(400)
+    const dateCursor = encodeLibraryCursor(new Date(), 'x')
+    expect((await get(`collection=backgrounds&cursor=${dateCursor}`)).status).toBe(400)
+    expect((await get(`cursor=${encodeKeyCursor('01-a')}`)).status).toBe(400)
+  })
+
+  it('browse without collection is unchanged and carries the new fields', async () => {
+    const res = await request(app).get(`/api/media/browse?q=${stamp}`).set('Authorization', bearer(leader.token))
+    expect(res.status).toBe(200)
+    const bgItem = res.body.data.find((i: any) => i.collectionKey === `${stamp}-01-a`)
+    expect(bgItem).toMatchObject({ collection: 'backgrounds', isMakeReady: true })
+    expect(res.body.data.find((i: any) => i.title === `mbc-${stamp}-plain`)).toMatchObject({ collection: null, collectionKey: null })
   })
 })

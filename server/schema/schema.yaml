@@ -1108,6 +1108,16 @@ models:
         type: datetime
         nullable: true
         description: "When the photo was taken (media-page D4): the request's takenAt, else EXIF DateTimeOriginal, else null"
+      collection:
+        type: enum
+        enum: MediaCollection
+        nullable: true
+        description: "theme-backgrounds D1: the named MakeReady collection this row belongs to (null for ordinary media)"
+      collectionKey:
+        type: string
+        nullable: true
+        unique: true
+        description: "theme-backgrounds D19: stable import key, unique across every Media row; kept when collection is cleared"
       videoResolution:
         type: string
         nullable: true
@@ -1168,6 +1178,7 @@ models:
       # a range scan over (createdAt, id) keeps cursor pages index-served at
       # any depth. Plain ASC btree — Postgres scans it backward for DESC.
       - fields: [organizationId, createdAt, id]
+      - fields: [organizationId, collection, collectionKey]
 
   # ---------------------------------------------------------------------------
   # Media Tags (free-form taxonomy)

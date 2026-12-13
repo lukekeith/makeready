@@ -27,9 +27,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { extractImageMetadata } from '../src/services/media-metadata.js'
-import { importFromCatalog } from '../src/services/makeready-media.js'
+import { importBackgrounds, importFromCatalog } from '../src/services/makeready-media.js'
 import { importStockPhotos } from '../src/services/stock-photos.js'
 import { getPublicUrl, objectExists, r2BucketName, uploadImageVariants, uploadToR2 } from '../src/services/storage.js'
+import { FIXTURE_BACKGROUNDS } from './images/backgrounds/index.js'
 import { type FixtureContext, FixtureError } from './context.js'
 import { FIXTURE_GROUP_IDS, FIXTURE_MEMBER_IDS, FIXTURE_ORG_ID, FIXTURE_PROGRAM_IDS, FIXTURE_USER_ID, fixtureId } from './ids.js'
 
@@ -336,6 +337,14 @@ export async function seedImages(ctx: FixtureContext): Promise<void> {
     const out = await importFromCatalog(items)
     console.log(`fixtures: MakeReady library — ${out.created} created, ${out.repaired} repaired, ${out.skipped} already there`)
   }
+
+  // theme-backgrounds D15/D21: the six fixture Backgrounds, with committed text so the AI is never called.
+  const backgrounds = await importBackgrounds(
+    await Promise.all(
+      FIXTURE_BACKGROUNDS.map(async ({ file, ...b }) => ({ ...b, file: await readFile(path.join(IMAGE_DIR, 'backgrounds', file)) })),
+    ),
+  )
+  console.log(`fixtures: Backgrounds — ${backgrounds.created} created, ${backgrounds.repaired} repaired, ${backgrounds.skipped} already there`)
 
   // cover-designs D11: the five starter photos, through the same import `npm run media:stock:import` runs.
   const stock = await importStockPhotos()

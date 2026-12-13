@@ -163,6 +163,10 @@ enum LessonVersionStatus {
   PUBLISHED
 }
 
+enum MediaCollection {
+  BACKGROUNDS
+}
+
 model User {
   id                   String @id @default(uuid())
   googleId             String? @unique
@@ -529,6 +533,8 @@ model Media {
   fileHash             String? // SHA-256 hash for deduplication
   exifData             Json? // EXIF metadata: camera, GPS, date taken, etc.
   takenAt              DateTime? // When the photo was taken (media-page D4): the request's takenAt, else EXIF DateTimeOriginal, else null
+  collection           MediaCollection? // theme-backgrounds D1: the named MakeReady collection this row belongs to (null for ordinary media)
+  collectionKey        String? @unique // theme-backgrounds D19: stable import key, unique across every Media row; kept when collection is cleared
   videoResolution      String? // Video resolution e.g. 720p, 1080p, 4k
   isActive             Boolean @default(true)
   createdAt            DateTime @default(now())
@@ -549,6 +555,7 @@ model Media {
   @@index([videoId])
   @@index([uploadStatus])
   @@index([organizationId, createdAt, id])
+  @@index([organizationId, collection, collectionKey])
   @@map("media")
 }
 

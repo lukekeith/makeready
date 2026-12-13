@@ -27,17 +27,25 @@ final class GroupDetailCoverTapTests: XCTestCase {
     /// D2 (order: owner 2026-10-27, image-framing-editor D4): Edit · Change · View, with existing glyphs.
     func testMenuRows() {
         let rows = GroupDetailContainer.coverActions
-        XCTAssertEqual(rows.map(\.label), ["Edit image", "Change image", "Choose from library", "View image"])
-        XCTAssertEqual(rows.map(\.glyph), ["edit", "upload", "image", "eye"])
+        XCTAssertEqual(rows.map(\.label), ["Edit image", "Change image", "Choose from library", "Backgrounds", "View image"])
+        XCTAssertEqual(rows.map(\.glyph), ["edit", "upload", "image", "image", "eye"])
         for row in rows { XCTAssertNotNil(GlyphName(rawValue: row.glyph), row.glyph) }
-        XCTAssertEqual(rows.map { GroupDetailContainer.CoverChoice(label: $0.label) }, [.edit, .change, .library, .view])
+        XCTAssertEqual(rows.map { GroupDetailContainer.CoverChoice(label: $0.label) }, [.edit, .change, .library, .backgrounds, .view])
     }
 
-    /// media-library D9: no cover yet → Photos · Choose from library.
+    /// media-library D9: no cover yet → Photos · Choose from library · Backgrounds.
     func testNoCoverRows() {
         let rows = GroupDetailContainer.noCoverActions
-        XCTAssertEqual(rows.map(\.label), ["Photos", "Choose from library"])
+        XCTAssertEqual(rows.map(\.label), ["Photos", "Choose from library", "Backgrounds"])
         for row in rows { XCTAssertNotNil(GlyphName(rawValue: row.glyph), row.glyph) }
-        XCTAssertEqual(rows.map { GroupDetailContainer.CoverChoice(label: $0.label) }, [.photos, .library])
+        XCTAssertEqual(rows.map { GroupDetailContainer.CoverChoice(label: $0.label) }, [.photos, .library, .backgrounds])
+    }
+
+    /// theme-backgrounds D9: Backgrounds follows Choose from library in both menus.
+    func testCoverMenusOfferBackgrounds() {
+        XCTAssertEqual(GroupDetailContainer.coverActions.map(\.label), ["Edit image", "Change image", "Choose from library", "Backgrounds", "View image"])
+        XCTAssertEqual(GroupDetailContainer.noCoverActions.map(\.label), ["Photos", "Choose from library", "Backgrounds"])
+        XCTAssertEqual(GroupDetailContainer.coverActions[3].glyph, "image")
+        XCTAssertEqual(GroupDetailContainer.CoverChoice(label: "Backgrounds"), .backgrounds)
     }
 }

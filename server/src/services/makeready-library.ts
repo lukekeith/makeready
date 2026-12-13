@@ -84,3 +84,14 @@ export async function scopeUsagesForCaller<T extends UsageRow>(
     return org != null && allowed.has(org)
   })
 }
+
+/** theme-backgrounds D1: the wire value of `Media.collection` is lowercase; the Prisma enum is house-cased. */
+export type WireCollection = 'backgrounds'
+
+export function toWireCollection(value: 'BACKGROUNDS' | null | undefined): WireCollection | null {
+  return value === 'BACKGROUNDS' ? 'backgrounds' : null
+}
+
+export function fromWireCollection(value: WireCollection | null | undefined): 'BACKGROUNDS' | null {
+  return value === 'backgrounds' ? 'BACKGROUNDS' : null
+}

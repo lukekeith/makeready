@@ -61,6 +61,10 @@ struct MediaLibraryItem: Codable, Identifiable, Hashable {
     var organizationId: String? = nil
     /// media-library D17: true for MakeReady's own read-only library.
     var isMakeReady: Bool? = nil
+    /// theme-backgrounds D16: the collection the item belongs to ("backgrounds"); nil for ordinary media.
+    var collection: String? = nil
+    /// theme-backgrounds D16: the item's stable key within its collection (e.g. "01-alpenglow").
+    var collectionKey: String? = nil
 
     /// Parsed media type
     var mediaType: MediaType {
