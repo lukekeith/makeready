@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/lesson-covers-everywhere
-head: df85c3b7
+head: 2cafdf2b
 ticket: none
 branch: builder/lesson-covers-everywhere
 pr: none

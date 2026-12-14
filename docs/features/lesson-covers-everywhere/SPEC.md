@@ -150,3 +150,18 @@ flowchart LR
 | F10 | the precedent job pattern is `src/jobs/` with `pg_try_advisory_lock` (`jobs/memo-maintenance.ts:101`), started in `index.ts`'s `listen` callback (`index.ts:628`) | D7, §server |
 | F11 | no member progress writer exists on the server today (`activityProgress` is only read), so a cover never records completion; lesson completion is "any activity completed" (`study-enrollment-view.ts:34`), so covers do not un-complete finished lessons; per-activity analytics list a cover with 0, as for today's covered lessons | no change |
 | F12 | the exact cover-document shape (`ActivityDocument.cover()`) and the 24 designs' solid colours and washes live only in Swift; a server copy can drift | build-time risk — Phase 1's job task copies them as literals from `CoverPage.swift` / `ActivityDocument.swift` and its test pins them (D12) |
+
+## Plan
+
+The plan, task by task: `docs/features/lesson-covers-everywhere/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · Cover document module and the design catalogue
+- Phase 1 · Task 2 · Every new lesson starts with a cover
+- Phase 1 · Task 3 · Member studies `activityCount` skips the cover
+- Phase 1 · Task 4 · `data_jobs` and `lesson_cover_backfill_changes` tables
+- Phase 2 · Task 5 · Plan a program and ask Claude for titles and covers
+- Phase 2 · Task 6 · Apply a program's covers and titles under locks
+- Phase 2 · Task 7 · Restore what the backfill wrote
+- Phase 2 · Task 8 · Run once on boot, the CLI, and the contract freeze
+- Phase 3 · Task 9 · iPhone counts no cover as lesson content
+- Phase 4 · Task 10 · Web leader app counts no cover as lesson content
