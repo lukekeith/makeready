@@ -306,3 +306,86 @@ export async function applyProgram(programId: string, choices: LessonChoice[]): 
   }, { timeout: 60_000, maxWait: 30_000 })
   return result
 }
+
+export interface RestoreLeft { lessonVersionId: string; kind: 'cover' | 'title'; reason: string }
+export interface RestoreResult { restored: { covers: number; titles: number }; left: RestoreLeft[] }
+
+/**
+ * D3, D9, D11, D13: undoes what `applyProgram` logged, one transaction per program under the same two locks. An inserted
+ * cover goes only while its activity is untouched (`updatedAt` = `createdAt`); a title goes back only while it still
+ * equals the one the job wrote. Anything a leader changed since is left, reported, and its log row stays.
+ */
+export async function restoreBackfill(scope: { programId?: string; lessonId?: string } = {}): Promise<RestoreResult> {
+  const result: RestoreResult = { restored: { covers: 0, titles: 0 }, left: [] }
+  const versionWhere = scope.lessonId ? { lessonId: scope.lessonId } : scope.programId ? { lesson: { programId: scope.programId } } : null
+  let versionIds: string[] | null = null
+  if (versionWhere) versionIds = (await prisma.lessonVersion.findMany({ where: versionWhere, select: { id: true } })).map((v) => v.id)
+  const changes = await prisma.lessonCoverBackfillChange.findMany({
+    where: versionIds ? { lessonVersionId: { in: versionIds } } : {},
+    orderBy: { createdAt: 'asc' },
+  })
+  if (changes.length === 0) return result
+
+  const versions = await prisma.lessonVersion.findMany({
+    where: { id: { in: [...new Set(changes.map((c) => c.lessonVersionId))] } },
+    select: { id: true, lesson: { select: { programId: true } } },
+  })
+  const programOf = new Map(versions.map((v) => [v.id, v.lesson.programId]))
+  const byProgram = new Map<string, typeof changes>()
+  for (const change of changes) {
+    const programId = programOf.get(change.lessonVersionId)
+    if (!programId) {
+      result.left.push({ lessonVersionId: change.lessonVersionId, kind: change.kind === 'cover' ? 'cover' : 'title', reason: 'gone' })
+      continue
+    }
+    byProgram.set(programId, [...(byProgram.get(programId) ?? []), change])
+  }
+
+  for (const [programId, rows] of byProgram) {
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM study_programs WHERE id::text = ${programId} FOR UPDATE`
+      await tx.$queryRaw`SELECT v.id FROM lesson_versions v JOIN lessons l ON l.id::text = v."lessonId"::text WHERE l."programId"::text = ${programId} ORDER BY v.id FOR UPDATE OF v`
+      const touched = new Set<string>()
+      const mediaKeys = new Set<string>()
+      const left = (row: (typeof rows)[number], reason: string) =>
+        result.left.push({ lessonVersionId: row.lessonVersionId, kind: row.kind === 'cover' ? 'cover' : 'title', reason })
+
+      // Covers first, so a restored title's fallback only touches a cover that stays.
+      for (const row of [...rows].sort((a, b) => (a.kind === 'cover' ? 0 : 1) - (b.kind === 'cover' ? 0 : 1))) {
+        if (row.kind === 'cover') {
+          const activity = row.activityId ? await tx.contentActivity.findUnique({ where: { id: row.activityId } }) : null
+          if (!activity) { left(row, 'gone'); continue }
+          if (activity.updatedAt.getTime() !== activity.createdAt.getTime()) { left(row, 'changed since'); continue }
+          await tx.contentActivity.delete({ where: { id: activity.id } })
+          await tx.$executeRaw`UPDATE content_activities SET position = position + ${POSITION_OFFSET} WHERE "lessonVersionId"::text = ${row.lessonVersionId}`
+          await tx.$executeRaw`
+            UPDATE content_activities a SET position = r.rn - 1
+            FROM (SELECT id, row_number() OVER (ORDER BY position) AS rn FROM content_activities WHERE "lessonVersionId"::text = ${row.lessonVersionId}) r
+            WHERE a.id = r.id`
+          mediaKeys.add(activity.activityKey)
+          touched.add(row.lessonVersionId)
+          result.restored.covers++
+        } else {
+          const version = await tx.lessonVersion.findUnique({ where: { id: row.lessonVersionId } })
+          if (!version) { left(row, 'gone'); continue }
+          if (version.title !== row.newTitle) { left(row, 'changed since'); continue }
+          await tx.$executeRaw`UPDATE lesson_versions SET title = ${row.previousTitle} WHERE id::text = ${row.lessonVersionId}`
+          const fallback = JSON.stringify(coverFallback(row.previousTitle))
+          await tx.$executeRaw`UPDATE content_activities SET document = jsonb_set(document, '{fallback}', ${fallback}::jsonb) WHERE "lessonVersionId"::text = ${row.lessonVersionId} AND kind = 'cover'`
+          touched.add(row.lessonVersionId)
+          result.restored.titles++
+        }
+        await tx.lessonCoverBackfillChange.delete({ where: { id: row.id } })
+      }
+
+      for (const versionId of touched) {
+        const version = await tx.lessonVersion.findUniqueOrThrow({ where: { id: versionId }, include: { activities: true } })
+        const contentHash = hashLessonContent({ title: version.title ?? '', activities: version.activities })
+        const seconds = sumEstimatedSeconds(version.activities)
+        await tx.$executeRaw`UPDATE lesson_versions SET "contentHash" = ${contentHash}, "estimatedSeconds" = ${seconds}::integer WHERE id::text = ${versionId}`
+      }
+      for (const key of mediaKeys) await syncActivityMediaUsage(tx, key)
+    }, { timeout: 60_000, maxWait: 30_000 })
+  }
+  return result
+}
