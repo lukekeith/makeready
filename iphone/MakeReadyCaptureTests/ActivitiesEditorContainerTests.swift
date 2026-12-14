@@ -123,6 +123,54 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(nav.pops, 0)
     }
 
+    /// editor-cancel-save (owner 2026-12-14): the header reads "Save" once the page differs from how Edit found it —
+    /// a box nobody has typed in is not a change — and "Done" again outside Edit.
+    func testEditChangedFollowsThePageSinceEditBegan() async {
+        let actions = ScriptedActivityActions()
+        let model = starterModel(actions)
+        XCTAssertFalse(model.editChanged)
+        model.enterEdit(at: .zero)
+        XCTAssertFalse(model.editChanged, "entering Edit changes nothing")
+        model.tapEmpty(at: CGPoint(x: 220, y: 400))
+        XCTAssertFalse(model.editChanged, "an empty new box is not a change")
+        model.edit(.init(index: 0, text: "Hello"))
+        XCTAssertTrue(model.editChanged)
+        await model.tapOff()                                // saved — still a change since Edit began
+        XCTAssertTrue(model.editChanged)
+        await model.done()                                  // Edit ends
+        XCTAssertEqual(model.pageMode, .preview); XCTAssertFalse(model.editChanged)
+    }
+
+    /// editor-cancel-save: Cancel in Edit puts the page back as it was when Edit began, changes already saved
+    /// included, returns to Preview and stays in the editor.
+    func testCancelInEditRestoresThePageAndReturnsToPreview() async {
+        let actions = ScriptedActivityActions()
+        let nav = RecordingEditorNavigator()
+        let starter = ActivityNewContainer.textDocument(title: "Text")
+        let model = starterModel(actions)
+        model.navigator = nav
+        model.enterEdit(at: .zero)
+        model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Hello"))
+        await model.tapOff()                                // saved 1: the text
+        model.changeBackground(.colour("#FF0000"))
+        await model.cancel()                                // saved 2: the page as Edit found it
+        XCTAssertEqual(model.document, starter)
+        XCTAssertEqual(model.pageMode, .preview); XCTAssertEqual(nav.pops, 0)
+        XCTAssertEqual(actions.savedDocuments.last, starter)
+        XCTAssertFalse(model.editChanged)
+    }
+
+    /// editor-cancel-save: Cancel with nothing changed just leaves Edit — no save.
+    func testCancelInEditWithNoChangesOnlyLeavesEdit() async {
+        let actions = ScriptedActivityActions()
+        let model = starterModel(actions)
+        model.enterEdit(at: .zero)
+        if model.editingIndex >= 0 { await model.cancel() }   // an empty page opens a box: the first Cancel closes it
+        await model.cancel()
+        XCTAssertEqual(model.pageMode, .preview)
+        XCTAssertTrue(actions.savedDocuments.isEmpty)
+    }
+
     /// The Idle Done with nothing to save does nothing; a failed save stays on the page.
     func testIdleDoneWithNothingToSaveOrAFailedSaveStays() async {
         let actions = ScriptedActivityActions(save: [.failure(.other)])
@@ -681,6 +729,20 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(ActivitiesEditorContainer.coverState(model, app: app)?.editingSlot)
     }
 
+    /// editor-cancel-save: on the cover, Cancel in Edit undoes the session and returns to Preview.
+    func testCancelInCoverEditRestoresTheCoverAndReturnsToPreview() async {
+        let (model, _) = coverModel()
+        let before = model.document
+        model.enterCoverEdit()
+        XCTAssertFalse(model.editChanged)
+        model.editCover { $0.setSubtitle("Something else") }
+        XCTAssertTrue(model.editChanged)
+        await model.cancel()
+        XCTAssertEqual(model.coverPageMode, .preview)
+        XCTAssertEqual(model.document, before)
+        XCTAssertFalse(model.editChanged)
+    }
+
     func testATapOnACoverTextInPreviewDoesNotEditIt() async {
         let (model, _) = coverModel()
         await model.tapCoverText(.subtitle)
@@ -998,18 +1060,31 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(model.document.raw[path: ["background", "image"]]) // the cover itself is untouched
     }
 
-    /// D19 (review round 1): the sheet's flag flips only after the stock list is loaded and the pictures are seeded.
-    func testTheSheetOpensOnlyAfterTheStockLoadAndTheSeed() async {
+    /// Owner 2026-12-14 (supersedes D19's order): the sheet opens at once with skeleton cards — before the stock list
+    /// is loaded and the pictures are seeded — and its cards are built once both are in.
+    func testTheSheetOpensAtOnceAndBuildsItsCardsAfterLoading() async {
         let (model, app) = coverModel()
-        var openAtLoad: Bool?, openAtSeed: Bool?
+        var openAtLoad: Bool?, openAtSeed: Bool?, cardsAtSeed: Int?
         model.loadStock = { openAtLoad = model.themeSheetOpen }
-        model.seedImages = { _ in openAtSeed = model.themeSheetOpen }
+        model.seedImages = { _ in openAtSeed = model.themeSheetOpen; cardsAtSeed = model.themeCards.count }
         model.enterCoverEdit()
         await model.selectCoverTool(.design, app: app)
-        XCTAssertEqual(openAtLoad, false)
-        XCTAssertEqual(openAtSeed, false)
+        XCTAssertEqual(openAtLoad, true)
+        XCTAssertEqual(openAtSeed, true)
+        XCTAssertEqual(cardsAtSeed, 0, "skeletons until the pictures are in")
         XCTAssertTrue(model.themeSheetOpen)
         XCTAssertEqual(model.themeCards.count, CoverTheme.catalogue.count)
+    }
+
+    /// Closing the sheet while its cards load builds none and reopens nothing.
+    func testClosingTheSheetWhileItLoadsBuildsNoCards() async {
+        let (model, app) = coverModel()
+        model.loadStock = {}
+        model.seedImages = { _ in await model.closeThemeSheet() }
+        model.enterCoverEdit()
+        await model.selectCoverTool(.design, app: app)
+        XCTAssertFalse(model.themeSheetOpen)
+        XCTAssertTrue(model.themeCards.isEmpty)
     }
 
     func testAStockFailureStillOpensTheSheet() async {

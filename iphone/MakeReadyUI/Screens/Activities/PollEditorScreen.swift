@@ -187,16 +187,17 @@ struct PollEditorScreen: View {
     static func header(onBack: @escaping () -> Void, showsDone: Bool = false,
                        onDone: @escaping () -> Void = {}, doneEnabled: Bool = false,
                        onSave: @escaping () -> Void = {}) -> some View {
+        // Owner 2026-12-14 (editor-cancel-save): Cancel replaces the back chevron (it leaves without saving, as back
+        // did), and the trailing action reads "Done" until the form has changes it can save, then "Save".
         PageHeader(
-            style: .backAndLink,
+            style: .textButtons,
             title: title,
             showTitle: true,
             showsDone: showsDone,
-            leadingGlyph: .back,
             rightButtons: [],
-            trailingLabel: doneLabel,
+            trailingLabel: doneEnabled ? saveLabel : doneLabel,
             trailingEnabled: doneEnabled && !showsDone,
-            onLeading: onBack,
+            onCancel: onBack,
             onDone: {
                 if showsDone { onDone() } else if doneEnabled { onSave() }
             }
@@ -544,6 +545,7 @@ struct PollEditorScreen: View {
     private static let showResultsHelper = "After answering, members see how the whole group voted."
     private static let saveLabel = "Save"
     private static let doneLabel = "Done"
+    private static let saveLabel = "Save"
     private static let choiceOne = "one"
     private static let choiceSeveral = "several"
     // §5: "`answers` (2–6 ordered strings)".

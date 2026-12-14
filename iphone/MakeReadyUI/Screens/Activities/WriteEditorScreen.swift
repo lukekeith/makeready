@@ -164,16 +164,17 @@ struct WriteEditorScreen: View {
             )
             .ui2Element("C-040 PageHeader")
         } else {
+            // Owner 2026-12-14 (editor-cancel-save): Cancel replaces the back chevron (it leaves without saving, as
+            // back did), and the trailing action reads "Done" until the form has changes it can save, then "Save".
             PageHeader(
-                style: .backAndLink,
+                style: .textButtons,
                 title: headerTitle,
                 showTitle: true,
                 showsDone: showsDone,
-                leadingGlyph: .back,
                 rightButtons: [],
-                trailingLabel: doneLabel,
+                trailingLabel: doneEnabled ? saveLabel : doneLabel,
                 trailingEnabled: doneEnabled && !showsDone,
-                onLeading: onBack,
+                onCancel: onBack,
                 onDone: {
                     if showsDone { onDone() } else if doneEnabled { onSave() }
                 }
@@ -269,6 +270,7 @@ struct WriteEditorScreen: View {
 
     private static let headerTitle = "Edit write"
     private static let doneLabel = "Done"
+    private static let saveLabel = "Save"
     private static let lockedMessage = "A write activity can’t be changed once members start writing. To ask something different, add a new write activity to the lesson."
     private static let titleLabel = "Title"
     private static let titleHint = "required"

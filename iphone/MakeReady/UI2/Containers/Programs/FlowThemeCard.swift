@@ -36,6 +36,8 @@ struct FlowThemeCard: View {
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                 .clipped()
                 .allowsHitTesting(false)
+            } else {
+                ThemeCardSkeleton()
             }
         }
     }
