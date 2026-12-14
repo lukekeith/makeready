@@ -47,6 +47,14 @@ struct ActivitySummary: Codable, Identifiable, Hashable {
     var responseCount: Int? = nil
     /// A `youtube` activity's video summary (D12).
     var youtube: YouTubeSummary? = nil
+
+    /// lesson-covers-everywhere D15: a cover is the lesson's title sheet, not content.
+    var isCover: Bool { kind == "cover" }
+}
+
+extension Array where Element == ActivitySummary {
+    /// The activities that count as lesson content: every one but a cover (D15).
+    var withoutCover: [ActivitySummary] { filter { !$0.isCover } }
 }
 
 /// A lesson's content at one point in time: a mutable draft or a frozen published version.

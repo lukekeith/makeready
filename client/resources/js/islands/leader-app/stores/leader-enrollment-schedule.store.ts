@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import axios from 'axios'
+import { contentActivityCount } from './lesson-content'
 import type { EnrollmentScheduleRow } from '../../../components/card/enrollment-schedule/enrollment-schedule.vue'
 import {
   mapActivity,
@@ -20,6 +21,8 @@ import type {
 export interface ScheduledActivityRow {
   id: string
   type: string
+  /** The wire's activity kind (e.g. 'cover'), null when absent. */
+  kind: string | null
   title: string | null
   passageReference: string | null
   estimatedMinutes: number
@@ -121,6 +124,7 @@ interface RawScheduledActivity {
   /** Scheduled payloads use `type`; program-shaped echoes `activityType`. */
   type?: string
   activityType?: string
+  kind?: string | null
   title?: string | null
   passageReference?: string | null
   videoId?: string | null
@@ -140,6 +144,7 @@ function mapScheduledActivity(a: Record<string, unknown>): ScheduledActivityRow 
   return {
     id: raw.id,
     type,
+    kind: raw.kind ?? null,
     title: raw.title ?? null,
     passageReference: raw.passageReference ?? null,
     estimatedMinutes: raw.estimatedMinutes ?? 0,
@@ -628,7 +633,7 @@ export const useLeaderEnrollmentSchedule = defineStore('leader-enrollment-schedu
       usedPassages: () =>
         (schedule()?.activities ?? []).flatMap((a) => a.detail.passages),
       lessonTitle: () => schedule()?.title || schedule()?.lessonTitle || 'Untitled lesson',
-      lessonActivityCount: () => schedule()?.activities.length ?? 0,
+      lessonActivityCount: () => contentActivityCount(schedule()?.activities ?? []),
     }
   }
 

@@ -379,6 +379,16 @@ public struct CardLessonData {
     public let isReleased: Bool
     public let onTap: (() -> Void)?
 
+    /// The planning card's activities without a cover; a cover is not content (D15).
+    public var contentActivities: [LessonActivityData] {
+        activities.filter { $0.type?.lowercased() != "cover" }
+    }
+
+    /// Planning mode's ready state: some content, and every piece of it configured (D15).
+    public var isPlanningReady: Bool {
+        !contentActivities.isEmpty && contentActivities.allSatisfy { $0.isConfigured }
+    }
+
     // Backward-compatible init (defaults to .planning mode)
     public init(
         id: String,

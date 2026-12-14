@@ -643,6 +643,15 @@ if (process.env.NODE_ENV !== 'test') {
       console.warn('⚠️ Could not start memo maintenance job:', err.message)
     })
 
+    // Lesson covers backfill, once (D7): production only, which includes staging's image; marker + advisory lock inside
+    if (process.env.NODE_ENV === 'production') {
+      import('./jobs/lesson-covers-backfill.js').then(({ startLessonCoversBackfillJob }) => {
+        startLessonCoversBackfillJob()
+      }).catch((err) => {
+        console.warn('⚠️ Could not start lesson covers backfill job:', err.message)
+      })
+    }
+
     // Analytics matview refresh loop (10 min, advisory-locked across
     // instances; the query path has its own staleness backstop)
     import('./services/analytics.service.js').then(({ startAnalyticsRefreshJob }) => {

@@ -234,9 +234,9 @@ describe('the program read and lesson writes', () => {
     for (const l of lessons) {
       expect(l.versions).toHaveLength(1)
       expect(l.versions[0]).toMatchObject({ number: 1, status: 'DRAFT', title: 'Starter' })
-      expect(l.versions[0].activities.map((a) => [a.kind, a.title, a.position])).toEqual([['text', 'Intro', 0]])
+      expect(l.versions[0].activities.map((a) => [a.kind, a.title, a.position])).toEqual([['cover', 'Cover sheet', 0], ['text', 'Intro', 1]])
     }
-    expect(new Set(lessons.flatMap((l) => l.versions[0].activities.map((a) => a.activityKey))).size).toBe(2)
+    expect(new Set(lessons.flatMap((l) => l.versions[0].activities.map((a) => a.activityKey))).size).toBe(4)
     expect(r.body.program.lessons).toHaveLength(2)
     await prisma.studyProgram.delete({ where: { id: programId } })
     await prisma.lessonTemplate.delete({ where: { id: template.id } })

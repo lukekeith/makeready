@@ -128,7 +128,7 @@ export async function listStudyEnrollments(groupId: string, memberId: string) {
             title: ls.currentVersion.title || `Day ${dayNumber}`,
             scheduledDate: ls.scheduledDate.toISOString(),
             completedAt: lessonCompletedAt.get(ls.id)?.toISOString() || undefined,
-            activityCount: ls.currentVersion.activities.length,
+            activityCount: ls.currentVersion.activities.filter((a) => a.kind !== 'cover').length,
           }
         }),
       }
