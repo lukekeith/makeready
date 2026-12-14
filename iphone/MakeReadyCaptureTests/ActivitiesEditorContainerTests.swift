@@ -146,8 +146,8 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testCancelInEditRestoresThePageAndReturnsToPreview() async {
         let actions = ScriptedActivityActions()
         let nav = RecordingEditorNavigator()
-        let starter = ActivityNewContainer.textDocument(title: "Text")
         let model = starterModel(actions)
+        let starter = model.document                        // the starter's gradient is random: take this model's own
         model.navigator = nav
         model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Hello"))
