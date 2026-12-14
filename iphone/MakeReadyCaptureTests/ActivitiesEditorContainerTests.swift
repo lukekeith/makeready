@@ -984,6 +984,29 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         return (model, app)
     }
 
+    func testATapMarksWithoutChangingTheDocumentAndSelectApplies() async {
+        let (model, app) = stockedApp(["river": "m-river"])
+        model.enterCoverEdit()
+        await model.selectCoverTool(.design, app: app)
+        XCTAssertEqual(model.themeSheetTitle, "Cover themes")
+        XCTAssertEqual(model.markedThemeID, model.cover?.theme.rawValue)
+        let before = model.document
+        model.markTheme("band")
+        XCTAssertEqual(model.document, before); XCTAssertTrue(model.themeSheetSelectEnabled)
+        await model.confirmThemeSheet(app: app)
+        XCTAssertEqual(model.document.raw[path: ["content", "theme"]], .string("band")); XCTAssertFalse(model.themeSheetOpen)
+    }
+
+    func testCancelAndAnUnchangedSelectLeaveThePageAsItWas() async {
+        let (model, app) = stockedApp(["river": "m-river"])
+        model.enterCoverEdit()
+        let before = model.document
+        await model.selectCoverTool(.design, app: app); model.markTheme("frame"); await model.cancelThemeSheet()
+        XCTAssertEqual(model.document, before); XCTAssertFalse(model.themeSheetOpen)
+        await model.selectCoverTool(.design, app: app); await model.confirmThemeSheet(app: app)
+        XCTAssertEqual(model.document, before); XCTAssertFalse(model.themeSheetOpen)
+    }
+
     func testDesignOpensSheetOnlyInEdit() async {
         let (model, _) = coverModel()
         await model.selectCoverTool(.design)
@@ -2464,6 +2487,18 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         }
         return ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: document,
                                                actions: actions ?? ScriptedActivityActions())
+    }
+
+    func testAnUnthemedTextPageStartsWithSelectDisabledAndBlankSlateAppliesOnSelect() async {
+        let model = textModel(objects: 1)
+        model.enterEdit(at: .zero)
+        await model.openTextThemeSheet(app: AppState())
+        XCTAssertTrue(model.themeSheetOpen); XCTAssertNil(model.markedThemeID); XCTAssertFalse(model.themeSheetSelectEnabled)
+        let before = model.document
+        model.markTheme(ActivitiesEditorContainer.Model.blankSlateID)
+        XCTAssertEqual(model.document, before)
+        await model.confirmThemeSheet(app: AppState())
+        XCTAssertEqual(model.document.background.color.uppercased(), "#FFFFFF"); XCTAssertFalse(model.themeSheetOpen)
     }
 
     private func screenState(_ model: ActivitiesEditorContainer.Model) -> ActivitiesEditorScreen.State {

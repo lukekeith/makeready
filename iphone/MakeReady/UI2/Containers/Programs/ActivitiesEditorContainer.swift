@@ -274,40 +274,36 @@ struct ActivitiesEditorContainer: View {
     /// cover-designs D3: the sheet — every catalogue design as this lesson's cover, the current one ringed.
     private func themeSheet(onHidden: @escaping () -> Void) -> some View {
         let items = CoverTheme.catalogue.map { ThemeSheet<ThemeCard>.Item(id: $0.rawValue, title: Self.themeTitle($0)) }
-        // C-174 §5: until apply-on-Select lands, a mark applies at once and Select and Cancel both do what Done did.
-        return ThemeSheet(title: "Cover themes", items: items, markedID: model.cover?.theme.rawValue,
-                          selectEnabled: true, visible: model.themeSheetOpen,
-                          onMark: { id in Task { await model.selectDesign(CoverTheme(rawValue: id)) } },
-                          onSelect: { Task { await model.closeThemeSheet() } },
-                          onCancel: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
+        // line-art-editing D21: a tap only marks; Select applies and closes; Cancel closes with nothing changed.
+        return ThemeSheet(title: "Cover themes", items: items, markedID: model.markedThemeID,
+                          selectEnabled: model.themeSheetSelectEnabled, visible: model.themeSheetOpen,
+                          onMark: { id in model.markTheme(id) },
+                          onSelect: { Task { await model.confirmThemeSheet() } },
+                          onCancel: { Task { await model.cancelThemeSheet() } }, onHidden: onHidden) { item in
             ThemeCard(state: model.themeCards[item.id])
         }
     }
 
     /// text-themes D3, D18: the Themes sheet — Blank slate, then every theme as this page; the page's own theme ringed.
     private func textThemeSheet(onHidden: @escaping () -> Void) -> some View {
-        // C-174 §5: until apply-on-Select lands, a mark applies at once and Select and Cancel both do what Done did.
-        ThemeSheet(title: "Text activity themes", items: Self.textThemeSheetItems(), markedID: model.textThemeSelectedId,
-                   selectEnabled: true, visible: model.themeSheetOpen,
-                   onMark: { id in
-                       Task {
-                           if id == Self.blankSlateItemID { await model.selectBlankSlate() } else { await model.selectTextTheme(id) }
-                       }
-                   },
-                   onSelect: { Task { await model.closeThemeSheet(opensEmptyBox: true) } },
-                   onCancel: { Task { await model.closeThemeSheet(opensEmptyBox: true) } }, onHidden: onHidden) { item in
+        // line-art-editing D21: a tap only marks (Blank slate too); Select applies and closes; Cancel changes nothing.
+        ThemeSheet(title: "Text activity themes", items: Self.textThemeSheetItems(), markedID: model.markedThemeID,
+                   selectEnabled: model.themeSheetSelectEnabled, visible: model.themeSheetOpen,
+                   onMark: { id in model.markTheme(id) },
+                   onSelect: { Task { await model.confirmThemeSheet() } },
+                   onCancel: { Task { await model.cancelThemeSheet() } }, onHidden: onHidden) { item in
             TextThemeCard(state: model.textThemeCards[item.id])
         }
     }
 
     /// bible-themes D5, D7: the Themes sheet on a Bible page — Blank slate, then the 24, each this page; its own theme ringed.
     private func bibleThemeSheet(onHidden: @escaping () -> Void) -> some View {
-        // C-174 §5: until apply-on-Select lands, a mark applies at once and Select and Cancel both do what Done did.
-        ThemeSheet(title: "Bible activity themes", items: Self.bibleThemeSheetItems(), markedID: model.bibleThemeSelectedId,
-                   selectEnabled: true, visible: model.themeSheetOpen,
-                   onMark: { id in Task { await model.selectBibleTheme(id) } },
-                   onSelect: { Task { await model.closeThemeSheet() } },
-                   onCancel: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
+        // line-art-editing D21: a tap only marks; Select applies and closes; Cancel changes nothing.
+        ThemeSheet(title: "Bible activity themes", items: Self.bibleThemeSheetItems(), markedID: model.markedThemeID,
+                   selectEnabled: model.themeSheetSelectEnabled, visible: model.themeSheetOpen,
+                   onMark: { id in model.markTheme(id) },
+                   onSelect: { Task { await model.confirmThemeSheet() } },
+                   onCancel: { Task { await model.cancelThemeSheet() } }, onHidden: onHidden) { item in
             FlowThemeCard(state: model.bibleThemeCards[item.id])
         }
     }
@@ -318,7 +314,7 @@ struct ActivitiesEditorContainer: View {
     }
 
     /// D6: Blank slate's card id — an action, not a theme id (`TextTheme.named` never knows it).
-    static let blankSlateItemID = "blank"
+    static let blankSlateItemID = Model.blankSlateID
 
     /// D3, D18: Blank slate first, then the catalogue in the proof's order.
     static func textThemeSheetItems() -> [ThemeSheet<TextThemeCard>.Item] {
@@ -2619,6 +2615,7 @@ struct ActivitiesEditorContainer: View {
         private func openSheetThenLoad(app: AppState, wanted: (Model) -> Bool, rebuild: (Model) -> Void) async {
             themeSheetOpening = true
             defer { themeSheetOpening = false }
+            markedThemeID = currentThemeID
             themeSheetOpen = true
             WatchLog.note("editor: theme sheet open, cards loading")
             await loadStockForSheet(app: app)
@@ -2668,6 +2665,58 @@ struct ActivitiesEditorContainer: View {
             phase == .ready && kind == "text" && canvasContent == .activity && pageMode == .edit && editingIndex < 0
                 && ActivitiesEditorMapper.keepsEmptyObject(document)
                 && (ActivitiesEditorMapper.text(at: 0, in: document) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+
+        // MARK: line-art-editing D21 — a tap marks, Select applies, Cancel changes nothing
+
+        /// D6: Blank slate's card id — an action, not a theme id (`TextTheme.named` never knows it).
+        static let blankSlateID = "blank"
+
+        /// The card a tap marked; the open sheet starts with the page's current one (nil when it has none).
+        private(set) var markedThemeID: String?
+
+        /// The open sheet's title: the cover's, a Bible page's or a text page's.
+        var themeSheetTitle: String {
+            if canvasContent == .cover { return "Cover themes" }
+            return document.flow != nil ? "Bible activity themes" : "Text activity themes"
+        }
+
+        /// Select is enabled exactly while a card is marked.
+        var themeSheetSelectEnabled: Bool { markedThemeID != nil }
+
+        /// What the page has now, in the open sheet's ids.
+        private var currentThemeID: String? {
+            if canvasContent == .cover { return cover?.theme.rawValue }
+            return document.flow != nil ? bibleThemeSelectedId : textThemeSelectedId
+        }
+
+        /// A card tapped: it only becomes the marked one — no document change, no save.
+        func markTheme(_ id: String) { markedThemeID = id }
+
+        /// Select: applies the marked card (an unchanged mark applies nothing), closes, and saves once.
+        func confirmThemeSheet(app: AppState? = nil) async {
+            guard themeSheetOpen else { return }
+            let app = app ?? themeSheetApp
+            if let id = markedThemeID, id != currentThemeID {
+                if canvasContent == .cover {
+                    await selectDesign(CoverTheme(rawValue: id), app: app)
+                } else if document.flow != nil {
+                    await selectBibleTheme(id, app: app)
+                } else if id == Self.blankSlateID {
+                    await selectBlankSlate()
+                } else {
+                    await selectTextTheme(id, app: app)
+                }
+            }
+            markedThemeID = nil
+            await closeThemeSheet(opensEmptyBox: canvasContent != .cover && document.flow == nil)
+        }
+
+        /// Cancel (and the dim, and a drag down): closes with nothing applied and nothing saved.
+        func cancelThemeSheet() async {
+            guard themeSheetOpen else { return }
+            markedThemeID = nil
+            themeSheetOpen = false
         }
 
         /// Whether the open sheet's page is in Edit: the cover's Edit, or a text page's.
