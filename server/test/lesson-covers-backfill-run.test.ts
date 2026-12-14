@@ -87,7 +87,9 @@ describe('runBackfill', () => {
     const s2 = await seedEnrolledProgram(w2, { lessons: 1, text: 'Grace again' })
     const lines: string[] = []
     const send = vi.fn().mockResolvedValue('not json')
-    const spy = vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom') as never)
+    // A bare spy on the client's `$transaction` returns undefined and never runs the callback, so it calls through.
+    const realTransaction = prisma.$transaction.bind(prisma) as never
+    const spy = vi.spyOn(prisma, '$transaction').mockImplementation(realTransaction).mockRejectedValueOnce(new Error('boom') as never)
     try {
       const run = await runBackfill({ mode: 'apply', programIds: [s.programId, s2.programId], send, log: (l) => lines.push(l) })
       expect(run.programs.map((p) => [p.programId, p.failed])).toEqual([[s.programId, true], [s2.programId, false]])
@@ -99,7 +101,8 @@ describe('runBackfill', () => {
         new RegExp(`^\\[lesson-covers\\] done: programs 2, covers ${covers2}, titles 0, degraded ${[s.programId, s2.programId].join(',')}, failed ${s.programId}, \\d+ms$`)
       )
     } finally {
-      spy.mockRestore()
+      // mockRestore would remove the client's `$transaction` for good (it is not an own property), so keep delegating.
+      spy.mockImplementation(realTransaction)
       await prisma.lessonCoverBackfillChange.deleteMany({ where: { lessonVersionId: { in: s2.versionIds } } })
       await destroyContentWorld(w2)
     }

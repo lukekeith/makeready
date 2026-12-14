@@ -354,11 +354,9 @@ export async function restoreBackfill(scope: { programId?: string; lessonId?: st
           if (!activity) { left(row, 'gone'); continue }
           if (activity.updatedAt.getTime() !== activity.createdAt.getTime()) { left(row, 'changed since'); continue }
           await tx.contentActivity.delete({ where: { id: activity.id } })
-          await tx.$executeRaw`UPDATE content_activities SET position = position + ${POSITION_OFFSET} WHERE "lessonVersionId"::text = ${row.lessonVersionId}`
-          await tx.$executeRaw`
-            UPDATE content_activities a SET position = r.rn - 1
-            FROM (SELECT id, row_number() OVER (ORDER BY position) AS rn FROM content_activities WHERE "lessonVersionId"::text = ${row.lessonVersionId}) r
-            WHERE a.id = r.id`
+          // The exact inverse of the insert: every activity after the cover's slot moves up one, gaps kept.
+          await tx.$executeRaw`UPDATE content_activities SET position = position + ${POSITION_OFFSET} WHERE "lessonVersionId"::text = ${row.lessonVersionId} AND position > ${activity.position}`
+          await tx.$executeRaw`UPDATE content_activities SET position = position - ${POSITION_OFFSET + 1} WHERE "lessonVersionId"::text = ${row.lessonVersionId} AND position >= ${POSITION_OFFSET}`
           mediaKeys.add(activity.activityKey)
           touched.add(row.lessonVersionId)
           result.restored.covers++

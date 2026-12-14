@@ -18,7 +18,7 @@ let w: ContentWorld
 let s: EnrolledProgram
 let mediaId: string
 let draftId: string
-let copyDraftId: string
+let copyDraftId = ''
 let groupId: string
 
 const existingCoverDocument = {
@@ -27,18 +27,10 @@ const existingCoverDocument = {
   actions: [], chrome: { topAction: 'none' }, fallback: { title: 'Day 1', body: 'Update the app to see this.' },
 }
 
-beforeEach(async () => {
-  w = await createContentWorld()
-  await prisma.lessonVersion.delete({ where: { id: w.draftVersionId } })
-  await prisma.lesson.delete({ where: { id: w.lessonId } })
-  s = await seedEnrolledProgram(w, { lessons: 1, text: 'The grace of God' })
-  mediaId = (await createMedia(MAKEREADY_ORG_ID)).id
+/** A lesson holds one draft, so the exact copy of the published version replaces the "Day 1" draft. */
+async function replaceDraftWithCopyOfPublished() {
   const published = await prisma.lessonVersion.findUniqueOrThrow({ where: { id: s.versionIds[0] }, include: { activities: true } })
-  const draft = await prisma.lessonVersion.create({ data: { lessonId: s.lessonIds[0], number: 2, status: 'DRAFT', title: 'Day 1' } })
-  draftId = draft.id
-  await prisma.contentActivity.create({
-    data: { lessonVersionId: draftId, activityKey: 'draft-text', position: 1, kind: 'text', title: 'Text', document: published.activities[0].document as any },
-  })
+  await prisma.lessonVersion.delete({ where: { id: draftId } })
   const copy = await prisma.lessonVersion.create({
     data: {
       lessonId: s.lessonIds[0], number: 3, status: 'DRAFT', title: published.title, contentHash: published.contentHash,
@@ -52,16 +44,30 @@ beforeEach(async () => {
       document: a.document as any, estimatedSeconds: a.estimatedSeconds,
     })),
   })
+}
+
+beforeEach(async () => {
+  copyDraftId = ''
+  w = await createContentWorld()
+  await prisma.lessonVersion.delete({ where: { id: w.draftVersionId } })
+  await prisma.lesson.delete({ where: { id: w.lessonId } })
+  s = await seedEnrolledProgram(w, { lessons: 1, text: 'The grace of God' })
+  mediaId = (await createMedia(MAKEREADY_ORG_ID)).id
+  const published = await prisma.lessonVersion.findUniqueOrThrow({ where: { id: s.versionIds[0] }, include: { activities: true } })
+  const draft = await prisma.lessonVersion.create({ data: { lessonId: s.lessonIds[0], number: 2, status: 'DRAFT', title: 'Day 1' } })
+  draftId = draft.id
+  await prisma.contentActivity.create({
+    data: { lessonVersionId: draftId, activityKey: 'draft-text', position: 1, kind: 'text', title: 'Text', document: published.activities[0].document as any },
+  })
   groupId = (await customizeForEnrollment(s, 0)).id
 })
 afterEach(async () => {
-  await prisma.lessonCoverBackfillChange.deleteMany({ where: { lessonVersionId: { in: [draftId, copyDraftId, groupId, s.versionIds[0]] } } })
+  await prisma.lessonCoverBackfillChange.deleteMany({ where: { lessonVersionId: { in: [draftId, copyDraftId, groupId, s.versionIds[0]].filter(Boolean) } } })
   await destroyContentWorld(w)
 })
 
 describe('applyProgram', () => {
   it('apply covers draft, published and group versions with one key, one design and the new title', async () => {
-    await prisma.lessonVersion.delete({ where: { id: copyDraftId } })
     const r = await applyProgram(s.programId, [{ lessonId: s.lessonIds[0], title: 'Grace Upon Grace', designId: 'halo', mediaId }])
     expect(r.covers).toBe(3)
     const covers = await prisma.contentActivity.findMany({ where: { kind: 'cover', lessonVersion: { lessonId: s.lessonIds[0] } } })
@@ -75,6 +81,7 @@ describe('applyProgram', () => {
   })
 
   it('an untouched draft still hashes equal to its published version and keeps its updatedAt', async () => {
+    await replaceDraftWithCopyOfPublished()
     const before = await prisma.lessonVersion.findUniqueOrThrow({ where: { id: copyDraftId } })
     await applyProgram(s.programId, [{ lessonId: s.lessonIds[0], title: null, designId: 'vine', mediaId: null }])
     const [draft, published] = await Promise.all([copyDraftId, s.versionIds[0]].map((id) => prisma.lessonVersion.findUniqueOrThrow({ where: { id }, include: { activities: true } })))
