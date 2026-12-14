@@ -147,6 +147,8 @@ struct CoverEditorScreen: View {
                     titleStyle: state.titleStyle,
                     subtitleStyle: state.subtitleStyle,
                     background: state.background,
+                    // C-173 §2 (line-art-editing D14): a line-art design draws its default drawing.
+                    lineArt: CoverDesign.of(state.theme).lineArt.map { [$0.item] } ?? [],
                     mode: .editor,
                     editingSlot: state.editingSlot
                 ),

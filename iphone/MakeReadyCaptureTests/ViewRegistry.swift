@@ -5067,6 +5067,10 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
                 titleStyle: ui2C173TextStyle(c.titleStyle),
                 subtitleStyle: ui2C173TextStyle(c.subtitleStyle),
                 background: try ui2C173Background(ui2C173Ground),
+                // §4 `lineArt` (line-art-editing D14): absent = the design's default drawing (none
+                // outside the six line-art designs), as the app reads a stored cover; [] = none.
+                lineArt: try c.lineArt.map(ui2C173LineArt)
+                    ?? MakeReadyUI.CoverDesign.of(ui2C173Theme).lineArt.map { [$0.item] } ?? [],
                 mode: ui2C173Mode,
                 editingSlot: ui2C173EditingSlot
             )),
@@ -5087,9 +5091,135 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
     case "component.ui2.C-176":
         // Out of line for the same stack-frame reason as C-175.
         return try buildComponentC176(fixture)
+    case "component.ui2.C-179":
+        // Out of line for the same stack-frame reason as C-175.
+        return try buildComponentC179(fixture)
+    case "component.ui2.C-180":
+        // Out of line for the same stack-frame reason as C-175.
+        return try buildComponentC180(fixture)
     default:
         return nil
     }
+}
+
+/// `component.ui2.C-180` — C-180 LineArtPickerSheet. See the case in `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildComponentC180(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("component.ui2.C-180: missing state.component")
+    }
+    // C-180 §4 (R-07): `phase`, `search`, `tags` and `items` are required — a nil is a fixture
+    // bug, not a value to guess. `activeTag` and `markedID` are required but nil-able (absent =
+    // none). `visible` defaults true (§4); the seven callbacks take the view's no-op defaults.
+    let phases: [String: MakeReadyUI.LineArtPickerSheet.Phase] = [
+        "loading": .loading, "ready": .ready, "noMatch": .noMatch, "failed": .failed,
+    ]
+    guard let phase = c.phase.flatMap({ phases[$0] }) else {
+        throw ViewRegistryError.unknownView("component.ui2.C-180: props.phase must be loading|ready|noMatch|failed")
+    }
+    guard let search = c.search, let tags = c.tags, let rows = c.items else {
+        throw ViewRegistryError.unknownView("component.ui2.C-180: props.search, tags and items are required")
+    }
+    // Every `Item` field is required; a stroke's `tone`, `opacity`, `dash` and `fill` are optional
+    // by C-179's contract.
+    let items: [MakeReadyUI.LineArtPickerSheet.Item] = try rows.map { row in
+        guard let id = row.id, let name = row.name, let w = row.w, let h = row.h, let strokes = row.strokes,
+              let color = row.color, let ground = row.ground else {
+            throw ViewRegistryError.unknownView(
+                "component.ui2.C-180: every item needs id, name, w, h, strokes, color and ground")
+        }
+        return MakeReadyUI.LineArtPickerSheet.Item(
+            id: id, name: name, w: w, h: h,
+            strokes: try strokes.map { stroke in
+                guard let d = stroke.d else {
+                    throw ViewRegistryError.unknownView("component.ui2.C-180: every stroke needs d")
+                }
+                return MakeReadyUI.LineArtLayer.Stroke(
+                    d: d, tone: stroke.tone, opacity: stroke.opacity, dash: stroke.dash, fill: stroke.fill)
+            },
+            color: color, ground: ground
+        )
+    }
+    return declareCase(
+        MakeReadyUI.LineArtPickerSheet(
+            phase: phase,
+            search: search,
+            tags: tags,
+            activeTag: c.activeTag,
+            items: items,
+            markedID: c.markedID,
+            visible: c.visible ?? true
+        )
+        // §2: the layer fills the container, safe areas included; the capture frame has none, so
+        // the device's bottom inset (34) is supplied here, as the C-174 case does.
+        .safeAreaPadding(.bottom, 34),
+        // §3 Preview ground: the sheet over a `color-layout-background` page (the PreviewFrame's
+        // own ground), full screen — 440 × 956 with no margin.
+        PreviewFrame(width: 440, height: 956, margin: 0)
+    )
+}
+
+/// C-173 §4 `lineArt` — the fixture's rows as `LineArtLayer.Item`s (the type is C-179's). Every
+/// `Item` field is required; a stroke's `tone`, `opacity`, `dash` and `fill` are optional by contract.
+@MainActor
+private func ui2C173LineArt(_ rows: [CaptureListItem]) throws -> [MakeReadyUI.LineArtLayer.Item] {
+    try rows.map { row in
+        guard let id = row.id, let name = row.name, let w = row.w, let h = row.h, let strokes = row.strokes,
+              let color = row.color, let tones = row.tones, let x = row.center?.x, let y = row.center?.y,
+              let width = row.width, let rotation = row.rotation else {
+            throw ViewRegistryError.unknownView(
+                "component.ui2.C-173: every lineArt item needs id, name, w, h, strokes, color, tones, center {x, y}, width and rotation")
+        }
+        return MakeReadyUI.LineArtLayer.Item(
+            id: id, name: name, w: w, h: h,
+            strokes: try strokes.map { stroke in
+                guard let d = stroke.d else {
+                    throw ViewRegistryError.unknownView("component.ui2.C-173: every lineArt stroke needs d")
+                }
+                return MakeReadyUI.LineArtLayer.Stroke(
+                    d: d, tone: stroke.tone, opacity: stroke.opacity, dash: stroke.dash, fill: stroke.fill)
+            },
+            color: color, tones: tones, center: CGPoint(x: x, y: y), width: CGFloat(width), rotation: rotation
+        )
+    }
+}
+
+/// `component.ui2.C-179` — C-179 LineArtLayer. See the case in `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildComponentC179(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("component.ui2.C-179: missing state.component")
+    }
+    // C-179 §4 (R-07): `items` is required, and so is every `Item` field — a nil is a fixture bug,
+    // not a value to guess. A stroke's `tone`, `opacity`, `dash` and `fill` are optional by contract.
+    guard let rows = c.items else {
+        throw ViewRegistryError.unknownView("component.ui2.C-179: props.items is required ([] draws nothing)")
+    }
+    let items: [MakeReadyUI.LineArtLayer.Item] = try rows.map { row in
+        guard let id = row.id, let name = row.name, let w = row.w, let h = row.h, let strokes = row.strokes,
+              let color = row.color, let tones = row.tones, let x = row.center?.x, let y = row.center?.y,
+              let width = row.width, let rotation = row.rotation else {
+            throw ViewRegistryError.unknownView(
+                "component.ui2.C-179: every item needs id, name, w, h, strokes, color, tones, center {x, y}, width and rotation")
+        }
+        return MakeReadyUI.LineArtLayer.Item(
+            id: id, name: name, w: w, h: h,
+            strokes: try strokes.map { stroke in
+                guard let d = stroke.d else {
+                    throw ViewRegistryError.unknownView("component.ui2.C-179: every stroke needs d")
+                }
+                return MakeReadyUI.LineArtLayer.Stroke(
+                    d: d, tone: stroke.tone, opacity: stroke.opacity, dash: stroke.dash, fill: stroke.fill)
+            },
+            color: color, tones: tones, center: CGPoint(x: x, y: y), width: CGFloat(width), rotation: rotation
+        )
+    }
+    // §3 Preview ground: a 440 × 956 wu page at the device width, filled with
+    // `color-layout-background` (the PreviewFrame's own ground), the layer its only content.
+    return declareCase(
+        MakeReadyUI.LineArtLayer(items: items),
+        PreviewFrame(width: 440, height: 956, margin: 0)
+    )
 }
 
 /// `component.ui2.C-174` — C-174 ThemeSheet. See the case in `buildCaptureViewPart14`.
@@ -5098,9 +5228,9 @@ private func buildUI2C174(_ fixture: CaptureFixture) throws -> AnyView {
     guard let c = fixture.state?.component else {
         throw ViewRegistryError.unknownView("component.ui2.C-174: missing state.component")
     }
-    // C-174 §4 (R-07): `title`, `items` and the `card` slot are required; `selectedID` is
-    // required but nil-able (nil = no ring). `visible` and the three callbacks take the view's
-    // defaults (presented, no-ops).
+    // C-174 §4 (R-07): `title`, `items` and the `card` slot are required; `markedID` is
+    // required but nil-able (nil = no ring). `selectEnabled` defaults true; `visible` and the
+    // four callbacks take the view's defaults (presented, no-ops).
     guard let ui2C174Title = c.title, let ui2C174Rows = c.items, let ui2C174Card = c.card else {
         throw ViewRegistryError.unknownView("component.ui2.C-174: props.title, items and card are required")
     }
@@ -5109,6 +5239,22 @@ private func buildUI2C174(_ fixture: CaptureFixture) throws -> AnyView {
             throw ViewRegistryError.unknownView("component.ui2.C-174: every item needs an id and a title")
         }
         return .init(id: id, title: title)
+    }
+    // §3 "Text activity themes" / "Bible activity themes": the cards are the app's own theme cards.
+    if let kind = ui2C174Card.kind {
+        let ui2C174Cards = try ui2C174ThemeCards(kind: kind, card: ui2C174Card, ids: ui2C174Items.map(\.id))
+        return declareCase(
+            MakeReadyUI.ThemeSheet<AnyView>(
+                title: ui2C174Title,
+                items: ui2C174Items,
+                markedID: c.markedID,
+                selectEnabled: c.selectEnabled ?? true
+            ) { item in
+                ui2C174Cards[item.id] ?? AnyView(EmptyView())
+            }
+            .safeAreaPadding(.bottom, 34),
+            PreviewFrame(width: 440, height: 956, margin: 0)
+        )
     }
     // The Card slot (§2, §5): each card is C-173 CoverPage of the sample lesson in the item's
     // design (cover-designs D3) — a photo design shows the cover's own image under the design's
@@ -5151,6 +5297,8 @@ private func buildUI2C174(_ fixture: CaptureFixture) throws -> AnyView {
             title: ui2C174Card.title ?? "",
             subtitle: ui2C174Card.subtitle ?? "",
             background: background,
+            // C-173 §2 (line-art-editing D29): a line-art design's card shows its default drawing.
+            lineArt: design.lineArt.map { [$0.item] } ?? [],
             mode: .thumbnail,
             editingSlot: nil
         ))
@@ -5159,7 +5307,8 @@ private func buildUI2C174(_ fixture: CaptureFixture) throws -> AnyView {
         MakeReadyUI.ThemeSheet<AnyView>(
             title: ui2C174Title,
             items: ui2C174Items,
-            selectedID: c.selectedID
+            markedID: c.markedID,
+            selectEnabled: c.selectEnabled ?? true
         ) { item in
             AnyView(ui2C174Pages[item.id])
         }
@@ -5170,6 +5319,61 @@ private func buildUI2C174(_ fixture: CaptureFixture) throws -> AnyView {
         // scrim fills it behind the sheet.
         PreviewFrame(width: 440, height: 956, margin: 0)
     )
+}
+
+/// C-174 §3 — the text-activity and Bible-activity theme cards, by item id: the app's own cards
+/// (`TextThemeCard`, `FlowThemeCard`) of a sample page. The harness loads no stock photo, so a
+/// photo theme draws its ground without one.
+@MainActor
+private func ui2C174ThemeCards(kind: String, card: CaptureUI2ThemeSheetCard, ids: [String]) throws -> [String: AnyView] {
+    var cards: [String: AnyView] = [:]
+    switch kind {
+    case "text":
+        // text-edit-in-place D10: a page with no text draws the themes' shared sample line.
+        let empty = ActivityDocument(raw: .object([
+            "schemaVersion": .number(1), "kind": .string("text"),
+            "background": .object(["color": .string("#1C1C1E")]), "actions": .array([]),
+            "content": .object(["type": .string("canvas"), "verticalAnchor": .string("center"), "objects": .array([])])
+        ]))
+        let page = ActivitiesEditorContainer.textThemeCardPage(empty)
+        for id in ids {
+            let theme = id == ActivitiesEditorContainer.blankSlateItemID ? nil : MakeReady.TextTheme.named(id)
+            guard theme != nil || id == ActivitiesEditorContainer.blankSlateItemID else {
+                throw ViewRegistryError.unknownView("component.ui2.C-174: \(id) is not a text theme")
+            }
+            cards[id] = AnyView(TextThemeCard(state: TextThemeCard.state(theme, page: page, stock: [], media: [:])))
+        }
+    case "bible":
+        guard let citation = card.title, let verse = card.subtitle else {
+            throw ViewRegistryError.unknownView("component.ui2.C-174: a bible card needs title (citation) and subtitle (verse)")
+        }
+        let page = ActivityDocument(raw: .object([
+            "schemaVersion": .number(1), "kind": .string("bible"),
+            "background": .object(["color": .string("#FFFFFF")]),
+            "content": .object([
+                "type": .string("flow"), "verticalAlignment": .string("center"), "padding": .number(20),
+                "blocks": .array([
+                    .object(["id": .string("s1"), "kind": .string("scripture"), "text": .string(verse),
+                             "font": .string("serif"), "weight": .number(400), "size": .number(18), "lineHeight": .number(1.4),
+                             "color": .string("#111111"), "alignment": .string("left"), "startNumber": .number(16),
+                             "verseNumbers": .string("gutter")]),
+                    .object(["id": .string("c1"), "kind": .string("text"), "role": .string("citation"), "text": .string(citation),
+                             "font": .string("sans"), "weight": .number(400), "size": .number(14), "color": .string("#111111"),
+                             "alignment": .string("left")])
+                ]),
+                "passages": .array([])]),
+            "actions": .array([])
+        ]))
+        for id in ids {
+            guard let theme = BibleThemeCatalog.theme(id: id) else {
+                throw ViewRegistryError.unknownView("component.ui2.C-174: \(id) is not a Bible theme")
+            }
+            cards[id] = AnyView(FlowThemeCard(state: FlowThemeCard.state(theme, page: page, stock: [], media: [:])))
+        }
+    default:
+        throw ViewRegistryError.unknownView("component.ui2.C-174: props.card.kind must be text or bible")
+    }
+    return cards
 }
 
 /// `screen.2.0.cover-editor` — the Cover editor screen. See the case in `buildCaptureViewPart14`.

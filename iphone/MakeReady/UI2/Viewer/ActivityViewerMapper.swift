@@ -197,6 +197,8 @@ enum ActivityViewerMapper {
             titleStyle: style(content.titleStyle),
             subtitleStyle: style(content.subtitleStyle),
             background: background,
+            // line-art-editing D14: a line-art design draws its default drawing.
+            lineArt: CoverDesign.of(content.theme).lineArt.map { [$0.item] } ?? [],
             mode: mode
         )
     }

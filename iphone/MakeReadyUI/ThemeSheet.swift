@@ -12,14 +12,12 @@ import SwiftUI
 private enum ThemeSheetGeometry {
     /// FLAGGED LITERAL — C-174 §2 FL-1: the sheet's top sits 70 below the container's top edge.
     static let sheetTop: CGFloat = 70
-    /// FLAGGED LITERAL — C-174 §2 FL-2 (as C-016 FL-2): the 36 × 5 grabber capsule.
-    static let grabberWidth: CGFloat = 36
-    static let grabberHeight: CGFloat = 5
-    /// FLAGGED LITERAL — C-174 §2 FL-3: Done's hit target is at least 44 × 44, centred on the label.
+    /// FLAGGED LITERAL — C-174 §2 FL-3: the header is at least 44 tall, and Cancel's and Select's
+    /// hit targets are at least 44 × 44, centred on their labels.
     static let minimumHit: CGFloat = 44
     /// FLAGGED LITERAL — C-174 §2 FL-4: the card is the proof's page, 393 wide by 852 tall.
     static let cardAspect: CGFloat = 393.0 / 852.0
-    /// FLAGGED LITERAL — C-174 §2: the idle ring is 1pt, the selected ring 2pt outside the frame.
+    /// FLAGGED LITERAL — C-174 §2: the idle ring is 1pt, the marked ring 2pt outside the frame.
     static let idleRing: CGFloat = 1
     static let selectedRing: CGFloat = 2
     /// C-174 §2: three flexible columns.
@@ -29,39 +27,44 @@ private enum ThemeSheetGeometry {
     static let overpull: CGFloat = 16
 }
 
-/// C-174 ThemeSheet — the tall picker sheet the cover editor's Design tool opens: a dim, then a
-/// full-width sheet from 70pt below the top with a grabber, a header (title + Done) and a
+/// C-174 ThemeSheet — the tall picker sheet every theme picker opens: a dim, then a full-width
+/// sheet from 70pt below the top with a page-header row (Cancel · title · Select) and a
 /// vertically scrolling 3-column grid of cards. The caller draws each card's picture (the Card
-/// slot); the sheet draws the frame, the ring on the selected card and the label under it.
+/// slot); the sheet draws the frame, the ring on the marked card and the label under it. A tap on
+/// a card only marks it (`onMark`); Select and Cancel are the caller's to act on.
 ///
 /// It owns its slide (OQ-C-174-3, as VideoRecorderPanelSheet and C-016 do): it slides in on
 /// appear, and when `visible` turns false it slides out, then calls `onHidden`.
 struct ThemeSheet<Card: View>: View {
-    /// §4 `Item` (R-36): `id` is what `onSelect` reports and `selectedID` matches; `title` is the
+    /// §4 `Item` (R-36): `id` is what `onMark` reports and `markedID` matches; `title` is the
     /// label under the card and the cell's accessibility label.
     struct Item: Identifiable, Equatable {
         let id: String
         let title: String
     }
 
-    /// §4 row 1 — the header title (OQ-C-174-1).
+    /// §4 row 1 — the header title, centred (OQ-C-174-1).
     let title: String
     /// §4 row 2 — the designs, in display order.
     let items: [Item]
     /// §4 row 3 — the id whose card carries the ring; nil = none. Caller-owned (R-01).
-    let selectedID: String?
-    /// §4 row 4 — false slides the sheet out, then calls `onHidden`.
+    let markedID: String?
+    /// §4 row 4 — false draws Select disabled, and it calls nothing.
+    var selectEnabled: Bool = true
+    /// §4 row 5 — false slides the sheet out, then calls `onHidden`.
     var visible: Bool = true
-    /// §4 row 5 — a cell was tapped, with its id (R-03, R-33).
-    var onSelect: (String) -> Void = { _ in }
-    /// §4 row 6 — Done, a tap on the dim, a grabber drag past the threshold, or the escape gesture.
-    var onDone: () -> Void = {}
-    /// §4 row 7 — the slide-out finished.
+    /// §4 row 6 — a cell was tapped, with its id; it only marks (R-03, R-33).
+    var onMark: (String) -> Void = { _ in }
+    /// §4 row 7 — Select was tapped (never while `selectEnabled` is false).
+    var onSelect: () -> Void = {}
+    /// §4 row 8 — Cancel, a tap on the dim, a header drag past the threshold, or the escape gesture.
+    var onCancel: () -> Void = {}
+    /// §4 row 9 — the slide-out finished.
     var onHidden: () -> Void = {}
-    /// §4 row 8 — the Card slot (R-08): the picture inside each card frame.
+    /// §4 row 10 — the Card slot (R-08): the picture inside each card frame.
     @ViewBuilder let card: (Item) -> Card
 
-    /// Ephemeral (R-02): the slide's phase and the grabber drag.
+    /// Ephemeral (R-02): the slide's phase and the header drag.
     @State private var shown = false
     @GestureState(resetTransaction: Transaction(animation: ActionMenuMotion.slide))
     private var drag: CGFloat = 0
@@ -107,7 +110,7 @@ struct ThemeSheet<Card: View>: View {
             Token.scrim
                 .opacity(shown ? 1 : 0)
                 .contentShape(Rectangle())
-                .onTapGesture(perform: onDone)
+                .onTapGesture(perform: onCancel)
                 .accessibilityHidden(true)
                 .ui2Element("Dim")
             sheet(width: size.width, height: sheetHeight, bottomSafe: bottomSafe)
@@ -122,9 +125,8 @@ struct ThemeSheet<Card: View>: View {
     /// §2 Sheet: `color-modal-background`, `radius-modal` top corners, square bottom.
     private func sheet(width: CGFloat, height: CGFloat, bottomSafe: CGFloat) -> some View {
         VStack(spacing: 0) {
-            grabberStrip
             header
-            grid(width: width, viewport: height - grabberStripHeight - headerHeight, bottomSafe: bottomSafe)
+            grid(width: width, viewport: height - headerHeight, bottomSafe: bottomSafe)
         }
         .frame(width: width, height: height, alignment: .top)
         .background {
@@ -146,37 +148,14 @@ struct ThemeSheet<Card: View>: View {
         ))
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, onDone)
+        .accessibilityAction(.escape, onCancel)
         .ui2Element("Sheet")
     }
 
-    // MARK: - Grabber strip
-
-    /// §2: space-step-4 + 5 + space-step-4.
-    private var grabberStripHeight: CGFloat {
-        Token.Space.step4 + ThemeSheetGeometry.grabberHeight + Token.Space.step4
-    }
-
-    /// §2 GrabberStrip — the only part that drags the sheet (OQ-C-174-3).
-    private var grabberStrip: some View {
-        Capsule()
-            .fill(Token.white30)
-            .frame(width: ThemeSheetGeometry.grabberWidth, height: ThemeSheetGeometry.grabberHeight)
-            .ui2Element("Grabber")
-            .padding(.top, Token.Space.step4)
-            .frame(maxWidth: .infinity, alignment: .top)
-            .frame(height: grabberStripHeight, alignment: .top)
-            .contentShape(Rectangle())
-            .gesture(dismissDrag)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Close")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default, onDone)
-            .ui2Element("GrabberStrip")
-    }
+    // MARK: - Dismiss drag
 
     private var dismissDrag: some Gesture {
-        // pan-ok: a vertical drag-to-dismiss on the sheet's grabber strip, never a sideways pan.
+        // pan-ok: a vertical drag-to-dismiss on the sheet's header row, never a sideways pan.
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .updating($drag) { value, offset, _ in
                 offset = ActionMenuMotion.dragOffset(value.translation.height)
@@ -186,42 +165,66 @@ struct ThemeSheet<Card: View>: View {
                     translation: value.translation.height,
                     predicted: value.predictedEndTranslation.height
                 ) {
-                    onDone()
+                    onCancel()
                 }
             }
     }
 
     // MARK: - Header
 
-    /// §2: space-field-gap above and below a type-callout-bold line.
+    /// §2: space-field-gap above and below a type-callout-bold line, at least 44 (FL-3).
     private var headerHeight: CGFloat {
-        Token.Space.fieldGap + lineHeight(Token.TypeStyle.calloutBold) + Token.Space.fieldGap
+        max(
+            ThemeSheetGeometry.minimumHit,
+            Token.Space.fieldGap + lineHeight(Token.TypeStyle.calloutBold) + Token.Space.fieldGap
+        )
     }
 
+    /// §2 Header — the page-header row: Cancel (leading) · title (centred on the sheet's width,
+    /// not between the buttons) · Select (trailing). The only part that drags the sheet.
     private var header: some View {
-        HStack(spacing: 0) {
+        ZStack {
             Text(title)
                 .designTextStyle(Token.TypeStyle.calloutBold)
                 .foregroundStyle(Token.textPrimary)
                 .lineLimit(1)
+                .truncationMode(.tail)
                 .accessibilityAddTraits(.isHeader)
                 .ui2Element("Title")
-            Spacer(minLength: Token.Space.fieldGap)
-            SwiftUI.Button(action: onDone) {
-                Text("Done")
-                    .designTextStyle(Token.TypeStyle.calloutBold)
-                    .foregroundStyle(Token.accent)
-                    .lineLimit(1)
+            HStack(spacing: 0) {
+                // OQ-C-174-6: Cancel is type-body-lg (no type-callout token exists).
+                SwiftUI.Button(action: onCancel) {
+                    Text("Cancel")
+                        .designTextStyle(Token.TypeStyle.bodyLg)
+                        .foregroundStyle(Token.textPrimary)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                // FL-3: the hit target reaches 44 × 44 around the label without growing the header.
+                .contentShape(Rectangle().inset(by: -(ThemeSheetGeometry.minimumHit - lineHeight(Token.TypeStyle.bodyLg)) / 2))
+                .accessibilityLabel("Cancel")
+                .ui2Element("CancelButton")
+                Spacer(minLength: Token.Space.fieldGap)
+                SwiftUI.Button(action: onSelect) {
+                    Text("Select")
+                        .designTextStyle(Token.TypeStyle.calloutBold)
+                        .foregroundStyle(selectEnabled ? Token.accent : Token.white30)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                // FL-3: the hit target reaches 44 × 44 around the label without growing the header.
+                .contentShape(Rectangle().inset(by: -(ThemeSheetGeometry.minimumHit - lineHeight(Token.TypeStyle.calloutBold)) / 2))
+                // §2: disabled it takes no touches and calls nothing.
+                .disabled(!selectEnabled)
+                .accessibilityLabel("Select")
+                .ui2Element("SelectButton")
             }
-            .buttonStyle(.plain)
-            // FL-3: the hit target reaches 44 × 44 around the label without growing the header.
-            .contentShape(Rectangle().inset(by: -(ThemeSheetGeometry.minimumHit - lineHeight(Token.TypeStyle.calloutBold)) / 2))
-            .accessibilityLabel("Done")
-            .ui2Element("DoneButton")
         }
-        .padding(.vertical, Token.Space.fieldGap)
         .padding(.horizontal, Token.Space.pageMargin)
+        .frame(maxWidth: .infinity)
         .frame(height: headerHeight)
+        .contentShape(Rectangle())
+        .gesture(dismissDrag)
         .ui2Element("Header")
     }
 
@@ -274,7 +277,7 @@ struct ThemeSheet<Card: View>: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .scrollIndicators(.hidden)
-        // OQ-C-174-4: open scrolled so the selected card's row is centred when it is not fully
+        // OQ-C-174-4: open scrolled so the marked card's row is centred when it is not fully
         // visible at the top; otherwise at the top. Expressed as the initial anchor, so it is
         // decided once, from layout alone, and holds no scroll state.
         .defaultScrollAnchor(openingAnchor(
@@ -285,9 +288,9 @@ struct ThemeSheet<Card: View>: View {
     }
 
     /// The initial anchor for OQ-C-174-4: `.top`, or the fraction of the scrollable range that
-    /// centres the selected row.
+    /// centres the marked row.
     private func openingAnchor(viewport: CGFloat, contentHeight: CGFloat, cellHeight: CGFloat) -> UnitPoint {
-        guard let selectedID, let index = items.firstIndex(where: { $0.id == selectedID }) else { return .top }
+        guard let markedID, let index = items.firstIndex(where: { $0.id == markedID }) else { return .top }
         let row = CGFloat(index / ThemeSheetGeometry.columns)
         let rowTop = Token.Space.metaGap + row * (cellHeight + Token.Space.fieldGap)
         let range = contentHeight - viewport
@@ -298,10 +301,10 @@ struct ThemeSheet<Card: View>: View {
 
     /// §2 Cell: the card frame and its label; ONE button (R-17).
     private func cell(_ item: Item, cardHeight: CGFloat) -> some View {
-        let selected = item.id == selectedID
-        return SwiftUI.Button { onSelect(item.id) } label: {
+        let marked = item.id == markedID
+        return SwiftUI.Button { onMark(item.id) } label: {
             VStack(spacing: Token.Space.metaGap) {
-                cardFrame(item, selected: selected)
+                cardFrame(item, marked: marked)
                     .frame(height: cardHeight)
                 Text(item.title)
                     .designTextStyle(Token.TypeStyle.caption)
@@ -317,19 +320,19 @@ struct ThemeSheet<Card: View>: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.title)
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(marked ? [.isButton, .isSelected] : .isButton)
         .ui2Element("Cell \(item.title)")
     }
 
     /// §2 CardFrame: the Card slot at the frame's size, clipped by radius-card; a 1pt
-    /// color-card-border ring when idle, a 2pt color-white-100 ring outside the frame when selected.
-    private func cardFrame(_ item: Item, selected: Bool) -> some View {
+    /// color-card-border ring when idle, a 2pt color-white-100 ring outside the frame when marked.
+    private func cardFrame(_ item: Item, marked: Bool) -> some View {
         Color.clear
             .overlay { card(item) }
             .clipShape(RoundedRectangle(cornerRadius: Token.Radius.card, style: .continuous))
             .accessibilityHidden(true)
             .overlay {
-                if selected {
+                if marked {
                     RoundedRectangle(
                         cornerRadius: Token.Radius.card + ThemeSheetGeometry.selectedRing,
                         style: .continuous

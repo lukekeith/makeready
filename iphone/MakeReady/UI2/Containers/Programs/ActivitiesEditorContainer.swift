@@ -274,34 +274,40 @@ struct ActivitiesEditorContainer: View {
     /// cover-designs D3: the sheet — every catalogue design as this lesson's cover, the current one ringed.
     private func themeSheet(onHidden: @escaping () -> Void) -> some View {
         let items = CoverTheme.catalogue.map { ThemeSheet<ThemeCard>.Item(id: $0.rawValue, title: Self.themeTitle($0)) }
-        return ThemeSheet(title: "Designs", items: items, selectedID: model.cover?.theme.rawValue,
-                          visible: model.themeSheetOpen,
-                          onSelect: { id in Task { await model.selectDesign(CoverTheme(rawValue: id)) } },
-                          onDone: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
+        // C-174 §5: until apply-on-Select lands, a mark applies at once and Select and Cancel both do what Done did.
+        return ThemeSheet(title: "Cover themes", items: items, markedID: model.cover?.theme.rawValue,
+                          selectEnabled: true, visible: model.themeSheetOpen,
+                          onMark: { id in Task { await model.selectDesign(CoverTheme(rawValue: id)) } },
+                          onSelect: { Task { await model.closeThemeSheet() } },
+                          onCancel: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
             ThemeCard(state: model.themeCards[item.id])
         }
     }
 
     /// text-themes D3, D18: the Themes sheet — Blank slate, then every theme as this page; the page's own theme ringed.
     private func textThemeSheet(onHidden: @escaping () -> Void) -> some View {
-        ThemeSheet(title: "Themes", items: Self.textThemeSheetItems(), selectedID: model.textThemeSelectedId,
-                   visible: model.themeSheetOpen,
-                   onSelect: { id in
+        // C-174 §5: until apply-on-Select lands, a mark applies at once and Select and Cancel both do what Done did.
+        ThemeSheet(title: "Text activity themes", items: Self.textThemeSheetItems(), markedID: model.textThemeSelectedId,
+                   selectEnabled: true, visible: model.themeSheetOpen,
+                   onMark: { id in
                        Task {
                            if id == Self.blankSlateItemID { await model.selectBlankSlate() } else { await model.selectTextTheme(id) }
                        }
                    },
-                   onDone: { Task { await model.closeThemeSheet(opensEmptyBox: true) } }, onHidden: onHidden) { item in
+                   onSelect: { Task { await model.closeThemeSheet(opensEmptyBox: true) } },
+                   onCancel: { Task { await model.closeThemeSheet(opensEmptyBox: true) } }, onHidden: onHidden) { item in
             TextThemeCard(state: model.textThemeCards[item.id])
         }
     }
 
     /// bible-themes D5, D7: the Themes sheet on a Bible page — Blank slate, then the 24, each this page; its own theme ringed.
     private func bibleThemeSheet(onHidden: @escaping () -> Void) -> some View {
-        ThemeSheet(title: "Themes", items: Self.bibleThemeSheetItems(), selectedID: model.bibleThemeSelectedId,
-                   visible: model.themeSheetOpen,
-                   onSelect: { id in Task { await model.selectBibleTheme(id) } },
-                   onDone: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
+        // C-174 §5: until apply-on-Select lands, a mark applies at once and Select and Cancel both do what Done did.
+        ThemeSheet(title: "Bible activity themes", items: Self.bibleThemeSheetItems(), markedID: model.bibleThemeSelectedId,
+                   selectEnabled: true, visible: model.themeSheetOpen,
+                   onMark: { id in Task { await model.selectBibleTheme(id) } },
+                   onSelect: { Task { await model.closeThemeSheet() } },
+                   onCancel: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
             FlowThemeCard(state: model.bibleThemeCards[item.id])
         }
     }
