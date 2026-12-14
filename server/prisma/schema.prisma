@@ -1148,6 +1148,26 @@ model ActivityDocumentBackup {
   @@map("activity_document_backups")
 }
 
+model DataJob {
+  name                 String @id
+  startedAt            DateTime @default(now())
+  finishedAt           DateTime?
+  summary              Json?
+  @@map("data_jobs")
+}
+
+model LessonCoverBackfillChange {
+  id                   String @id @default(uuid())
+  lessonVersionId      String
+  kind                 String // cover or title
+  activityId           String?
+  previousTitle        String?
+  newTitle             String?
+  createdAt            DateTime @default(now())
+  @@index([lessonVersionId])
+  @@map("lesson_cover_backfill_changes")
+}
+
 model ProgramVersion {
   id                   String @id @default(uuid())
   programId            String
