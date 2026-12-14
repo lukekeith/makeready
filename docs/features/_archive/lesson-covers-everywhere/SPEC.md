@@ -1,5 +1,5 @@
 # lesson-covers-everywhere — spec
-> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2026-12-14 — 33c66a26
+> ✅ SHIPPED 2026-12-14 — merged into main · no ticket · 🤖 agent signed off (no walk), not human-tested · quick-checked
 > md · no ticket
 
 ## Idea
@@ -151,3 +151,4 @@ flowchart LR
 | F10 | the precedent job pattern is `src/jobs/` with `pg_try_advisory_lock` (`jobs/memo-maintenance.ts:101`), started in `index.ts`'s `listen` callback (`index.ts:628`) | D7, §server |
 | F11 | no member progress writer exists on the server today (`activityProgress` is only read), so a cover never records completion; lesson completion is "any activity completed" (`study-enrollment-view.ts:34`), so covers do not un-complete finished lessons; per-activity analytics list a cover with 0, as for today's covered lessons | no change |
 | F12 | the exact cover-document shape (`ActivityDocument.cover()`) and the 24 designs' solid colours and washes live only in Swift; a server copy can drift | build-time risk — Phase 1's job task copies them as literals from `CoverPage.swift` / `ActivityDocument.swift` and its test pins them (D12) |
+| L1 | lesson for §Standing traps: a fleet worktree has no `server/.env`, but DB-backed server vitest still runs there — clone a scratch DB from the verifier template on :5434 (`docker exec makeready-postgres psql -U postgres -c "CREATE DATABASE <scratch> TEMPLATE <postgres_vt_tpl_*>"`) and run `vitest` with `DATABASE_URL`/`DIRECT_URL`/`TEST_DATABASE_URL` set to it and `NODE_ENV=test`; never ship a server task with its DB tests unrun and leave them to the phase tier | proposed |
