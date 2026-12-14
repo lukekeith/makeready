@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/line-art-editing
-head: e7cfcbe7
+head: 1de19a05
 ticket: none
 branch: builder/line-art-editing
 pr: none
