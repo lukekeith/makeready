@@ -162,4 +162,40 @@ final class CoverEditModelTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorContainer.coverKeyboardOverlap(screenBottom: 956, keyboardTop: 956), 0)
         XCTAssertEqual(ActivitiesEditorContainer.coverKeyboardOverlap(screenBottom: 956, keyboardTop: 1200), 0)
     }
+
+    // MARK: line-art-editing D14, D15, D25
+
+    private func designed(_ theme: CoverTheme) -> ActivityDocument {
+        var raw = ActivityDocument.cover().raw; raw[path: ["content", "theme"]] = .string(theme.rawValue)
+        return ActivityDocument(raw: raw)
+    }
+
+    func testFirstEditMaterialisesTheImplicitDrawing() throws {
+        let m = model(designed(.summit))
+        m.editLineArt { doc in LineArtDocument.recoloring(id: doc.lineArt![0].id, hex: "#FF0000", in: doc) }
+        let entry = try XCTUnwrap(m.document.lineArt?.first)
+        XCTAssertEqual([entry.artKey, entry.color], ["mountain", "#FF0000"]); XCTAssertNotEqual(entry.id, "design")
+        XCTAssertEqual(LineArtDocument.materialized(designed(.middle)), designed(.middle))
+    }
+
+    func testChangingDesignKeepsEveryDrawingAndResetRemovesThem() {
+        let m = model(designed(.summit))
+        m.applyDesign(.band, starterMediaId: nil)
+        XCTAssertEqual(m.document.lineArt?.map(\.artKey), ["mountain"])
+        let kept = m.document.lineArt
+        m.applyDesign(.vine, starterMediaId: nil)
+        XCTAssertEqual(m.document.lineArt, kept)
+        m.resetToDesign()
+        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]])   // D25
+    }
+
+    func testALineArtDesignAddsItsDrawingOnlyToAPageWithNone() {
+        let m = model(.cover())
+        m.applyDesign(.vine, starterMediaId: nil)
+        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]]); XCTAssertEqual(LineArtMapper.items(for: m.document).count, 1)
+        m.editLineArt { LineArtDocument.removing(id: $0.lineArt![0].id, from: $0) }
+        XCTAssertEqual(m.document.lineArt, [])
+        m.applyDesign(.northstar, starterMediaId: nil)
+        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]]); XCTAssertEqual(LineArtMapper.items(for: m.document).count, 1)
+    }
 }

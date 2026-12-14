@@ -504,6 +504,9 @@
 		C1A7A0000000000000000B03 /* LineArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000B01 /* LineArt.swift */; };
 		C1A7A0000000000000000D02 /* LineArtDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000D01 /* LineArtDocument.swift */; };
 		C1A7A0000000000000000D03 /* LineArtDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000D01 /* LineArtDocument.swift */; };
+		C1A7A0000000000000000G02 /* LineArtPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000G01 /* LineArtPalette.swift */; };
+		C1A7A0000000000000000G03 /* LineArtPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000G01 /* LineArtPalette.swift */; };
+		C1A7A0000000000000000A107 /* LineArtPaletteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000A106 /* LineArtPaletteTests.swift */; };
 		C1A7A0000000000000000F02 /* LineArtMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000F01 /* LineArtMapper.swift */; };
 		C1A7A0000000000000000F03 /* LineArtMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000F01 /* LineArtMapper.swift */; };
 		C1A7A0000000000000000A105 /* LineArtMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000A104 /* LineArtMapperTests.swift */; };
@@ -2257,6 +2260,8 @@
 		C1A7A0000000000000000B01 /* LineArt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArt.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000C01 /* LineArtActions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtActions.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000D01 /* LineArtDocument.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtDocument.swift; sourceTree = "<group>"; };
+		C1A7A0000000000000000G01 /* LineArtPalette.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtPalette.swift; sourceTree = "<group>"; };
+		C1A7A0000000000000000A106 /* LineArtPaletteTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtPaletteTests.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000D04 /* LineArtDocumentTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtDocumentTests.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000E04 /* LineArtDesignTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtDesignTests.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000F01 /* LineArtMapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtMapper.swift; sourceTree = "<group>"; };
@@ -2914,6 +2919,7 @@
 				C4E1A0000000000000000403 /* TextThemeEngine.swift */,
 				C4E1A0000000000000000503 /* TextThemeDocument.swift */,
 				C1A7A0000000000000000D01 /* LineArtDocument.swift */,
+				C1A7A0000000000000000G01 /* LineArtPalette.swift */,
 				C4E1A0000000000000000603 /* TextThemeCard.swift */,
 				4F1A9C2E7B3D58A60E1C9B02 /* FlowThemeCard.swift */,
 				CE85B0625A7188FE911BB568 /* ActivityThumbnail.swift */,
@@ -3394,6 +3400,7 @@
 				C1A7A0000000000000000A01 /* LineArtModelTests.swift */,
 				C1A7A0000000000000000A03 /* LineArtActionsTests.swift */,
 				C1A7A0000000000000000D04 /* LineArtDocumentTests.swift */,
+				C1A7A0000000000000000A106 /* LineArtPaletteTests.swift */,
 				C1A7A0000000000000000E04 /* LineArtDesignTests.swift */,
 				C1A7A0000000000000000A104 /* LineArtMapperTests.swift */,
 				C1A7A0000000000000000F04 /* LineArtScreenTests.swift */,
@@ -4914,6 +4921,7 @@
 				C1A7A0000000000000000A02 /* LineArtModelTests.swift in Sources */,
 				C1A7A0000000000000000A04 /* LineArtActionsTests.swift in Sources */,
 				C1A7A0000000000000000D05 /* LineArtDocumentTests.swift in Sources */,
+				C1A7A0000000000000000A107 /* LineArtPaletteTests.swift in Sources */,
 				C1A7A0000000000000000E05 /* LineArtDesignTests.swift in Sources */,
 				C1A7A0000000000000000A105 /* LineArtMapperTests.swift in Sources */,
 				C1A7A0000000000000000F05 /* LineArtScreenTests.swift in Sources */,
@@ -5472,6 +5480,7 @@
 				5584A7E546F6EB10D1090D4A /* ActivityDocument.swift in Sources */,
 				C1A7A0000000000000000B03 /* LineArt.swift in Sources */,
 				C1A7A0000000000000000D02 /* LineArtDocument.swift in Sources */,
+				C1A7A0000000000000000G02 /* LineArtPalette.swift in Sources */,
 				C0E7A11C0DE000000C0E7003 /* CoverContent.swift in Sources */,
 				C0E7A11C0DE000000C0E7103 /* CoverDateLine.swift in Sources */,
 				C0E7A11C0DE000000C0E7203 /* StockPhoto.swift in Sources */,
@@ -6259,6 +6268,7 @@
 				0750707FFC9299540EF21D9B /* ActivityDocument.swift in Sources */,
 				C1A7A0000000000000000B02 /* LineArt.swift in Sources */,
 				C1A7A0000000000000000D03 /* LineArtDocument.swift in Sources */,
+				C1A7A0000000000000000G03 /* LineArtPalette.swift in Sources */,
 				C0E7A11C0DE000000C0E7002 /* CoverContent.swift in Sources */,
 				C0E7A11C0DE000000C0E7102 /* CoverDateLine.swift in Sources */,
 				C0E7A11C0DE000000C0E7202 /* StockPhoto.swift in Sources */,

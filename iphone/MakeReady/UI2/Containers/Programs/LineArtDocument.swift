@@ -74,6 +74,17 @@ enum LineArtDocument {
         return next
     }
 
+    /// D14: a line-art cover whose `lineArt` is absent gets its design's default drawing written out, under a fresh id, so an
+    /// edit (or leaving the design) has an entry to act on. Any other document comes back as it was.
+    static func materialized(_ document: ActivityDocument) -> ActivityDocument {
+        guard case .cover(let content) = document.renderable, document.lineArt == nil,
+              var placement = LineArtMapper.placement(defaultOf: content.theme) else { return document }
+        placement.id = newID()
+        var next = document
+        next.lineArt = [placement]
+        return next
+    }
+
     /// D11: drawings whose name or any tag contains the trimmed search (case-insensitive) and, when `tag` is set, carry it. Library order.
     static func filter(_ library: [LineArtDrawing], search: String, tag: String?) -> [LineArtDrawing] {
         let needle = search.trimmingCharacters(in: .whitespacesAndNewlines)
