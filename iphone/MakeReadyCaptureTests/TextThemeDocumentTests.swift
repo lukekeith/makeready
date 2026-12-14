@@ -34,6 +34,35 @@ final class TextThemeDocumentTests: XCTestCase {
         StockPhoto(id: $0, mediaId: "m-\($0)", url: "https://x/\($0)", thumbnailUrl: nil, width: nil, height: nil)
     }
 
+    /// text-edit-in-place: a text page with no objects, as a new activity starts.
+    private func emptyTextDocument() -> ActivityDocument {
+        textDocument(objectText: "").updating { $0[path: ["content", "objects"]] = .array([]) }
+    }
+
+    func testApplyOnEmptyPageAddsTheThemeBox() {
+        let paper = TextTheme.named("paper")!
+        let out = TextThemeDocument.apply(paper, to: emptyTextDocument(), stock: stock, measure: flat)
+        XCTAssertEqual(out.textObjects.count, 1)
+        XCTAssertEqual(out.textObjects[0].text, "")
+        XCTAssertEqual(out.textObjects[0].font, paper.font)
+        XCTAssertEqual(out.textObjects[0].color, paper.ink)
+        XCTAssertEqual(out.themeId, "paper")
+    }
+
+    func testApplyKeepsObjectCount() {
+        let out = TextThemeDocument.apply(TextTheme.named("paper")!, to: textDocument(objectText: "Hi"), stock: stock, measure: flat)
+        XCTAssertEqual(out.textObjects.count, 1)
+        XCTAssertEqual(out.textObjects[0].text, "Hi")
+    }
+
+    func testBlankSlateOnEmptyPageAddsOnePlainBox() {
+        let out = TextThemeDocument.blankSlate(emptyTextDocument(), measure: flat)
+        XCTAssertEqual(out.textObjects.count, 1)
+        XCTAssertEqual(out.textObjects[0].text, "")
+        XCTAssertEqual(out.textObjects[0].font, TextThemeEngine.blankSlate.font)
+        XCTAssertNil(out.themeId)
+    }
+
     func testApplyPaper() {
         var doc = textDocument(objectText: "Short", rotation: 14, scale: 1.4, x: 300)
         doc = TextThemeDocument.apply(TextTheme.named("paper")!, to: doc, stock: [], measure: flat)

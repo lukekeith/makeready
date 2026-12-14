@@ -15,6 +15,9 @@ enum TextThemeDocument {
         measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
     ) -> ActivityDocument {
         guard isTextCanvas(doc) else { return doc }
+        // text-edit-in-place D4: an empty page takes the theme's box (one per catalogue theme), empty, so the theme's type
+        // reaches the page; the placeholder is drawn by C-092 and never written (D5).
+        let doc = withBoxIfEmpty(doc)
         let result = TextThemeEngine.resolve(
             theme: theme, texts: doc.textObjects.map(\.text), overrides: [], current: [], measure: measure)
         // The background is replaced whole: a theme owns the ground, so no earlier colour, wash or gradient may linger.
@@ -31,6 +34,8 @@ enum TextThemeDocument {
         _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
     ) -> ActivityDocument {
         guard isTextCanvas(doc) else { return doc }
+        // text-edit-in-place D9: Blank slate on an empty page adds one plain box.
+        let doc = withBoxIfEmpty(doc)
         let plain = TextThemeEngine.blankSlate
         let objects = doc.textObjects
         let gap = 12 * TextTheme.wu(1)
@@ -86,6 +91,12 @@ enum TextThemeDocument {
     static func isTextCanvas(_ doc: ActivityDocument) -> Bool {
         guard case .canvas = doc.renderable, case .string("text")? = doc.raw[path: ["kind"]] else { return false }
         return true
+    }
+
+    /// text-edit-in-place D4, D9: a page with no text objects gets one empty object, placed and styled by the caller.
+    private static func withBoxIfEmpty(_ doc: ActivityDocument) -> ActivityDocument {
+        guard doc.textObjects.isEmpty else { return doc }
+        return ActivitiesEditorMapper.appendObject(to: doc, centerY: 478).document
     }
 
     // MARK: Writing
