@@ -1,7 +1,7 @@
 size: lg
-state: building
-next: /builder:resume --path docs/features/line-art-editing
-head: 648aa3cf
+state: built
+next: /builder:agent-walk --path docs/features/line-art-editing
+head: ebb5b2e8
 ticket: none
 branch: builder/line-art-editing
 pr: none
@@ -13,7 +13,7 @@ tests: walk=none review=app
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-14 ebb5b2e8
 ui2: none
 auto: on 2026-12-14
 blocked: none
