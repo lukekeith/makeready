@@ -1,5 +1,5 @@
 # starters-from-backgrounds — spec
-> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2026-12-14 — 41cd3133
+> ✅ SHIPPED 2026-12-14 — merged into main · no ticket · 🤖 agent signed off (no walk), not human-tested · quick-checked
 > md · no ticket
 
 ## Idea
