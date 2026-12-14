@@ -14,5 +14,6 @@ target: main
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-14
 blocked: none
+agent-walk: on 2026-12-14
