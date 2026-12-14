@@ -12,6 +12,7 @@ import { prisma } from '../lib/prisma.js'
 import { hashLessonContent, documentMediaRefs } from './activity-document.js'
 import { syncActivityMediaUsage } from './content-media.service.js'
 import { findStarterRows, findStockBackground, STOCK_BACKGROUND_KEYS } from './stock-photos.js'
+import { deleteFromR2, extractKeyFromUrl } from './storage.js'
 
 export const STARTERS_REASON = 'starters-from-backgrounds'
 
@@ -183,4 +184,58 @@ export async function repointStarters(opts: { mode: StartersMode; programIds?: s
   for (const id of templateIds) await runTemplate(id, opts.mode, swap, result)
   result.missingKeys = [...missingKeys]
   return result
+}
+
+export interface KeptStarter { stockId: string; mediaId: string; documents: { table: Table; id: string }[] }
+export interface DeleteStartersResult { deleted: string[]; kept: KeptStarter[] }
+export interface StartersRunResult extends StartersResult, DeleteStartersResult {
+  mode: StartersMode
+  /** Starter rows left when the run ends. */
+  startersRemaining: number
+}
+
+/** Documents (both tables) naming `mediaId` in a D9 slot — a document scan, never `media_usages` (D11). */
+async function documentsNaming(mediaId: string): Promise<KeptStarter['documents']> {
+  const activities = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id::text AS id FROM content_activities
+     WHERE document #>> '{background,image,mediaId}' = ${mediaId} OR document #>> '{content,posterMediaId}' = ${mediaId} OR document #>> '{content,presenter,avatarMediaId}' = ${mediaId}
+     ORDER BY id`
+  const templates = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT id::text AS id FROM lesson_template_activities
+     WHERE document #>> '{background,image,mediaId}' = ${mediaId} OR document #>> '{content,posterMediaId}' = ${mediaId} OR document #>> '{content,presenter,avatarMediaId}' = ${mediaId}
+     ORDER BY id`
+  return [
+    ...activities.map((r) => ({ table: 'content_activities' as const, id: r.id })),
+    ...templates.map((r) => ({ table: 'lesson_template_activities' as const, id: r.id })),
+  ]
+}
+
+/** The stored objects behind a starter's url: the jpeg, its md and thumb, and their webp siblings. */
+function storedObjectKeys(url: string): string[] {
+  const key = extractKeyFromUrl(url)
+  if (!key) return []
+  const base = key.replace(/\.jpeg$/, '')
+  return ['', '-md', '-thumb'].flatMap((variant) => ['jpeg', 'webp'].map((ext) => `${base}${variant}.${ext}`))
+}
+
+/** Delete every starter no document names: its stored objects first (an error stops before the row), then the row. */
+export async function deleteStarters(): Promise<DeleteStartersResult> {
+  const result: DeleteStartersResult = { deleted: [], kept: [] }
+  for (const starter of await findStarterRows()) {
+    const documents = await documentsNaming(starter.id)
+    if (documents.length) { result.kept.push({ stockId: starter.stockId, mediaId: starter.id, documents }); continue }
+    for (const key of storedObjectKeys(starter.url)) await deleteFromR2(key)
+    await prisma.media.delete({ where: { id: starter.id } })
+    result.deleted.push(starter.stockId)
+  }
+  return result
+}
+
+/** The whole job: repoint, then (apply without `keepStarters`) delete. Dry run and restore never delete (D10). */
+export async function runStartersFromBackgrounds(
+  opts: { mode: StartersMode; keepStarters?: boolean; programIds?: string[]; templateIds?: string[] },
+): Promise<StartersRunResult> {
+  const repointed = await repointStarters(opts)
+  const removal: DeleteStartersResult = opts.mode === 'apply' && !opts.keepStarters ? await deleteStarters() : { deleted: [], kept: [] }
+  return { mode: opts.mode, ...repointed, ...removal, startersRemaining: (await findStarterRows()).length }
 }
