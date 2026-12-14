@@ -506,7 +506,7 @@
 		C1A7A0000000000000000D03 /* LineArtDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000D01 /* LineArtDocument.swift */; };
 		C1A7A0000000000000000F02 /* LineArtMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000F01 /* LineArtMapper.swift */; };
 		C1A7A0000000000000000F03 /* LineArtMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000F01 /* LineArtMapper.swift */; };
-		C1A7A0000000000000000F05 /* LineArtMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000F04 /* LineArtMapperTests.swift */; };
+		C1A7A0000000000000000A105 /* LineArtMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000A104 /* LineArtMapperTests.swift */; };
 		C1A7A0000000000000000C02 /* LineArtActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000C01 /* LineArtActions.swift */; };
 		C1A7A0000000000000000C03 /* LineArtActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000C01 /* LineArtActions.swift */; };
 		5589BDEC6FBF06AAB4BC15B8 /* PollActivityMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F56E7C1A570E4971C15EB1 /* PollActivityMapper.swift */; };
@@ -2260,7 +2260,7 @@
 		C1A7A0000000000000000D04 /* LineArtDocumentTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtDocumentTests.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000E04 /* LineArtDesignTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtDesignTests.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000F01 /* LineArtMapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtMapper.swift; sourceTree = "<group>"; };
-		C1A7A0000000000000000F04 /* LineArtMapperTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtMapperTests.swift; sourceTree = "<group>"; };
+		C1A7A0000000000000000A104 /* LineArtMapperTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtMapperTests.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000F04 /* LineArtScreenTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtScreenTests.swift; sourceTree = "<group>"; };
 		A41943AAF130DCA5A2778646 /* ToggleField.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ToggleField.swift; sourceTree = "<group>"; };
 		A46C913F3CC4A3D7BB8683E8 /* MemoTranscriber.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MemoTranscriber.swift; sourceTree = "<group>"; };
@@ -3395,7 +3395,7 @@
 				C1A7A0000000000000000A03 /* LineArtActionsTests.swift */,
 				C1A7A0000000000000000D04 /* LineArtDocumentTests.swift */,
 				C1A7A0000000000000000E04 /* LineArtDesignTests.swift */,
-				C1A7A0000000000000000F04 /* LineArtMapperTests.swift */,
+				C1A7A0000000000000000A104 /* LineArtMapperTests.swift */,
 				C1A7A0000000000000000F04 /* LineArtScreenTests.swift */,
 				83258CB074CE451E434761D2 /* GroupPatchTests.swift */,
 				DC52F14565247106FF0CBE8B /* GroupDeleteCleanupTests.swift */,
@@ -4915,7 +4915,7 @@
 				C1A7A0000000000000000A04 /* LineArtActionsTests.swift in Sources */,
 				C1A7A0000000000000000D05 /* LineArtDocumentTests.swift in Sources */,
 				C1A7A0000000000000000E05 /* LineArtDesignTests.swift in Sources */,
-				C1A7A0000000000000000F05 /* LineArtMapperTests.swift in Sources */,
+				C1A7A0000000000000000A105 /* LineArtMapperTests.swift in Sources */,
 				C1A7A0000000000000000F05 /* LineArtScreenTests.swift in Sources */,
 				CBA6E822EF1EDE6C26592A91 /* GroupPatchTests.swift in Sources */,
 				686083CFAF5B43EB43926635 /* GroupDeleteCleanupTests.swift in Sources */,

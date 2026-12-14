@@ -26,8 +26,8 @@ final class LineArtMapperTests: XCTestCase {
         XCTAssertEqual(items.map(\.center), [CGPoint(x: 100, y: 200), CGPoint(x: 300, y: 400)])
         XCTAssertEqual(items.map(\.color), ["#112233", "#FFFFFF"])
         XCTAssertEqual(items.first?.width, 200); XCTAssertEqual(items.first?.name, "Dove"); XCTAssertEqual(items.first?.strokes.first?.tone, 2)
-        let text = LineArtDocument.placing(dove, in: .text(objectText: "Hi"), center: .zero, color: "#FFFFFF")!.document
-        XCTAssertEqual(LineArtMapper.items(for: text).count, 1); XCTAssertTrue(LineArtMapper.items(for: .text(objectText: "Hi")).isEmpty)
+        let text = LineArtDocument.placing(dove, in: ActivityDocumentFixture.text(objectText: "Hi"), center: .zero, color: "#FFFFFF")!.document
+        XCTAssertEqual(LineArtMapper.items(for: text).count, 1); XCTAssertTrue(LineArtMapper.items(for: ActivityDocumentFixture.text(objectText: "Hi")).isEmpty)
         var bible = text.raw; bible[path: ["kind"]] = .string("bible")
         XCTAssertTrue(LineArtMapper.items(for: ActivityDocument(raw: bible)).isEmpty)   // D28
     }
