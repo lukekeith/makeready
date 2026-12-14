@@ -114,6 +114,10 @@ final class AppState {
     /// (`GET /api/media/stock`); a photo design names its starter by stock id. Cleared with the session.
     var stockPhotos: [String: StockPhoto] = [:]
 
+    /// line-art-editing D27: the line-art library (`GET /api/line-art`), server order. Memory only — never
+    /// persisted — loaded by `LineArtActions.loadLibrary()` and cleared with the session.
+    var lineArt: [LineArtDrawing] = []
+
     /// Scheduled lessons: the per-enrollment, dated lessons, each pointing at the lesson version its
     /// group reads. Their activities are the version's rail summaries, written by
     /// `EnrollmentActions.getEnrollmentDetails`.
@@ -1111,6 +1115,7 @@ final class AppState {
         scheduledLessons.clear()
         mediaMap = [:]
         stockPhotos = [:]
+        lineArt = []
         programEnrollments.clear()
         templates.clear()
         notifications.clear()
