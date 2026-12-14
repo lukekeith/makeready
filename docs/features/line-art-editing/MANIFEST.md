@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/line-art-editing
-head: 0a5e31a0
+head: e7cfcbe7
 ticket: none
-branch: main
+branch: builder/line-art-editing
 pr: none
 apps: server+iphone
 contract: open
