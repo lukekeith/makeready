@@ -60,6 +60,11 @@ describe.skipIf(!TEST_DB_URL)('fixtures base layer against the test database (D1
     await db.close()
   })
 
+  it('fixtures:reset fills the line-art library first', async () => {
+    await db.run('reset', 'empty')
+    expect(await db.prisma.lineArt.count()).toBe(141)
+  })
+
   it('(e) reset empty builds exactly the base world and no progress rows', async () => {
     const counts = await db.run('reset', 'empty')
     expect(counts).toEqual({

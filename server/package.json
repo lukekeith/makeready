@@ -13,6 +13,7 @@
     "convert:bible-flow": "tsx src/scripts/convert-bible-flow.ts",
     "migrate:cover-designs": "tsx src/scripts/migrate-cover-designs.ts",
     "data:lesson-covers": "tsx src/scripts/lesson-covers-backfill.ts",
+    "data:line-art": "tsx src/scripts/line-art-sync.ts",
     "lint": "eslint . --ext ts --report-unused-disable-directives --max-warnings 0",
     "test": "vitest",
     "test:run": "vitest run",

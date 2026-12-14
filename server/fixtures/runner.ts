@@ -18,6 +18,7 @@ import {
 } from './context.js'
 import { type RowCounts, countFixtureRows, formatCounts } from './counts.js'
 import { checkGuard } from './guard.js'
+import { syncLineArt } from '../src/services/line-art.js'
 import {
   NEW_GROUP_SCENARIO,
   countNewGroupRows,
@@ -146,6 +147,7 @@ async function runNewGroup(o: RunOptions): Promise<RowCounts> {
 }
 
 export async function runFixtures(o: RunOptions): Promise<RowCounts> {
+  await syncLineArt({ prisma: o.prisma })
   if (o.scenario === NEW_GROUP_SCENARIO) return runNewGroup(o)
   if (o.command === 'seed' && (await fixtureUserExists(o.prisma))) {
     throw new FixtureError('the fixture user already exists — run fixtures:reset instead')

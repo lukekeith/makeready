@@ -652,6 +652,13 @@ if (process.env.NODE_ENV !== 'test') {
       })
     }
 
+    // Line-art library sync from server/data/line-art.json, every boot in every environment (D16); never stops the boot
+    import('./services/line-art.js').then(({ runLineArtSyncOnBoot }) => {
+      runLineArtSyncOnBoot()
+    }).catch((err) => {
+      console.warn('⚠️ Could not start line art sync:', err.message)
+    })
+
     // Analytics matview refresh loop (10 min, advisory-locked across
     // instances; the query path has its own staleness backstop)
     import('./services/analytics.service.js').then(({ startAnalyticsRefreshJob }) => {
