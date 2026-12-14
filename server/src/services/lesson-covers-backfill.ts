@@ -405,7 +405,7 @@ const idList = (ids: string[]) => (ids.length ? ids.join(',') : 'none')
 
 /**
  * D7, D9, D10: walks programs by id, plans, asks Claude and (in `apply`) writes, one program at a time. `dry-run` writes
- * nothing and opens no locking transaction. A program whose apply throws is logged, marked `failed`, and the run goes on.
+ * nothing and opens no locking transaction. A program whose planning, asking or apply throws is logged, marked `failed`, and the run goes on.
  * Programs with no lesson needing a cover or a title are skipped without a line.
  */
 export async function runBackfill(opts: {
@@ -421,32 +421,38 @@ export async function runBackfill(opts: {
   const programs: BackfillProgramResult[] = []
   for (const programId of programIds) {
     const programStarted = Date.now()
-    const plan = await planProgram(prisma, programId)
-    if (!plan.lessons.some((l) => l.versionIdsNeedingCover.length > 0 || l.versionIdsNeedingTitle.length > 0)) continue
-    const asked = await askClaude(plan, { send: opts.send })
     let covers = 0
     let titles = 0
+    let degraded = false
     let failed = false
-    if (opts.mode === 'apply') {
-      try {
+    let choices: LessonChoice[] = []
+    try {
+      const plan = await planProgram(prisma, programId)
+      if (!plan.lessons.some((l) => l.versionIdsNeedingCover.length > 0 || l.versionIdsNeedingTitle.length > 0)) continue
+      const asked = await askClaude(plan, { send: opts.send })
+      degraded = asked.degraded
+      choices = asked.choices
+      if (opts.mode === 'apply') {
         const applied = await applyProgram(programId, asked.choices)
         covers = applied.covers
         titles = applied.titles
-      } catch (error) {
-        failed = true
-        console.error(`[lesson-covers] ${programId} apply failed:`, error)
+      } else {
+        const byLesson = new Map(asked.choices.map((c) => [c.lessonId, c]))
+        for (const lesson of plan.lessons) {
+          const choice = byLesson.get(lesson.lessonId)
+          if (choice?.designId) covers += lesson.versionIdsNeedingCover.length
+          if (choice?.title) titles += lesson.versionIdsNeedingTitle.length
+        }
       }
-    } else {
-      const byLesson = new Map(asked.choices.map((c) => [c.lessonId, c]))
-      for (const lesson of plan.lessons) {
-        const choice = byLesson.get(lesson.lessonId)
-        if (choice?.designId) covers += lesson.versionIdsNeedingCover.length
-        if (choice?.title) titles += lesson.versionIdsNeedingTitle.length
-      }
+    } catch (error) {
+      failed = true
+      covers = 0
+      titles = 0
+      log(`[lesson-covers] ${programId} error: ${error instanceof Error ? error.message : String(error)}`)
     }
     const durationMs = Date.now() - programStarted
-    programs.push({ programId, covers, titles, degraded: asked.degraded, failed, durationMs, choices: asked.choices })
-    log(`[lesson-covers] ${programId} covers ${covers} titles ${titles} ${durationMs}ms${asked.degraded ? ' degraded' : ''}${failed ? ' failed' : ''}`)
+    programs.push({ programId, covers, titles, degraded, failed, durationMs, choices })
+    log(`[lesson-covers] ${programId} covers ${covers} titles ${titles} ${durationMs}ms${degraded ? ' degraded' : ''}${failed ? ' failed' : ''}`)
   }
   const durationMs = Date.now() - started
   log(

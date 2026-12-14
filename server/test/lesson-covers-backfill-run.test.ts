@@ -33,6 +33,20 @@ describe('runLessonCoversBackfillOnce', () => {
     expect(job.summary).toEqual({ programs: 1, covers: 2, titles: 1, degraded: ['p'], failed: [], durationMs: 7 })
   })
 
+  it('an unexpected error in the run is logged, never thrown, and leaves the marker unfinished', async () => {
+    await prisma.dataJob.deleteMany({ where: { name: LESSON_COVERS_JOB } })
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const run = vi.fn().mockRejectedValue(new Error('boom'))
+      await expect(runLessonCoversBackfillOnce({ run })).resolves.toBeDefined()
+      expect(spy).toHaveBeenCalledWith('[lesson-covers] error: boom')
+      const job = await prisma.dataJob.findUniqueOrThrow({ where: { name: LESSON_COVERS_JOB } })
+      expect(job.finishedAt).toBeNull()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('a second instance skips while the lock is held', async () => {
     await prisma.dataJob.deleteMany({ where: { name: LESSON_COVERS_JOB } })
     const held = new pg.Client({ connectionString: process.env.DIRECT_URL || process.env.DATABASE_URL })
@@ -66,6 +80,29 @@ describe('runBackfill', () => {
     expect(await prisma.contentActivity.count({ where: { kind: 'cover', lessonVersion: { lesson: { programId: s.programId } } } })).toBe(0)
     const applied = await runBackfill({ mode: 'apply', programIds: [s.programId], send })
     expect(applied.programs[0].covers).toBeGreaterThan(0)
+  })
+
+  it('a program whose apply throws is marked failed, the run continues, and the lines say so', async () => {
+    const w2 = await createContentWorld()
+    const s2 = await seedEnrolledProgram(w2, { lessons: 1, text: 'Grace again' })
+    const lines: string[] = []
+    const send = vi.fn().mockResolvedValue('not json')
+    const spy = vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('boom') as never)
+    try {
+      const run = await runBackfill({ mode: 'apply', programIds: [s.programId, s2.programId], send, log: (l) => lines.push(l) })
+      expect(run.programs.map((p) => [p.programId, p.failed])).toEqual([[s.programId, true], [s2.programId, false]])
+      expect(run.programs[1].covers).toBeGreaterThan(0)
+      const covers2 = run.programs[1].covers
+      expect(lines.find((l) => l.startsWith(`[lesson-covers] ${s.programId} covers`))).toMatch(/covers 0 titles 0 \d+ms degraded failed$/)
+      expect(lines.find((l) => l.startsWith(`[lesson-covers] ${s2.programId} covers`))).toMatch(new RegExp(`covers ${covers2} titles 0 \\d+ms degraded$`))
+      expect(lines[lines.length - 1]).toMatch(
+        new RegExp(`^\\[lesson-covers\\] done: programs 2, covers ${covers2}, titles 0, degraded ${[s.programId, s2.programId].join(',')}, failed ${s.programId}, \\d+ms$`)
+      )
+    } finally {
+      spy.mockRestore()
+      await prisma.lessonCoverBackfillChange.deleteMany({ where: { lessonVersionId: { in: s2.versionIds } } })
+      await destroyContentWorld(w2)
+    }
   })
 })
 
