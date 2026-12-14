@@ -30,6 +30,7 @@ import rolesRoutes from './routes/roles.js'
 import mediaRoutes from './routes/media.js'
 import makeReadyMediaRoutes from './routes/makeready-media.js'
 import tagsRoutes from './routes/tags.js'
+import lineArtRoutes from './routes/line-art.js'
 import bibleRoutes from './routes/bible.js'
 import searchRoutes from './routes/search.js'
 import preferencesRoutes from './routes/preferences.js'
@@ -452,6 +453,7 @@ app.get('/api/admin/activity-logs', requireAuth, async (req, res) => {
 
 // tag-categories: MakeReady-defined tag categories — mounted ahead of the bare '/api' routers
 app.use('/api/tags', tagsRoutes)
+app.use('/api/line-art', lineArtRoutes)
 
 // Role management routes (RBAC - roles, permissions, assignments)
 app.use('/api', rolesRoutes)
