@@ -66,6 +66,9 @@ COPY --from=builder /app/public ./public
 # Copy theme files for the loader and static serving
 COPY --from=builder /app/themes ./themes
 
+# Copy the line-art library file (read at runtime, never bundled)
+COPY --from=builder /app/data ./data
+
 # Copy pre-downloaded embedding model weights
 COPY --from=builder /app/.hf-cache ./.hf-cache
 ENV HF_CACHE_DIR=/app/.hf-cache

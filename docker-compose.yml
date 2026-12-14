@@ -56,6 +56,7 @@ services:
       - ./server/prisma:/app/prisma
       - ./server/atlas:/app/atlas
       - ./server/fixtures:/app/fixtures
+      - ./server/data:/app/data
       - ./server/package.json:/app/package.json
       - /app/src/generated/prisma
     env_file:

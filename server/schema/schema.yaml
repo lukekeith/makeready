@@ -1271,6 +1271,45 @@ models:
     indexes:
       - fields: [categoryId, position]
 
+  LineArt:
+    table_name: line_art
+    description: "line-art-editing D2/D16: the line-art library — filled from server/data/line-art.json by the boot sync, read by GET /api/line-art"
+    fields:
+      id:
+        type: uuid
+        primary: true
+        default: uuid()
+      key:
+        type: string
+        unique: true
+        description: "The file's drawing id, e.g. mountain"
+      name:
+        type: string
+      kind:
+        type: string
+        description: "object | edge"
+      w:
+        type: float
+      h:
+        type: float
+      tags:
+        type: string_array
+      strokes:
+        type: json
+        description: "[{ d, tone?, opacity?, dash?, fill? }]"
+      position:
+        type: int
+        description: "The drawing's order in the file"
+      contentHash:
+        type: string
+        description: "sha256 of the stable-stringified {name, kind, w, h, tags, strokes}"
+      createdAt:
+        type: datetime
+        default: now()
+      updatedAt:
+        type: datetime
+        updatedAt: true
+
   # ---------------------------------------------------------------------------
   # Media Usage Tracking (where media is used)
   # ---------------------------------------------------------------------------

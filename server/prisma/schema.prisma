@@ -597,6 +597,22 @@ model TagCategoryTag {
   @@map("tag_category_tags")
 }
 
+model LineArt {
+  id                   String @id @default(uuid())
+  key                  String @unique // The file's drawing id, e.g. mountain
+  name                 String
+  kind                 String // object | edge
+  w                    Float
+  h                    Float
+  tags                 String[]
+  strokes              Json // [{ d, tone?, opacity?, dash?, fill? }]
+  position             Int // The drawing's order in the file
+  contentHash          String // sha256 of the stable-stringified {name, kind, w, h, tags, strokes}
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  @@map("line_art")
+}
+
 model MediaUsage {
   id                   String @id @default(uuid())
   mediaId              String
