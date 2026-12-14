@@ -4743,7 +4743,6 @@ struct ActivitiesEditorScreen: View {
     private static let processingLabel = "Processing…"
     private static let saveLabel = "Save"
     private static let doneLabel = "Done"
-    private static let saveLabel = "Save"
     /// editor-cancel-save: a text or Bible page in Edit, or the cover in Edit with no text being typed.
     private var isInEdit: Bool { (isPaged && state.pageMode == "edit") || state.coverEditing }
     private static let videoMenuAction = "More actions"

@@ -545,7 +545,6 @@ struct PollEditorScreen: View {
     private static let showResultsHelper = "After answering, members see how the whole group voted."
     private static let saveLabel = "Save"
     private static let doneLabel = "Done"
-    private static let saveLabel = "Save"
     private static let choiceOne = "one"
     private static let choiceSeveral = "several"
     // §5: "`answers` (2–6 ordered strings)".
