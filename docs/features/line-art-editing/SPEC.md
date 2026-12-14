@@ -102,8 +102,8 @@ flowchart LR
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | `LineArt` (`line_art`: id uuid, key string unique, name string, kind string `object`\|`edge`, w float, h float, tags string_array, strokes json, position int, contentHash string — sha256 of the stable-stringified `{name, kind, w, h, tags, strokes}` —, createdAt, updatedAt) | `GET /api/line-art` | the library (D2, D16) | planned |
-| SC2 | EDIT | activity document `content.lineArt` (text, cover) — validated array, optional | document | placed drawings (D3, D19) | planned |
+| SC1 | ADD | `LineArt` (`line_art`: id uuid, key string unique, name string, kind string `object`\|`edge`, w float, h float, tags string_array, strokes json, position int, contentHash string — sha256 of the stable-stringified `{name, kind, w, h, tags, strokes}` —, createdAt, updatedAt) | `GET /api/line-art` | the library (D2, D16) | landed — migration `20261214163426_line_art` |
+| SC2 | EDIT | activity document `content.lineArt` (text, cover) — validated array, optional | document | placed drawings (D3, D19) | landed — validation only, no migration (8b96c9ff) |
 
 **Data plan:** SC1 is a new table, filled by the sync from `server/data/line-art.json` (141 drawings) on the first boot and by `npm run data:line-art` locally. SC2 adds an optional field; no existing document changes. The two are independent: SC1 is one migration, SC2 is validation code only.
 
