@@ -15,3 +15,4 @@ walk: none
 verify: none
 ui2: none
 auto: off
+blocked: "revising: its spec changed on main — next: /builder:revise --path docs/features/starters-from-backgrounds"
