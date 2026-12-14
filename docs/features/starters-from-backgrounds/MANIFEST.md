@@ -1,7 +1,7 @@
 size: md
-state: built
-next: /builder:agent-walk --path docs/features/starters-from-backgrounds
-head: 4ebdca23
+state: signed-off
+next: /builder:resume --path docs/features/starters-from-backgrounds
+head: 41cd3133
 ticket: none
 branch: builder/starters-from-backgrounds
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-14
 tests: walk=none review=end
 target: main
-walk: none
+walk: agent-pass 2026-12-14 41cd3133
 verify: none
 ready: yes 2026-12-14 4ebdca23
 ui2: none
