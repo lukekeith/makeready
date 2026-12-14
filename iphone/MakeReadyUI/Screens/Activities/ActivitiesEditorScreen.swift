@@ -275,6 +275,9 @@ struct ActivitiesEditorScreen: View {
         /// §59.3 (D19): the page places its objects — no move, rotate, scale or drag-to-delete;
         /// an empty-canvas tap still reports. The container sets it while a theme is set.
         var placementLocked: Bool = false
+        /// §62.6 (text-edit-in-place D5, D6): the page's placeholder, passed to every C-092 in editor mode; nil =
+        /// C-092's own "Type something…". The container sets the page theme's demo line.
+        var placeholder: String?
         /// §60.1 (bible-themes): the Bible page's theme, render-only — decorations, panel, split,
         /// band, citation styling and scroll-on-overflow here; verse styles, quotes, drop cap and
         /// italic by C-092. Each neighbour page carries its own. nil draws today's page exactly.
@@ -1633,9 +1636,10 @@ struct ActivitiesEditorScreen: View {
             // dragged layer enters a zone.
             reservedZones: draggedEntersZone(viewport: viewport, unit: unit),
             pinnedAction: pinned,
+            // §62.4 (text-edit-in-place D13): on a text page the handles sit on the open text's drawn frame.
             widthHandles: mode == .editing
-                ? widthHandles(pageOffset: offset, slotShift: editSlotShift(viewport: viewport, unit: unit),
-                               lift: openTextLift(viewport: viewport, unit: unit)) : nil,
+                ? isPagedText ? inPlaceWidthHandles(pageOffset: offset)
+                : widthHandles(pageOffset: offset, slotShift: editSlotShift(viewport: viewport, unit: unit)) : nil,
             onResizeWidth: resizeDraft,
             // §21.1 (D26): a page taller than 956 scrolls inside the canvas and §2's scroll insets
             // apply again, so the first and last content clear the bars; autoscroll stays off.
@@ -1763,8 +1767,11 @@ struct ActivitiesEditorScreen: View {
     /// transform and the edit slot — position, scale and rotation in one curve — and never jumps.
     private func canvasObject(_ object: CommittedObject, index: Int, unit: CGFloat, viewport: CGFloat) -> some View {
         let isEdited = index == editedIndex
+        // §62.1 (text-edit-in-place D1, D2): on a text page the edited and the highlighting object stay at
+        // their stored transform — centre, width, scale and rotation; there is no edit slot.
+        let inPlace = isPagedText
         // §20.2: the highlighting object takes the edit slot at full size, with its spans.
-        let isSlotted = isEdited || index == highlightingIndex
+        let isSlotted = !inPlace && (isEdited || index == highlightingIndex)
         // §32.2 (D50): armed, the dragged object docks — 20 % on the ring's top edge.
         let dock = dockPosition(index, unit: unit, viewport: viewport)
         return CanvasTextObject(
@@ -1782,8 +1789,8 @@ struct ActivitiesEditorScreen: View {
             animation: isEdited ? draftAnimation : .none,
             animationStart: isEdited ? draftAnimationStart : nil,
             effect: isEdited && draftEffect != .none ? draftEffect : object.effect,
-            // C-092 draws scale 1 and rotation 0 while editing (§3: re-opening shows the object at
-            // `size`, unscaled); its committed transform returns on Done.
+            // At the edit slot the object is drawn unscaled and unrotated (§3: re-opening shows it at `size`);
+            // its committed transform returns on Done. §62.1: on a text page it keeps its stored transform.
             transform: isSlotted ? .identity : dock != nil ? dockedTransform(object.transform) : object.transform,
             // §10.10: drag, pinch and rotate are the canvas-wide recognizers' (`CanvasManipulation`);
             // the object only says it is under the first touch.
@@ -1808,7 +1815,9 @@ struct ActivitiesEditorScreen: View {
             onTextBounds: { rect in
                 drawnGlyphRects[index] = rect
                 if index != editedIndex { measuredGlyphRects[index] = rect }
-            }
+            },
+            // §62.6 (text-edit-in-place D5): the page's placeholder; nil = C-092's own.
+            placeholder: state.placeholder
         )
         // D42: while the text editor is active only the edited object takes touches; a tap on any
         // other falls through to the canvas, which ends the edit.
@@ -1836,10 +1845,12 @@ struct ActivitiesEditorScreen: View {
         }
         .ui2Element(index == 0 ? "C-092 CanvasTextObject" : "C-092 CanvasTextObject \(index + 1)")
         // §33.2 (D51): the slot is the slider's screen point in page space — 0 on a text page.
-        .position(isEdited ? CGPoint(x: draftCentreX, y: Self.editSlotY + editSlotShift(viewport: viewport, unit: unit))
+        // §62.1 (text-edit-in-place D1): on a text page the edited object stays where it is drawn.
+        .position(inPlace ? dock ?? object.transform.position
+                  : isEdited ? CGPoint(x: draftCentreX, y: Self.editSlotY + editSlotShift(viewport: viewport, unit: unit))
                   : isSlotted ? CGPoint(x: Self.referenceWidth / 2, y: Self.editSlotY + editSlotShift(viewport: viewport, unit: unit))
                   : dock ?? object.transform.position)
-        .zIndex(isSlotted ? 1 : 0)
+        .zIndex(isSlotted || (inPlace && (isEdited || index == highlightingIndex)) ? 1 : 0)
         // §28 (D39): while one object is edited, every other object fades to 10 % so the edited
         // text reads over any page; it rides the same edit transition in and out.
         .opacity(editedIndex != nil && !isEdited ? Self.editDimOpacity : 1)
@@ -1952,6 +1963,18 @@ struct ActivitiesEditorScreen: View {
         let placed = pageOffset(viewport: viewport, unit: unit)
         let offset = isPagedText ? (canvasContentTop ?? placed) : placed
         return shownObjects.indices.map { index in
+            if index == editedIndex && isPagedText {
+                // §62.4 (text-edit-in-place D13): the open text's grab area is its drawn frame — stored centre,
+                // the draft width and height, scale and rotation.
+                let object = shownObjects[index]
+                return GrabArea(
+                    center: CGPoint(x: object.transform.position.x * unit,
+                                    y: (object.transform.position.y + offset) * unit),
+                    size: CGSize(width: draftLayoutWidth * unit, height: draftHeight * unit),
+                    scale: object.transform.scale,
+                    rotation: object.transform.rotation
+                )
+            }
             if index == editedIndex {
                 // §33.2 (D51): the grab area follows the slotted object.
                 return GrabArea(center: CGPoint(x: draftCentreX * unit,
@@ -2685,7 +2708,9 @@ struct ActivitiesEditorScreen: View {
             isLocked: block.kind == "scripture",
             isHighlighting: highlighting,
             highlights: block.highlights,
-            onHighlightRange: { start, end in onBlockCommand(block.id, .highlightRange(start: start, end: end)) }
+            onHighlightRange: { start, end in onBlockCommand(block.id, .highlightRange(start: start, end: end)) },
+            // §62.6 (text-edit-in-place D5): every C-092 in editor mode takes the page's placeholder.
+            placeholder: state.placeholder
         )
         .ui2Element("C-092 CanvasTextObject")
     }
@@ -2866,7 +2891,10 @@ struct ActivitiesEditorScreen: View {
         let placed = pagedPlacement(viewport: viewport, unit: unit)
         let end = (pagedExtent(unit: unit)?.upperBound ?? 0) + placed.offset
         let covered = isPreview && end > viewport - Self.chipsRailHeight / unit
-        return placed.pageHeight > viewport || covered ? insets : .init()
+        if placed.pageHeight > viewport || covered { return insets }
+        // §62.2 (text-edit-in-place D3): with a text open or highlighting, the page takes the bottom inset (bars +
+        // keyboard) as a block page does, so the typed line can scroll above the keyboard.
+        return editedIndex != nil || highlightingIndex != nil ? .init(top: 0, bottom: insets.bottom) : .init()
     }
 
     /// §41.3: the page's inline actions as the player draws them (C-138), inert here. An empty page
@@ -2909,22 +2937,52 @@ struct ActivitiesEditorScreen: View {
         guard isPagedText, let editedIndex else { return false }
         let area = grabAreas(unit: unit, viewport: viewport)[editedIndex]
         if Self.grabTarget(at: point, objects: [area], editedIndex: nil) != nil { return true }
-        // The handles' centres sit on this frame's sides, page-local wu.
-        let handles = widthHandles(pageOffset: pageOffset(viewport: viewport, unit: unit),
-                                   slotShift: editSlotShift(viewport: viewport, unit: unit),
-                                   lift: openTextLift(viewport: viewport, unit: unit)).frame
+        // The handles' centres sit on this frame's sides, page-local wu; §62.4: the frame is rotated with the
+        // object, so the touch is turned back into it about its centre.
+        let handles = inPlaceWidthHandles(pageOffset: pageOffset(viewport: viewport, unit: unit))
+        let frame = handles.frame
             .offsetBy(dx: 0, dy: -canvasPageScroll)
             .insetBy(dx: -Self.handleReach, dy: -Self.handleReach)
-        return handles.contains(CGPoint(x: point.x / unit, y: point.y / unit))
+        let dx = point.x / unit - frame.midX
+        let dy = point.y / unit - frame.midY
+        let radians = -handles.rotation.radians
+        let local = CGPoint(x: frame.midX + dx * cos(radians) - dy * sin(radians),
+                            y: frame.midY + dx * sin(radians) + dy * cos(radians))
+        return frame.contains(local)
     }
 
     /// The least content offset (points) that shows the typed block's last line — where the caret is — above
     /// the bar and the keyboard; nil while nothing is typed.
     private func typingOffset(unit: CGFloat, viewport: CGFloat, topInset: CGFloat) -> CGFloat? {
+        if isPagedText { return openTextRevealOffset(unit: unit, viewport: viewport, topInset: topInset) }
         guard isBlockPage, let index = shownBlocks.firstIndex(where: isTyping) else { return nil }
         let end = stackFrames[index].maxY + pageOffset(viewport: viewport, unit: unit)
         let visible = viewport * unit - containerHeight - keyboardOverlap - Self.typingClearance
         return (end + topInset) * unit - visible
+    }
+
+    /// §62.2 (text-edit-in-place D3): the open or highlighting text's drawn bottom — after scale and rotation —
+    /// `typingClearance` above the bar and the keyboard; nil when it already shows, or when none is open.
+    private func openTextRevealOffset(unit: CGFloat, viewport: CGFloat, topInset: CGFloat) -> CGFloat? {
+        guard let index = editedIndex ?? highlightingIndex, shownObjects.indices.contains(index) else { return nil }
+        let transform = shownObjects[index].transform
+        let width = (index == editedIndex ? draftLayoutWidth : transform.width ?? Self.editSlotWidth) * transform.scale
+        let height = (index == editedIndex ? draftHeight : drawnHeights[index] ?? draftHeight) * transform.scale
+        let radians = transform.rotation.radians
+        let halfExtent = (abs(width * sin(radians)) + abs(height * cos(radians))) / 2
+        let bottom = transform.position.y + halfExtent + pageOffset(viewport: viewport, unit: unit)
+        return Self.revealOffset(objectBottom: bottom, viewport: viewport, containerHeight: containerHeight,
+                                 keyboardOverlap: keyboardOverlap, unit: unit, topInset: topInset)
+    }
+
+    /// §62.3 (text-edit-in-place D3): the least content offset (points) that shows `objectBottom` (wu, viewport
+    /// space at rest) `typingClearance` above the bar (`containerHeight`, pt) and the keyboard (pt); nil when it
+    /// already shows. Exposed, like `canvasMode`, for the contract tests.
+    static func revealOffset(objectBottom: CGFloat, viewport: CGFloat, containerHeight: CGFloat,
+                             keyboardOverlap: CGFloat, unit: CGFloat, topInset: CGFloat) -> CGFloat? {
+        let visible = viewport * unit - containerHeight - keyboardOverlap - typingClearance
+        let bottom = (objectBottom + topInset) * unit
+        return bottom > visible ? bottom - visible : nil
     }
 
     // MARK: §41.4–6, §41.9: the bottom bar
@@ -4248,14 +4306,8 @@ struct ActivitiesEditorScreen: View {
     /// layout offset is `pageOffset`, so the shift is 0 there — pixel-identical. Before §41, D49 locks
     /// the scroll while editing, so it is constant for the whole edit. Display only (§33.4).
     private func editSlotShift(viewport: CGFloat, unit: CGFloat) -> CGFloat {
-        // §41.7 (D29): a text page in Edit is placed by C-091 and scrolls with a text open, so the slot
-        // follows both and the open text stays at its screen point while the page moves behind it.
-        // A text too tall for the slot is lifted, its end above the keyboard.
-        if isPagedText {
-            return canvasPageScroll + (viewport - Self.referenceHeight) / 2
-                - pagedPlacement(viewport: viewport, unit: unit).offset
-                - openTextLift(viewport: viewport, unit: unit)
-        }
+        // §62.1 (text-edit-in-place D1): a text page in Preview or Edit has no edit slot — its open text stays at
+        // its stored transform (`canvasObject`), so no shift and no lift apply there.
         guard isTallPage else { return 0 }
         let pinned = actions.contains { $0.placement == .pinned }
         let layoutOffset = ActivityCanvas<AnyView>.placement(
@@ -4264,36 +4316,51 @@ struct ActivitiesEditorScreen: View {
         return canvasPageScroll + pageOffset(viewport: viewport, unit: unit) - layoutOffset
     }
 
-    /// How far above the slot (wu) a text page's open text is drawn so that its end — where the caret is — stays
-    /// above the bar and the keyboard; 0 while it fits. The system scrolls the page to reach a hidden caret, and
-    /// the slot follows the page, so without the lift the caret is never reached and the page runs past its end.
-    private func openTextLift(viewport: CGFloat, unit: CGFloat) -> CGFloat {
-        guard isPagedText, editedIndex != nil else { return 0 }
-        let end = Self.editSlotY + (viewport - Self.referenceHeight) / 2 + draftHeight / 2
-        let visible = viewport - (containerHeight + keyboardOverlap + Self.typingClearance) / unit
-        return max(end - visible, 0)
-    }
-
-    /// `lift`: the handles of a lifted text stay at the slot, beside the part of it that shows.
-    private func widthHandles(pageOffset: CGFloat, slotShift: CGFloat, lift: CGFloat) -> ActivityCanvas<AnyView>.WidthHandles {
+    /// The width handles at the edit slot (pages before §41, and tall pages).
+    private func widthHandles(pageOffset: CGFloat, slotShift: CGFloat) -> ActivityCanvas<AnyView>.WidthHandles {
         let layout = draftHandleLayout
         let outset = layout.gap + Self.handleBarWidth / 2
         let middle = Self.editSlotY + slotShift + pageOffset
-        let end = middle + draftHeight / 2
-        let centre = max(middle, min(middle + lift, end - Self.handleReach))
         return .init(
             frame: CGRect(x: layout.centreX - draftLayoutWidth / 2 - outset,
                           // §33.2 (D51): page-local — the slot's content y plus C-091's offset.
-                          y: 2 * centre - end,
+                          y: middle - draftHeight / 2,
                           width: draftLayoutWidth + 2 * outset,
-                          height: 2 * (end - centre)),
+                          height: draftHeight),
             rotation: .zero
+        )
+    }
+
+    /// §62.4 (text-edit-in-place D13, F3): on a text page the handles sit on the open text's DRAWN frame — width
+    /// × scale, height × scale, at its stored centre — and turn with its rotation; page-local wu.
+    private func inPlaceWidthHandles(pageOffset: CGFloat) -> ActivityCanvas<AnyView>.WidthHandles {
+        guard let editedIndex, shownObjects.indices.contains(editedIndex) else {
+            return .init(frame: .zero, rotation: .zero)
+        }
+        let transform = shownObjects[editedIndex].transform
+        let outset = Self.handleGap + Self.handleBarWidth / 2
+        let width = draftLayoutWidth * transform.scale
+        let height = draftHeight * transform.scale
+        return .init(
+            frame: CGRect(x: transform.position.x - width / 2 - outset,
+                          y: transform.position.y + pageOffset - height / 2,
+                          width: width + 2 * outset,
+                          height: height),
+            rotation: transform.rotation
         )
     }
 
     /// §2 item 3: `onResizeWidth` reports the handles' span; the outset comes off, then clamps.
     private func resizeDraft(_ handleWidth: CGFloat) {
         guard let editedIndex else { return }
+        // §62.4 (text-edit-in-place F3): on a text page the span is the drawn (scaled) frame — the outset comes
+        // off, then the scale, so the stored width stays in unscaled units.
+        if isPagedText, shownObjects.indices.contains(editedIndex) {
+            let scale = max(shownObjects[editedIndex].transform.scale, .ulpOfOne)
+            let width = (handleWidth - 2 * (Self.handleGap + Self.handleBarWidth / 2)) / scale
+            apply(.init(index: editedIndex, width: min(max(width, Self.minObjectWidth), Self.editSlotWidth)))
+            return
+        }
         let width = handleWidth - 2 * (draftHandleLayout.gap + Self.handleBarWidth / 2)
         apply(.init(index: editedIndex, width: min(max(width, Self.minObjectWidth), Self.editSlotWidth)))
     }
@@ -4816,7 +4883,7 @@ struct ActivitiesEditorScreen: View {
     /// C-081's 104 pt plus the editor's 16 pt inset — Preview's bottom bar before it is measured.
     private static let chipsRailHeight: CGFloat = 120
     /// FLAGGED LITERAL — §41.9 (undrawn default): the typed line stays 16 pt clear of the bar.
-    private static let typingClearance: CGFloat = 16
+    static let typingClearance: CGFloat = 16
     /// FLAGGED LITERAL — §47.2–4 (undrawn defaults): a swipe runs at least 1.5× as far sideways as
     /// up or down (its 10 pt of travel is UIKit's own pan slop); it commits at 500 pt/s or past a
     /// third of the page; past the ends the page follows with the system's 0.55 resistance.

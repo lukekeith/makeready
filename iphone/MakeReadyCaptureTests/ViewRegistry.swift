@@ -6259,6 +6259,8 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             themeTier: c.themeTier.flatMap(MakeReadyUI.TextTheme.Tier.init(rawValue:)) ?? sample.themeTier,
             verticalAnchor: c.verticalAnchor == "top" ? .top : sample.verticalAnchor,
             placementLocked: c.placementLocked ?? sample.placementLocked,
+            // §62 (text-edit-in-place).
+            placeholder: c.placeholder ?? sample.placeholder,
             // §60 (Bible themes).
             flowTheme: c.flowTheme.map(editorFlowTheme) ?? sample.flowTheme,
             bibleThemed: c.bibleThemed ?? sample.bibleThemed

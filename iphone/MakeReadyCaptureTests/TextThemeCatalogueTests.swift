@@ -27,4 +27,11 @@ final class TextThemeCatalogueTests: XCTestCase {
         XCTAssertEqual(TextTheme.named("citrus")!.textCase(.short), .lower)
         XCTAssertTrue(TextTheme.named("wine")!.italic)
     }
+
+    /// text-edit-in-place D6: every theme carries the shared demo line as its placeholder.
+    func testEveryThemeHasTheDemoLine() {
+        for theme in TextTheme.catalogue {
+            XCTAssertEqual(theme.placeholder, "Are you walking with God, or just walking near Him?")
+        }
+    }
 }

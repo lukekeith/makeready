@@ -238,4 +238,17 @@ final class ActivitiesEditorScreenContractTests: XCTestCase {
                                      .init(start: 5, end: 7, kind: .link(href: "https://example.com"))])
         XCTAssertEqual(block.highlights, [.init(start: 8, end: 13)])
     }
+
+    // §62.3 (text-edit-in-place D3): `revealOffset` shows the open text's drawn bottom above bar + keyboard.
+
+    func testRevealOffsetNilWhenVisible() {
+        XCTAssertNil(ActivitiesEditorScreen.revealOffset(objectBottom: 500, viewport: 956, containerHeight: 120,
+                                                         keyboardOverlap: 0, unit: 1, topInset: 0))
+    }
+
+    func testRevealOffsetLiftsAboveKeyboard() {
+        let offset = ActivitiesEditorScreen.revealOffset(objectBottom: 800, viewport: 956, containerHeight: 60,
+                                                         keyboardOverlap: 336, unit: 1, topInset: 0)
+        XCTAssertEqual(offset!, 800 - (956 - 60 - 336 - ActivitiesEditorScreen.typingClearance), accuracy: 0.5)
+    }
 }

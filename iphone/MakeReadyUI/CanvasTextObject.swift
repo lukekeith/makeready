@@ -245,6 +245,9 @@ struct CanvasTextObject: View {
     /// space, origin at the layout box's top-left, label box included when `label` is on. Fired
     /// on every layout change; it changes no drawing.
     let onTextBounds: (CGRect) -> Void
+    /// §4 (text-edit-in-place D5) — the copy an empty block shows in `editor` mode, drawn in `color` at the
+    /// placeholder opacity; nil = "Type something…".
+    let placeholder: String?
 
     /// R-05: one parameter per §4 prop, in the contract's order. Written out because the private focus state would otherwise
     /// make the memberwise initializer private.
@@ -281,7 +284,8 @@ struct CanvasTextObject: View {
         onHighlightRange: @escaping (Int, Int) -> Void = { _, _ in },
         onTap: @escaping () -> Void = {},
         onOpenLink: @escaping (String) -> Void = { _ in },
-        onTextBounds: @escaping (CGRect) -> Void = { _ in }
+        onTextBounds: @escaping (CGRect) -> Void = { _ in },
+        placeholder: String? = nil
     ) {
         self.text = text
         self.onChange = onChange
@@ -316,6 +320,7 @@ struct CanvasTextObject: View {
         self.onTap = onTap
         self.onOpenLink = onOpenLink
         self.onTextBounds = onTextBounds
+        self.placeholder = placeholder
     }
 
     /// R-02: focus is ephemeral feedback, mirrored from the `editing` prop.
@@ -341,8 +346,11 @@ struct CanvasTextObject: View {
     /// §4 `onTextBounds`: the layout box's own space, origin at its top-left.
     private static let boundsSpace = "CanvasTextObject.bounds"
 
-    /// §2 Editing — the placeholder copy (OQ-activities-editor-014).
-    private static let placeholder = "Type something…"
+    /// §2 Editing — the default placeholder copy (OQ-activities-editor-014), when `placeholder` is nil.
+    private static let defaultPlaceholder = "Type something…"
+    /// FLAGGED LITERAL — §4 `placeholder` (text-edit-in-place D5): the placeholder opacity, Token.white50's alpha
+    /// applied to the object's own `color` (no opacity token).
+    private let placeholderOpacity: Double = 0.502
     /// FLAGGED LITERAL — C-092 §2 Width & wrapping: 80 wu minimum width, 392 wu maximum (the edit
     /// slot, C-091's 24 wu inset).
     private let widthLimits: ClosedRange<CGFloat> = 80...392
@@ -376,6 +384,9 @@ struct CanvasTextObject: View {
 
     /// §4 `isLocked`: an empty locked block draws nothing (no placeholder).
     private var showsPlaceholder: Bool { mode == .editor && !isLocked }
+
+    /// §4 `placeholder`: the caller's copy, or the default.
+    private var placeholderText: String { placeholder ?? Self.defaultPlaceholder }
 
     var body: some View {
         switch mode {
@@ -428,12 +439,12 @@ struct CanvasTextObject: View {
             .overlay { if isEditing { inputField } }
     }
 
-    /// The committed scale and rotation (identity while `editing`), applied outside whatever hit
-    /// area and gestures the content carries so they follow the rendered shape.
+    /// The committed scale and rotation — kept while `editing` too (text-edit-in-place D2) — applied outside
+    /// whatever hit area and gestures the content carries so they follow the rendered shape.
     private func transformed(_ content: some View) -> some View {
         content
-            .scaleEffect(isEditing ? 1 : placement.scale)
-            .rotationEffect(isEditing ? .zero : placement.rotation)
+            .scaleEffect(placement.scale)
+            .rotationEffect(placement.rotation)
     }
 
     /// §4 `pageLaidOut`: `transform` is ignored entirely — identity scale and rotation, no width,
@@ -551,9 +562,10 @@ struct CanvasTextObject: View {
     @ViewBuilder
     private func placeholderRow(_ motion: CanvasTextRenderer.Motion) -> some View {
         if showsPlaceholder {
-            SwiftUI.Text(verbatim: Self.placeholder)
+            SwiftUI.Text(verbatim: placeholderText)
                 .font(typeface)
-                .foregroundStyle(Token.white50)
+                // §4 `placeholder` (text-edit-in-place D5): the object's own colour at the placeholder opacity.
+                .foregroundStyle(color.opacity(placeholderOpacity))
                 .multilineTextAlignment(textAlignment)
                 .textRenderer(renderer(box: nil, caret: isEditing ? .start : .none, motion: motion))
                 .ui2Element("Placeholder")
@@ -827,7 +839,7 @@ struct CanvasTextObject: View {
             text: Binding(get: { text }, set: { onChange($0) }),
             axis: .vertical
         )
-        .accessibilityLabel(Self.placeholder)
+        .accessibilityLabel(placeholderText)
         .font(typeface)
         .multilineTextAlignment(textAlignment)
         .foregroundStyle(.clear)
@@ -1194,7 +1206,7 @@ struct CanvasTextObject: View {
     /// §2 Accessibility (R-17): `text` (the placeholder copy when empty in the editor), each
     /// marker spoken before its item, the formatted reference last. The label box is decorative.
     private var spokenLabel: String {
-        guard !text.isEmpty else { return showsPlaceholder ? Self.placeholder : "" }
+        guard !text.isEmpty else { return showsPlaceholder ? placeholderText : "" }
         var parts: [String] = []
         for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             switch listStyle {

@@ -72,6 +72,8 @@ struct TextTheme: Equatable, Identifiable {
     let background: Background
     /// §4 `decorations` — in drawing order.
     let decorations: [Decoration]
+    /// §4 `placeholder` — the demo line an empty box shows while it is open (text-edit-in-place D5, D6); never written.
+    let placeholder: String
 
     /// Proof sizes [short, medium, long], already in 440 units.
     private let sizes: [CGFloat]
@@ -145,11 +147,16 @@ extension TextTheme {
         self.alignments = align.map { $0 == "C" ? "center" : "left" }
         self.background = background
         self.decorations = decorations
+        // text-edit-in-place D6: the design proof's short-tier demo line, shared by every theme.
+        self.placeholder = Self.demoLine
         self.zone = Self.zone(pad: pad, decorations: decorations)
         // §2 panelInset: wu(22) for Slate, Index card and Glass card — the themes with a panel.
         let hasPanel = decorations.contains { if case .panel = $0 { return true } else { return false } }
         self.panelInset = hasPanel ? Self.wu(22) : 0
     }
+
+    /// FLAGGED LITERAL — the design proof's short-tier demo line (text-edit-in-place D6), no token.
+    private static let demoLine = "Are you walking with God, or just walking near Him?"
 
     /// §2 Zone (D5), applied in order in proof units, then × k; the bottom edge is
     /// `956 − bottomInset × k` (§1 deviation 4).
