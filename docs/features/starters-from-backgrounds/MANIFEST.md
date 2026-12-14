@@ -1,9 +1,9 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/starters-from-backgrounds
-head: df85c3b7
+head: 8d469797
 ticket: none
-branch: main
+branch: builder/starters-from-backgrounds
 pr: none
 apps: server
 contract: open
