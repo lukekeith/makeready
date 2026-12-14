@@ -2480,11 +2480,12 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     // MARK: - activity-preview-edit: text pages open in Preview and edit in place (D1, D2, D13, D26, D27, D29, D31)
 
     private func textModel(objects: Int, actions: ScriptedActivityActions? = nil,
-                           document: ActivityDocument? = nil) -> ActivitiesEditorContainer.Model {
+                           document: ActivityDocument? = nil, themeId: String? = nil) -> ActivitiesEditorContainer.Model {
         var document = document ?? ActivityNewContainer.textDocument(title: "Text")
         for index in 0..<objects {
             document = ActivitiesEditorMapper.appendObject(to: document, centerY: Double(300 + 200 * index)).document
         }
+        if let themeId { document.themeId = themeId }
         return ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: document,
                                                actions: actions ?? ScriptedActivityActions())
     }
@@ -2681,6 +2682,56 @@ final class ActivitiesEditorContainerTests: XCTestCase {
                                          title: "T", document: Self.tallText, estimatedSeconds: nil)],
             media: [:])
         XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956))[0], Double(placed.pageHeight), accuracy: 0.01)
+    }
+
+    // MARK: - line-art-editing: line art on a text page (D5, D10, D11, D12, D21, D23, D24, D26)
+
+    private var lineArtLibrary: [LineArtDrawing] {
+        [LineArtDrawing(key: "dove", name: "Dove", kind: "object", w: 169.7, h: 212, tags: ["peace"],
+                        strokes: [LineArtStroke(d: "M0,0 L1,1", tone: nil, opacity: nil, dash: nil, fill: nil)]),
+         LineArtDrawing(key: "waves", name: "Waves", kind: "edge", w: 212, h: 51.7, tags: ["peace"],
+                        strokes: [LineArtStroke(d: "M0,9", tone: nil, opacity: nil, dash: nil, fill: nil)])]
+    }
+
+    private func add(_ key: String, to model: ActivitiesEditorContainer.Model, app: AppState) async {
+        await model.openLineArtPicker(swap: nil, app: app); model.lineArtPicker?.mark(key); await model.confirmLineArtPicker()
+    }
+
+    func testAddSelectSwapCancelAndDeleteOnATextPage() async throws {
+        let app = AppState(); app.lineArt = lineArtLibrary
+        let model = textModel(objects: 1)
+        await add("dove", to: model, app: app)
+        var entry = try XCTUnwrap(model.document.lineArt?.first)
+        XCTAssertEqual([entry.artKey, entry.color], ["dove", "#FFFFFF"]); XCTAssertEqual([entry.x, entry.width, entry.rotation], [220, 200, 0])
+        XCTAssertEqual(model.selectedLineArtID, entry.id); XCTAssertNil(model.lineArtPicker)
+        await model.tapObject(0); XCTAssertNil(model.selectedLineArtID)                     // D26: one selection at a time
+        model.selectLineArt(entry.id); XCTAssertLessThan(model.editingIndex, 0)
+        model.editLineArt(.init(id: entry.id, x: 100, y: 200, width: 320, rotation: 45)); model.setLineArtColor("#112233")
+        await model.openLineArtPicker(swap: entry.id, app: app)
+        XCTAssertEqual(model.lineArtPicker?.markedKey, "dove")
+        let before = model.document
+        model.lineArtPicker?.mark("waves"); model.cancelLineArtPicker()
+        XCTAssertEqual(model.document, before)
+        await model.openLineArtPicker(swap: entry.id, app: app); model.lineArtPicker?.mark("waves"); await model.confirmLineArtPicker()
+        let id = entry.id; entry = try XCTUnwrap(model.document.lineArt?.first)
+        XCTAssertEqual([entry.id, entry.artKey, entry.color], [id, "waves", "#112233"])
+        XCTAssertEqual([entry.x, entry.y, entry.width, entry.rotation], [100, 200, 320, 45])
+        await model.deleteLineArt(id)
+        XCTAssertEqual(model.document.lineArt, []); XCTAssertNil(model.selectedLineArtID)
+    }
+
+    func testADrawingMovesOnAThemedPageAndTheToolDisablesAtTwelve() async throws {
+        let app = AppState(); app.lineArt = lineArtLibrary
+        let model = textModel(objects: 1, themeId: "sage")
+        XCTAssertNotNil(model.lineArtSwatches)
+        XCTAssertTrue(ActivitiesEditorMapper.pageBarTools(kind: "text", isFlow: false).contains(.lineArt))
+        for _ in 0..<12 { await add("dove", to: model, app: app) }
+        XCTAssertEqual(model.document.lineArt?.count, 12); XCTAssertFalse(model.lineArtToolEnabled)
+        await model.openLineArtPicker(swap: nil, app: app)
+        XCTAssertNil(model.lineArtPicker)
+        let id = try XCTUnwrap(model.document.lineArt?.first?.id)
+        model.editLineArt(.init(id: id, x: 50, y: 60, width: nil, rotation: nil))
+        XCTAssertEqual(model.document.lineArt?.first?.x, 50)
     }
 }
 

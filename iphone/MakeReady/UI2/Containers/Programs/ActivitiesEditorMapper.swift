@@ -136,7 +136,8 @@ enum ActivitiesEditorMapper {
     /// another kind.
     static func pageBarTools(kind: String, isFlow: Bool) -> [ActivitiesEditorScreen.Tool] {
         if isFlow { return [.background, .add, .padding, .actions, .verticalAlignment] }
-        return kind == "text" ? [.theme, .background, .actions] : [.background, .actions]
+        // line-art-editing D12: Line art follows Background on a canvas text page.
+        return kind == "text" ? [.theme, .background, .lineArt, .actions] : [.background, .actions]
     }
 
     /// activity-preview-edit D5, D7, D10, D20: a flow page — its blocks at the stack's frames (the vertical alignment already
