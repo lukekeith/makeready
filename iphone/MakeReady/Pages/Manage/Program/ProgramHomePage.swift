@@ -79,9 +79,13 @@ struct ProgramHomePage: View {
     }
 
     /// Lessons that have no activities. A study cannot be published until
-    /// every lesson has at least one activity.
+    /// every lesson has at least one activity; a cover is not one (D15).
+    static func lessonsWithoutActivities(in lessons: [Lesson]) -> [Lesson] {
+        lessons.filter { $0.activities.withoutCover.isEmpty }
+    }
+
     private var lessonsWithoutActivities: [Lesson] {
-        lessons.filter { $0.activities.isEmpty }
+        Self.lessonsWithoutActivities(in: lessons)
     }
 
     /// Message shown when a publish attempt is blocked by lessons missing activities.

@@ -169,4 +169,19 @@ final class StudyProgramHomeMapperTests: XCTestCase {
         XCTAssertEqual(state(input(program(), lessons: lessons, activeDay: 2)).activeDay, 2)
         XCTAssertEqual(state(input(program(), activeDay: 3)).activeDay, 1)
     }
+
+    /// D15: the sort list leaves the cover out, so a lesson's sort needs two non-cover activities.
+    func testLessonSortNeedsTwoNonCoverActivities() {
+        let s = state(input(program(), lessons: [lesson(id: "a", kinds: ["cover", "text"]), lesson(id: "b", kinds: ["cover", "text", "poll"])]))
+        XCTAssertEqual(s.lessonSortEnabled, [false, true])
+    }
+
+    /// A lesson whose activities are of those kinds, in order.
+    private func lesson(id: String, kinds: [String]) -> Lesson {
+        let activities = kinds.enumerated().map { i, kind -> ActivitySummary in
+            let json = #"{"id":"\#(id)-\#(i)","activityKey":"k-\#(id)-\#(i)","position":\#(i),"kind":"\#(kind)","title":"\#(kind)","document":{"schemaVersion":1,"kind":"\#(kind)","content":{"type":"canvas","objects":[]}}}"#
+            return try! JSONDecoder.apiDecoder.decode(ActivitySummary.self, from: Data(json.utf8))
+        }
+        return Lesson(id: id, position: 1, title: id, activities: activities)
+    }
 }
