@@ -75,7 +75,7 @@
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | EDIT | `ActivityDocumentBackup` unique `[sourceTable, sourceId]` → `[sourceTable, sourceId, reason]` | none (not on any API) | one backup per document per migration, so this job cannot overwrite an earlier migration's original (D10) | audit 2026-12-14 |
+| SC1 | EDIT | `ActivityDocumentBackup` unique `[sourceTable, sourceId]` → `[sourceTable, sourceId, reason]` | none (not on any API) | one backup per document per migration, so this job cannot overwrite an earlier migration's original (D10) | landed 2026-12-14 · `20261214151525_activity_backup_reason` |
 
 `data_jobs` already exists (lesson-covers-everywhere SC1). No API shape changes.
 
