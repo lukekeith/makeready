@@ -323,8 +323,8 @@ router.get('/media/sources', requireAuth, async (req, res) => {
  * @openapi
  * /api/media/stock:
  *   get:
- *     summary: The five starter photos in MakeReady's library (cover-designs D11)
- *     description: In fixed order; a stock id whose library row is missing is omitted.
+ *     summary: The five stock photos, served from MakeReady's Backgrounds (starters-from-backgrounds D2)
+ *     description: In fixed order; each id resolves to the active Backgrounds row for its key, and an id with no such row is omitted. width and height are as stored, so may be null.
  *     tags: [Media Library]
  *     security:
  *       - userSession: []

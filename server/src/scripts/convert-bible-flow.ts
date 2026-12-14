@@ -125,9 +125,9 @@ async function convertRows(
       continue
     }
     await tx.activityDocumentBackup.upsert({
-      where: { sourceTable_sourceId: { sourceTable: table, sourceId: row.id } },
+      where: { sourceTable_sourceId_reason: { sourceTable: table, sourceId: row.id, reason: REASON } },
       create: { sourceTable: table, sourceId: row.id, kind: 'bible', document: plain(row.document), reason: REASON },
-      update: { kind: 'bible', document: plain(row.document), reason: REASON },
+      update: { kind: 'bible', document: plain(row.document) },
     })
     await writeDocument(tx, table, row.id, parsed.document)
     if (row.versionId) touched.add(row.versionId)
@@ -142,7 +142,7 @@ async function restoreRows(
 ): Promise<Set<string>> {
   const touched = new Set<string>()
   const backups = await tx.activityDocumentBackup.findMany({
-    where: { sourceTable: table, sourceId: { in: rows.map((r) => r.id) } },
+    where: { sourceTable: table, sourceId: { in: rows.map((r) => r.id) }, reason: REASON },
   })
   const backupOf = new Map(backups.map((b) => [b.sourceId, b]))
   for (const row of rows) {

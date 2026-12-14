@@ -169,9 +169,20 @@ describe('convertBibleFlow', () => {
     const after = await prisma.contentActivity.findUniqueOrThrow({ where: { id: rowIds.published } })
     expect(after.updatedAt).toEqual(before.updatedAt)
     const backup = await prisma.activityDocumentBackup.findUniqueOrThrow({
-      where: { sourceTable_sourceId: { sourceTable: 'content_activities', sourceId: rowIds.published } },
+      where: { sourceTable_sourceId_reason: { sourceTable: 'content_activities', sourceId: rowIds.published, reason: 'bible-flow' } },
     })
     expect(backup).toMatchObject({ kind: 'bible', reason: 'bible-flow', document: CASE.input })
+  })
+
+  it("restore leaves another migration's backup", async () => {
+    const { scope, rowIds } = await seed()
+    await convertBibleFlow({ mode: 'apply', ...scope })
+    await prisma.activityDocumentBackup.create({
+      data: { sourceTable: 'content_activities', sourceId: rowIds.published, kind: 'bible', document: { marker: 'other' }, reason: 'other-migration' },
+    })
+    await convertBibleFlow({ mode: 'restore', ...scope })
+    const left = await prisma.activityDocumentBackup.findMany({ where: { sourceId: rowIds.published } })
+    expect(left.map((b) => b.reason)).toEqual(['other-migration'])
   })
 
   it('restore returns originals and skips edited and deleted rows', async () => {

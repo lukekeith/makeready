@@ -179,6 +179,8 @@ export interface MainDeps {
   loadLayers(): Promise<LoadedLayers>
   createPrisma(url: string): PrismaClient
   refresh(): Promise<RefreshResult>
+  /** Mirrors production's Backgrounds into the local library (D5); a reset calls it last. */
+  syncBackgrounds(env: Record<string, string | undefined>): Promise<void>
   sleep(ms: number): Promise<void>
   now(): Date
   log(line: string): void
@@ -186,6 +188,21 @@ export interface MainDeps {
 }
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+/** After a reset that succeeded: the Backgrounds sync (D5, D14). Never throws — a failed sync warns. */
+export async function syncAfterReset(
+  command: Command,
+  scenario: Scenario,
+  env: Record<string, string | undefined>,
+  deps: MainDeps
+): Promise<void> {
+  if (command !== 'reset' || scenario === NEW_GROUP_SCENARIO) return
+  try {
+    await deps.syncBackgrounds(env)
+  } catch (err) {
+    deps.error(`fixtures: ⚠️  Backgrounds sync skipped — ${messageOf(err)}`)
+  }
+}
 
 export async function main(
   argv: readonly string[],
@@ -232,6 +249,7 @@ export async function main(
       log: (line) => deps.log(line),
     })
     deps.log(formatCounts(counts))
+    await syncAfterReset(parsed.command, scenario, env, deps)
     return 0
   } catch (err) {
     deps.error(`fixtures: ${messageOf(err)}`)
@@ -247,6 +265,14 @@ export function liveDeps(): MainDeps {
     createPrisma: (url) => new PrismaClient({ datasourceUrl: url }),
     // Imported lazily: the analytics service opens its pg pool from env on first use.
     refresh: async () => (await import('../src/services/analytics.service.js')).refreshAnalytics(),
+    syncBackgrounds: async (env) => {
+      if (process.env.VITEST) return // as seedImages: no test reaches the network
+      const { syncBackgrounds } = await import('../scripts/media-backgrounds-sync.js')
+      const r = await syncBackgrounds({ env })
+      if (r.status === 'synced') {
+        console.log(`fixtures: Backgrounds sync — ${r.created.length} created, ${r.present} already there, ${r.failed.length} failed`)
+      }
+    },
     sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
     now: () => new Date(),
     log: (line) => console.log(line),

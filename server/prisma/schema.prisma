@@ -1160,7 +1160,7 @@ model ActivityDocumentBackup {
   reason               String // Why it was written, e.g. bible-flow
   createdAt            DateTime @default(now())
 
-  @@unique([sourceTable, sourceId])
+  @@unique([sourceTable, sourceId, reason])
   @@map("activity_document_backups")
 }
 

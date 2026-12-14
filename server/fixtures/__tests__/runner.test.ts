@@ -5,7 +5,9 @@ import {
   availableScenarios,
   main,
   parseCommand,
+  liveDeps,
   refreshUntilRan,
+  syncAfterReset,
 } from '../runner.js'
 
 const LOCAL_ENV = {
@@ -25,6 +27,7 @@ function stubDeps(overrides: Partial<MainDeps> = {}) {
     }),
     createPrisma,
     refresh: async () => ({ refreshed: true }),
+    syncBackgrounds: async () => undefined,
     sleep: async () => undefined,
     now: () => new Date('2026-10-25T15:00:00Z'),
     log: () => undefined,
@@ -131,5 +134,27 @@ describe('refreshUntilRan (D10)', () => {
     await expect(refreshUntilRan(refresh, sleep)).rejects.toThrow('advisory lock')
     expect(refresh).toHaveBeenCalledTimes(16)
     expect(sleep).toHaveBeenCalledTimes(15)
+  })
+})
+
+describe('syncAfterReset (D5, D14)', () => {
+  it('only a reset runs the sync, and never fails on it', async () => {
+    const syncBackgrounds = vi.fn(async (_env: Record<string, string | undefined>) => undefined)
+    const { deps, errors } = stubDeps({ syncBackgrounds })
+    await syncAfterReset('seed', 'full', LOCAL_ENV, deps)
+    await syncAfterReset('reset', 'new-group', LOCAL_ENV, deps)
+    expect(syncBackgrounds).not.toHaveBeenCalled()
+    await syncAfterReset('reset', 'full', LOCAL_ENV, deps)
+    await syncAfterReset('reset', 'empty', LOCAL_ENV, deps)
+    expect(syncBackgrounds.mock.calls).toEqual([[LOCAL_ENV], [LOCAL_ENV]])
+    expect(errors).toEqual([])
+    const failing = stubDeps({ syncBackgrounds: async () => { throw new Error('offline') } })
+    await expect(syncAfterReset('reset', 'full', LOCAL_ENV, failing.deps)).resolves.toBeUndefined()
+    expect(failing.errors).toEqual(['fixtures: ⚠️  Backgrounds sync skipped — offline'])
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    try {
+      await expect(liveDeps().syncBackgrounds({ ...LOCAL_ENV, MAKEREADY_API_KEY: 'mr_test' })).resolves.toBeUndefined()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally { fetchSpy.mockRestore() }
   })
 })

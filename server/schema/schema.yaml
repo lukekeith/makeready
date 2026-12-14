@@ -2836,7 +2836,7 @@ models:
         type: datetime
         default: now()
     unique:
-      - fields: [sourceTable, sourceId]
+      - fields: [sourceTable, sourceId, reason]
 
   DataJob:
     table_name: data_jobs
