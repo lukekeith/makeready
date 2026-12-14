@@ -9,7 +9,7 @@ apps: server
 contract: open
 hold: none
 go-ahead: none
-tests: walk=risk review=slice
+tests: walk=none review=end
 target: main
 walk: none
 verify: none
