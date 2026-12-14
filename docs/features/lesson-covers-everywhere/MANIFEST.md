@@ -6,7 +6,7 @@ ticket: none
 branch: builder/lesson-covers-everywhere
 pr: none
 apps: server+client+iphone
-contract: open
+contract: frozen 2026-12-13
 hold: none
 go-ahead: auto (recommended) 2026-12-13
 tests: walk=risk review=slice
