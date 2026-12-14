@@ -1,7 +1,7 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/text-edit-in-place
-head: 9060a4ca
+head: 770a2387
 ticket: none
 branch: main
 pr: none
