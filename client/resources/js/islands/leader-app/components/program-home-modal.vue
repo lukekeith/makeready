@@ -22,6 +22,7 @@ import {
   type OverlayContext,
 } from '../overlay/overlay.store'
 import { useConfirmDialog } from '../overlay/confirm-dialog.store'
+import { contentActivityCount } from '../stores/lesson-content'
 import {
   useLeaderProgram,
   type ExportPreview,
@@ -333,7 +334,7 @@ async function onReorderLessons(ids: string[]): Promise<void> {
 
 // iOS lessonsWithoutActivities: every lesson with an empty activities array.
 const lessonsWithoutActivities = computed(
-  () => (store.program?.lessons ?? []).filter((l) => !l.activities.length),
+  () => (store.program?.lessons ?? []).filter((l) => contentActivityCount(l.activities) === 0),
 )
 
 // iOS publishBlockedMessage — dynamically pluralized, exact strings.
