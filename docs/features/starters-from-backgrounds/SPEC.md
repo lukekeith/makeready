@@ -114,3 +114,14 @@
 | F9 | The iPhone tells a starter from a chosen picture by id (`TextThemeDocument.swift:85`), so the five mapped Backgrounds now count as starters on text and Bible pages. | accepted — stated in §Apps; no released-build fix possible |
 | F10 | The five mapped keys are in no committed file; production and local were checked 2026-12-13, staging was not, and staging's image also runs the boot job. | covered by D11 — a missing key leaves the starter and the job unfinished rather than breaking pages |
 | F11 | The first production run cannot be undone by `--restore` once the starters are deleted, and production has no CLI access. | accepted — the repoint is an id swap to the owner's mapped picture; backups stay in the table for a hand repair |
+
+## Plan
+
+The plan, task by task: `docs/features/starters-from-backgrounds/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · One document backup per migration (SC1)
+- Phase 1 · Task 2 · Stock ids resolve to Backgrounds; the starter import is removed
+- Phase 1 · Task 3 · Repoint every document that names a starter, with restore
+- Phase 1 · Task 4 · Delete unreferenced starters; the run and `npm run data:starters`
+- Phase 1 · Task 5 · The run-once boot job, before the covers job
+- Phase 1 · Task 6 · `media:backgrounds:sync`, run by every fixtures reset

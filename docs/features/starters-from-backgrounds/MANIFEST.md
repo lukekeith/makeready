@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/features/starters-from-backgrounds
-head: 8d469797
+head: 25e765a8
 ticket: none
 branch: builder/starters-from-backgrounds
 pr: none
