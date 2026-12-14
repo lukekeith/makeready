@@ -24,7 +24,7 @@ enum LineArtPalette {
         for decoration in theme.decorations {
             switch decoration {
             case .panel(let color, _, _), .split(let color): colors.append(color)
-            default: colors.append(theme.accent)
+            default: break   // the other decorations carry no colour of their own (they draw in the accent, already listed)
             }
         }
         switch theme.background {
@@ -48,7 +48,7 @@ enum LineArtPalette {
     }
 
     /// D10: uppercased, de-duplicated in order, cut to 9, then white and black while there is room.
-    private static func page(_ colors: [String]) -> [String] {
+    static func page(_ colors: [String]) -> [String] {
         var page: [String] = []
         for color in colors.map({ $0.uppercased() }) where !page.contains(color) { page.append(color) }
         page = Array(page.prefix(pageSize))
