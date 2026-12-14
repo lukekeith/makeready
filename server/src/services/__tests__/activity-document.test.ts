@@ -678,6 +678,21 @@ describe('content.lineArt', () => {
     expect(r.ok && r.document.content.lineArt).toEqual([{ nonsense: true }])
   })
 
+  it('lineArt is part of the document and changes the lesson content hash on text and cover', () => {
+    for (const kind of ['text', 'cover']) {
+      const hashOf = (lineArt?: unknown) => {
+        const r: any = parseActivityDocument(lineArt === undefined ? structuredClone(EXAMPLES[kind]) : withArt(kind, lineArt), kind)
+        expect(r.ok).toBe(true)
+        return hashLessonContent({ title: 'Day 1', activities: [{ activityKey: 'k1', position: 0, kind, title: 'A', document: r.document }] })
+      }
+      const bare = hashOf()
+      const withDove = hashOf([entry()])
+      expect(withDove).not.toBe(bare)
+      expect(hashOf([entry()])).toBe(withDove)
+      expect(hashOf([entry({ color: '#112233' })])).not.toBe(withDove)
+    }
+  })
+
   it('an oversized document is TOO_LARGE before its shape is checked', () => {
     const huge = Array.from({ length: 12 }, (_, i) => entry({ id: `a${i}`, strokes: Array(64).fill({ d: 'M'.repeat(8000) }) }))
     expect(parseActivityDocument(withArt('text', huge), 'text')).toMatchObject({ ok: false, code: 'TOO_LARGE' })
