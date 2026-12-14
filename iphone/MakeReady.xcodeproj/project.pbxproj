@@ -504,6 +504,9 @@
 		C1A7A0000000000000000B03 /* LineArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000B01 /* LineArt.swift */; };
 		C1A7A0000000000000000D02 /* LineArtDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000D01 /* LineArtDocument.swift */; };
 		C1A7A0000000000000000D03 /* LineArtDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000D01 /* LineArtDocument.swift */; };
+		C1A7A0000000000000000F02 /* LineArtMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000F01 /* LineArtMapper.swift */; };
+		C1A7A0000000000000000F03 /* LineArtMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000F01 /* LineArtMapper.swift */; };
+		C1A7A0000000000000000F05 /* LineArtMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000F04 /* LineArtMapperTests.swift */; };
 		C1A7A0000000000000000C02 /* LineArtActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000C01 /* LineArtActions.swift */; };
 		C1A7A0000000000000000C03 /* LineArtActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000C01 /* LineArtActions.swift */; };
 		5589BDEC6FBF06AAB4BC15B8 /* PollActivityMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F56E7C1A570E4971C15EB1 /* PollActivityMapper.swift */; };
@@ -2256,6 +2259,8 @@
 		C1A7A0000000000000000D01 /* LineArtDocument.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtDocument.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000D04 /* LineArtDocumentTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtDocumentTests.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000E04 /* LineArtDesignTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtDesignTests.swift; sourceTree = "<group>"; };
+		C1A7A0000000000000000F01 /* LineArtMapper.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtMapper.swift; sourceTree = "<group>"; };
+		C1A7A0000000000000000F04 /* LineArtMapperTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtMapperTests.swift; sourceTree = "<group>"; };
 		C1A7A0000000000000000F04 /* LineArtScreenTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtScreenTests.swift; sourceTree = "<group>"; };
 		A41943AAF130DCA5A2778646 /* ToggleField.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ToggleField.swift; sourceTree = "<group>"; };
 		A46C913F3CC4A3D7BB8683E8 /* MemoTranscriber.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MemoTranscriber.swift; sourceTree = "<group>"; };
@@ -2875,6 +2880,7 @@
 				3C75720728AB029A1454A1E1 /* viewer-engine-vectors.json */,
 				2DAB5B84F040A09C2E6158A4 /* ViewerEngine.swift */,
 				B784FDCBFA5F86673202055F /* ActivityViewerMapper.swift */,
+				C1A7A0000000000000000F01 /* LineArtMapper.swift */,
 				EA6FD5D239C675D47EC97DD9 /* ViewerVideoHost.swift */,
 				54A9BF295F13AFC564F9E285 /* ViewerYouTubeHost.swift */,
 			);
@@ -3389,6 +3395,7 @@
 				C1A7A0000000000000000A03 /* LineArtActionsTests.swift */,
 				C1A7A0000000000000000D04 /* LineArtDocumentTests.swift */,
 				C1A7A0000000000000000E04 /* LineArtDesignTests.swift */,
+				C1A7A0000000000000000F04 /* LineArtMapperTests.swift */,
 				C1A7A0000000000000000F04 /* LineArtScreenTests.swift */,
 				83258CB074CE451E434761D2 /* GroupPatchTests.swift */,
 				DC52F14565247106FF0CBE8B /* GroupDeleteCleanupTests.swift */,
@@ -4908,6 +4915,7 @@
 				C1A7A0000000000000000A04 /* LineArtActionsTests.swift in Sources */,
 				C1A7A0000000000000000D05 /* LineArtDocumentTests.swift in Sources */,
 				C1A7A0000000000000000E05 /* LineArtDesignTests.swift in Sources */,
+				C1A7A0000000000000000F05 /* LineArtMapperTests.swift in Sources */,
 				C1A7A0000000000000000F05 /* LineArtScreenTests.swift in Sources */,
 				CBA6E822EF1EDE6C26592A91 /* GroupPatchTests.swift in Sources */,
 				686083CFAF5B43EB43926635 /* GroupDeleteCleanupTests.swift in Sources */,
@@ -5482,6 +5490,7 @@
 				4FDC4B73299B869FADAD3C32 /* ActivitiesEditorMapper.swift in Sources */,
 				C1148195453B140C584E4D4C /* ViewerEngine.swift in Sources */,
 				69DAFA7DE9F2EC87444C60E9 /* ActivityViewerMapper.swift in Sources */,
+				C1A7A0000000000000000F02 /* LineArtMapper.swift in Sources */,
 				A252E2915F790C94B767008B /* ViewerVideoHost.swift in Sources */,
 				23910EECC86C4A3EE1C64F62 /* ViewerYouTubeHost.swift in Sources */,
 				5CFA3364670453B609E9B348 /* ActivityBackgroundPalettes.swift in Sources */,
@@ -6267,6 +6276,7 @@
 				FC8EA81B10BDEAF5140724B1 /* ActivitiesEditorMapper.swift in Sources */,
 				4681EF27D27943E13C5737BA /* ViewerEngine.swift in Sources */,
 				9757EF66799C95FDF4CE39A5 /* ActivityViewerMapper.swift in Sources */,
+				C1A7A0000000000000000F03 /* LineArtMapper.swift in Sources */,
 				3DE525989C89C003306FA635 /* ViewerVideoHost.swift in Sources */,
 				1C705406481F839B12675D1A /* ViewerYouTubeHost.swift in Sources */,
 				C3DADC8221128085E04DC87D /* ActivityBackgroundPalettes.swift in Sources */,

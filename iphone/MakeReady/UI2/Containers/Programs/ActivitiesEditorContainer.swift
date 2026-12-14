@@ -849,6 +849,9 @@ struct ActivitiesEditorContainer: View {
         guard hostedPreview || (model.hasPageModes && model.pageMode == .preview) else { return }
         let slides = app.activities(forVersion: model.lessonVersionId).sorted { $0.position < $1.position }
         guard let index = slides.firstIndex(where: { $0.id == model.activityId }) else { return }
+        state.neighbourLineArt = ActivitiesEditorMapper.neighbourLineArt(
+            previous: index > 0 ? slides[index - 1].document : nil,
+            next: index + 1 < slides.count ? slides[index + 1].document : nil)
         if index > 0 {
             if slides[index - 1].kind == "cover" {
                 state.previousIsCover = true

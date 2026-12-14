@@ -87,8 +87,11 @@ enum ActivityViewerMapper {
             case .end:
                 s.pageKinds.append("end")
                 s.appendPage(title: payload.version.title ?? "", background: .default, media: payload.media)
+                s.pageLineArt.append([])
             case .activity(let activity):
                 append(activity, index: index, to: &s, media: payload.media, playback: playback)
+                // line-art-editing D20: every page takes a row, so the arrays stay parallel; the screen draws a text page's.
+                s.pageLineArt.append(LineArtMapper.items(for: activity.document))
             }
         }
         return s
@@ -197,8 +200,8 @@ enum ActivityViewerMapper {
             titleStyle: style(content.titleStyle),
             subtitleStyle: style(content.subtitleStyle),
             background: background,
-            // line-art-editing D14: a line-art design draws its default drawing.
-            lineArt: CoverDesign.of(content.theme).lineArt.map { [$0.item] } ?? [],
+            // line-art-editing D14: absent draws the design's default, `[]` none, entries as stored.
+            lineArt: LineArtMapper.items(for: content),
             mode: mode
         )
     }

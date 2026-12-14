@@ -85,6 +85,8 @@ enum ActivitiesEditorMapper {
             loadFailed: false
         )
         state.objectIDs = objects.map(\.id)
+        // line-art-editing D7, D20: the page's own drawings (a text page's entries; none on any other kind, D28).
+        state.lineArt = LineArtMapper.items(for: document)
         // text-themes D18: Theme leads the page bar on a canvas text page only.
         state.showsThemeTool = pageBarTools(kind: kind, isFlow: document.flow != nil).contains(.theme)
         // text-themes D19: a theme id, known or not, owns the placement — nothing moves, scales or is dragged to delete.
@@ -115,6 +117,11 @@ enum ActivitiesEditorMapper {
         // write-activity D3/D15: a write is its own hosted page, never "poll" and never read-only.
         if kind == "write" { state.canvasContent = "write" }
         return state
+    }
+
+    /// line-art-editing D20: the drawings of the pages either side, for the swipe's incoming page.
+    static func neighbourLineArt(previous: ActivityDocument?, next: ActivityDocument?) -> ActivitiesEditorScreen.State.NeighbourLineArt {
+        .init(previous: previous.map(LineArtMapper.items(for:)) ?? [], next: next.map(LineArtMapper.items(for:)) ?? [])
     }
 
     /// bible-themes D7: the style the page draws at its verse count's tier — nil when unthemed or the id is not in this
