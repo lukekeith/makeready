@@ -204,6 +204,9 @@ struct ActivitiesEditorScreen: View {
         /// §51.3: the cover is being edited — the Idle `backAndLink` header's Done is enabled whatever
         /// `canSave` says and fires `onDone`. `coverTextEditing` (§50) still wins while a text is typed.
         var coverEditing: Bool = false
+        /// Owner 2026-12-14 (editor-cancel-save): the page differs from how it was when Edit began — the header's
+        /// trailing action reads "Save" instead of "Done". The container sets it; `false` outside Edit.
+        var editChanged: Bool = false
         /// §35.1 `videoRecorder` (video-recorder P3): the header and the chips fade out while the
         /// inline recorder records; the layout keeps its place.
         var videoRecorderHidesChrome: Bool = false
@@ -1477,8 +1480,11 @@ struct ActivitiesEditorScreen: View {
         // Highlighting is `textButtons` Cancel · Done.
         PageHeader(
             // §50.2: while a cover text is edited, Cancel at the left and the C-159 check at the right.
+            // Owner 2026-12-14 (editor-cancel-save): the whole of Edit is `textButtons` — Cancel leaves Edit for this
+            // activity (`onCancel`); the back glyph is Preview's alone.
             style: isToolMode || state.coverTextEditing
-                ? .textButtons : (state.loadFailed || showsReviewSave ? .default : .backAndLink),
+                ? .textButtons
+                : (state.loadFailed || showsReviewSave ? .default : (isInEdit ? .textButtons : .backAndLink)),
             title: Self.title,
             showTitle: true,
             showIcons: false,
@@ -1486,7 +1492,8 @@ struct ActivitiesEditorScreen: View {
             leadingGlyph: .back,
             rightButtons: [],
             // §50.2: the check is the trailing control — no text action beside it.
-            trailingLabel: state.coverTextEditing ? "" : Self.doneLabel,
+            // editor-cancel-save: "Done" until the page differs from how Edit found it, then "Save".
+            trailingLabel: state.coverTextEditing ? "" : (state.editChanged ? Self.saveLabel : Self.doneLabel),
             // Owner 2026-12-10: in page Edit mode Done is always live (it leaves the editor), even
             // with nothing to save — the bar's ✓ only returns to Preview.
             // §51.3: while the cover is edited, Done is live whatever `canSave` says.
@@ -4736,6 +4743,8 @@ struct ActivitiesEditorScreen: View {
     private static let processingLabel = "Processing…"
     private static let saveLabel = "Save"
     private static let doneLabel = "Done"
+    /// editor-cancel-save: a text or Bible page in Edit, or the cover in Edit with no text being typed.
+    private var isInEdit: Bool { (isPaged && state.pageMode == "edit") || state.coverEditing }
     private static let videoMenuAction = "More actions"
     private static let deleteVideoTitle = "Delete this video?"
     private static let deleteEverywhereLabel = "Delete video everywhere"

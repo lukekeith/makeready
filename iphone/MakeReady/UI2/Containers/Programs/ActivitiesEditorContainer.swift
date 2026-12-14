@@ -808,6 +808,8 @@ struct ActivitiesEditorContainer: View {
         state.videoScrubberVisible = model.videoScrubberVisible
         // Owner 2026-11-08: the Idle Done is muted until there is something to save.
         state.canSave = model.phase == .ready && (model.document != model.savedDocument || model.hasUnsavedCoverTitle)
+        // editor-cancel-save: in Edit the header's trailing action reads "Save" once the page differs from its start.
+        state.editChanged = model.phase == .ready && model.editChanged
         return state
     }
 
@@ -1011,7 +1013,29 @@ struct ActivitiesEditorContainer: View {
         /// D26: a page opens in Preview; the image and passage pickers leave the mode alone, a chip resets it.
         /// Changing it never bumps `screenGeneration`, which would cut the view's transition (D2).
         private(set) var pageMode: PageMode = .preview {
-            didSet { if pageMode != oldValue { WatchLog.note("editor: \(pageMode == .edit ? "edit" : "preview")") } }
+            didSet {
+                guard pageMode != oldValue else { return }
+                WatchLog.note("editor: \(pageMode == .edit ? "edit" : "preview")")
+                if pageMode == .edit { editSessionStart = (document: document, title: nil) } else { editSessionStart = nil }
+            }
+        }
+        /// editor-cancel-save (owner 2026-12-14): the page — and, on a cover, the lesson title — as it was when Edit
+        /// began. The header reads "Save" once the page differs from it, and Cancel puts it back. Nil outside Edit.
+        private(set) var editSessionStart: (document: ActivityDocument, title: String?)?
+        /// editor-cancel-save: something changed since Edit began (edits save as they are made, so this is measured
+        /// against the Edit's start, not against the last save).
+        var editChanged: Bool {
+            guard let start = editSessionStart else { return false }
+            // A box or block this edit added and nobody has typed in yet is not a change.
+            var page = document
+            if isAddedBlockEmpty {
+                page = BibleFlowEditing.remove(typingBlockID, in: page)
+            } else if isAddedObjectEmpty {
+                page = ActivitiesEditorMapper.removeObject(at: editingIndex, from: page)
+            }
+            if page != start.document { return true }
+            guard let title = start.title else { return false }
+            return (cover?.lessonTitle ?? title) != title
         }
         private(set) var isSaving = false
         private(set) var saveError: SaveError?
@@ -1242,7 +1266,9 @@ struct ActivitiesEditorContainer: View {
         func cancel() async {
             if cancelBlockEdit() { return }
             if canvasContent == .cover, coverEditingSlot != nil { return cancelCoverTextEdit() }
-            guard editingIndex >= 0, !isDeleting else { return }
+            guard !isDeleting else { return }
+            // editor-cancel-save: with no text being typed, the header's Cancel leaves Edit and undoes the session.
+            guard editingIndex >= 0 else { return await cancelEditSession() }
             if let editStart, ActivitiesEditorMapper.isThemedTextPage(editStart) {
                 document = editStart
             } else if editAddedObject {
@@ -1266,6 +1292,37 @@ struct ActivitiesEditorContainer: View {
         }
 
         /// Done: commits the edit (a new object left empty is dropped) and saves the whole document.
+        /// editor-cancel-save (owner 2026-12-14): Cancel in Edit puts the page back as it was when Edit began — every
+        /// change since, saved or not — returns to Preview and stays in the editor. On a cover the lesson title goes
+        /// back with it. Outside Edit it does nothing.
+        func cancelEditSession() async {
+            guard phase == .ready else { return }
+            if canvasContent == .cover {
+                guard coverPageMode == .edit else { return }
+                WatchLog.note("editor: cover Cancel")
+                if let start = editSessionStart {
+                    document = start.document
+                    cover?.replaceDocument(start.document)
+                    if let title = start.title, cover?.lessonTitle != title { cover?.setTitle(title) }
+                }
+                coverTool = nil
+                coverPageMode = .preview
+                _ = await saveCover()
+                return
+            }
+            guard hasPageModes, pageMode == .edit else { return }
+            WatchLog.note("editor: header Cancel")
+            let start = editSessionStart
+            // Closed without its own save: the one save below writes the restored page.
+            themeSheetOpen = false
+            _ = cancelBlockEdit()
+            resetBlockEditing()
+            select("")
+            if let start { document = start.document }
+            pageMode = .preview
+            _ = await saveIfChanged()
+        }
+
         func done() async {
             WatchLog.note("editor: header Done")
             guard !isDeleting else { return }
@@ -2432,7 +2489,15 @@ struct ActivitiesEditorContainer: View {
         private(set) var coverSlot: CoverPage.Slot = .title
         /// cover-preview-mode (owner 2026-12-12): the cover opens in Preview, as a text page does; a tap enters Edit.
         private(set) var coverPageMode: PageMode = .preview {
-            didSet { if coverPageMode != oldValue { WatchLog.note("editor: cover \(coverPageMode == .edit ? "edit" : "preview")") } }
+            didSet {
+                guard coverPageMode != oldValue else { return }
+                WatchLog.note("editor: cover \(coverPageMode == .edit ? "edit" : "preview")")
+                if coverPageMode == .edit {
+                    editSessionStart = (document: document, title: cover?.lessonTitle ?? "")
+                } else {
+                    editSessionStart = nil
+                }
+            }
         }
         /// The text being edited in place on the page, or nil when none is.
         private(set) var coverEditingSlot: CoverPage.Slot? {
@@ -2516,35 +2581,45 @@ struct ActivitiesEditorContainer: View {
             // cover-designs D3, D19: Design opens the ThemeSheet over the page, never a panel above the bar.
             if tool == .design {
                 coverTool = nil
-                if previous != nil { _ = await saveCover() }
+                // Owner 2026-12-14: the sheet opens first — the closed panel's save must not hold it back.
                 await openThemeSheet(app: app ?? .shared)
+                if previous != nil { _ = await saveCover() }
                 return
             }
             coverTool = previous == tool ? nil : tool
             if previous != nil { _ = await saveCover() }
         }
 
-        /// D19: the sheet opens after the stock list is loaded (a failure still opens it, its cards without starters),
-        /// the cover's image and the starters are seeded, and the cards are built — so it never draws image-less cards.
+        /// Owner 2026-12-14 (supersedes D19's "opens after loading"): the sheet opens the moment it is asked for, its
+        /// cards drawn as skeletons; the stock list and the pictures load behind it and the cards are built when they
+        /// are in (a failed stock load still builds them, without starters). Cards never draw image-less: until its
+        /// state is built a card is a skeleton. A sheet reopened with nothing changed shows its cards at once.
         private func openThemeSheet(app: AppState) async {
             guard !themeSheetOpen, !themeSheetOpening else {
                 WatchLog.note("editor: designs sheet not opened (open \(themeSheetOpen), opening \(themeSheetOpening))")
                 return
             }
-            WatchLog.note("editor: designs sheet opening")
+            themeSheetApp = app
+            if themeCards.isEmpty || themeCardsKeyNow() != themeCardsKey { themeCards = [:] }
+            await openSheetThenLoad(app: app, wanted: { $0.canvasContent == .cover && $0.phase == .ready && $0.coverPageMode == .edit },
+                                    rebuild: { $0.rebuildThemeCards() })
+        }
+
+        /// Opens the sheet at once, then loads what its cards draw and builds them — unless the leader closed the sheet,
+        /// left Edit or left the page while it loaded.
+        private func openSheetThenLoad(app: AppState, wanted: (Model) -> Bool, rebuild: (Model) -> Void) async {
             themeSheetOpening = true
             defer { themeSheetOpening = false }
-            themeSheetApp = app
+            themeSheetOpen = true
+            WatchLog.note("editor: theme sheet open, cards loading")
             await loadStockForSheet(app: app)
             await seedImages(ActivitiesEditorContainer.themeSheetImageURLs(self, app: app))
-            // The leader may have left Edit, or the page, while the pictures loaded.
-            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else {
-                WatchLog.note("editor: designs sheet dropped (left Edit while loading)")
+            guard themeSheetOpen, wanted(self) else {
+                WatchLog.note("editor: theme sheet cards dropped (closed or left Edit while loading)")
                 return
             }
-            rebuildThemeCards()
-            themeSheetOpen = true
-            WatchLog.note("editor: designs sheet open")
+            rebuild(self)
+            WatchLog.note("editor: theme sheet cards built")
         }
 
         /// Builds the 24 cards' pages once; `editCover` calls it again only when what they draw has changed.
@@ -2607,16 +2682,11 @@ struct ActivitiesEditorContainer: View {
         /// are seeded and the cards are built, so its first frame is complete (cover-designs D19).
         func openTextThemeSheet(app: AppState? = nil) async {
             guard takesTextThemes, !themeSheetOpen, !themeSheetOpening else { return }
-            themeSheetOpening = true
-            defer { themeSheetOpening = false }
             let app = app ?? .shared
             themeSheetApp = app
-            await loadStockForSheet(app: app)
-            await seedImages(ActivitiesEditorContainer.themeSheetImageURLs(self, app: app))
-            // The leader may have left Edit, or the page, while the pictures loaded.
-            guard takesTextThemes else { return }
-            rebuildTextThemeCards()
-            themeSheetOpen = true
+            // Owner 2026-12-14: open at once with skeleton cards, then load and build them (see `openThemeSheet`).
+            if textThemeCards.isEmpty || textThemeCardsKeyNow() != textThemeCardsKey { textThemeCards = [:] }
+            await openSheetThenLoad(app: app, wanted: { $0.takesTextThemes }, rebuild: { $0.rebuildTextThemeCards() })
         }
 
         /// D3, D18: a theme card tapped — the theme applies to the working copy at once; nothing saves until the sheet
@@ -2711,15 +2781,11 @@ struct ActivitiesEditorContainer: View {
         /// and the cards are built, so its first frame is complete.
         func openBibleThemeSheet(app: AppState? = nil) async {
             guard takesBibleThemes, !themeSheetOpen, !themeSheetOpening else { return }
-            themeSheetOpening = true
-            defer { themeSheetOpening = false }
             let app = app ?? .shared
             themeSheetApp = app
-            await loadStockForSheet(app: app)
-            await seedImages(ActivitiesEditorContainer.themeSheetImageURLs(self, app: app))
-            guard takesBibleThemes else { return }
-            rebuildBibleThemeCards()
-            themeSheetOpen = true
+            // Owner 2026-12-14: open at once with skeleton cards, then load and build them (see `openThemeSheet`).
+            if bibleThemeCards.isEmpty || bibleThemeCardsKeyNow() != bibleThemeCardsKey { bibleThemeCards = [:] }
+            await openSheetThenLoad(app: app, wanted: { $0.takesBibleThemes }, rebuild: { $0.rebuildBibleThemeCards() })
         }
 
         /// D5: a card tapped — the theme (or Blank slate, `blank`) applies to the working copy at once; it saves once when
@@ -3693,12 +3759,29 @@ private struct ThemeCard: View {
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                     .clipped()
                     .allowsHitTesting(false)
+            } else {
+                ThemeCardSkeleton()
             }
         }
     }
 
     private static let pageWidth: CGFloat = 440
     private static let pageHeight: CGFloat = 956
+}
+
+/// Owner 2026-12-14: what a theme card draws until its page is built — the sheet opens at once and its cards
+/// fill in as their pictures load. A soft pulse on the card's own ground; decorative.
+struct ThemeCardSkeleton: View {
+    @State private var dimmed = false
+
+    var body: some View {
+        Token.white10
+            .opacity(dimmed ? 0.45 : 1)
+            .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: dimmed)
+            .onAppear { dimmed = true }
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
 }
 
 extension View {
