@@ -1,29 +1,27 @@
-Version 2.3.0 is mostly about how lessons look. Every lesson now opens with a cover page, cover pages have designs to choose from, text and Bible pages can take a theme, and a new Backgrounds source offers ready-made photos when you add an image. Lesson editing also behaves the same on every kind of page.
+Version 2.3.1 is mostly about how lessons look and how they are edited. Every lesson can open with a designed cover, text and Bible pages take themes, a new Backgrounds source offers ready-made photos, text is edited right where it sits, and you see a picture full screen before choosing it.
 
-**Lesson covers**
-Each lesson now starts with one cover page (title, subtitle and a date line) that stays first, shows in the player and thumbnails, and can be found by search.
-How to test: open a lesson in Edit lesson, then tap the cover. Edit its title and subtitle in place, change the size, swatches and image, and use Reset. The header should show Cancel and a check mark while you type, and the cover should lift above the keyboard.
+**Lesson covers and designs**
+Each lesson can start with a cover page (title, subtitle, date line) that stays first and shows in the player and thumbnails. Theme on a cover opens a sheet of photo and line-art designs.
+How to test: open a lesson in Edit lesson, tap the cover, edit its title and subtitle in place, then try several designs. The cover changes straight away and matches the player and thumbnails. Pick your own picture, switch to a solid design and back: your picture stays. Tapping off an open panel just closes it.
 
-**Cover designs**
-Tap Theme on a cover to open a sheet of designs: photo layouts and line-art drawings. The date line follows the lesson's scheduled date.
-How to test: pick several designs and close the sheet. The cover should change straight away and stay the same after you leave and reopen the lesson. Check that the player and the lesson thumbnails match the editor.
+**Text and Bible page themes**
+Text and Bible pages have a Theme tool that sets fonts, colours, layout and decorations; Blank slate clears it. Long passages step down a size so they fit.
+How to test: apply a few themes to a short text, a long passage and a Bible passage. Check the layout holds, the citation and verse numbers look right, and the player matches.
 
-**Text page themes**
-Text pages have a Theme tool. A theme sets the fonts, colours, layout and decorations, and Blank slate clears it. Long text steps down a size so it still fits.
-How to test: on a text page, apply three different themes, then edit the text. The layout should hold. Try a very long passage and check it fits. Apply Blank slate and check the page returns to plain.
+**Themes on a new page**
+Choosing a theme on an empty text page adds the theme's text box in its style, with a grey sample line as a placeholder; closing the sheet opens it for typing.
+How to test: add a text page, try themes, tap Done, and type. Your words take the theme's style; an untouched page shows no text in Preview.
 
-**Bible page themes**
-Bible pages have themes too: verse number styles, citation placement, quotation marks and drop caps, sized for short or long passages.
-How to test: apply themes to a single verse and to a long passage. Check the citation, the verse numbers, the player and the rail thumbnails.
+**Edit text in place**
+Tapping a text in Edit opens it where it is, at its own angle and size, and the page scrolls so your typing stays above the keyboard. A tap on a text now picks that text, even with another just below it.
+How to test: on a themed page, tap a text and type a long paragraph; it should not move. Rotate a text, then tap it: it opens at that angle.
 
-**Backgrounds (new image source)**
-The Choose image page now has tabs: Photos · Media · Backgrounds. Backgrounds is a curated set of full-screen photos, nature scenes followed by Bible scenes, with search and a Tags filter. It is also in the group and program cover menus.
-How to test: on any page's Image option, open Backgrounds and scroll. It should start at the first photo. Search for "eden" and pick a photo, and the page should fill with it at full quality. Also pick one for a group cover and frame it.
+**Backgrounds and picture preview**
+Choose image has tabs: Photos · Media · Backgrounds (nature and Bible scenes, with search and Tags). Tapping a picture in Media or Backgrounds opens it full screen; swipe, zoom, and tap Select (top right) to set it.
+How to test: on a page's Image option, a cover and a group cover, open Backgrounds, tap a picture, swipe, then Select. It is set at full quality when you return.
 
 **Editing behaves the same everywhere**
-In Preview, every page swipes to its neighbours (cover, text, Bible, poll, write, YouTube), and the neighbouring pages are drawn rather than blank. New poll, write and YouTube pages show a centred icon and don't scroll. Header Done ends Edit and stays in the editor, and leaves only from Preview.
-How to test: build a lesson with one of each page kind, then swipe through it in Preview and in Edit.
+In Preview every page swipes to its neighbours (cover, text, Bible, poll, write, YouTube), and neighbours are drawn, not blank. Header Done ends Edit and stays in the editor; it leaves only from Preview.
+How to test: build a lesson with one of each page kind and swipe through it in Preview and in Edit.
 
-Also: the background thumbnail appears beside the Image option, and the activity chips rail stays anchored.
-
-Please focus testing on: cover editing with the keyboard up, themed text and Bible pages with long passages, the Backgrounds tab on lesson pages and group covers, and swiping through a mixed lesson.
+Please focus testing on: covers (designs, your own picture, the panels), typing in place on themed and rotated text, choosing pictures with Select, and swiping through a mixed lesson.

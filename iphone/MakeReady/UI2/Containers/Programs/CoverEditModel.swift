@@ -79,7 +79,8 @@ final class CoverEditModel {
         Self.clearTextOverrides(&raw)
         let design = CoverDesign.of(theme)
         if let solid = design.solidColor {
-            for key in ["image", "gradient", "wash"] { raw[path: ["background", .key(key)]] = nil }
+            // Owner walk 2026-12-13: the leader's picture stays (a solid design draws none), so the next design gets it.
+            for key in ["gradient", "wash"] { raw[path: ["background", .key(key)]] = nil }
             raw[path: ["background", "color"]] = .string(solid)
         } else {
             if raw[path: ["background", "image"]] == nil, let starterMediaId {

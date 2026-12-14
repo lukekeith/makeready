@@ -80,6 +80,18 @@ final class ActivitiesEditorScreenContractTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorScreen.grabTarget(at: point, objects: [a, b], editedIndex: 0), 0)
     }
 
+    /// Owner walk 2026-12-13: a tap on a text's own box picks it even when the next text's padding
+    /// covers it — the short line above a paragraph 9 wu below it.
+    func testATapOnATextsOwnBoxBeatsANeighboursPadding() {
+        let line = Area(center: CGPoint(x: 220, y: 570), size: CGSize(width: 377, height: 40))
+        let paragraph = Area(center: CGPoint(x: 220, y: 657), size: CGSize(width: 377, height: 117))
+        XCTAssertEqual(ActivitiesEditorScreen.grabTarget(at: CGPoint(x: 220, y: 585), objects: [line, paragraph], editedIndex: nil), 0)
+        XCTAssertEqual(ActivitiesEditorScreen.grabTarget(at: CGPoint(x: 220, y: 585), objects: [line, paragraph], editedIndex: 1), 0)
+        // In the gap the nearer box wins: 593 is 3 from the line, 5.5 from the paragraph.
+        XCTAssertEqual(ActivitiesEditorScreen.grabTarget(at: CGPoint(x: 220, y: 593), objects: [line, paragraph], editedIndex: nil), 0)
+        XCTAssertEqual(ActivitiesEditorScreen.grabTarget(at: CGPoint(x: 220, y: 597), objects: [line, paragraph], editedIndex: nil), 1)
+    }
+
     // MARK: - D32: snapping (owner 2026-11-09)
 
     /// Rotation snaps to every 45° within 4° and lets go past the release window.

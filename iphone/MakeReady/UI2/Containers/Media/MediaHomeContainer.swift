@@ -28,15 +28,10 @@ struct MediaHomeContainer: View {
 
     /// The upload entry exists only on Home's own Media section.
     static func allowsUpload(_ mode: Mode) -> Bool { mode == .browse }
-    /// A tap opens the viewer everywhere except the cover picker, where it picks.
-    static func opensViewer(_ mode: Mode) -> Bool {
-        switch mode {
-        case .pick, .pickActivityBackground: return false
-        case .browse, .pushed: return true
-        }
-    }
+    /// picture-preview-before-picking: a tap opens the viewer in every mode; in a pick mode the viewer's Select picks.
+    static func opensViewer(_ mode: Mode) -> Bool { true }
     /// The modes whose tap picks a photo (under the "Choose image" header).
-    private static func picksAnImage(_ mode: Mode) -> Bool {
+    static func picksAnImage(_ mode: Mode) -> Bool {
         switch mode {
         case .pick, .pickActivityBackground: return true
         case .browse, .pushed: return false
@@ -231,13 +226,9 @@ struct MediaHomeContainer: View {
                     level = next
                     requestImages(tiles: tiles)
                 },
-                onTap: { id, frame in
-                    switch mode {
-                    case .pick(let owner): pick(id: id, owner: owner)
-                    case .pickActivityBackground(let activityId): pickBackground(id: id, activityId: activityId)
-                    case .browse, .pushed: open(id: id, frame: frame, tiles: tiles)
-                    }
-                },
+                // picture-preview-before-picking: a tap opens the viewer in every mode; a pick mode's viewer carries
+                // Back · title · Select, and Select picks the picture on screen (`select(tileID:)`).
+                onTap: { id, frame in open(id: id, frame: frame, tiles: tiles) },
                 onVisibleRangeChange: { range in
                     gridBox.visibleRange = range
                     requestImages(tiles: tiles)
@@ -298,7 +289,13 @@ struct MediaHomeContainer: View {
                 accessibilityLabel: { tiles.indices.contains($0) ? tiles[$0].title : "" },
                 placeholder: { index in tiles.indices.contains(index) ? tilePlaceholder(tiles[index]) : nil },
                 onIndexChange: { viewer?.current = $0 },
-                onClose: { viewer = nil; frozenTiles = nil }
+                onClose: { viewer = nil; frozenTiles = nil },
+                header: Self.picksAnImage(mode) ? { index, close in
+                    AnyView(PageHeader(style: .backAndLink, title: tiles.indices.contains(index) ? tiles[index].title : "",
+                                       rightButtons: [], trailingLabel: "Select",
+                                       onLeading: close,
+                                       onDone: { if tiles.indices.contains(index) { select(tileID: tiles[index].id) } }))
+                } : nil
             )
         })
         .task {
@@ -592,6 +589,17 @@ struct MediaHomeContainer: View {
     }
 
     /// media-library D9: frame the tapped photo as `owner`'s cover; the picker page is replaced by the
+    /// picture-preview-before-picking: the viewer's Select — closes the viewer, then picks the picture as a tap used to.
+    private func select(tileID id: String) {
+        viewer = nil
+        frozenTiles = nil
+        switch mode {
+        case .pick(let owner): pick(id: id, owner: owner)
+        case .pickActivityBackground(let activityId): pickBackground(id: id, activityId: activityId)
+        case .browse, .pushed: return
+        }
+    }
+
     /// Edit cover page. A photo that won't load leaves the picker up with a banner.
     private func pick(id: String, owner: CoverOwner) {
         guard !picking, let item = AppState.shared.mediaItem(id: id), let url = URL(string: item.url) else { return }

@@ -172,7 +172,15 @@ struct YoutubeEditorContainer: View {
             found.duration = YouTubeFormat.duration(summary.durationSeconds)
             found.coverURL = summary.coverUrl ?? "https://img.youtube.com/vi/\(videoId)/hqdefault.jpg"
             found.startsAt = YouTubeFormat.startsAt(startSeconds)
+            found.changed = Self.differs(videoId: videoId, startSeconds: pending?.startSeconds, from: previous)
             state = found
+        }
+
+        /// editor-cancel-save: a found video is a change when it is not the stored one at the stored start time.
+        static func differs(videoId: String, startSeconds: Int?, from stored: ActivityDocument?) -> Bool {
+            guard case .youtube(let clip)? = stored?.renderable, !clip.youtubeVideoId.isEmpty else { return true }
+            let storedStart = clip.startSeconds.flatMap { $0 > 0 ? Int($0) : nil }
+            return clip.youtubeVideoId != videoId || storedStart != startSeconds
         }
 
         private static func state(_ status: YoutubeEditorScreen.Status, link: String) -> YoutubeEditorScreen.State {
