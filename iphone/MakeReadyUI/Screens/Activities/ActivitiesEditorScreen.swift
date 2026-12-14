@@ -3975,11 +3975,15 @@ struct ActivitiesEditorScreen: View {
                 }
                 if !state.pageImageURL.isEmpty {
                     // §10.3: the wash colour (C-094, swatches only) and opacity (system Slider).
+                    // The page is the caller's to write (C-094 R-01): without `page` and
+                    // `onPageChange` a swipe tracks the finger and snaps back to page one.
                     TextColorPalette(currentColor: washColor, swatches: Self.palettePages,
+                                     page: palettePage,
                                      onSelect: { picked in
                                          guard let hex = Self.presetHex(picked) else { return }
                                          onBackground(.wash(color: hex, opacity: state.pageWashOpacity))
                                      },
+                                     onPageChange: { palettePage = $0 },
                                      showsWell: false,
                                      swatchMaterial: true,
                                      toolbarTone: state.toolbarTone)
