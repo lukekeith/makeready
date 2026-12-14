@@ -307,7 +307,7 @@ struct ActivitiesEditorContainer: View {
     private func lineArtPickerSheet(_ picker: LineArtPickerModel, onHidden: @escaping () -> Void) -> some View {
         let document = model.document
         var color = LineArtPalette.defaultColor(for: document)
-        if case .swap(let id, _) = picker.mode, let entry = document.lineArt?.first(where: { $0.id == id }) { color = entry.color }
+        if case .swap(let id, _) = picker.mode, let entry = model.lineArtEntry(id) { color = entry.color }
         let ground = document.background.color
         let items = picker.results.map { drawing in
             LineArtPickerSheet.Item(
@@ -460,6 +460,8 @@ struct ActivitiesEditorContainer: View {
                     onBackground: { Task { await model.selectCoverTool(.background) } },
                     onDesign: { Task { await model.selectCoverTool(.design) } },
                     onElements: { Task { await model.selectCoverTool(.elements) } },
+                    onLineArt: { Task { await model.selectCoverTool(.lineArt) } },
+                    onArtwork: { Task { await model.selectCoverTool(.artwork) } },
                     onReset: { Task { await model.openResetCover() } },
                     onDone: { Task { await model.coverDone() } },
                     onTapText: { slot in Task { await model.tapCoverText(slot) } },
@@ -468,7 +470,12 @@ struct ActivitiesEditorContainer: View {
                     onTapPage: { Task { await model.endCoverTextEdit() } },
                     // cover-editor-polish D5: the rail shows each frame, and writes and saves once on lift.
                     onSizeChange: { value in model.changeCoverSize(value) },
-                    onSizeEnded: { Task { await model.endCoverSize() } })
+                    onSizeEnded: { Task { await model.endCoverSize() } },
+                    // line-art-editing D4, D5, D6, D9, D11, D12: the Line art tool, a selected drawing's tools and its gestures.
+                    onLineArtSelect: { model.selectLineArt($0) },
+                    onLineArtEdit: { model.editLineArt($0) },
+                    onLineArtDelete: { id in Task { await model.deleteLineArt(id) } },
+                    onLineArtColor: { model.setLineArtColor($0) })
                 // Owner walk 2026-12-13: C-173 reads its picture from Ui2ImageCache, which SwiftUI does not observe, and the
                 // screen hands it the same closures every pass, so a picture landing after the page is drawn never reached
                 // it (dark until another edit). A new key once the picture is cached makes it read the cache again.
@@ -2557,6 +2564,8 @@ struct ActivitiesEditorContainer: View {
             didSet {
                 guard coverPageMode != oldValue else { return }
                 WatchLog.note("editor: cover \(coverPageMode == .edit ? "edit" : "preview")")
+                // line-art-editing D21: leaving Edit drops the selection and closes the picker with the page unchanged.
+                if coverPageMode != .edit { selectedLineArtID = nil; lineArtPicker = nil }
                 if coverPageMode == .edit {
                     editSessionStart = (document: document, title: cover?.lessonTitle ?? "")
                 } else {
@@ -2614,6 +2623,8 @@ struct ActivitiesEditorContainer: View {
 
         private func adoptCoverModel() {
             coverTool = nil
+            selectedLineArtID = nil
+            lineArtPicker = nil
             themeSheetOpen = false
             themeSheetOpening = false
             themeCards = [:]
@@ -2646,6 +2657,14 @@ struct ActivitiesEditorContainer: View {
         func selectCoverTool(_ tool: CoverEditorScreen.Tool, app: AppState? = nil) async {
             guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
             let previous = coverTool
+            // line-art-editing D12, D4: Line art and Artwork open the picker, never a panel above the bar.
+            if tool == .lineArt || tool == .artwork {
+                if tool == .artwork, selectedLineArtID == nil { return }
+                coverTool = nil
+                await openLineArtPicker(swap: tool == .artwork ? selectedLineArtID : nil, app: app ?? .shared)
+                if previous != nil { _ = await saveCover() }
+                return
+            }
             // cover-designs D3, D19: Design opens the ThemeSheet over the page, never a panel above the bar.
             if tool == .design {
                 coverTool = nil
@@ -2655,6 +2674,8 @@ struct ActivitiesEditorContainer: View {
                 return
             }
             coverTool = previous == tool ? nil : tool
+            // D26: a panel opening deselects the drawing — except Colour, which recolours it (D4).
+            if coverTool != nil, !(tool == .colour && selectedLineArtID != nil) { selectedLineArtID = nil }
             if previous != nil { _ = await saveCover() }
         }
 
@@ -2743,42 +2764,98 @@ struct ActivitiesEditorContainer: View {
         /// D27: puts the library into `app.lineArt`; the container swaps in one that signs out on a 401, tests their own.
         var loadLineArt: (AppState) async -> Bool = { app in await LineArtActions(state: app).loadLibrary() }
 
-        /// A `text` page drawn as a canvas takes line art, themed or not (D23); no other kind does (D28).
+        /// The id a cover's implicit default drawing is selected and edited under, until its first edit writes it (D14).
+        static let implicitLineArtID = "design"
+
+        /// A `text` page drawn as a canvas takes line art, themed or not (D23), and so does a cover in Edit; no other kind does (D28).
         private var takesLineArt: Bool {
-            phase == .ready && kind == "text" && canvasContent == .activity && document.flow == nil
+            guard phase == .ready else { return false }
+            if canvasContent == .cover { return coverPageMode == .edit }
+            return kind == "text" && canvasContent == .activity && document.flow == nil
         }
 
-        /// D24: the Line art tool is enabled while the page holds fewer than 12 drawings.
-        var lineArtToolEnabled: Bool { LineArtDocument.canAdd(to: document) }
+        /// D24: the Line art tool is enabled while the page draws fewer than 12 drawings — a cover's implicit default counts (D24).
+        var lineArtToolEnabled: Bool {
+            if canvasContent == .cover { return LineArtMapper.items(for: document).count < LineArtDocument.maxEntries }
+            return LineArtDocument.canAdd(to: document)
+        }
 
-        /// D10: the first swatch page — the theme's colours; nil on an unthemed page.
-        var lineArtSwatches: [String]? { LineArtPalette.textPage(themeId: document.themeId) }
+        /// D10: the first swatch page — the cover design's or the text theme's colours; nil on an unthemed text page.
+        var lineArtSwatches: [String]? {
+            if canvasContent == .cover { return cover.map { LineArtPalette.coverPage($0.theme) } }
+            return LineArtPalette.textPage(themeId: document.themeId)
+        }
+
+        /// The drawing `id` names on this page: its own entry, or a cover's implicit default (D14); nil when there is none.
+        func lineArtEntry(_ id: String) -> LineArtPlacement? {
+            if let entry = document.lineArt?.first(where: { $0.id == id }) { return entry }
+            guard canvasContent == .cover, id == Self.implicitLineArtID, document.lineArt == nil,
+                  case .cover(let content) = document.renderable else { return nil }
+            return LineArtMapper.placement(defaultOf: content.theme)
+        }
+
+        /// D14: one line-art change on the cover, through `CoverEditModel.editLineArt`. The implicit default is written first and the
+        /// change lands on its new id, which a selection on `design` follows. Returns the id the change ran on.
+        @discardableResult
+        private func editCoverLineArt(_ id: String, _ change: (String, ActivityDocument) -> ActivityDocument) -> String {
+            let implicit = id == Self.implicitLineArtID && document.lineArt == nil
+            var target = id
+            editCover { cover in
+                cover.editLineArt { document in
+                    if implicit, let written = document.lineArt?.first?.id { target = written }
+                    return change(target, document)
+                }
+            }
+            if target != id, selectedLineArtID == id { selectedLineArtID = target }
+            return target
+        }
 
         /// D5, D26: a tap or drag on a drawing selects it (nil deselects); text selection and typing end.
         func selectLineArt(_ id: String?) {
             if let id {
-                guard takesLineArt, document.lineArt?.contains(where: { $0.id == id }) == true else { return }
-                if editingIndex >= 0 { _ = endTextEditing() }
-                select("")
+                guard takesLineArt, lineArtEntry(id) != nil else { return }
+                if canvasContent == .cover {
+                    // D26: a drawing and a cover panel or an edited text never hold the selection together.
+                    coverTool = nil
+                    if coverEditingSlot != nil { finishCoverText(); UI2Keyboard.dismiss() }
+                } else {
+                    if editingIndex >= 0 { _ = endTextEditing() }
+                    select("")
+                }
             }
             selectedLineArtID = id
         }
 
         /// D6, D23: a move, resize or rotation, themed pages included; the document saves with the page, as text edits do.
         func editLineArt(_ edit: LineArtEdit) {
-            document = LineArtDocument.transforming(id: edit.id, x: edit.x.map(Double.init), y: edit.y.map(Double.init),
-                                                    width: edit.width.map(Double.init), rotation: edit.rotation, in: document)
+            let transform = { (id: String, document: ActivityDocument) in
+                LineArtDocument.transforming(id: id, x: edit.x.map(Double.init), y: edit.y.map(Double.init),
+                                             width: edit.width.map(Double.init), rotation: edit.rotation, in: document)
+            }
+            if canvasContent == .cover { editCoverLineArt(edit.id, transform); return }
+            document = transform(edit.id, document)
         }
 
         /// D9: the selected drawing's colour.
         func setLineArtColor(_ hex: String) {
             guard let id = selectedLineArtID else { return }
+            if canvasContent == .cover {
+                editCoverLineArt(id) { LineArtDocument.recoloring(id: $0, hex: hex, in: $1) }
+                return
+            }
             document = LineArtDocument.recoloring(id: id, hex: hex, in: document)
         }
 
         /// D6: dropped on the delete target — removed, deselected and saved.
         func deleteLineArt(_ id: String) async {
             let before = document
+            if canvasContent == .cover {
+                let target = editCoverLineArt(id) { LineArtDocument.removing(id: $0, from: $1) }
+                if selectedLineArtID == target { selectedLineArtID = nil }
+                guard document != before else { return }
+                _ = await saveCover()
+                return
+            }
             document = LineArtDocument.removing(id: id, from: document)
             if selectedLineArtID == id { selectedLineArtID = nil }
             guard document != before else { return }
@@ -2790,7 +2867,7 @@ struct ActivitiesEditorContainer: View {
             guard takesLineArt, lineArtPicker == nil, !themeSheetOpen else { return }
             let mode: LineArtPickerModel.Mode
             if let id {
-                guard let entry = document.lineArt?.first(where: { $0.id == id }) else { return }
+                guard let entry = lineArtEntry(id) else { return }
                 mode = .swap(id: id, artKey: entry.artKey)
             } else {
                 guard lineArtToolEnabled else { return }
@@ -2814,18 +2891,33 @@ struct ActivitiesEditorContainer: View {
         /// saves once. A swap marked unchanged just closes.
         func confirmLineArtPicker() async {
             guard let picker = lineArtPicker, picker.selectEnabled, let drawing = picker.markedDrawing else { return }
+            let onCover = canvasContent == .cover
             switch picker.mode {
             case .add:
                 let color = LineArtPalette.defaultColor(for: document)
-                if let placed = LineArtDocument.placing(drawing, in: document, center: Self.lineArtCenter, color: color) {
+                if onCover {
+                    // D14: the design's implicit drawing is written first, so the new one lands beside it, not instead.
+                    var placedID: String?
+                    editCover { cover in
+                        cover.editLineArt { document in
+                            guard let placed = LineArtDocument.placing(drawing, in: document, center: Self.lineArtCenter, color: color) else { return document }
+                            placedID = placed.id
+                            return placed.document
+                        }
+                    }
+                    if let placedID { selectLineArt(placedID) }
+                } else if let placed = LineArtDocument.placing(drawing, in: document, center: Self.lineArtCenter, color: color) {
                     document = placed.document
                     selectLineArt(placed.id)
                 }
             case .swap(let id, let artKey):
-                if drawing.key != artKey { document = LineArtDocument.swapping(id: id, with: drawing, in: document) }
+                if drawing.key != artKey {
+                    let swap = { (id: String, document: ActivityDocument) in LineArtDocument.swapping(id: id, with: drawing, in: document) }
+                    if onCover { editCoverLineArt(id, swap) } else { document = swap(id, document) }
+                }
             }
             lineArtPicker = nil
-            _ = await saveIfChanged()
+            if onCover { _ = await saveCover() } else { _ = await saveIfChanged() }
         }
 
         /// D21: Cancel, the dim and a drag down close the picker with the page as it was.
@@ -3051,7 +3143,10 @@ struct ActivitiesEditorContainer: View {
             WatchLog.note("editor: design \(theme.rawValue)")
             let app = app ?? .shared
             let known = CoverDesign.of(theme).starterStockId.flatMap { app.stockPhotos[$0]?.mediaId }
+            let selectedImplicit = selectedLineArtID == Self.implicitLineArtID && document.lineArt == nil
             editCover { $0.applyDesign(theme, starterMediaId: known) }
+            // D15: leaving the design wrote its implicit drawing out under a new id; the selection follows it.
+            if selectedImplicit { selectedLineArtID = document.lineArt?.first?.id }
             if known == nil { await placeStarter(for: theme, app: app) }
         }
 
@@ -3108,6 +3203,7 @@ struct ActivitiesEditorContainer: View {
             // Owner walk 2026-12-13: with a panel open and nothing being typed, a tap on a text is a tap off the panel —
             // it closes the panel and opens nothing.
             if coverEditingSlot == nil, coverTool != nil { return await closeCoverTool() }
+            selectedLineArtID = nil   // line-art-editing D26: editing a text deselects the drawing
             if coverEditingSlot != nil, coverEditingSlot != slot { finishCoverText() }
             if coverTool == .background || coverTool == .design {
                 coverTool = nil
@@ -3260,6 +3356,7 @@ struct ActivitiesEditorContainer: View {
             guard isResetCoverOpen, canvasContent == .cover else { return }
             isResetCoverOpen = false
             editCover { $0.resetToDesign() }
+            selectedLineArtID = nil   // line-art-editing D25: the drawings go back to the design's own
             _ = await saveCover()
         }
 
@@ -3532,6 +3629,9 @@ extension ActivitiesEditorContainer {
         state.eyebrowIsDay = page.eyebrowIsDay
         // cover-editor §3 `lineArt`: the screen now draws what it is given — the page's drawings as the mapper resolves them.
         state.lineArt = page.lineArt
+        state.selectedLineArtID = model.selectedLineArtID
+        state.lineArtToolEnabled = model.lineArtToolEnabled
+        state.designSwatches = model.lineArtSwatches ?? []
         state.toolbarTone = coverToolbarTone(of: model.document)
         state.selectedTool = model.coverTool
         // cover-preview-mode: the text being edited shows what was typed, exactly; the cover model trims as it stores.
@@ -3622,7 +3722,11 @@ private struct CoverToolPanel: View {
                     model.editCover { $0.setFont(id, slot: slot) }
                 }, chipMaterial: true, toolbarTone: state.toolbarTone)
             case .colour:
-                swatchRow(selected: style.color ?? design.color) { hex in model.editCover { $0.setColor(hex, slot: slot) } }
+                if let drawing = state.lineArt.first(where: { $0.id == state.selectedLineArtID }) {
+                    drawingSwatchRow(selected: drawing.color)
+                } else {
+                    swatchRow(selected: style.color ?? design.color) { hex in model.editCover { $0.setColor(hex, slot: slot) } }
+                }
             case .background:
                 backgroundTool
             case .elements:
@@ -3866,6 +3970,23 @@ private struct CoverToolPanel: View {
                          onPageChange: { palettePage = $0 },
                          showsWell: false, swatchMaterial: true, toolbarTone: state.toolbarTone)
             .onAppear { palettePage = CoverPalette.page(of: selected) }
+    }
+
+    /// line-art-editing D4, D10: the selected drawing's colours — the design's own page first, then the editor's pages. A tap on a
+    /// design swatch resolves to that swatch's hex, any other to its preset's.
+    private func drawingSwatchRow(selected: String) -> some View {
+        let design = state.designSwatches.enumerated().compactMap { index, hex in
+            Self.color(hex: hex).map { TextColorPalette.NamedColor(name: "Design color \(index + 1)", color: $0) }
+        }
+        let pages = design.isEmpty ? CoverPalette.pages : [design] + CoverPalette.pages
+        return TextColorPalette(currentColor: Self.color(hex: selected) ?? .clear, swatches: pages, page: palettePage,
+                                onSelect: { picked in
+                                    let hex = state.designSwatches.first { Self.color(hex: $0) == picked } ?? CoverPalette.hex(of: picked)
+                                    if let hex { model.setLineArtColor(hex) }
+                                },
+                                onPageChange: { palettePage = $0 },
+                                showsWell: false, swatchMaterial: true, toolbarTone: state.toolbarTone)
+            .onAppear { palettePage = 0 }
     }
 
     /// A stored `#RRGGBB` as a colour; nil for any other string.

@@ -2733,6 +2733,51 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         model.editLineArt(.init(id: id, x: 50, y: 60, width: nil, rotation: nil))
         XCTAssertEqual(model.document.lineArt?.first?.x, 50)
     }
+
+    // MARK: - line-art-editing: line art on a cover (D4, D10, D12, D14, D15, D24, D25, D26)
+
+    private func summitCover() async -> (ActivitiesEditorContainer.Model, AppState) {
+        let (model, app) = coverModel()
+        app.lineArt = lineArtLibrary
+        model.enterCoverEdit()
+        await model.selectDesign(.summit, app: app)
+        return (model, app)
+    }
+
+    func testTheDesignsDrawingIsWrittenOnItsFirstEditAndDeleteLeavesAnEmptyArray() async throws {
+        let (model, _) = await summitCover()
+        model.selectLineArt("design")
+        XCTAssertNil(model.document.lineArt); XCTAssertEqual(model.selectedLineArtID, "design")
+        model.setLineArtColor("#FF0000")
+        let entry = try XCTUnwrap(model.document.lineArt?.first)
+        XCTAssertEqual([entry.artKey, entry.color], ["mountain", "#FF0000"]); XCTAssertEqual(model.selectedLineArtID, entry.id)
+        await model.deleteLineArt(entry.id)
+        XCTAssertEqual(model.document.raw[path: ["content", "lineArt"]], .array([])); XCTAssertNil(model.selectedLineArtID)
+    }
+
+    func testAddingToACoverUsesTheDesignsFirstColourKeepsTheDefaultAndStopsAtTwelve() async throws {
+        let (model, app) = await summitCover()
+        XCTAssertEqual(model.lineArtSwatches, LineArtPalette.coverPage(.summit))
+        await model.selectCoverTool(.lineArt, app: app); model.lineArtPicker?.mark("waves"); await model.confirmLineArtPicker()
+        let art = try XCTUnwrap(model.document.lineArt)
+        XCTAssertEqual(art.map(\.artKey), ["mountain", "waves"])
+        XCTAssertEqual(art.last?.color, LineArtPalette.coverPage(.summit).first)
+        XCTAssertEqual([art.last?.x, art.last?.width], [220, 440]); XCTAssertEqual(model.selectedLineArtID, art.last?.id)
+        await model.selectCoverTool(.elements)
+        XCTAssertNil(model.selectedLineArtID)   // D26
+        for _ in 0..<10 { await model.selectCoverTool(.lineArt, app: app); model.lineArtPicker?.mark("dove"); await model.confirmLineArtPicker() }
+        XCTAssertEqual(model.document.lineArt?.count, 12); XCTAssertFalse(model.lineArtToolEnabled)   // D24
+    }
+
+    func testADesignChangeKeepsTheDrawingAndResetRemovesIt() async throws {
+        let (model, app) = await summitCover()
+        model.selectLineArt("design"); model.editLineArt(.init(id: "design", x: 100, y: 100, width: 300, rotation: 45))
+        let moved = try XCTUnwrap(model.document.lineArt)
+        await model.selectCoverTool(.design, app: app); model.markTheme("frame"); await model.confirmThemeSheet(app: app)
+        XCTAssertEqual(model.document.lineArt, moved); XCTAssertEqual(model.selectedLineArtID, moved.first?.id)
+        await model.openResetCover(); await model.confirmResetCover()
+        XCTAssertNil(model.document.raw[path: ["content", "lineArt"]]); XCTAssertNil(model.selectedLineArtID)
+    }
 }
 
 // MARK: - Doubles
