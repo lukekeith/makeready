@@ -984,6 +984,29 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         return (model, app)
     }
 
+    func testATapMarksWithoutChangingTheDocumentAndSelectApplies() async {
+        let (model, app) = stockedApp(["river": "m-river"])
+        model.enterCoverEdit()
+        await model.selectCoverTool(.design, app: app)
+        XCTAssertEqual(model.themeSheetTitle, "Cover themes")
+        XCTAssertEqual(model.markedThemeID, model.cover?.theme.rawValue)
+        let before = model.document
+        model.markTheme("band")
+        XCTAssertEqual(model.document, before); XCTAssertTrue(model.themeSheetSelectEnabled)
+        await model.confirmThemeSheet(app: app)
+        XCTAssertEqual(model.document.raw[path: ["content", "theme"]], .string("band")); XCTAssertFalse(model.themeSheetOpen)
+    }
+
+    func testCancelAndAnUnchangedSelectLeaveThePageAsItWas() async {
+        let (model, app) = stockedApp(["river": "m-river"])
+        model.enterCoverEdit()
+        let before = model.document
+        await model.selectCoverTool(.design, app: app); model.markTheme("frame"); await model.cancelThemeSheet()
+        XCTAssertEqual(model.document, before); XCTAssertFalse(model.themeSheetOpen)
+        await model.selectCoverTool(.design, app: app); await model.confirmThemeSheet(app: app)
+        XCTAssertEqual(model.document, before); XCTAssertFalse(model.themeSheetOpen)
+    }
+
     func testDesignOpensSheetOnlyInEdit() async {
         let (model, _) = coverModel()
         await model.selectCoverTool(.design)
@@ -1058,6 +1081,19 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(card?.subtitle, "John 10")
         XCTAssertEqual(card?.mode, .thumbnail)
         XCTAssertNil(model.document.raw[path: ["background", "image"]]) // the cover itself is untouched
+    }
+
+    /// line-art-editing D29: a card shows the design alone, never the page's placed drawings.
+    func testAThemeCardShowsTheDesignsOwnDrawingNotThePagesPlacedOnes() {
+        let (model, app) = stockedApp(["river": "m-river"])
+        var raw = model.document.raw
+        raw[path: ["content", "lineArt"]] = .array([.object(["id": .string("a1b2c3d4"), "artKey": .string("star")])])
+        model.open(ContentActivity(id: "c1", lessonVersionId: "v1", activityKey: "k-c1", position: -1, kind: "cover",
+                                   title: "Cover sheet", document: ActivityDocument(raw: raw), estimatedSeconds: nil))
+        let doorway = ActivitiesEditorContainer.themeCardState(.doorway, model: model, app: app)
+        XCTAssertEqual(doorway?.lineArt.map(\.id), ["design"])
+        XCTAssertEqual(doorway?.lineArt.first?.name, CoverDesign.of(.doorway).lineArt?.item.name)
+        XCTAssertEqual(ActivitiesEditorContainer.themeCardState(.band, model: model, app: app)?.lineArt.count, 0)
     }
 
     /// Owner 2026-12-14 (supersedes D19's order): the sheet opens at once with skeleton cards — before the stock list
@@ -2457,13 +2493,26 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     // MARK: - activity-preview-edit: text pages open in Preview and edit in place (D1, D2, D13, D26, D27, D29, D31)
 
     private func textModel(objects: Int, actions: ScriptedActivityActions? = nil,
-                           document: ActivityDocument? = nil) -> ActivitiesEditorContainer.Model {
+                           document: ActivityDocument? = nil, themeId: String? = nil) -> ActivitiesEditorContainer.Model {
         var document = document ?? ActivityNewContainer.textDocument(title: "Text")
         for index in 0..<objects {
             document = ActivitiesEditorMapper.appendObject(to: document, centerY: Double(300 + 200 * index)).document
         }
+        if let themeId { document.themeId = themeId }
         return ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: document,
                                                actions: actions ?? ScriptedActivityActions())
+    }
+
+    func testAnUnthemedTextPageStartsWithSelectDisabledAndBlankSlateAppliesOnSelect() async {
+        let model = textModel(objects: 1)
+        model.enterEdit(at: .zero)
+        await model.openTextThemeSheet(app: AppState())
+        XCTAssertTrue(model.themeSheetOpen); XCTAssertNil(model.markedThemeID); XCTAssertFalse(model.themeSheetSelectEnabled)
+        let before = model.document
+        model.markTheme(ActivitiesEditorContainer.Model.blankSlateID)
+        XCTAssertEqual(model.document, before)
+        await model.confirmThemeSheet(app: AppState())
+        XCTAssertEqual(model.document.background.color.uppercased(), "#FFFFFF"); XCTAssertFalse(model.themeSheetOpen)
     }
 
     private func screenState(_ model: ActivitiesEditorContainer.Model) -> ActivitiesEditorScreen.State {
@@ -2646,6 +2695,101 @@ final class ActivitiesEditorContainerTests: XCTestCase {
                                          title: "T", document: Self.tallText, estimatedSeconds: nil)],
             media: [:])
         XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956))[0], Double(placed.pageHeight), accuracy: 0.01)
+    }
+
+    // MARK: - line-art-editing: line art on a text page (D5, D10, D11, D12, D21, D23, D24, D26)
+
+    private var lineArtLibrary: [LineArtDrawing] {
+        [LineArtDrawing(key: "dove", name: "Dove", kind: "object", w: 169.7, h: 212, tags: ["peace"],
+                        strokes: [LineArtStroke(d: "M0,0 L1,1", tone: nil, opacity: nil, dash: nil, fill: nil)]),
+         LineArtDrawing(key: "waves", name: "Waves", kind: "edge", w: 212, h: 51.7, tags: ["peace"],
+                        strokes: [LineArtStroke(d: "M0,9", tone: nil, opacity: nil, dash: nil, fill: nil)])]
+    }
+
+    private func add(_ key: String, to model: ActivitiesEditorContainer.Model, app: AppState) async {
+        await model.openLineArtPicker(swap: nil, app: app); model.lineArtPicker?.mark(key); await model.confirmLineArtPicker()
+    }
+
+    func testAddSelectSwapCancelAndDeleteOnATextPage() async throws {
+        let app = AppState(); app.lineArt = lineArtLibrary
+        let model = textModel(objects: 1)
+        await add("dove", to: model, app: app)
+        var entry = try XCTUnwrap(model.document.lineArt?.first)
+        XCTAssertEqual([entry.artKey, entry.color], ["dove", "#FFFFFF"]); XCTAssertEqual([entry.x, entry.width, entry.rotation], [220, 200, 0])
+        XCTAssertEqual(model.selectedLineArtID, entry.id); XCTAssertNil(model.lineArtPicker)
+        await model.tapObject(0); XCTAssertNil(model.selectedLineArtID)                     // D26: one selection at a time
+        model.selectLineArt(entry.id); XCTAssertLessThan(model.editingIndex, 0)
+        model.editLineArt(.init(id: entry.id, x: 100, y: 200, width: 320, rotation: 45)); model.setLineArtColor("#112233")
+        await model.openLineArtPicker(swap: entry.id, app: app)
+        XCTAssertEqual(model.lineArtPicker?.markedKey, "dove")
+        let before = model.document
+        model.lineArtPicker?.mark("waves"); model.cancelLineArtPicker()
+        XCTAssertEqual(model.document, before)
+        await model.openLineArtPicker(swap: entry.id, app: app); model.lineArtPicker?.mark("waves"); await model.confirmLineArtPicker()
+        let id = entry.id; entry = try XCTUnwrap(model.document.lineArt?.first)
+        XCTAssertEqual([entry.id, entry.artKey, entry.color], [id, "waves", "#112233"])
+        XCTAssertEqual([entry.x, entry.y, entry.width, entry.rotation], [100, 200, 320, 45])
+        await model.deleteLineArt(id)
+        XCTAssertEqual(model.document.lineArt, []); XCTAssertNil(model.selectedLineArtID)
+    }
+
+    func testADrawingMovesOnAThemedPageAndTheToolDisablesAtTwelve() async throws {
+        let app = AppState(); app.lineArt = lineArtLibrary
+        let model = textModel(objects: 1, themeId: "sage")
+        XCTAssertNotNil(model.lineArtSwatches)
+        XCTAssertTrue(ActivitiesEditorMapper.pageBarTools(kind: "text", isFlow: false).contains(.lineArt))
+        for _ in 0..<12 { await add("dove", to: model, app: app) }
+        XCTAssertEqual(model.document.lineArt?.count, 12); XCTAssertFalse(model.lineArtToolEnabled)
+        await model.openLineArtPicker(swap: nil, app: app)
+        XCTAssertNil(model.lineArtPicker)
+        let id = try XCTUnwrap(model.document.lineArt?.first?.id)
+        model.editLineArt(.init(id: id, x: 50, y: 60, width: nil, rotation: nil))
+        XCTAssertEqual(model.document.lineArt?.first?.x, 50)
+    }
+
+    // MARK: - line-art-editing: line art on a cover (D4, D10, D12, D14, D15, D24, D25, D26)
+
+    private func summitCover() async -> (ActivitiesEditorContainer.Model, AppState) {
+        let (model, app) = coverModel()
+        app.lineArt = lineArtLibrary
+        model.enterCoverEdit()
+        await model.selectDesign(.summit, app: app)
+        return (model, app)
+    }
+
+    func testTheDesignsDrawingIsWrittenOnItsFirstEditAndDeleteLeavesAnEmptyArray() async throws {
+        let (model, _) = await summitCover()
+        model.selectLineArt("design")
+        XCTAssertNil(model.document.lineArt); XCTAssertEqual(model.selectedLineArtID, "design")
+        model.setLineArtColor("#FF0000")
+        let entry = try XCTUnwrap(model.document.lineArt?.first)
+        XCTAssertEqual([entry.artKey, entry.color], ["mountain", "#FF0000"]); XCTAssertEqual(model.selectedLineArtID, entry.id)
+        await model.deleteLineArt(entry.id)
+        XCTAssertEqual(model.document.raw[path: ["content", "lineArt"]], .array([])); XCTAssertNil(model.selectedLineArtID)
+    }
+
+    func testAddingToACoverUsesTheDesignsFirstColourKeepsTheDefaultAndStopsAtTwelve() async throws {
+        let (model, app) = await summitCover()
+        XCTAssertEqual(model.lineArtSwatches, LineArtPalette.coverPage(.summit))
+        await model.selectCoverTool(.lineArt, app: app); model.lineArtPicker?.mark("waves"); await model.confirmLineArtPicker()
+        let art = try XCTUnwrap(model.document.lineArt)
+        XCTAssertEqual(art.map(\.artKey), ["mountain", "waves"])
+        XCTAssertEqual(art.last?.color, LineArtPalette.coverPage(.summit).first)
+        XCTAssertEqual([art.last?.x, art.last?.width], [220, 440]); XCTAssertEqual(model.selectedLineArtID, art.last?.id)
+        await model.selectCoverTool(.elements)
+        XCTAssertNil(model.selectedLineArtID)   // D26
+        for _ in 0..<10 { await model.selectCoverTool(.lineArt, app: app); model.lineArtPicker?.mark("dove"); await model.confirmLineArtPicker() }
+        XCTAssertEqual(model.document.lineArt?.count, 12); XCTAssertFalse(model.lineArtToolEnabled)   // D24
+    }
+
+    func testADesignChangeKeepsTheDrawingAndResetRemovesIt() async throws {
+        let (model, app) = await summitCover()
+        model.selectLineArt("design"); model.editLineArt(.init(id: "design", x: 100, y: 100, width: 300, rotation: 45))
+        let moved = try XCTUnwrap(model.document.lineArt)
+        await model.selectCoverTool(.design, app: app); model.markTheme("frame"); await model.confirmThemeSheet(app: app)
+        XCTAssertEqual(model.document.lineArt, moved); XCTAssertEqual(model.selectedLineArtID, moved.first?.id)
+        await model.openResetCover(); await model.confirmResetCover()
+        XCTAssertNil(model.document.raw[path: ["content", "lineArt"]]); XCTAssertNil(model.selectedLineArtID)
     }
 }
 

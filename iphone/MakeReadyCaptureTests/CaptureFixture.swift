@@ -1819,11 +1819,18 @@ struct CaptureComponent: Codable {
     let titleStyle: CaptureUI2CoverTextStyle?
     let subtitleStyle: CaptureUI2CoverTextStyle?
     let editingSlot: String?                   // C-173 — eyebrow | title | subtitle; absent = none
+    let lineArt: [CaptureListItem]?            // C-173 — `[LineArtLayer.Item]` (C-179's item fields); absent = the design's default drawing, [] = none
     // ── screen cover-editor ──
     // Reused as-is: `theme`, `eyebrow`, `title`, `subtitle`, the three styles, `background` and
     // `toolbarTone` and `editingSlot` (same names, same types).
-    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | design | elements | reset
+    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | design | elements | lineArt | artwork | reset
     let sizeValue: Double?                     // cover-editor §3 — 0…1, 1 at the top; absent = no size rail
+    // cover-editor line art (2026-12-14). Reused as-is: `lineArt` (C-173's; absent = the design's
+    // default drawing, [] = none). Additive:
+    var selectedLineArtID: String? = nil       // cover-editor §3 · activities-editor §64 — the selected drawing's id; absent = none
+    var lineArtToolEnabled: Bool? = nil        // cover-editor §3 — absent = true
+    var designSwatches: [String]? = nil        // cover-editor §3 — #RRGGBB; absent = []
+    var lineArtGesture: CaptureUI2LineArtGesture? = nil  // cover-editor §3 — capture-only pinned gesture
     // ── preview props ──
     // C-174 ThemeSheet build 2026-12-12. Reused as-is: `title`, `items` (`id` + `title` of each
     // CaptureListItem) and `selectedID` (C-106's). Additive:
@@ -1832,6 +1839,15 @@ struct CaptureComponent: Codable {
     // ── preview props ──
     // C-176 TextThemeDecorations: reuses `theme` (a C-175 catalogue id here) and `tier` as-is. Additive:
     let contentHeight: Double?                 // C-176 — stacked text height, 440 units (panel themes)
+    // ── preview props ──
+    // C-174 ThemeSheet change 2026-12-14 (Cancel · title · Select): `markedID` replaces its use of `selectedID`. Additive:
+    let markedID: String?                      // C-174 — the id whose card carries the ring; absent = none
+    let selectEnabled: Bool?                   // C-174 — absent = true
+    // ── preview props ──
+    // C-180 LineArtPickerSheet build 2026-12-14: reuses `phase`, `tags`, `items` (CaptureListItem),
+    // `markedID` and `visible` as-is. Additive:
+    let search: String?                        // C-180 — the search text
+    let activeTag: String?                     // C-180 — the tag whose chip is active; absent = none
 }
 
 /// C-174 §4 `card` — the sample lesson the capture case draws in every card (a C-173 CoverPage in
@@ -1843,6 +1859,9 @@ struct CaptureUI2ThemeSheetCard: Codable {
     let title: String?
     let subtitle: String?
     let imageURL: String?
+    /// Which pages the cards draw (C-174 §3): absent = cover designs (C-173), `text` = the text-activity
+    /// theme cards, `bible` = the Bible-activity theme cards (`title` = the citation, `subtitle` = the verse).
+    let kind: String?
 }
 
 /// C-173 §4 `CoverPage.TextStyle` — a C-092 font key and a #rrggbb colour, both optional.
@@ -2066,6 +2085,8 @@ struct CaptureEditorPage: Codable {
     let verticalAnchor: String?                // center · top
     // activities-editor §60.1 (Bible themes): the neighbour's own flow theme.
     let flowTheme: CaptureFlowTheme?
+    // ── screen activities-editor §64 (line art) ──
+    var lineArt: [CaptureListItem]? = nil      // the neighbour's `[LineArtLayer.Item]`; absent = none
 }
 
 /// activities-editor §60.6 `FlowThemeStyle` — every field optional; a missing one takes the
@@ -2680,6 +2701,50 @@ struct CaptureListItem: Codable {
     let value: String?
     // ── preview props ──
     let font: String?                          // C-106 `ChipStrip.Item.font` — a C-092 font case, nil = none
+    // ── preview props ──
+    // C-179 LineArtLayer build 2026-12-14 — `LineArtLayer.Item`. `id` is reused as-is (same name,
+    // same type); the rest are additive.
+    var name: String? = nil                    // C-179 — the drawing's name (not drawn)
+    var w: Double? = nil                       // C-179 — the drawing's viewBox width
+    var h: Double? = nil                       // C-179 — the drawing's viewBox height
+    var strokes: [CaptureUI2LineArtStroke]? = nil  // C-179 — `LineArtLayer.Stroke`
+    var color: String? = nil                   // C-179 — #RRGGBB, tone 1
+    var tones: [String]? = nil                 // C-179 — 0–2 #RRGGBB
+    var center: CaptureUI2LineArtPoint? = nil  // C-179 — the box centre, wu
+    var width: Double? = nil                   // C-179 — the box width, wu
+    var rotation: Double? = nil                // C-179 — degrees, clockwise
+    // ── preview props ──
+    var ground: String? = nil                  // C-180 `LineArtPickerSheet.Item.ground` — #RRGGBB, the tile's fill
+}
+
+/// C-179 `LineArtLayer.Stroke` — one SVG path of a drawing.
+struct CaptureUI2LineArtStroke: Codable {
+    let d: String?
+    let tone: Int?
+    let opacity: Double?
+    let dash: [Double]?
+    let fill: Bool?
+}
+
+/// C-179 `LineArtLayer.Item.center` — a point in wu.
+struct CaptureUI2LineArtPoint: Codable {
+    let x: Double?
+    let y: Double?
+}
+
+/// cover-editor §3 `LineArtGesture` — a pinned live gesture: the dragged drawing's id, its drag
+/// offset (wu), the engaged guides (page wu) and whether the delete target shows.
+struct CaptureUI2LineArtGesture: Codable {
+    let id: String?
+    let offset: CaptureUI2LineArtPoint?
+    let guides: [CaptureUI2LineArtGuide]?
+    let deleteTargetShown: Bool?
+}
+
+/// One guide segment of a `LineArtGesture`, page wu.
+struct CaptureUI2LineArtGuide: Codable {
+    let from: CaptureUI2LineArtPoint?
+    let to: CaptureUI2LineArtPoint?
 }
 
 /// A DialogOverlay action button (label + style).

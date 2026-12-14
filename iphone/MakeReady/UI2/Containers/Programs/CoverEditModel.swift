@@ -74,7 +74,8 @@ final class CoverEditModel {
     /// line's format. A photo design keeps the cover's image (else takes the starter, when given) and takes the
     /// recipe's wash; a solid design drops image, gradient and wash for its colour.
     func applyDesign(_ theme: CoverTheme, starterMediaId: String?) {
-        var raw = document.raw
+        // line-art-editing D15: the old design's implicit drawing is written out first, so it stays.
+        var raw = LineArtDocument.materialized(document).raw
         raw[path: ["content", "theme"]] = .string(theme.rawValue)
         Self.clearTextOverrides(&raw)
         let design = CoverDesign.of(theme)
@@ -92,7 +93,17 @@ final class CoverEditModel {
                 raw[path: ["background", "wash"]] = nil
             }
         }
+        // D15: a line-art design shows its own drawing only on a page with none; `[]` goes back to absent. Entries stay as they are.
+        if design.lineArt != nil, case .array(let entries)? = raw[path: ["content", "lineArt"]], entries.isEmpty {
+            raw[path: ["content", "lineArt"]] = nil
+        }
         document = ActivityDocument(raw: raw)
+    }
+
+    /// line-art-editing D14: a line-art edit; the design's implicit drawing is written into the document first, then
+    /// `edit` runs on the result.
+    func editLineArt(_ edit: (ActivityDocument) -> ActivityDocument) {
+        document = edit(LineArtDocument.materialized(document))
     }
 
     /// cover-designs D4: the starter photo arrives after the design was applied (the stock list loads late); it
@@ -109,10 +120,11 @@ final class CoverEditModel {
     }
 
     /// cover-designs D6: every text's font, colour and size back to the design's, both texts on; background and
-    /// date format stay.
+    /// date format stay. Line art goes too (D25).
     func resetToDesign() {
         var raw = document.raw
         Self.clearTextOverrides(&raw)
+        raw[path: ["content", "lineArt"]] = nil   // line-art-editing D25: back to the design's own drawing, or none
         document = ActivityDocument(raw: raw)
     }
 

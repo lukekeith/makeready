@@ -615,6 +615,26 @@ struct ActivityDocument: Codable, Hashable {
         }
     }
 
+    /// line-art-editing D3, D14: the page's own drawings, `content.lineArt`. nil = the key is absent (or not an array);
+    /// `[]` = deleted; entries that don't decode are skipped, in order. Assigning nil removes the key; an array writes
+    /// each entry over the raw entry with the same `id`, so keys this build doesn't know survive.
+    var lineArt: [LineArtPlacement]? {
+        get {
+            guard case .array(let items)? = raw[path: ["content", "lineArt"]] else { return nil }
+            return items.compactMap(LineArtPlacement.init(json:))
+        }
+        set {
+            self = updating { raw in
+                guard let newValue else { raw[path: ["content", "lineArt"]] = nil; return }
+                var existing: [String: JSONValue] = [:]
+                if case .array(let items)? = raw[path: ["content", "lineArt"]] {
+                    for item in items { if case .string(let id)? = item[path: ["id"]], existing[id] == nil { existing[id] = item } }
+                }
+                raw[path: ["content", "lineArt"]] = .array(newValue.map { $0.written(over: existing[$0.id]) })
+            }
+        }
+    }
+
     /// `content.passages`, skipping any entry missing a required int (D22).
     var passages: [BiblePassage] {
         get { Self.validPassages(in: raw).map(\.passage) }

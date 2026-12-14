@@ -84,6 +84,10 @@ struct ActivitiesPlayerScreen: View {
         /// `medium` · `long`. "" (or past the end) = none, today's look; an unknown id draws nothing.
         var pageThemeIds: [String] = []
         var pageThemeTiers: [String] = []
+        /// activities-editor §64 (line-art-editing D7, D20): each text page's placed drawings, drawn
+        /// by C-091 with C-179 LineArtLayer between the theme's decorations and the texts, exactly as
+        /// the editor's Preview draws them; nothing is tappable. Empty (or past the end) = none.
+        var pageLineArt: [[LineArtLayer.Item]] = []
         /// activities-editor §60 (bible-themes D4): each Bible page's render-only theme, drawn the
         /// same way as the editor draws it. nil (or past the end) = none, today's page exactly.
         var pageFlowThemes: [FlowThemeStyle?] = []
@@ -464,7 +468,9 @@ struct ActivitiesPlayerScreen: View {
             pinnedAction: pinned != nil,
             scrollOffset: CGFloat(page.inner),
             // §59 (D8, D13, D20): the theme's decorations, italic, case and line height.
-            textTheme: page.themeId.flatMap { id in page.themeTier.map { (id, $0) } }
+            textTheme: page.themeId.flatMap { id in page.themeTier.map { (id, $0) } },
+            // activities-editor §64 (D7, D20): the drawings under the texts; never tappable.
+            lineArt: page.lineArt
         )
         .ui2Element(canvasName(page))
         .overlay(alignment: .bottom) {
@@ -847,6 +853,8 @@ extension ActivitiesPlayerScreen {
         /// §59 (D20): the page's theme id and tier; nil = none.
         var themeId: String?
         var themeTier: TextTheme.Tier?
+        /// activities-editor §64 (D20): the text page's placed drawings; empty = none.
+        var lineArt: [LineArtLayer.Item]
         /// §60 (bible-themes): the Bible page's flow theme; nil = none.
         var flowTheme: FlowThemeStyle?
         /// §61.3: the stack centres in the theme's zone (`content.verticalAlignment` `center`).
@@ -879,6 +887,8 @@ extension ActivitiesPlayerScreen {
                 verticalAnchor: v(state.pageVerticalAnchors) == "top" ? .top : .center,
                 themeId: v(state.pageThemeIds).isEmpty ? nil : v(state.pageThemeIds),
                 themeTier: TextTheme.Tier(rawValue: v(state.pageThemeTiers)),
+                // activities-editor §64: text pages only — a Bible page draws none.
+                lineArt: Kind(rawValue: v(state.pageKinds)) == .canvas ? Self.value(state.pageLineArt, position, []) : [],
                 flowTheme: Self.value(state.pageFlowThemes, position, nil),
                 zoneCentred: v(state.pageVerticalAlignments) == "center",
                 title: v(state.pageTitles),

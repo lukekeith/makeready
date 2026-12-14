@@ -34,7 +34,9 @@ enum ActivityThumbnail {
     ///     key carries its resolved date line (cover-designs D20d).
     /// 10 = a themed `text` page draws its theme's decorations and the tier's italic, case and line height, and its key
     ///     carries the theme id (text-themes D20); a themed Bible page re-renders with it (bible-themes F7).
-    static let renderVersion = 10
+    /// 11 = the six line-art covers draw their drawing through the one layer, and a text page its placed drawings
+    ///     (line-art-editing F1).
+    static let renderVersion = 11
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).
@@ -282,7 +284,8 @@ enum ActivityThumbnail {
         // D30: a tall `bible` page is drawn whole and the slide shows its top 440 x 956.
         let height = max(referenceHeight, CGFloat(BibleScripture.stack(of: document)?.height ?? 0))
         let page = Page(background: document.background, backgroundImage: backgroundImage, objects: objects(for: document),
-                        height: height, theme: textTheme(of: document), flow: flowThemeLayout(of: document))
+                        height: height, theme: textTheme(of: document), flow: flowThemeLayout(of: document),
+                        lineArt: LineArtMapper.items(for: document))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             .clipped()
             .scaleEffect(scale)
@@ -391,6 +394,8 @@ enum ActivityThumbnail {
         let height: CGFloat
         var theme: Theme?
         var flow: Flow?
+        /// line-art-editing D7, D20: the page's drawings, between the theme's decorations and the texts.
+        var lineArt: [LineArtLayer.Item] = []
 
         /// bible-themes F7: a themed flow page's style, panel content, and which drawn objects are citations.
         struct Flow {
@@ -425,6 +430,10 @@ enum ActivityThumbnail {
                 if let flow {
                     FlowThemeLayers(style: flow.style, pageHeight: max(height, ActivityThumbnail.referenceHeight),
                                     content: flow.style.panel == nil ? nil : flow.content, bandCitation: flow.bandText)
+                }
+                if !lineArt.isEmpty {
+                    LineArtLayer(items: lineArt)
+                        .frame(width: ActivityThumbnail.referenceWidth, height: height, alignment: .topLeading)
                 }
                 ForEach(Array(objects.enumerated()), id: \.offset) { position, object in
                     drawn(object, at: position)

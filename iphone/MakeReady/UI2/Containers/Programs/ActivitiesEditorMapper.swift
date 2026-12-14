@@ -85,6 +85,8 @@ enum ActivitiesEditorMapper {
             loadFailed: false
         )
         state.objectIDs = objects.map(\.id)
+        // line-art-editing D7, D20: the page's own drawings (a text page's entries; none on any other kind, D28).
+        state.lineArt = LineArtMapper.items(for: document)
         // text-themes D18: Theme leads the page bar on a canvas text page only.
         state.showsThemeTool = pageBarTools(kind: kind, isFlow: document.flow != nil).contains(.theme)
         // text-themes D19: a theme id, known or not, owns the placement — nothing moves, scales or is dragged to delete.
@@ -117,6 +119,11 @@ enum ActivitiesEditorMapper {
         return state
     }
 
+    /// line-art-editing D20: the drawings of the pages either side, for the swipe's incoming page.
+    static func neighbourLineArt(previous: ActivityDocument?, next: ActivityDocument?) -> ActivitiesEditorScreen.State.NeighbourLineArt {
+        .init(previous: previous.map(LineArtMapper.items(for:)) ?? [], next: next.map(LineArtMapper.items(for:)) ?? [])
+    }
+
     /// bible-themes D7: the style the page draws at its verse count's tier — nil when unthemed or the id is not in this
     /// build's catalogue (the page then draws from its saved styles, without decorations).
     static func flowTheme(for document: ActivityDocument) -> FlowThemeStyle? {
@@ -129,7 +136,8 @@ enum ActivitiesEditorMapper {
     /// another kind.
     static func pageBarTools(kind: String, isFlow: Bool) -> [ActivitiesEditorScreen.Tool] {
         if isFlow { return [.background, .add, .padding, .actions, .verticalAlignment] }
-        return kind == "text" ? [.theme, .background, .actions] : [.background, .actions]
+        // line-art-editing D12: Line art follows Background on a canvas text page.
+        return kind == "text" ? [.theme, .background, .lineArt, .actions] : [.background, .actions]
     }
 
     /// activity-preview-edit D5, D7, D10, D20: a flow page — its blocks at the stack's frames (the vertical alignment already

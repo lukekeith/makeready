@@ -196,13 +196,13 @@ final class ActivityThumbnailTests: XCTestCase {
     }
 
     /// bible-themes F7: slides cached before Bible themes drew re-render once.
-    func testThumbnailRenderVersionBumped() { XCTAssertEqual(ActivityThumbnail.renderVersion, 10) }
+    func testThumbnailRenderVersionBumped() { XCTAssertEqual(ActivityThumbnail.renderVersion, 11) }
 
-    /// write-activity D19: a write's slide is its write page; `renderVersion` is 10 since themed pages draw (text-themes D20).
+    /// write-activity D19: a write's slide is its write page; `renderVersion` is 11 (10 since themed pages drew, text-themes D20).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
         XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
-        XCTAssertEqual(ActivityThumbnail.renderVersion, 10)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 11)
     }
 
     /// D3/D19: the filled page and the zero state both render.
@@ -246,7 +246,7 @@ final class ActivityThumbnailTests: XCTestCase {
         let k = ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2)
         XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Mercy", day: 2))
         XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 3))
-        XCTAssertTrue(k.contains("r=10"))
+        XCTAssertTrue(k.contains("r=11"))
     }
 
     /// D20d: the resolved date line is part of a cover's key.
@@ -255,7 +255,7 @@ final class ActivityThumbnailTests: XCTestCase {
         let a = ActivityThumbnail.key(for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 5")
         let b = ActivityThumbnail.key(for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 6")
         XCTAssertNotEqual(a, b)
-        XCTAssertTrue(a.contains("r=10"))
+        XCTAssertTrue(a.contains("r=11"))
     }
 
     func testACoverRendersAtTheSlideSize() throws {

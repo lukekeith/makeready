@@ -104,6 +104,12 @@ struct CoverDesign {
     let solidColor: String?
     /// D20a: the colour under a shaped design's image window.
     let baseColor: String?
+    /// §4 (line-art-editing D13, D14): nil except for the six line-art designs — the library
+    /// drawing the design names and a bundled copy of it in its default box, `rotation` 0, in the
+    /// design's line colour. The page draws it only when the caller passes `item` as `lineArt`.
+    private(set) var lineArt: (artKey: String, item: LineArtLayer.Item)?
+    /// §4: the design's line colour as `#RRGGBB`; nil where the design has no line art.
+    var lineColor: String? { lineArt?.item.color }
 
     /// §4: the slot's default look.
     func slot(_ slot: CoverPage.Slot) -> SlotStyle {
@@ -116,6 +122,20 @@ struct CoverDesign {
 
     /// D14: a proof value (393 wide) in wu (440 wide).
     static func wu(_ proof: CGFloat) -> CGFloat { proof * 440 / 393 }
+
+    /// §2 `lineArt`: the bundled drawing `key` in its default box. FLAGGED LITERALS — `x`, `y`
+    /// (the box's top-left corner) and `w` (its width) are the design proof's `ART` placement on
+    /// the 393-wide page, the box that lands where the design's strokes were drawn; the item
+    /// carries the box centre and width in wu (line-art-editing D13, D22).
+    private static func art(_ key: String, x: CGFloat, y: CGFloat, w: CGFloat,
+                            color: String) -> (artKey: String, item: LineArtLayer.Item)? {
+        guard let drawing = CoverLineArtLibrary.drawings[key] else { return nil }
+        let height = w * CGFloat(drawing.h / drawing.w)
+        return (key, LineArtLayer.Item(
+            id: key, name: drawing.name, w: drawing.w, h: drawing.h, strokes: drawing.strokes,
+            color: color, tones: [],
+            center: CGPoint(x: wu(x + w / 2), y: wu(y + height / 2)), width: wu(w), rotation: 0))
+    }
 
     // swiftlint:disable function_body_length
     /// §4 `CoverDesign.of(theme)` — every value below is a FLAGGED LITERAL read from the design
@@ -262,42 +282,48 @@ struct CoverDesign {
                 eyebrow: s("sans", .bold, 12, "#E8D9A8", .bottom),
                 title: s("serif", .medium, 40, white, .bottom, lh: 1.05),
                 subtitle: s("serif", .regular, 16, "#D7E0EA", .bottom, italic: true),
-                wash: ("#1C2A4A", 0.82), starterStockId: "river", solidColor: nil, baseColor: nil)
+                wash: ("#1C2A4A", 0.82), starterStockId: "river", solidColor: nil, baseColor: nil,
+                lineArt: art("mountain", x: 13.7, y: 239.7, w: 365.7, color: "#E8D9A8"))
         case .stillwaters:
             return CoverDesign(
                 family: .lineArt,
                 eyebrow: s("sans", .bold, 12, "#BFE6E0", .top),
                 title: s("classic", .medium, 44, white, .top, italic: true, lh: 1.02),
                 subtitle: s("sans", .medium, 15, "#D5ECE9", .top),
-                wash: ("#0C424A", 0.82), starterStockId: "lake", solidColor: nil, baseColor: nil)
+                wash: ("#0C424A", 0.82), starterStockId: "lake", solidColor: nil, baseColor: nil,
+                lineArt: art("waves", x: -11.8, y: 597.2, w: 416.6, color: "#BFE6E0"))
         case .pathway:
             return CoverDesign(
                 family: .lineArt,
                 eyebrow: s("sans", .bold, 12, "#B5442C", .bottom),
                 title: s("display", .bold, 38, "#3B2F22", .bottom, lh: 1.05),
                 subtitle: s("mono", .regular, 15, "#6B5B47", .bottom),
-                wash: nil, starterStockId: nil, solidColor: "#EFE4D0", baseColor: nil)
+                wash: nil, starterStockId: nil, solidColor: "#EFE4D0", baseColor: nil,
+                lineArt: art("trail", x: 188.0, y: 251.9, w: 179.1, color: "#B5442C"))
         case .doorway:
             return CoverDesign(
                 family: .lineArt,
                 eyebrow: s("sans", .bold, 12, "#F2C48D", .bottom),
                 title: s("classic", .medium, 34, white, .bottom, lh: 1.05),
                 subtitle: s("sans", .medium, 14, "#EBD9E6", .bottom),
-                wash: ("#3A163E", 0.84), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
+                wash: ("#3A163E", 0.84), starterStockId: "milkyway", solidColor: nil, baseColor: nil,
+                lineArt: art("doorway", x: 85.5, y: 213.5, w: 221.0, color: "#F2C48D"))
         case .vine:
             return CoverDesign(
                 family: .lineArt,
                 eyebrow: s("sans", .bold, 12, "#A8C79A", .top),
                 title: s("serif", .medium, 38, "#F1F5EC", .top, lh: 1.05),
                 subtitle: s("serif", .regular, 15, "#C9D8C2", .top, italic: true),
-                wash: nil, starterStockId: nil, solidColor: "#16302A", baseColor: nil)
+                wash: nil, starterStockId: nil, solidColor: "#16302A", baseColor: nil,
+                lineArt: art("vine", x: 9.4, y: 191.1, w: 127.8, color: "#A8C79A"))
         case .northstar:
             return CoverDesign(
                 family: .lineArt,
                 eyebrow: s("sans", .bold, 12, "#FFD98A", .bottom),
                 title: s("display", .bold, 36, white, .bottom, lh: 1.05),
                 subtitle: s("sans", .medium, 14, "#D9DCF2", .bottom),
-                wash: ("#0E122C", 0.86), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
+                wash: ("#0E122C", 0.86), starterStockId: "milkyway", solidColor: nil, baseColor: nil,
+                lineArt: art("star", x: 51.5, y: 111.5, w: 299.1, color: "#FFD98A"))
         default:
             // D22: an id this build does not know draws exactly as `middle`.
             return of(.middle)
@@ -315,7 +341,9 @@ struct CoverDesign {
 ///
 /// §2 Layers: the ground is C-091 ActivityCanvas's, from `background` (this view draws none of its
 /// own); the eyebrow, the title and the subtitle are each a C-092 CanvasTextObject placed by this
-/// page (`pageLaidOut`, locked); a design's shapes sit between (cover-designs D20). The design's
+/// page (`pageLaidOut`, locked); a design's shapes sit between (cover-designs D20), and over them,
+/// still under every text, the caller's placed drawings — `lineArt`, drawn by C-179 LineArtLayer
+/// (line-art-editing D7). The design's
 /// recipe sets each text's face, size, colour, case, weight and place; a `TextStyle` overrides the
 /// face and the colour, and for the title and subtitle the size (D13).
 ///
@@ -391,11 +419,24 @@ struct CoverPage: View {
         var subtitleStyle = TextStyle()
         /// §4 `background` — the ground, C-091's type.
         var background: ActivityCanvas<AnyView>.Background
+        /// §4 `lineArt` — the drawings placed on the cover, drawn by C-179 in array order (later on
+        /// top). Empty draws none, on a line-art design too (line-art-editing D7, D14).
+        var lineArt: [LineArtLayer.Item] = []
         /// §4 `mode`.
         var mode: Mode
         /// §4 `editingSlot` — controlled: the one text being edited in place, or nil for none.
         /// Only honoured in `editor` (R-01, R-02).
         var editingSlot: Slot?
+    }
+
+    /// §4 `TextFrames` — where the texts are drawn, each in wu from the page's top-left corner
+    /// (the space the drawings are placed in); nil for a text that is hidden or draws nothing.
+    struct TextFrames: Equatable {
+        /// The title's frame — the head of the title block.
+        var titleBlock: CGRect?
+        /// The subtitle's own frame, below the title.
+        var subtitle: CGRect?
+        var dateLine: CGRect?
     }
 
     /// §4 Statics.
@@ -412,6 +453,26 @@ struct CoverPage: View {
     var onTapText: (Slot) -> Void = { _ in }
     /// §4 `onTapPage` — a tap on the page that is not on a text, in `editor` only (R-03, R-33).
     var onTapPage: () -> Void = {}
+    /// §4 `onTextFrames` — in `editor` only (R-03, R-33): the frames of the title block, the
+    /// subtitle and the date line, whenever any of them changes (line-art-editing D8). No render
+    /// effect; defaulted to a no-op.
+    var onTextFrames: (TextFrames) -> Void = { _ in }
+
+    /// Which of §2's layers this copy of the page draws: all of them, or — around placed line art
+    /// on a design with shapes — the shapes pass under the drawings and the texts pass over them.
+    private var layer: CoverLayer = .all
+
+    init(state: State,
+         onChangeText: @escaping (Slot, String) -> Void = { _, _ in },
+         onTapText: @escaping (Slot) -> Void = { _ in },
+         onTapPage: @escaping () -> Void = {},
+         onTextFrames: @escaping (TextFrames) -> Void = { _ in }) {
+        self.state = state
+        self.onChangeText = onChangeText
+        self.onTapText = onTapText
+        self.onTapPage = onTapPage
+        self.onTextFrames = onTextFrames
+    }
 
     /// C-173 §2's geometry for `middle` and `center`, in wu (OQ-C-173-002, ratified 2026-12-11).
     private enum Geometry {
@@ -473,12 +534,70 @@ struct CoverPage: View {
                         .onTapGesture(perform: onTapPage)
                         .accessibilityHidden(true)
                 }
-                designLayout(height: proxy.size.height)
+                layers(height: proxy.size.height)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            // §2 Text frames: measured from the page's top-left corner, in wu.
+            .coordinateSpace(name: Self.pageSpace)
+            .backgroundPreferenceValue(TextFramesKey.self) { frames in
+                if state.mode == .editor {
+                    Color.clear
+                        .onChange(of: frames, initial: true) { _, frames in onTextFrames(frames) }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
         }
         // §2 Interaction: nothing is tappable in `player` and `thumbnail`.
         .allowsHitTesting(state.mode == .editor)
+    }
+
+    // MARK: - §2 Layers
+
+    /// §2 layers 2–4: the design's shapes, the placed line art (C-179, array order), the texts.
+    /// With no line art — and on a line-art design, which has no shapes — the design draws in one
+    /// pass, as it always has. Otherwise it draws twice around the drawings: its shapes under
+    /// them (the texts laid out but unseen), then its texts over them.
+    @ViewBuilder
+    private func layers(height: CGFloat) -> some View {
+        if state.lineArt.isEmpty {
+            designLayout(height: height)
+        } else if design.family == .lineArt {
+            LineArtLayer(items: state.lineArt)
+            designLayout(height: height)
+        } else {
+            drawing(.shapes).designLayout(height: height)
+                .environment(\.coverLayer, .shapes)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            LineArtLayer(items: state.lineArt)
+            drawing(.texts).designLayout(height: height)
+                .environment(\.coverLayer, .texts)
+        }
+    }
+
+    /// This page drawing only `layer`.
+    private func drawing(_ layer: CoverLayer) -> CoverPage {
+        var copy = self
+        copy.layer = layer
+        return copy
+    }
+
+    private var showsShapes: Bool { layer != .texts }
+    private var showsTexts: Bool { layer != .shapes }
+
+    private static let pageSpace = "CoverPage.page"
+
+    /// §2 Text frames (line-art-editing D8): publishes the frame of the text it sits behind, in
+    /// `editor` only.
+    @ViewBuilder
+    private func frameReader(_ slot: Slot) -> some View {
+        if state.mode == .editor && showsTexts {
+            GeometryReader { proxy in
+                Color.clear.preference(key: TextFramesKey.self,
+                                       value: TextFrames(slot, proxy.frame(in: .named(Self.pageSpace))))
+            }
+        }
     }
 
     // MARK: - §2 Designs
@@ -627,11 +746,12 @@ struct CoverPage: View {
             if let mark = dateMark {
                 seal(mark)
                     .frame(width: u(64), height: u(64))
-                    .background(Circle().fill(Self.hex("#B5442C") ?? .red))
+                    .background(Circle().fill(Self.hex("#B5442C") ?? .red).opacity(showsTexts ? 1 : 0))
+                    .background { frameReader(.eyebrow) }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, u(28))
                     .offset(y: height * 0.56 - u(32))
-                    .ui2Element("Seal")
+                    .coverElement("Seal", when: showsTexts)
             }
         }
     }
@@ -663,12 +783,14 @@ struct CoverPage: View {
                 .frame(height: u(46))
             }
             .padding(EdgeInsets(top: u(12), leading: u(12), bottom: 0, trailing: u(12)))
-            .background(Color.white.shadow(.drop(color: Color(red: 60 / 255, green: 40 / 255, blue: 20 / 255).opacity(0.25),
-                                                 radius: u(13), y: u(10))))
+            .background(Rectangle()
+                .fill(Color.white.shadow(.drop(color: Color(red: 60 / 255, green: 40 / 255, blue: 20 / 255).opacity(0.25),
+                                               radius: u(13), y: u(10))))
+                .opacity(showsShapes ? 1 : 0))
             .rotationEffect(.degrees(-3))
             .padding(.horizontal, u(46))
             .padding(.top, u(130))
-            .ui2Element("Print")
+            .coverElement("Print", when: showsShapes)
             pin(titleBlock(.center, gap: u(8)), left: u(30), right: u(30), top: u(560), align: .center)
         }
     }
@@ -806,7 +928,8 @@ struct CoverPage: View {
                     .padding(.trailing, u(24))
                     .padding(.top, u(70))
                     .accessibilityLabel(mark.text)
-                    .ui2Element("Numeral")
+                    .background { frameReader(.eyebrow) }
+                    .coverElement("Numeral", when: showsTexts)
                 if mark.isDay {
                     // The small vertical date line beside the giant day (proof `.numeral .eb`).
                     markText(state.eyebrow, size: u(12), color: coral, alignment: .left, lines: 1, font: "mono")
@@ -863,28 +986,17 @@ struct CoverPage: View {
         }
     }
 
-    /// The line-art family (cover-designs D1, proof v7): the design's strokes under the texts, then
-    /// the date line, title and subtitle as one block with a 12 gap (the proof's `TX`).
+    /// The line-art family (cover-designs D1, proof v7): the date line, title and subtitle as one
+    /// block with a 12 gap (the proof's `TX`), placed where the design puts it. The drawing itself
+    /// is not the design's: it is the caller's `lineArt`, drawn by C-179 under the texts (§2 layer 3).
     private var lineArtLayout: some View {
-        let art = LineArt.of(state.theme)
-        let alignment: CanvasTextObject.Alignment = art.alignsLeft ? .left : .center
-        return ZStack(alignment: .topLeading) {
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(art.strokes.enumerated()), id: \.offset) { _, stroke in
-                    ProofPath(path: stroke.path)
-                        .stroke(art.color.opacity(stroke.opacity),
-                                style: StrokeStyle(lineWidth: u(2), lineCap: .round, lineJoin: .round,
-                                                   dash: stroke.dashed ? [u(2), u(9)] : []))
-                }
-                ProofPath(path: art.dots).fill(art.color)
-            }
-            .decoration("Line art")
-            pin(VStack(alignment: art.alignsLeft ? .leading : .center, spacing: u(12)) {
-                eyebrowText(alignment)
-                titleBlock(alignment, gap: u(12))
-            }, left: u(art.left), right: u(28), top: art.top.map(u), bottom: art.bottom.map(u),
-                align: art.alignsLeft ? .leading : .center)
-        }
+        let block = LineArtTextBlock.of(state.theme)
+        let alignment: CanvasTextObject.Alignment = block.alignsLeft ? .left : .center
+        return pin(VStack(alignment: block.alignsLeft ? .leading : .center, spacing: u(12)) {
+            eyebrowText(alignment)
+            titleBlock(alignment, gap: u(12))
+        }, left: u(block.left), right: u(28), top: block.top.map(u), bottom: block.bottom.map(u),
+            align: block.alignsLeft ? .leading : .center)
     }
 
     // MARK: - §2 placement and shapes
@@ -912,6 +1024,7 @@ struct CoverPage: View {
             verticalAnchor: .top
         )
         .clipShape(shape)
+        .opacity(showsShapes ? 1 : 0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -972,6 +1085,7 @@ struct CoverPage: View {
             isLocked: true
         )
         .lineLimit(lines)
+        .opacity(showsTexts ? 1 : 0)
     }
 
     /// The date line as drawn in its design's place. Never a tap target (D7, D20c), and never
@@ -997,9 +1111,11 @@ struct CoverPage: View {
             )
             .lineLimit(Geometry.eyebrowLines)
             .truncationMode(.tail)
+            .opacity(showsTexts ? 1 : 0)
+            .background { frameReader(.eyebrow) }
             .allowsHitTesting(false)
             .accessibilitySortPriority(3)
-            .ui2Element("Eyebrow")
+            .coverElement("Eyebrow", when: showsTexts)
         }
     }
 
@@ -1044,12 +1160,14 @@ struct CoverPage: View {
             let recipe = design.slot(slot)
             let fill = color(of: slot)
             let isEdited = isEdited(slot)
+            // The shapes pass lays a text out but never draws, edits or names it.
+            let isLive = showsTexts
             // §4: the recipe's case, never applied to the string being typed.
             let shown = recipe.uppercase && !isEdited ? drawn.text.uppercased() : drawn.text
             CanvasTextObject(
                 text: shown,
                 onChange: { onChangeText(slot, $0) },
-                mode: state.mode == .editor ? .editor : .viewer,
+                mode: state.mode == .editor && isLive ? .editor : .viewer,
                 font: font(style(of: slot).font ?? recipe.font),
                 weight: recipe.weight,
                 size: style(of: slot).size ?? recipe.size,
@@ -1058,15 +1176,17 @@ struct CoverPage: View {
                 alignment: alignment,
                 marks: recipe.italic ? [CanvasTextObject.Mark(start: 0, end: shown.utf16.count, kind: .italic)] : [],
                 pageLaidOut: true,
-                editing: isEdited,
-                isLocked: !isEdited,
+                editing: isEdited && isLive,
+                isLocked: !(isEdited && isLive),
                 onTap: { onTapText(slot) }
             )
             .lineLimit(slot == .title ? Geometry.titleLines : Geometry.subtitleLines)
             .truncationMode(.tail)
+            .opacity(isLive ? 1 : 0)
+            .background { frameReader(slot) }
             // §2 Interaction: the hit area is at least 44 wu tall, hanging behind the text.
             .background {
-                if state.mode == .editor && !isEdited {
+                if state.mode == .editor && !isEdited && isLive {
                     Color.clear
                         .frame(minHeight: Geometry.minimumHit)
                         .contentShape(Rectangle())
@@ -1081,7 +1201,7 @@ struct CoverPage: View {
                 isEdited: isEdited,
                 onTap: { onTapText(slot) }
             ))
-            .ui2Element(elementName(of: slot, isPlaceholder: drawn.isPlaceholder))
+            .coverElement(elementName(of: slot, isPlaceholder: drawn.isPlaceholder), when: isLive)
         }
     }
 
@@ -1137,6 +1257,18 @@ struct CoverPage: View {
         )
     }
 
+    /// §2 Text frames: every drawn text's frame, gathered up the page.
+    private struct TextFramesKey: PreferenceKey {
+        static let defaultValue = TextFrames()
+
+        static func reduce(value: inout TextFrames, nextValue: () -> TextFrames) {
+            let next = nextValue()
+            value.titleBlock = next.titleBlock ?? value.titleBlock
+            value.subtitle = next.subtitle ?? value.subtitle
+            value.dateLine = next.dateLine ?? value.dateLine
+        }
+    }
+
     /// §2 Accessibility (R-17). `editor`: the title and subtitle are buttons labelled "Title" and
     /// "Subtitle" with the drawn text as value; the text being edited is C-092's text field with
     /// the same label. Otherwise the title carries the header trait. The texts read date line,
@@ -1186,149 +1318,141 @@ struct CoverPage: View {
     }
 }
 
+private extension CoverPage.TextFrames {
+    /// One text's frame, in its own field.
+    init(_ slot: CoverPage.Slot, _ frame: CGRect) {
+        self.init()
+        switch slot {
+        case .eyebrow: dateLine = frame
+        case .title: titleBlock = frame
+        case .subtitle: subtitle = frame
+        }
+    }
+}
+
 // MARK: - §2 layer 2: the designs' shapes
+
+/// Which of §2's layers a pass of the page draws (see `CoverPage.layers`).
+private enum CoverLayer {
+    case all, shapes, texts
+}
+
+private struct CoverLayerKey: EnvironmentKey {
+    static let defaultValue = CoverLayer.all
+}
+
+private extension EnvironmentValues {
+    var coverLayer: CoverLayer {
+        get { self[CoverLayerKey.self] }
+        set { self[CoverLayerKey.self] = newValue }
+    }
+}
+
+/// A design shape: drawn under the texts, takes no taps, read by no screen reader. The texts pass
+/// lays it out but does not draw or name it.
+private struct CoverDecoration: ViewModifier {
+    let name: String
+    @Environment(\.coverLayer) private var layer
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(layer == .texts ? 0 : 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .coverElement(name, when: layer != .texts)
+    }
+}
 
 private extension View {
     /// A design shape: drawn under the texts, takes no taps, read by no screen reader.
     func decoration(_ name: String) -> some View {
-        allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .ui2Element(name)
+        modifier(CoverDecoration(name: name))
+    }
+
+    /// Names the anatomy in the one pass that draws it.
+    @ViewBuilder
+    func coverElement(_ name: String, when condition: Bool) -> some View {
+        if condition { ui2Element(name) } else { self }
     }
 }
 
-/// The line-art family's drawing (cover-designs D1, proof v7): each design's strokes in the proof's
-/// SVG space (view box 393 × 852), its line colour and where its text block sits. FLAGGED
-/// LITERALS — every coordinate, colour and inset is the proof's, scaled × 440/393 when drawn (D14).
-private struct LineArt {
-    struct Stroke {
-        var path: Path
-        var opacity: Double = 1
-        var dashed = false
-    }
-
-    let color: Color
-    let strokes: [Stroke]
-    var dots = Path()
+/// Where a line-art design sets its text block (cover-designs D1, proof v7). FLAGGED LITERALS —
+/// every inset is the proof's, scaled × 440/393 when drawn (D14). The design's drawing is not
+/// here: it is `CoverDesign.lineArt`, drawn by C-179 when the caller passes it.
+private struct LineArtTextBlock {
     /// The block's top, or its bottom, in proof units; its left inset (the right is always 28).
     var top: CGFloat?
     var bottom: CGFloat?
     var left: CGFloat = 28
     var alignsLeft = false
 
-    private static func polyline(_ points: [(CGFloat, CGFloat)]) -> Path {
-        var path = Path()
-        path.addLines(points.map { CGPoint(x: $0.0, y: $0.1) })
-        return path
-    }
-
-    /// `M0,y Q49,y-18 98,y T196,y T294,y T393,y` — a calm wave across the page.
-    private static func wave(_ y: CGFloat) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: y))
-        path.addQuadCurve(to: CGPoint(x: 98, y: y), control: CGPoint(x: 49, y: y - 18))
-        path.addQuadCurve(to: CGPoint(x: 196, y: y), control: CGPoint(x: 147, y: y + 18))
-        path.addQuadCurve(to: CGPoint(x: 294, y: y), control: CGPoint(x: 245, y: y - 18))
-        path.addQuadCurve(to: CGPoint(x: 393, y: y), control: CGPoint(x: 343, y: y + 18))
-        return path
-    }
-
-    /// An arched doorway: up the left side, a half circle over the top, down the right side.
-    private static func arch(left: CGFloat, right: CGFloat, springs: CGFloat, foot: CGFloat) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: left, y: foot))
-        path.addLine(to: CGPoint(x: left, y: springs))
-        path.addArc(center: CGPoint(x: (left + right) / 2, y: springs), radius: (right - left) / 2,
-                    startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
-        path.addLine(to: CGPoint(x: right, y: foot))
-        return path
-    }
-
-    /// The proof's `LEAF(x, y, r)`: a 32 × 14 ellipse beside the stem, turned `r` degrees.
-    private static func leaf(_ x: CGFloat, _ y: CGFloat, _ degrees: CGFloat) -> Path {
-        let cx = x + (degrees < 0 ? -16 : 16)
-        let turn = CGAffineTransform(translationX: cx, y: y)
-            .rotated(by: degrees * .pi / 180)
-            .translatedBy(x: -cx, y: -y)
-        return Path(ellipseIn: CGRect(x: cx - 16, y: y - 7, width: 32, height: 14)).applying(turn)
-    }
-
-    private static func line(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) -> Path {
-        polyline([(x1, y1), (x2, y2)])
-    }
-
-    // swiftlint:disable function_body_length
-    static func of(_ theme: CoverTheme) -> LineArt {
-        let hex = { (raw: String) in CoverPage.hex(raw) ?? .white }
+    static func of(_ theme: CoverTheme) -> LineArtTextBlock {
         switch theme {
-        case .summit:
-            return LineArt(color: hex("#E8D9A8"), strokes: [
-                Stroke(path: polyline([(34, 430), (128, 318), (166, 352), (218, 250), (286, 372), (359, 430)])),
-                Stroke(path: polyline([(200, 284), (218, 250), (238, 288)])),
-                Stroke(path: line(24, 430, 369, 430), opacity: 0.5)
-            ], top: 470)
-        case .stillwaters:
-            return LineArt(color: hex("#BFE6E0"), strokes: [
-                Stroke(path: wave(618)), Stroke(path: wave(648), opacity: 0.7), Stroke(path: wave(678), opacity: 0.45)
-            ], top: 260)
-        case .pathway:
-            var trail = Path()
-            trail.move(to: CGPoint(x: 350, y: 840))
-            trail.addCurve(to: CGPoint(x: 318, y: 612), control1: CGPoint(x: 290, y: 760), control2: CGPoint(x: 372, y: 700))
-            trail.addCurve(to: CGPoint(x: 214, y: 452), control1: CGPoint(x: 270, y: 530), control2: CGPoint(x: 176, y: 560))
-            trail.addCurve(to: CGPoint(x: 252, y: 292), control1: CGPoint(x: 240, y: 380), control2: CGPoint(x: 276, y: 346))
-            return LineArt(color: hex("#B5442C"), strokes: [
-                Stroke(path: trail, dashed: true),
-                Stroke(path: Path(ellipseIn: CGRect(x: 241, y: 269, width: 18, height: 18)))
-            ], bottom: 128, alignsLeft: true)
-        case .doorway:
-            return LineArt(color: hex("#F2C48D"), strokes: [
-                Stroke(path: arch(left: 120, right: 272, springs: 300, foot: 560)),
-                Stroke(path: arch(left: 138, right: 254, springs: 306, foot: 560), opacity: 0.45),
-                Stroke(path: line(96, 560, 296, 560)),
-                Stroke(path: line(112, 574, 280, 574), opacity: 0.5)
-            ], top: 600)
-        case .vine:
-            var stem = Path()
-            stem.move(to: CGPoint(x: 64, y: 840))
-            stem.addCurve(to: CGPoint(x: 66, y: 520), control1: CGPoint(x: 34, y: 720), control2: CGPoint(x: 104, y: 640))
-            stem.addCurve(to: CGPoint(x: 74, y: 210), control1: CGPoint(x: 36, y: 420), control2: CGPoint(x: 98, y: 340))
-            var leaves = Path()
-            for (x, y, r) in [(66, 700, -40), (82, 610, 35), (58, 470, -35), (88, 380, 30), (76, 262, -30)] as [(CGFloat, CGFloat, CGFloat)] {
-                leaves.addPath(leaf(x, y, r))
-            }
-            return LineArt(color: hex("#A8C79A"), strokes: [Stroke(path: stem), Stroke(path: leaves)],
-                           top: 300, left: 128, alignsLeft: true)
-        case .northstar:
-            var star = polyline([(196, 168), (205, 246), (283, 255), (205, 264), (196, 342),
-                                 (187, 264), (109, 255), (187, 246)])
-            star.closeSubpath()
-            var rays = Path()
-            rays.addPath(line(196, 120, 196, 150))
-            rays.addPath(line(196, 360, 196, 390))
-            rays.addPath(line(60, 255, 90, 255))
-            rays.addPath(line(302, 255, 332, 255))
-            var dots = Path()
-            for (x, y) in [(70, 150), (320, 140), (300, 400), (90, 380), (340, 300)] as [(CGFloat, CGFloat)] {
-                dots.addEllipse(in: CGRect(x: x - 2.2, y: y - 2.2, width: 4.4, height: 4.4))
-            }
-            return LineArt(color: hex("#FFD98A"), strokes: [Stroke(path: star), Stroke(path: rays, opacity: 0.6)],
-                           dots: dots, top: 440)
-        default:
-            return LineArt(color: .clear, strokes: [])
+        case .summit: return LineArtTextBlock(top: 470)
+        case .stillwaters: return LineArtTextBlock(top: 260)
+        case .pathway: return LineArtTextBlock(bottom: 128, alignsLeft: true)
+        case .doorway: return LineArtTextBlock(top: 600)
+        case .vine: return LineArtTextBlock(top: 300, left: 128, alignsLeft: true)
+        case .northstar: return LineArtTextBlock(top: 440)
+        default: return LineArtTextBlock()
         }
     }
-    // swiftlint:enable function_body_length
 }
 
-/// A path drawn in the proof's 393-wide space, scaled into the page's 440 wu (D14). Decoration:
-/// it takes no tap and is hidden from accessibility.
-private struct ProofPath: Shape {
-    let path: Path
-
-    func path(in rect: CGRect) -> Path {
-        path.applying(CGAffineTransform(scaleX: 440 / 393, y: 440 / 393))
+/// The six line-art designs' drawings (line-art-editing D13, D14): bundled copies of the library
+/// entries of `server/data/line-art.json` (on main: `docs/features/lesson-themes/line-art.json`)
+/// whose `id` is the key, so a cover whose stored document leaves `lineArt` absent still draws
+/// what released builds draw. FLAGGED LITERALS — every path is the library's, verbatim.
+private enum CoverLineArtLibrary {
+    struct Drawing {
+        let name: String
+        let w: Double
+        let h: Double
+        let strokes: [LineArtLayer.Stroke]
     }
+
+    static let drawings: [String: Drawing] = [
+        "mountain": Drawing(name: "Mountain", w: 212, h: 116.3, strokes: [
+            .init(d: "M11.8,110.3 L66.3,45.4 L88.3,65.1 L118.5,6 L157.9,76.7 L200.2,110.3"),
+            .init(d: "M108,25.7 L118.5,6 L130.1,28"),
+            .init(d: "M6,110.3 L206,110.3", opacity: 0.5)
+        ]),
+        "waves": Drawing(name: "Waves", w: 212, h: 51.7, strokes: [
+            .init(d: "M6,10.6 Q30.9,1.4 55.9,10.6 T105.7,10.6 T155.6,10.6 T206,10.6"),
+            .init(d: "M6,25.8 Q30.9,16.7 55.9,25.8 T105.7,25.8 T155.6,25.8 T206,25.8", opacity: 0.7),
+            .init(d: "M6,41.1 Q30.9,32 55.9,41.1 T105.7,41.1 T155.6,41.1 T206,41.1", opacity: 0.45)
+        ]),
+        "trail": Drawing(name: "Trail", w: 62.7, h: 212, strokes: [
+            .init(d: "M56.7,206 C35.7,178 64.4,157 45.5,126.1 C28.7,97.4 -4.2,107.9 9.1,70.1 C18.2,44.9 30.8,33 22.4,14.1", dash: [0.7, 3.2]),
+            .init(d: "M24.9,9.2 A3.2,3.2 0 1 0 18.6,9.2 A3.2,3.2 0 1 0 24.9,9.2 Z")
+        ]),
+        "doorway": Drawing(name: "Doorway", w: 126.3, h: 212, strokes: [
+            .init(d: "M19.7,198 L19.7,49.4 A43.4,43.4 0 0 1 106.6,49.4 L106.6,198"),
+            .init(d: "M30,198 L30,52.8 A33.1,33.1 0 0 1 96.3,52.8 L96.3,198", opacity: 0.45),
+            .init(d: "M6,198 L120.3,198"),
+            .init(d: "M15.1,206 L111.2,206", opacity: 0.5)
+        ]),
+        "vine": Drawing(name: "Vine", w: 40.6, h: 212, strokes: [
+            .init(d: "M17.3,206 C7.8,167.9 30,142.5 18,104.4 C8.4,72.7 28.1,47.3 20.5,6"),
+            .init(d: "M16.8,158.3 A5.1,2.2 -40 1 0 9,164.8 A5.1,2.2 -40 1 0 16.8,158.3 Z"),
+            .init(d: "M32.3,135.9 A5.1,2.2 35 1 0 24,130.1 A5.1,2.2 35 1 0 32.3,135.9 Z"),
+            .init(d: "M14.5,85.6 A5.1,2.2 -35 1 0 6.2,91.5 A5.1,2.2 -35 1 0 14.5,85.6 Z"),
+            .init(d: "M34.4,62.5 A5.1,2.2 30 1 0 25.6,57.4 A5.1,2.2 30 1 0 34.4,62.5 Z"),
+            .init(d: "M20.5,20 A5.1,2.2 -30 1 0 11.7,25 A5.1,2.2 -30 1 0 20.5,20 Z")
+        ]),
+        "star": Drawing(name: "Star", w: 212, h: 212, strokes: [
+            .init(d: "M102.4,40 L108.8,95.3 L164,101.7 L108.8,108.1 L102.4,163.3 L96,108.1 L40.7,101.7 L96,95.3 Z"),
+            .init(d: "M102.4,6 L102.4,27.3", opacity: 0.6),
+            .init(d: "M102.4,176.1 L102.4,197.4", opacity: 0.6),
+            .init(d: "M6,101.7 L27.3,101.7", opacity: 0.6),
+            .init(d: "M177.5,101.7 L198.8,101.7", opacity: 0.6),
+            .init(d: "M14.6,27.3 A1.6,1.6 0 1 0 11.5,27.3 A1.6,1.6 0 1 0 14.6,27.3 Z", fill: true),
+            .init(d: "M191.8,20.2 A1.6,1.6 0 1 0 188.7,20.2 A1.6,1.6 0 1 0 191.8,20.2 Z", fill: true),
+            .init(d: "M177.7,204.4 A1.6,1.6 0 1 0 174.5,204.4 A1.6,1.6 0 1 0 177.7,204.4 Z", fill: true),
+            .init(d: "M28.8,190.3 A1.6,1.6 0 1 0 25.7,190.3 A1.6,1.6 0 1 0 28.8,190.3 Z", fill: true),
+            .init(d: "M206,133.6 A1.6,1.6 0 1 0 202.9,133.6 A1.6,1.6 0 1 0 206,133.6 Z", fill: true)
+        ])
+    ]
 }
 
 /// `viewfinder`'s four corner brackets.

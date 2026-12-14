@@ -27,10 +27,14 @@ struct CoverContent: Decodable, Hashable {
     var eyebrowStyle: Style
     var titleStyle: Style
     var subtitleStyle: Style
+    /// line-art-editing D14: the page's own drawings. nil = the key is absent (a line-art design draws its default);
+    /// `[]` = none.
+    var lineArt: [LineArtPlacement]?
 
     init(theme: CoverTheme, eyebrowText: String?, subtitleText: String,
          eyebrowVisible: Bool = true, eyebrowFormat: CoverDateLine.Format = .day, subtitleVisible: Bool = true,
-         eyebrowStyle: Style = Style(), titleStyle: Style = Style(), subtitleStyle: Style = Style()) {
+         eyebrowStyle: Style = Style(), titleStyle: Style = Style(), subtitleStyle: Style = Style(),
+         lineArt: [LineArtPlacement]? = nil) {
         self.theme = theme
         self.eyebrowText = eyebrowText
         self.eyebrowVisible = eyebrowVisible
@@ -40,6 +44,7 @@ struct CoverContent: Decodable, Hashable {
         self.eyebrowStyle = eyebrowStyle
         self.titleStyle = titleStyle
         self.subtitleStyle = subtitleStyle
+        self.lineArt = lineArt
     }
 
     private struct Text: Decodable {
@@ -52,7 +57,7 @@ struct CoverContent: Decodable, Hashable {
         var style: Style { Style(font: font, color: color, size: size.map { Int($0.rounded()) }) }
     }
 
-    private enum CodingKeys: String, CodingKey { case theme, eyebrow, title, subtitle }
+    private enum CodingKeys: String, CodingKey { case theme, eyebrow, title, subtitle, lineArt }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -70,6 +75,7 @@ struct CoverContent: Decodable, Hashable {
         eyebrowStyle = eyebrow.map { Style(font: $0.font, color: $0.color) } ?? Style()
         titleStyle = title?.style ?? Style()
         subtitleStyle = subtitle?.style ?? Style()
+        lineArt = (try? c.decodeIfPresent([JSONValue].self, forKey: .lineArt))?.compactMap(LineArtPlacement.init(json:))
     }
 
     /// cover-designs D1: `top` and `bottom` are no longer designs — a stored one reads as `numeral` or `band`.

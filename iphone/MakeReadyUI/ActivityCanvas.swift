@@ -15,7 +15,8 @@ import SwiftUI
 /// is `canvas width / 440` points. Every length it takes or emits is in wu, converted at render.
 ///
 /// §2 layers, bottom → top: the ground (colour, blob gradient, image, wash), the reserved-zone guides, the
-/// `content` slot, the width handles, and the Manipulating overlays (centre guide, delete target).
+/// theme's decorations, the placed line art (C-179), the `content` slot, the selected drawing's box and
+/// handles, the width handles, and the Manipulating overlays (centre guide, delete target).
 ///
 /// Width-driven (R-16): the page height is computed (§2 Sizing, D2) and a page taller than the
 /// viewport scrolls inside the canvas. Disclosed R-16 exception (§2): it paints its own ground —
@@ -156,6 +157,25 @@ struct ActivityCanvas<Content: View>: View {
     /// is still reported. Move and rotate are the host's or C-092's, which the host turns off.
     /// `false` (the default) leaves every user unchanged.
     let placementLocked: Bool
+    /// §4 (activities-editor §64.3, line-art-editing D7, D20, D22) — the page's placed drawings, drawn
+    /// with C-179 LineArtLayer between the theme's decorations and the `content` slot, in the objects'
+    /// own space, in array order (later on top). They take no touch in any mode. Empty (the default)
+    /// draws nothing, so other users are unchanged.
+    let lineArt: [LineArtLayer.Item]
+    /// §4 (activities-editor §64.4, D5) — the selected drawing: a box around it with 4 corner and 4
+    /// side handles, in the width handles' colour. Drawn only while `lineArtEditable`. nil (the
+    /// default) draws none.
+    let selectedLineArtID: String?
+    /// §4 (activities-editor §64.10, D30) — the page is in Edit: each drawing is one accessibility
+    /// element, "<name>, line art", a button whose activation calls `onLineArtSelect`. `false` (the
+    /// default) hides every drawing from accessibility and draws no selected look.
+    let lineArtEditable: Bool
+    /// §4 (D30) — a drawing's accessibility element was activated: its id.
+    let onLineArtSelect: (String) -> Void
+    /// §4 (activities-editor §64.7, D23) — a drawing is being moved: the snap guides and the delete
+    /// target draw even on a `placementLocked` page, which locks text only. `false` (the default)
+    /// leaves `placementLocked` as it was.
+    let lineArtMoving: Bool
     /// R-02: how far the page has scrolled (wu), so the viewport-fixed layers stay put.
     @State private var scrolled: CGFloat = 0
     /// R-02: the layout width a handle drag started from, held only while the finger is down.
@@ -200,6 +220,14 @@ struct ActivityCanvas<Content: View>: View {
     private let resizeLimits: ClosedRange<CGFloat> = 80...392
     /// GAP — C-091 §2 layer 4: no VoiceOver step stated for the handles (R-17).
     private let resizeAccessibilityStep: CGFloat = 8
+    /// GAP — activities-editor §64.4: the selected drawing's box line is not stated ("the text
+    /// handles' colour and weight"); the 1 px guide weight, as cover-editor draws it.
+    private let lineArtBoxLine: CGFloat = 1
+    /// GAP — activities-editor §64.4: the corner handle's size is not stated; a disc of twice the
+    /// width handle's 6 weight, as cover-editor draws it. The side handles are `handleSize`'s capsule.
+    private let lineArtCornerHandle: CGFloat = 12
+    /// A side handle never takes more than a third of a short side.
+    private let lineArtSideHandleShare: CGFloat = 3
     /// FLAGGED LITERAL — C-091 §2 layer 6: the zone fill's opacity and 1 px dashed edge.
     private let zoneFillOpacity: Double = 0.10
     /// GAP — C-091 §2 layer 6: "dashed", no dash pattern stated.
@@ -246,7 +274,12 @@ struct ActivityCanvas<Content: View>: View {
         scrolls: Bool = true,
         restAtInsetTop: Bool = false,
         textTheme: (id: String, tier: TextTheme.Tier)? = nil,
-        placementLocked: Bool = false
+        placementLocked: Bool = false,
+        lineArt: [LineArtLayer.Item] = [],
+        selectedLineArtID: String? = nil,
+        lineArtEditable: Bool = false,
+        onLineArtSelect: @escaping (String) -> Void = { _ in },
+        lineArtMoving: Bool = false
     ) {
         self.background = background
         self.mode = mode
@@ -272,6 +305,11 @@ struct ActivityCanvas<Content: View>: View {
         self.restAtInsetTop = restAtInsetTop
         self.textTheme = textTheme
         self.placementLocked = placementLocked
+        self.lineArt = lineArt
+        self.selectedLineArtID = selectedLineArtID
+        self.lineArtEditable = lineArtEditable
+        self.onLineArtSelect = onLineArtSelect
+        self.lineArtMoving = lineArtMoving
     }
 
     var body: some View {
@@ -452,6 +490,14 @@ struct ActivityCanvas<Content: View>: View {
                     .offset(y: layout.offset)
                     .ui2Element("C-176 TextThemeDecorations")
             }
+            // §4 `lineArt` (D7, D22): above the decorations, under every text, in the objects' space.
+            if !lineArt.isEmpty {
+                LineArtLayer(items: lineArt)
+                    .frame(width: referenceWidth, height: max(layout.height - layout.offset, referenceHeight),
+                           alignment: .topLeading)
+                    .offset(y: layout.offset)
+                    .ui2Element("C-179 LineArtLayer")
+            }
             content()
                 .frame(width: referenceWidth, height: layout.height, alignment: .topLeading)
                 .offset(y: layout.offset)
@@ -462,10 +508,17 @@ struct ActivityCanvas<Content: View>: View {
                     CanvasTextObject.ThemeStyle(theme: $0.theme, tier: $0.tier)
                 })
                 .ui2Element("Content")
+            // §4 `lineArtEditable` (D5, D30): the drawings' accessibility elements and the selected look.
+            if lineArtEditable, mode != .viewer, !lineArt.isEmpty {
+                lineArtEditLayer()
+                    .frame(width: referenceWidth, height: max(layout.height - layout.offset, referenceHeight),
+                           alignment: .topLeading)
+                    .offset(y: layout.offset)
+            }
             if let widthHandles, mode != .viewer, !placementLocked {
                 widthHandleLayer(widthHandles)
             }
-            if !activeGuides.isEmpty && mode != .viewer && !placementLocked {
+            if !activeGuides.isEmpty && mode != .viewer && !locksPlacement {
                 snapGuides()
             }
             if mode == .manipulating && !placementLocked {
@@ -473,7 +526,7 @@ struct ActivityCanvas<Content: View>: View {
             }
             // D50: the delete target's own layer, so its show / hide fade is scoped to it alone.
             ZStack(alignment: .topLeading) {
-                if mode == .manipulating, !placementLocked, let deleteTarget {
+                if mode == .manipulating, !locksPlacement, let deleteTarget {
                     deleteTargetView(deleteTarget, viewport: viewport, unit: unit)
                 }
             }
@@ -606,6 +659,71 @@ struct ActivityCanvas<Content: View>: View {
 
     private func clampedWidth(_ width: CGFloat) -> CGFloat {
         min(max(width, resizeLimits.lowerBound), resizeLimits.upperBound)
+    }
+
+    // MARK: - activities-editor §64: the placed drawings in Edit
+
+    /// §4 `lineArtMoving` (D23): `placementLocked` hides the guides and the delete target for text
+    /// only — a drawing being moved still shows them.
+    private var locksPlacement: Bool { placementLocked && !lineArtMoving }
+
+    /// §4 `lineArtEditable`: one accessibility element per drawing (D30) and the selected drawing's
+    /// box (D5), in the objects' own space. It takes no touch: a tap and every drag are the host's.
+    private func lineArtEditLayer() -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(lineArt) { item in
+                Color.clear
+                    .frame(width: item.width, height: item.lineArtBoxSize.height)
+                    .rotationEffect(.degrees(item.rotation))
+                    .position(x: item.center.x, y: item.center.y)
+                    .accessibilityElement()
+                    .accessibilityLabel("\(item.name), line art")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { onLineArtSelect(item.id) }
+            }
+            if let item = lineArt.first(where: { $0.id == selectedLineArtID }) {
+                lineArtSelection(item)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// §4 `selectedLineArtID` (D5): a rectangle around the drawing's box, rotated with it, with 4
+    /// corner and 4 side handles in the width handles' colour (`color-white-100`).
+    private func lineArtSelection(_ item: LineArtLayer.Item) -> some View {
+        let size = item.lineArtBoxSize
+        return ZStack {
+            Rectangle()
+                .strokeBorder(Token.white100, lineWidth: lineArtBoxLine)
+            ForEach(Array(LineArtLayer.Item.lineArtHandleDirections.enumerated()), id: \.offset) { index, direction in
+                lineArtHandle(direction, box: size)
+                    .ui2Element("Handle \(index + 1)")
+                    .position(x: size.width / 2 * (1 + direction.x), y: size.height / 2 * (1 + direction.y))
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .ui2Element("Drawing selection")
+        .rotationEffect(.degrees(item.rotation))
+        .position(x: item.center.x, y: item.center.y)
+        .accessibilityHidden(true)
+    }
+
+    /// One handle: a disc at a corner, the width handle's capsule along a side.
+    @ViewBuilder
+    private func lineArtHandle(_ direction: CGPoint, box: CGSize) -> some View {
+        if direction.x != 0 && direction.y != 0 {
+            Circle()
+                .fill(Token.white100)
+                .frame(width: lineArtCornerHandle, height: lineArtCornerHandle)
+        } else if direction.x != 0 {
+            Capsule()
+                .fill(Token.white100)
+                .frame(width: handleSize.width, height: min(handleSize.height, box.height / lineArtSideHandleShare))
+        } else {
+            Capsule()
+                .fill(Token.white100)
+                .frame(width: min(handleSize.height, box.width / lineArtSideHandleShare), height: handleSize.width)
+        }
     }
 
     // MARK: - §2 layer 5: the Manipulating overlays (OQ-C-091-002, owner-ratified)
