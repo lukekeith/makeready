@@ -1,7 +1,7 @@
 size: md
-state: building
-next: /builder:resume --path docs/features/lesson-covers-everywhere
-head: cc1657e2
+state: built
+next: /builder:agent-walk --path docs/features/lesson-covers-everywhere
+head: ae971eca
 ticket: none
 branch: builder/lesson-covers-everywhere
 pr: none
@@ -13,7 +13,7 @@ tests: walk=none review=end
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-14 ae971eca
 ui2: none
 auto: on 2026-12-13
 agent-walk: on 2026-12-13
