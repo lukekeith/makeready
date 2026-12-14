@@ -1,11 +1,11 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/lesson-covers-everywhere
-head: ed86034c
+head: df85c3b7
 ticket: none
-branch: main
+branch: builder/lesson-covers-everywhere
 pr: none
-apps: server
+apps: server+client+iphone
 contract: open
 hold: none
 go-ahead: none
@@ -14,4 +14,5 @@ target: main
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-13
+agent-walk: on 2026-12-13
