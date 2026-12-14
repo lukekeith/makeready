@@ -643,12 +643,13 @@ if (process.env.NODE_ENV !== 'test') {
       console.warn('⚠️ Could not start memo maintenance job:', err.message)
     })
 
-    // Lesson covers backfill, once (D7): production only, which includes staging's image; marker + advisory lock inside
+    // One-time data jobs: production only, which includes staging's image; markers + advisory locks inside.
+    // The starters job runs first, then the lesson covers backfill, so no new cover is built on a starter.
     if (process.env.NODE_ENV === 'production') {
-      import('./jobs/lesson-covers-backfill.js').then(({ startLessonCoversBackfillJob }) => {
-        startLessonCoversBackfillJob()
+      import('./jobs/starters-from-backgrounds.js').then(({ runBootDataJobs }) => {
+        void runBootDataJobs()
       }).catch((err) => {
-        console.warn('⚠️ Could not start lesson covers backfill job:', err.message)
+        console.warn('⚠️ Could not start the boot data jobs:', err.message)
       })
     }
 
