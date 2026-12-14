@@ -24,3 +24,4 @@ revising: its spec changed on main
 
 ## History
 - 2026-12-14 parked — revising: its spec changed on main
+- 2026-12-14 unparked by a person — named to /builder:agent or /builder:fleet

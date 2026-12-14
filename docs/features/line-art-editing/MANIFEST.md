@@ -15,4 +15,4 @@ walk: none
 verify: none
 ui2: none
 auto: off
-blocked: "revising: its spec changed on main — next: /builder:revise --path docs/features/line-art-editing"
+blocked: none
