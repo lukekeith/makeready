@@ -291,7 +291,7 @@ struct ActivitiesEditorContainer: View {
                            if id == Self.blankSlateItemID { await model.selectBlankSlate() } else { await model.selectTextTheme(id) }
                        }
                    },
-                   onDone: { Task { await model.closeThemeSheet() } }, onHidden: onHidden) { item in
+                   onDone: { Task { await model.closeThemeSheet(opensEmptyBox: true) } }, onHidden: onHidden) { item in
             TextThemeCard(state: model.textThemeCards[item.id])
         }
     }
@@ -1297,7 +1297,7 @@ struct ActivitiesEditorContainer: View {
         func commitEdit() async -> Int? {
             guard editingIndex >= 0 else { return nil }
             var dropped: Int?
-            if isAddedObjectEmpty || isThemedObjectEmpty {
+            if isAddedObjectEmpty || isThemedObjectEmpty, !ActivitiesEditorMapper.keepsEmptyObject(document) {
                 document = ActivitiesEditorMapper.removeObject(at: editingIndex, from: document)
                 // text-themes D12: one object fewer is a text change — the rest restack in the zone.
                 if ActivitiesEditorMapper.isThemedTextPage(document) { document = TextThemeDocument.reresolve(document) }
@@ -1582,7 +1582,9 @@ struct ActivitiesEditorContainer: View {
         private var pageWithoutUnfinishedAdditions: ActivityDocument {
             let page = ActivitiesEditorMapper.droppingUnlabelledActions(in: document)
             if isAddedBlockEmpty { return BibleFlowEditing.remove(typingBlockID, in: page) }
-            if isAddedObjectEmpty { return ActivitiesEditorMapper.removeObject(at: editingIndex, from: page) }
+            if isAddedObjectEmpty, !ActivitiesEditorMapper.keepsEmptyObject(page) {
+                return ActivitiesEditorMapper.removeObject(at: editingIndex, from: page)
+            }
             return page
         }
 
@@ -2545,7 +2547,9 @@ struct ActivitiesEditorContainer: View {
 
         /// The sheet's Done (or a tap on its dim or grabber): it closes, and what the designs or themes changed saves —
         /// once, one PUT (text-themes D18).
-        func closeThemeSheet() async {
+        /// text-edit-in-place D7: the text Themes sheet's own Done passes `opensEmptyBox` — a page in Edit whose only box
+        /// is empty opens it for typing. Leaving Edit (`exitEdit`) closes the sheet without it.
+        func closeThemeSheet(opensEmptyBox: Bool = false) async {
             guard themeSheetOpen else { return }
             themeSheetOpen = false
             if canvasContent == .cover {
@@ -2553,6 +2557,14 @@ struct ActivitiesEditorContainer: View {
             } else {
                 _ = await saveIfChanged()
             }
+            if opensEmptyBox, opensEmptyBoxAfterThemes { await tapObject(0) }
+        }
+
+        /// D7: a text canvas page in Edit, nothing being typed, holding one object with no words.
+        private var opensEmptyBoxAfterThemes: Bool {
+            phase == .ready && kind == "text" && canvasContent == .activity && pageMode == .edit && editingIndex < 0
+                && ActivitiesEditorMapper.keepsEmptyObject(document)
+                && (ActivitiesEditorMapper.text(at: 0, in: document) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
 
         /// Whether the open sheet's page is in Edit: the cover's Edit, or a text page's.

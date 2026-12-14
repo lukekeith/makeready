@@ -1076,6 +1076,52 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(model.document, before)
     }
 
+    /// text-edit-in-place D8: an edit that leaves a page's only box empty keeps it.
+    func testCommitKeepsTheOnlyEmptyBox() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "", themeId: "paper")
+        model.enterEdit(at: .zero)
+        await model.tapObject(0)
+        let dropped = await model.commitEdit()
+        XCTAssertNil(dropped)
+        XCTAssertEqual(model.document.textObjects.count, 1)
+    }
+
+    /// text-edit-in-place D8: an empty box beside real text is still dropped.
+    func testCommitDropsAnEmptyBoxBesideText() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Hello", themeId: "paper")
+        model.enterEdit(at: .zero)
+        model.tapEmpty(at: CGPoint(x: 220, y: 700))
+        let dropped = await model.commitEdit()
+        XCTAssertEqual(dropped, 1)
+        XCTAssertEqual(model.document.textObjects.map(\.text), ["Hello"])
+    }
+
+    /// text-edit-in-place D7: closing the Themes sheet with its Done opens the page's empty box; picking themes doesn't.
+    func testThemeSheetDoneOpensTheEmptyBox() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "")
+        await model.openThemeSheetForTest()
+        await model.selectTextTheme("paper")
+        XCTAssertEqual(model.editingIndex, -1)
+        await model.closeThemeSheet(opensEmptyBox: true)
+        XCTAssertEqual(model.editingIndex, 0)
+    }
+
+    /// text-edit-in-place D7: leaving Edit closes the sheet without opening the box.
+    func testLeavingEditDoesNotOpenTheBox() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "")
+        await model.openThemeSheetForTest()
+        await model.exitEdit()
+        XCTAssertEqual(model.editingIndex, -1)
+    }
+
+    /// text-edit-in-place D7: a page with words keeps the sheet's close as it was.
+    func testThemeSheetDoneLeavesAPageWithWords() async {
+        let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "Short")
+        await model.openThemeSheetForTest()
+        await model.closeThemeSheet(opensEmptyBox: true)
+        XCTAssertEqual(model.editingIndex, -1)
+    }
+
     /// D6, D18: Blank slate clears the theme at once and is never ringed.
     func testBlankSlateClearsTheThemeAndRingsNothing() async {
         let (model, api) = ActivitiesEditorContainerFixture.textPage(text: "Short", themeId: "paper")

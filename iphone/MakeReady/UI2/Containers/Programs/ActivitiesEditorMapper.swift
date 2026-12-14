@@ -295,6 +295,13 @@ enum ActivitiesEditorMapper {
         doc.themeId != nil && TextThemeDocument.isTextCanvas(doc)
     }
 
+    /// text-edit-in-place D8: a themed text page's only object is kept when an edit leaves it empty, so the theme's box
+    /// keeps its style and placeholder across saves and reloads. An empty object beside another, or on an unthemed page
+    /// (text-activity-v2's new-object drop), still goes.
+    static func keepsEmptyObject(_ doc: ActivityDocument) -> Bool {
+        isThemedTextPage(doc) && rawObjects(doc).count == 1
+    }
+
     /// A tap on the empty canvas: a new, empty object at the tap's height, appended last (on top).
     /// Its colour contrasts with the page so the leader sees what they type.
     /// text-themes D19: on a themed page the new object is re-resolved into the zone's stack instead (an unknown id
