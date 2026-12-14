@@ -1,4 +1,5 @@
 # line-art-editing — spec
+> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2026-12-14 — 9464027c
 > lg · no ticket
 
 ## Idea
@@ -167,22 +168,3 @@ App code (`iphone/MakeReady/`):
 | F11 | Unspecified until now: themed (placement-locked) text pages, the 13th drawing, the cover's Reset tool, hit-testing among drawings, picker loading/empty/error, accessibility, design-card previews. | ruled — D23, D24, D25, D26, D11, D30, D29 |
 | F12 | Server boot sync on several instances at once could collide; a truncated file could empty the table. | fixed in place — §server (advisory lock, one transaction, parse-before-write, empty file refused) |
 | F13 | Documents are saved whole, last write wins; two leaders editing the same page can overwrite each other's line art. | accepted — the editor's existing behaviour for every object |
-
-## Plan
-
-The plan, task by task: `docs/features/line-art-editing/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · The `line_art` table and the library file
-- Phase 1 · Task 2 · The library sync — script, every boot, fixtures
-- Phase 1 · Task 3 · `GET /api/line-art`
-- Phase 1 · Task 4 · `content.lineArt` validation, and the contract freeze
-- Phase 2 · Task 5 · Line-art models and the document's `lineArt` accessor
-- Phase 2 · Task 6 · The library in `AppState`
-- Phase 2 · Task 7 · Document operations — place, swap, move, resize, recolour, delete, filter
-- Phase 3 · Task 8 · d2m handover — the drawing layer, the cover page, the sheet header and the picker
-- Phase 3 · Task 9 · d2m handover — the two editor screens and the text-page hosts
-- Phase 4 · Task 10 · Every surface draws the page's drawings
-- Phase 4 · Task 11 · Design, theme and Reset rules, and the design's swatch page
-- Phase 5 · Task 12 · The theme sheets apply on Select
-- Phase 5 · Task 13 · Line art on text pages — the tool, selection, Color, Artwork and the picker
-- Phase 5 · Task 14 · Line art on covers — the tool, selection, Color, Artwork and Reset
