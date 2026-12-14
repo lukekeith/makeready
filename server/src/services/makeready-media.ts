@@ -30,10 +30,6 @@ export interface MakeReadyMediaInput {
   altText?: string | null
   tags?: string[]
   d2mSlug?: string | null
-  /** cover-designs D11: marks a starter photo; stored as exifData.stockId and looked up by findByStockId. */
-  stockId?: string | null
-  /** sha256 of the committed stock file, stored as exifData.stockHash so a changed file is noticed on re-import. */
-  stockHash?: string | null
   /** theme-backgrounds D1/D14: a Background carries both, or neither. */
   collection?: WireCollection
   collectionKey?: string
@@ -85,7 +81,7 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
     throw new MakeReadyMediaError(409, `background ${input.collectionKey} is already imported`)
   }
   const isBackground = input.collection === 'backgrounds'
-  const stem = (input.collectionKey ?? input.d2mSlug ?? input.stockId ?? 'upload').replace(/[^a-z0-9-]/gi, '-').toLowerCase()
+  const stem = (input.collectionKey ?? input.d2mSlug ?? 'upload').replace(/[^a-z0-9-]/gi, '-').toLowerCase()
   const baseName = `${stem}-${Date.now()}`
   const { url, size, original } = await writeVariants(baseName, input.image, isBackground ? BACKGROUND_LIMIT : STANDARD_LIMIT)
   const meta = await extractImageMetadata(original)
@@ -111,7 +107,7 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
       fileHash: computeFileHash(input.image),
       collection: fromWireCollection(input.collection),
       collectionKey: input.collectionKey ?? undefined,
-      exifData: input.d2mSlug ? { d2mSlug: input.d2mSlug } : input.stockId ? { stockId: input.stockId, ...(input.stockHash ? { stockHash: input.stockHash } : {}) } : undefined,
+      exifData: input.d2mSlug ? { d2mSlug: input.d2mSlug } : undefined,
     },
   })
   const tags = normalizeTags(input.tags)

@@ -1,97 +1,43 @@
 /**
- * cover-designs D11: the five starter photos a cover design can name. They are ordinary rows in the
- * MakeReady media library (tag `stock`, exifData.stockId), so any leader may place them
- * (assertDocumentMediaAllowed always allows the MakeReady org) and no schema changes.
- * The originals and their source/licence manifest live in server/fixtures/images/stock/.
+ * starters-from-backgrounds D1/D2/D8: the five stock ids a cover design can name are answered by MakeReady
+ * Backgrounds — each id maps to a stable `collectionKey` (the same in every environment). The old starter
+ * photos (media rows with `exifData.stockId`) are no longer created by any code; `findStarterRows` finds
+ * the ones that remain so the repoint + delete job can remove them.
  */
-import { createHash } from 'node:crypto'
-import { readFile as fsReadFile } from 'node:fs/promises'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { prisma } from '../lib/prisma.js'
-import { ensureMakeReadyOrg, MAKEREADY_ORG_ID } from './makeready-library.js'
-import { createMakeReadyMedia, writeVariants } from './makeready-media.js'
-import { extractImageMetadata } from './media-metadata.js'
-import { extractKeyFromUrl, objectExists } from './storage.js'
+import { MAKEREADY_ORG_ID } from './makeready-library.js'
 
-export interface StockPhoto {
-  id: string
-  title: string
-  file: string
-  width: number
-  height: number
-}
+/** Stock id → the Background's collectionKey, in list order (D1). */
+export const STOCK_BACKGROUND_KEYS = {
+  ridge: '10-blue-ridge',
+  river: '38-braided-river',
+  lake: '11-moonwater',
+  'lake-wide': '31-highland-loch',
+  milkyway: '41-star-trails',
+} as const
 
-/** Proof slots m1–m5, in this order. width/height are the committed original's pixels. */
-export const STOCK_PHOTOS: readonly StockPhoto[] = [
-  { id: 'ridge', title: 'Mountain ridge', file: 'ridge.jpg', width: 2400, height: 1600 },
-  { id: 'river', title: 'Alpine river', file: 'river.jpg', width: 2400, height: 1600 },
-  { id: 'lake', title: 'Night lake', file: 'lake.jpg', width: 2400, height: 1600 },
-  { id: 'lake-wide', title: 'Night lake, wide', file: 'lake-wide.jpg', width: 2400, height: 1600 },
-  { id: 'milkyway', title: 'Milky Way', file: 'milkyway.jpg', width: 2400, height: 1600 },
-]
+export type StockId = keyof typeof STOCK_BACKGROUND_KEYS
 
-const STOCK_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../fixtures/images/stock')
-const defaultReadFile = (file: string) => fsReadFile(path.join(STOCK_DIR, file))
+export const STOCK_IDS = Object.keys(STOCK_BACKGROUND_KEYS) as StockId[]
 
-/** The MakeReady-library row whose exifData.stockId is `id`, or null. */
-export async function findByStockId(id: string) {
+/** The active Backgrounds row `id` resolves to (D8 — the same filter the covers job uses), or null. */
+export async function findStockBackground(id: string) {
+  const collectionKey = (STOCK_BACKGROUND_KEYS as Record<string, string>)[id]
+  if (!collectionKey) return null
   return prisma.media.findFirst({
-    where: { organizationId: MAKEREADY_ORG_ID, exifData: { path: ['stockId'], equals: id } },
+    where: { organizationId: MAKEREADY_ORG_ID, collection: 'BACKGROUNDS', isActive: true, collectionKey },
   })
 }
 
-const sha256 = (file: Buffer) => createHash('sha256').update(file).digest('hex')
-
-/**
- * Idempotent: a stock id whose row carries the committed file's hash is skipped — unless its R2 object is
- * gone (a walk reset empties the bucket while rows survive), when its variants are re-written under the
- * same key ("repaired"). A row whose hash differs from (or lacks) the committed file's is "replaced": the
- * new photo is written to the row's key and its metadata refreshed, so the SAME mediaId serves it.
- */
-export async function importStockPhotos(
-  readFile: (file: string) => Promise<Buffer> = defaultReadFile,
-): Promise<{ created: number; skipped: number; repaired: number; replaced: number }> {
-  await ensureMakeReadyOrg()
-  const out = { created: 0, skipped: 0, repaired: 0, replaced: 0 }
-  for (const photo of STOCK_PHOTOS) {
-    const existing = await findByStockId(photo.id)
-    const image = await readFile(photo.file)
-    const stockHash = sha256(image)
-    if (!existing) {
-      await createMakeReadyMedia({ image, title: photo.title, altText: photo.title, tags: ['stock'], stockId: photo.id, stockHash })
-      out.created++
-      continue
-    }
-    const key = extractKeyFromUrl(existing.url)
-    const exif = (existing.exifData ?? {}) as Record<string, unknown>
-    const changed = exif.stockHash !== stockHash
-    if (!changed && (!key || (await objectExists(key)))) {
-      out.skipped++
-      continue
-    }
-    // The row's own key when it has one (same URL, so every stored cover keeps working); else a new key and URL.
-    const baseName = key ? key.replace(/^makeready\//, '').replace(/\.jpeg$/, '') : `${photo.id}-${Date.now()}`
-    const { url, size } = await writeVariants(baseName, image)
-    if (changed) {
-      const meta = await extractImageMetadata(image)
-      await prisma.media.update({
-        where: { id: existing.id },
-        data: {
-          ...(key ? {} : { url, thumbnailUrl: url.replace('.jpeg', '-thumb.jpeg') }),
-          exifData: { ...exif, stockHash },
-          fileSize: size,
-          width: meta.width,
-          height: meta.height,
-          aspectRatio: meta.aspectRatio,
-          dominantColor: meta.dominantColor,
-          fileHash: meta.fileHash,
-        },
-      })
-      out.replaced++
-    } else out.repaired++
-  }
-  return out
+/** The MakeReady-org starter rows (exifData.stockId in STOCK_IDS), in STOCK_IDS order. */
+export async function findStarterRows(): Promise<{ stockId: string; id: string; url: string }[]> {
+  const rows = await prisma.media.findMany({
+    where: { organizationId: MAKEREADY_ORG_ID, OR: STOCK_IDS.map((id) => ({ exifData: { path: ['stockId'], equals: id } })) },
+    select: { id: true, url: true, exifData: true },
+  })
+  return rows
+    .map((r) => ({ stockId: (r.exifData as { stockId: string }).stockId, id: r.id, url: r.url }))
+    .sort((a, b) => STOCK_IDS.indexOf(a.stockId as StockId) - STOCK_IDS.indexOf(b.stockId as StockId))
 }
 
 export interface StockListItem {
@@ -99,18 +45,17 @@ export interface StockListItem {
   mediaId: string
   url: string
   thumbnailUrl: string | null
-  width: number
-  height: number
+  width: number | null
+  height: number | null
 }
 
-/** The contract's `stock` array: STOCK_PHOTOS order, a stock id with no (active) row omitted. */
+/** The contract's `stock` array: STOCK_IDS order, a stock id with no usable Background omitted (D2). */
 export async function listStock(): Promise<StockListItem[]> {
-  const rows = await Promise.all(STOCK_PHOTOS.map((p) => findByStockId(p.id)))
+  const rows = await Promise.all(STOCK_IDS.map((id) => findStockBackground(id)))
   const out: StockListItem[] = []
-  STOCK_PHOTOS.forEach((p, i) => {
+  STOCK_IDS.forEach((id, i) => {
     const row = rows[i]
-    if (!row || !row.isActive) return
-    out.push({ id: p.id, mediaId: row.id, url: row.url, thumbnailUrl: row.thumbnailUrl, width: row.width ?? p.width, height: row.height ?? p.height })
+    if (row) out.push({ id, mediaId: row.id, url: row.url, thumbnailUrl: row.thumbnailUrl, width: row.width, height: row.height })
   })
   return out
 }
