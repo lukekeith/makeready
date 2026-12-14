@@ -86,6 +86,16 @@ describe('migrateCoverDesigns', () => {
     expect((await migrateCoverDesigns({ mode: 'apply', programIds })).counts.changed).toBe(0)
   })
 
+  it("another migration's backup survives", async () => {
+    await prisma.activityDocumentBackup.create({
+      data: { sourceTable: 'content_activities', sourceId: rowIds.published, kind: 'cover', document: { marker: 'other' }, reason: 'other-migration' },
+    })
+    await migrateCoverDesigns({ mode: 'apply', programIds })
+    const backups = await prisma.activityDocumentBackup.findMany({ where: { sourceId: rowIds.published }, orderBy: { reason: 'asc' } })
+    expect(backups.map((b) => b.reason)).toEqual(['cover-designs', 'other-migration'])
+    expect(backups[1].document).toEqual({ marker: 'other' })
+  })
+
   it('apply leaves updatedAt alone', async () => {
     const before = await prisma.contentActivity.findUniqueOrThrow({ where: { id: rowIds.published } })
     await migrateCoverDesigns({ mode: 'apply', programIds })
