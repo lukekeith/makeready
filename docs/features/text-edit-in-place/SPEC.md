@@ -18,7 +18,7 @@
 
 **Approaches considered.** *Chosen:* edit at the object's own transform and scroll the page — it reuses the block page's reveal, removes the animation entirely, and shows exactly what members see. *Rejected:* straightening and normal-sizing the text in place while typing — it keeps a small movement the owner asked to remove. *Rejected:* inserting the demo line as real saved text — members would see an untouched sample on a page the leader never finished. *Rejected:* a title-plus-body pair — the themes design one box each.
 
-¹ `iphone/MakeReadyUI/Screens/Activities/ActivitiesEditorScreen.swift:1816`, `:4738`, `:4755`, `openTextLift` `:4270` · ² `:913`, `typingOffset` `:2923` · ³ `iphone/MakeReady/UI2/Containers/Programs/TextThemeDocument.swift:13` · ⁴ `ActivitiesEditorContainer.swift:324-330` (`textThemeCardPage`) · ⁵ `iphone/MakeReadyUI/CanvasTextObject.swift:345`, `:431-437`, `:555` · ⁶ `ActivitiesEditorContainer.swift:1300-1322`, `:1585` · ⁷ `ActivitiesEditorScreen.swift:1855` · demo line: `docs/features/lesson-themes/design-proof.html:918-921`
+¹ `iphone/MakeReadyUI/Screens/Activities/ActivitiesEditorScreen.swift:1764-1857`, `:4739`, `:4756-4758`, `openTextLift` `:4270` · ² `:913`, `typingOffset` `:2923` · ³ `iphone/MakeReady/UI2/Containers/Programs/TextThemeDocument.swift:13` · ⁴ `ActivitiesEditorContainer.swift:324-330` (`textThemeCardPage`) · ⁵ `iphone/MakeReadyUI/CanvasTextObject.swift:345`, `:431-437`, `:555` · ⁶ `ActivitiesEditorContainer.swift:1300-1322`, `:1585` · ⁷ `ActivitiesEditorScreen.swift:1855` · demo line: `docs/features/lesson-themes/design-proof.html:918-921`
 
 ## Apps
 
