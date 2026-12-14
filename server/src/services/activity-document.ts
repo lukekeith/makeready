@@ -87,6 +87,47 @@ const textObject = z
   })
   .passthrough()
 
+/** D19: a stroke outside these limits is refused. Lives here (not line-art.ts, which imports this module) to avoid a cycle. */
+export const lineArtStrokeSchema = z
+  .object({
+    d: z.string().min(1).max(8000),
+    tone: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+    opacity: z.number().min(0).max(1).optional(),
+    dash: z.array(z.number().positive()).max(8).optional(),
+    fill: z.literal(true).optional(),
+  })
+  .passthrough()
+
+/** line-art-editing D3/D19/D28: placed drawings on a text or cover page. Accept or reject only; stored as sent. */
+const lineArtEntry = z
+  .object({
+    id: z.string().min(1),
+    artKey: z.string(),
+    name: z.string().min(1).max(80),
+    kind: z.enum(['object', 'edge']),
+    w: z.number().positive(),
+    h: z.number().positive(),
+    strokes: z.array(lineArtStrokeSchema).min(1).max(64),
+    color: hex,
+    tones: z.array(hex).max(2).optional(),
+    transform: z
+      .object({ x: z.number(), y: z.number(), width: z.number().min(40).max(880), rotation: z.number() })
+      .passthrough(),
+  })
+  .passthrough()
+
+const lineArt = z
+  .array(lineArtEntry)
+  .max(12)
+  .superRefine((entries, ctx) => {
+    const seen = new Set<string>()
+    entries.forEach((e, i) => {
+      if (seen.has(e.id)) ctx.addIssue({ code: 'custom', path: [i, 'id'], message: 'id must be unique' })
+      seen.add(e.id)
+    })
+  })
+  .optional()
+
 const canvasContent = z
   .object({
     type: z.literal('canvas'),
@@ -260,7 +301,7 @@ const bibleContentByType = z.unknown().superRefine((content, ctx) => {
 })
 
 const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
-  text: canvasContent,
+  text: canvasContent.extend({ lineArt }),
   bible: bibleContentByType,
   video: z
     .object({
@@ -314,6 +355,7 @@ const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
   cover: z
     .object({
       type: z.literal('cover'),
+      lineArt,
       // cover-designs D21/D10: an open catalogue validated by form only (the app owns the list); top/bottom pass; stored exactly as sent.
       theme: DESIGN_ID,
       eyebrow: z

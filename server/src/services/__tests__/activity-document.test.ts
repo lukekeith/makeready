@@ -65,6 +65,7 @@ const EXAMPLES: Record<string, any> = {
   poll: envelope('poll', {
     type: 'poll', prompt: promptObject, options: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }], multiple: false,
   }),
+  cover: envelope('cover', { type: 'cover', theme: 'middle', eyebrow: { text: null }, title: {}, subtitle: { text: '' } }),
 }
 
 const withImage = (doc: any, mediaId: string) => ({
@@ -637,5 +638,48 @@ describe('text and Bible theme (text-themes)', () => {
     expect(parseActivityDocument(bad, 'text')).toMatchObject({ ok: false })
     const w600 = { ...text(), theme: { id: 'citrus' } }; w600.content.objects[0].weight = 600
     expect(parseActivityDocument(w600, 'text')).toMatchObject({ ok: false })
+  })
+})
+
+describe('content.lineArt', () => {
+  const entry = (over: Record<string, unknown> = {}) => ({
+    id: 'a1', artKey: 'dove', name: 'Dove', kind: 'object', w: 169.7, h: 212,
+    strokes: [{ d: 'M0,0 L1,1' }, { d: 'M2,2', tone: 3, opacity: 0.4, dash: [4, 6], fill: true }],
+    color: '#F6CB61', transform: { x: 220, y: 300, width: 200, rotation: -12.5 }, ...over,
+  })
+  const withArt = (kind: string, lineArt: unknown) => { const doc: any = structuredClone(EXAMPLES[kind]); doc.content.lineArt = lineArt; return doc }
+
+  it('a valid lineArt is accepted on text and cover and stored as sent', () => {
+    for (const kind of ['text', 'cover']) {
+      const art = [entry({ future: { glow: 1 }, tones: ['#FFFFFF', '#000000'] }), entry({ id: 'a2', kind: 'edge', transform: { x: 0, y: -40, width: 880, rotation: 720, skew: 1 } })]
+      const r: any = parseActivityDocument(withArt(kind, art), kind)
+      expect(r.ok && r.document.content.lineArt).toEqual(art)
+      expect(parseActivityDocument(withArt(kind, []), kind).ok).toBe(true)
+    }
+  })
+
+  it('the limits are refused with a content.lineArt path', () => {
+    const t = (width: number) => ({ transform: { x: 220, y: 300, width, rotation: 0 } })
+    const bad: unknown[][] = [
+      Array.from({ length: 13 }, (_, i) => entry({ id: `a${i}` })), [entry(), entry()],
+      [entry({ strokes: Array(65).fill({ d: 'M0,0' }) })], [entry({ strokes: [{ d: 'x'.repeat(8001) }] })],
+      [entry({ strokes: [{ d: 'M0,0', tone: 4 }] })], [entry({ strokes: [{ d: 'M0,0', fill: false }] })],
+      [entry({ color: 'red' })], [entry({ tones: ['#FFFFFF', '#000000', '#111111'] })], [entry({ transform: undefined })],
+      [entry({ name: 'n'.repeat(81) })], [entry({ w: 0 })], [entry(t(39))], [entry(t(881))],
+    ]
+    for (const kind of ['text', 'cover']) for (const art of bad) {
+      const r: any = parseActivityDocument(withArt(kind, art), kind)
+      expect(r.ok).toBe(false); expect(r.code).toBe('VALIDATION'); expect(r.error).toMatch(/^content\.lineArt/)
+    }
+  })
+
+  it('a Bible page keeps a lineArt it is given, unvalidated', () => {
+    const r: any = parseActivityDocument(withArt('bible', [{ nonsense: true }]), 'bible')
+    expect(r.ok && r.document.content.lineArt).toEqual([{ nonsense: true }])
+  })
+
+  it('an oversized document is TOO_LARGE before its shape is checked', () => {
+    const huge = Array.from({ length: 12 }, (_, i) => entry({ id: `a${i}`, strokes: Array(64).fill({ d: 'M'.repeat(8000) }) }))
+    expect(parseActivityDocument(withArt('text', huge), 'text')).toMatchObject({ ok: false, code: 'TOO_LARGE' })
   })
 })

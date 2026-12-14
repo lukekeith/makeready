@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
-import { stableStringify } from './activity-document.js'
+import { lineArtStrokeSchema, stableStringify } from './activity-document.js'
 import type { Prisma, PrismaClient } from '../generated/prisma/index.js'
 
 // The shared client is imported on demand: the fixtures runner imports this module before its guard has set the
@@ -13,16 +13,7 @@ const sharedPrisma = async () => (await import('../lib/prisma.js')).prisma
 /** The library file, resolved from this module's location (src/services and dist/services alike). */
 export const LIBRARY_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/line-art.json')
 
-/** D19: a stroke outside these limits is refused. */
-export const lineArtStrokeSchema = z
-  .object({
-    d: z.string().min(1).max(8000),
-    tone: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
-    opacity: z.number().min(0).max(1).optional(),
-    dash: z.array(z.number().positive()).max(8).optional(),
-    fill: z.literal(true).optional(),
-  })
-  .passthrough()
+export { lineArtStrokeSchema }
 
 const drawingSchema = z.object({
   id: z.string().min(1),
