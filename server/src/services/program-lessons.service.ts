@@ -12,6 +12,7 @@ import { prisma } from '../lib/prisma.js'
 import { documentMediaRefs, estimateDocumentSeconds } from './activity-document.js'
 import { ContentError } from './content-errors.js'
 import { buildMediaMap, syncActivityMediaUsage, type MediaMap } from './content-media.service.js'
+import { COVER_ACTIVITY_TITLE, newCoverDocument } from './lesson-cover-document.js'
 import { coverFallback, getOrCreateDraft, resolveLessonAccess, withDraftLock } from './lesson-version.service.js'
 import { activityResponseCounts } from './write-responses.js'
 import { sumEstimatedSeconds } from './lesson-estimate.service.js'
@@ -20,6 +21,8 @@ import { PROGRAM_NAME_INCLUDE, toProgramPayload } from './study-program.service.
 import { summariesFor, youtubeIdOf, youtubeIdsOf, type YouTubeSummary } from './youtube-video.service.js'
 
 type Tx = Prisma.TransactionClient
+
+const COVER_ESTIMATED_SECONDS = 3
 
 const notFound = () => new ContentError(404, 'NOT_FOUND', 'Not found')
 
@@ -197,30 +200,40 @@ function starterActivities(template: TemplateWithActivities | null): { title: st
 
 /**
  * Appends `count` lessons to the program from position `after + 1`, each with draft number 1 titled by the
- * template and holding one activity per starter activity (SC6, new `activityKey`s).
+ * template and holding a cover at position 0 (lesson-covers-everywhere D1) then one activity per starter
+ * activity (SC6, new `activityKey`s).
  */
 async function createLessonsFromTemplate(tx: Tx, programId: string, after: number, count: number, template: TemplateWithActivities | null): Promise<string[]> {
   if (count <= 0) return []
   const starters = starterActivities(template)
   const estimates = starters.map((s) => estimateDocumentSeconds(s.document))
-  const estimatedSeconds = sumEstimatedSeconds(estimates.map((e) => ({ estimatedSeconds: e })))
+  const estimatedSeconds = sumEstimatedSeconds([COVER_ESTIMATED_SECONDS, ...estimates].map((e) => ({ estimatedSeconds: e })))
   const lessons = Array.from({ length: count }, (_, i) => ({ id: randomUUID(), versionId: randomUUID(), position: after + i + 1 }))
 
   await tx.lesson.createMany({ data: lessons.map((l) => ({ id: l.id, programId, position: l.position })) })
   await tx.lessonVersion.createMany({
     data: lessons.map((l) => ({ id: l.versionId, lessonId: l.id, number: 1, status: 'DRAFT' as const, title: template?.name ?? null, estimatedSeconds })),
   })
-  const rows = lessons.flatMap((l) =>
-    starters.map((s, index) => ({
+  const rows = lessons.flatMap((l) => [
+    {
       lessonVersionId: l.versionId,
       activityKey: randomUUID(),
-      position: index,
+      position: 0,
+      kind: 'cover',
+      title: COVER_ACTIVITY_TITLE,
+      document: newCoverDocument(template?.name ?? null) as Prisma.InputJsonValue,
+      estimatedSeconds: COVER_ESTIMATED_SECONDS,
+    },
+    ...starters.map((s, index) => ({
+      lessonVersionId: l.versionId,
+      activityKey: randomUUID(),
+      position: index + 1,
       kind: s.kind,
       title: s.title,
       document: s.document,
       estimatedSeconds: estimates[index],
     })),
-  )
+  ])
   if (rows.length) await tx.contentActivity.createMany({ data: rows })
   for (const row of rows) {
     const refs = documentMediaRefs(row.document)
@@ -279,6 +292,9 @@ export async function createLesson(userId: string, programId: string, body: { ti
     const [lessonId] = await createLessonsFromTemplate(tx, programId, last._max.position ?? 0, 1, template)
     if (body.title != null) {
       await tx.lessonVersion.updateMany({ where: { lessonId, status: 'DRAFT' }, data: { title: body.title } })
+      // D1: the cover's fallback follows the title just applied, in the same transaction.
+      const cover = await tx.contentActivity.findFirst({ where: { lessonVersion: { lessonId, status: 'DRAFT' }, kind: 'cover' } })
+      if (cover) await tx.contentActivity.update({ where: { id: cover.id }, data: { document: { ...(cover.document as Record<string, unknown>), fallback: coverFallback(body.title) } as Prisma.InputJsonValue } })
     }
     await tx.studyProgram.update({ where: { id: programId }, data: { days: await tx.lesson.count({ where: liveLessons(programId) }) } })
     return { ...(await oneLesson(tx, lessonId)), program: { id: program.id, name: program.name, organizationId: program.organizationId } }
