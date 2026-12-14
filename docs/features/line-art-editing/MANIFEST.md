@@ -9,7 +9,7 @@ apps: server+iphone
 contract: open
 hold: none
 go-ahead: none
-tests: walk=none review=end
+tests: walk=none review=app
 target: main
 walk: none
 verify: none
