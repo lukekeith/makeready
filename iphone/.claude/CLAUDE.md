@@ -268,6 +268,9 @@ it is not in Edit mode** (Preview, or a hosted page that has no Edit mode):
    state) never scrolls.
 5. **Chrome.** The chips rail shows and tracks the swipe. Header Done saves and leaves the editor only
    from Preview. In Edit, Done (and the bar's ✓) returns to Preview and stays in the editor.
+   In Edit the header's leading control is **Cancel**, never the back chevron (owner 2026-12-14): it puts
+   the activity back as it was when Edit began and returns to Preview (a poll, write or YouTube editor
+   closes without saving). The trailing action reads **Done** until the activity has changed, then **Save**.
 6. **A tap opens that kind's editing** (Edit mode, or the kind's editor screen); it never navigates
    away from the lesson.
 

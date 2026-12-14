@@ -13,8 +13,10 @@ import SwiftUI
 ///
 /// §2 Frame (R-16): fills the width it is given; `u = width / 440` scales every canvas unit. Its
 /// intrinsic height is the first band, `956 × u`; a caller that gives it the whole page (long text
-/// grows the page past 956) gets that height, and only the split panel, the arch fill and the card
-/// panel reach below the band (OQ-C-176-4). It clips to its bounds and paints no page background.
+/// grows the page past 956) gets that height: the split panel, the arch fill and the card panel
+/// reach below the band (OQ-C-176-4), and the decorations that wrap or run beside the text — frame,
+/// corners, side bar, ruled lines, dots — cover the whole page (owner 2026-12-14, superseding
+/// OQ-C-176-4 for those five). It clips to its bounds and paints no page background.
 ///
 /// §2 Layer order, bottom → top, as the proof stacks them: the arch fill and the split panel
 /// (`background()`), the theme's other decorations in catalogue order (`decorations()`), the card
@@ -47,7 +49,7 @@ struct TextThemeDecorations: View {
                 let u = proxy.size.width / Self.canvasWidth
                 ZStack(alignment: .topLeading) {
                     ground(u: u, height: proxy.size.height)
-                    shapes(u: u)
+                    shapes(u: u, span: Self.span(height: proxy.size.height, u: u))
                     panel(u: u)
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
@@ -111,18 +113,18 @@ struct TextThemeDecorations: View {
     // MARK: - Layer 2 — decorations in catalogue order (`decorations()`)
 
     @ViewBuilder
-    private func shapes(u: CGFloat) -> some View {
+    private func shapes(u: CGFloat, span: CGFloat) -> some View {
         let accent = Self.color(theme.accent)
         ForEach(Array(theme.decorations.enumerated()), id: \.offset) { _, decoration in
             switch decoration {
             case .rule: rule(accent, u: u)
-            case .side: side(accent, u: u)
-            case .frame: frame(accent, u: u)
+            case .side: side(accent, u: u, span: span)
+            case .frame: frame(accent, u: u, span: span)
             case .quote: quote(accent, u: u)
             case .ring: ring(accent, u: u)
-            case .dots: dots(u: u)
-            case .ruled: ruled(u: u)
-            case .corners: corners(accent, u: u)
+            case .dots: dots(u: u, span: span)
+            case .ruled: ruled(u: u, span: span)
+            case .corners: corners(accent, u: u, span: span)
             case .cross: cross(accent, u: u)
             case .tab: tab(accent, u: u)
             case .arch, .split, .panel: EmptyView()
@@ -139,18 +141,18 @@ struct TextThemeDecorations: View {
             .offset(x: (Self.canvasWidth - width) / 2 * u, y: TextTheme.wu(120) * u)
     }
 
-    /// §2b side: w 4, left 16, top 130, bottom 130 — in the first band.
-    private func side(_ accent: Color, u: CGFloat) -> some View {
+    /// §2b side: w 4, left 16, top 130, bottom 130 — of the page (`span`), so it runs beside long text.
+    private func side(_ accent: Color, u: CGFloat, span: CGFloat) -> some View {
         let top = TextTheme.wu(130)
         return accent
-            .frame(width: TextTheme.wu(4) * u, height: (Self.band - 2 * top) * u)
+            .frame(width: TextTheme.wu(4) * u, height: (span - 2 * top) * u)
             .ui2Element("Side bar")
             .offset(x: TextTheme.wu(16) * u, y: top * u)
     }
 
     /// §2b frame: a 1.5 line inside the inset 100 / 16 / 100 / 16 rect, accent @ 0.75.
-    private func frame(_ accent: Color, u: CGFloat) -> some View {
-        let rect = Self.frameRect
+    private func frame(_ accent: Color, u: CGFloat, span: CGFloat) -> some View {
+        let rect = Self.frameRect(span: span)
         return Rectangle()
             .strokeBorder(accent, lineWidth: TextTheme.wu(1.5) * u)
             // FLAGGED LITERAL — C-176 §2: frame opacity 0.75, no token.
@@ -192,7 +194,7 @@ struct TextThemeDecorations: View {
 
     /// §2b dots: a dot grid over the first band — r 1.4 softening to 1.6, tile 22, each dot at its
     /// tile's centre — in ink @ 0.18.
-    private func dots(u: CGFloat) -> some View {
+    private func dots(u: CGFloat, span: CGFloat) -> some View {
         let ink = Self.color(theme.ink)
         let tile = TextTheme.wu(22) * u
         let solid = TextTheme.wu(1.4) * u
@@ -222,13 +224,13 @@ struct TextThemeDecorations: View {
         }
         // FLAGGED LITERAL — C-176 §2: dots opacity 0.18, no token.
         .opacity(0.18)
-        .frame(width: Self.canvasWidth * u, height: Self.band * u)
+        .frame(width: Self.canvasWidth * u, height: span * u)
         .ui2Element("Dots")
     }
 
     /// §2b ruled + margin: a 1-tall line at 29–30 of every 30 over the first band, and the margin
     /// line at left 20, w 1.5, the full band.
-    private func ruled(u: CGFloat) -> some View {
+    private func ruled(u: CGFloat, span: CGFloat) -> some View {
         let pitch = TextTheme.wu(30) * u
         let line = TextTheme.wu(1) * u
         return ZStack(alignment: .topLeading) {
@@ -241,19 +243,19 @@ struct TextThemeDecorations: View {
                 }
                 context.fill(path, with: .color(Self.ruledLine))
             }
-            .frame(width: Self.canvasWidth * u, height: Self.band * u)
+            .frame(width: Self.canvasWidth * u, height: span * u)
             .ui2Element("Ruled lines")
 
             Self.margin
-                .frame(width: TextTheme.wu(1.5) * u, height: Self.band * u)
+                .frame(width: TextTheme.wu(1.5) * u, height: span * u)
                 .ui2Element("Margin")
                 .offset(x: TextTheme.wu(20) * u)
         }
     }
 
     /// §2b corners: four 24 × 24 L brackets with a 2 line, at the corners of the frame's rect.
-    private func corners(_ accent: Color, u: CGFloat) -> some View {
-        let rect = Self.frameRect
+    private func corners(_ accent: Color, u: CGFloat, span: CGFloat) -> some View {
+        let rect = Self.frameRect(span: span)
         let arm = TextTheme.wu(24)
         let points = [
             CGPoint(x: rect.minX, y: rect.minY),
@@ -333,10 +335,20 @@ struct TextThemeDecorations: View {
     // MARK: - Fixed values
 
     /// §2b frame / corners rect: inset 100 / 16 / 100 / 16 in proof units, in canvas units.
-    private static var frameRect: CGRect {
+    /// `span` is the page's height in canvas units, so the frame encloses text longer than one band.
+    static func frameRect(span: CGFloat) -> CGRect {
         let x = TextTheme.wu(16)
         let y = TextTheme.wu(100)
-        return CGRect(x: x, y: y, width: canvasWidth - 2 * x, height: band - 2 * y)
+        return CGRect(x: x, y: y, width: canvasWidth - 2 * x, height: span - 2 * y)
+    }
+
+    /// The height the page-long decorations cover, in canvas units: the first band, or the whole
+    /// page when long text grows it past the band (owner 2026-12-14 — a decoration that wraps text
+    /// grows with the text). Frame, corners, side bar, ruled lines and dots use it; the accents
+    /// placed from the top (rule, tab, quote, ring, cross) do not move.
+    static func span(height: CGFloat, u: CGFloat) -> CGFloat {
+        guard u > 0 else { return band }
+        return max(band, height / u)
     }
 
     // FLAGGED LITERAL — C-176 §2: ruled line rgba(70,110,170,0.25), no token (theme artwork, SPEC D1).

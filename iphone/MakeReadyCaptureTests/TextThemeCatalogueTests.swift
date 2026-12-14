@@ -34,4 +34,19 @@ final class TextThemeCatalogueTests: XCTestCase {
             XCTAssertEqual(theme.placeholder, "Are you walking with God, or just walking near Him?")
         }
     }
+
+    /// Owner 2026-12-14: a decoration that wraps text grows with the text (Chapel's frame on a long passage).
+    func testWrappingDecorationsCoverALongPage() {
+        // One band: the page is the screen, so the frame keeps the proof's inset.
+        XCTAssertEqual(TextThemeDecorations.span(height: 956, u: 1), 956)
+        XCTAssertEqual(TextThemeDecorations.span(height: 400, u: 1), 956)
+        // A long passage: the layer is given the whole page, in points at u = 0.5.
+        let span = TextThemeDecorations.span(height: 1500, u: 0.5)
+        XCTAssertEqual(span, 3000)
+        let inset = 100.0 * 440 / 393
+        let frame = TextThemeDecorations.frameRect(span: span)
+        XCTAssertEqual(frame.minY, inset, accuracy: 0.01)
+        XCTAssertEqual(frame.maxY, 3000 - inset, accuracy: 0.01)
+        XCTAssertEqual(TextThemeDecorations.span(height: 1500, u: 0), 956)
+    }
 }

@@ -51,6 +51,9 @@ struct YoutubeEditorScreen: View {
         var noticeTitle: String = "We couldn’t find that video"
         /// youtube-activity D4: the can't-use notice's message (`unusable` only).
         var noticeMessage: String = "Check the link is complete. Private videos, and videos whose owner has turned off embedding, can’t be used in a lesson."
+        /// Owner 2026-12-14 (editor-cancel-save): the found video differs from the saved one — the header's
+        /// trailing action reads "Save" instead of "Done" (`found` only).
+        var changed: Bool = false
     }
 
     let state: State
@@ -123,16 +126,17 @@ struct YoutubeEditorScreen: View {
     /// "Done". While the field has the keyboard the check shows and Done is not tappable
     /// (OQ-youtube-editor-002); C-040's one `onDone` then only drops the keyboard.
     private var header: some View {
+        // Owner 2026-12-14 (editor-cancel-save): Cancel replaces the back chevron (it leaves without saving, as back
+        // did), and the trailing action reads "Done" until a found video differs from the saved one, then "Save".
         PageHeader(
-            style: .backAndLink,
+            style: .textButtons,
             title: Self.headerTitle,
             showTitle: true,
             showsDone: linkFocused,
-            leadingGlyph: .back,
             rightButtons: [],
-            trailingLabel: Self.doneLabel,
+            trailingLabel: doneEnabled && state.changed ? Self.saveLabel : Self.doneLabel,
             trailingEnabled: doneEnabled && !linkFocused,
-            onLeading: onBack,
+            onCancel: onBack,
             onDone: {
                 if linkFocused { Self.dismissKeyboard() } else if doneEnabled { onDone() }
             }
@@ -285,6 +289,7 @@ struct YoutubeEditorScreen: View {
 
     private static let headerTitle = "Edit YouTube"
     private static let doneLabel = "Done"
+    private static let saveLabel = "Save"
     private static let linkLabel = "YouTube link"
     private static let requiredHint = "required"
     private static let linkPlaceholder = "Paste a youtube.com or youtu.be link"

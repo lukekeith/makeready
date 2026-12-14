@@ -123,6 +123,17 @@ final class YoutubeEditorContainerTests: XCTestCase {
         XCTAssertNil(actions.saved)
     }
 
+    /// editor-cancel-save: the header reads "Save" only when the found video is not the stored one.
+    func testChangedIsFalseForTheStoredVideo() {
+        let m = model(saved: "GQI72THyO5I", summary: .genesis)
+        XCTAssertEqual(m.state.status, .found); XCTAssertFalse(m.state.changed)
+        let stored = ActivityDocument.youtube(videoId: "GQI72THyO5I", startSeconds: 90, previous: nil, background: "#123456", videoTitle: "")
+        XCTAssertFalse(YoutubeEditorContainer.Model.differs(videoId: "GQI72THyO5I", startSeconds: 90, from: stored))
+        XCTAssertTrue(YoutubeEditorContainer.Model.differs(videoId: "GQI72THyO5I", startSeconds: nil, from: stored))
+        XCTAssertTrue(YoutubeEditorContainer.Model.differs(videoId: "dQw4w9WgXcQ", startSeconds: 90, from: stored))
+        XCTAssertTrue(YoutubeEditorContainer.Model.differs(videoId: "GQI72THyO5I", startSeconds: nil, from: nil))
+    }
+
     func testReopenSeedsFromSummaryOrLooksUp() async {
         let filled = model(saved: "GQI72THyO5I", start: 90, summary: .genesis)
         XCTAssertEqual(filled.state.status, .found); XCTAssertEqual(filled.state.link, "https://youtu.be/GQI72THyO5I?t=90"); XCTAssertTrue(lookups.isEmpty)
