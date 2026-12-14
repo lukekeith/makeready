@@ -18,4 +18,11 @@ final class LineArtDesignTests: XCTestCase {
         XCTAssertEqual(CoverDesign.of(.summit).lineArt?.item.w, 212)
         XCTAssertEqual(CoverDesign.of(.summit).lineArt?.item.h, 116.3)
     }
+
+    /// D3: a default drawing's placement copies the library's kind: waves, trail and vine are edge drawings.
+    func testDefaultPlacementsCarryTheLibraryKind() {
+        let expected: [CoverTheme: String] = [.summit: "object", .doorway: "object", .northstar: "object",
+                                              .stillwaters: "edge", .pathway: "edge", .vine: "edge"]
+        for (theme, kind) in expected { XCTAssertEqual(LineArtMapper.placement(defaultOf: theme)?.kind, kind, "\(theme)") }
+    }
 }

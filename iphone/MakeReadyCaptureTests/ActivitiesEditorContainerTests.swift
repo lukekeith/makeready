@@ -1083,6 +1083,19 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(model.document.raw[path: ["background", "image"]]) // the cover itself is untouched
     }
 
+    /// line-art-editing D29: a card shows the design alone, never the page's placed drawings.
+    func testAThemeCardShowsTheDesignsOwnDrawingNotThePagesPlacedOnes() {
+        let (model, app) = stockedApp(["river": "m-river"])
+        var raw = model.document.raw
+        raw[path: ["content", "lineArt"]] = .array([.object(["id": .string("a1b2c3d4"), "artKey": .string("star")])])
+        model.open(ContentActivity(id: "c1", lessonVersionId: "v1", activityKey: "k-c1", position: -1, kind: "cover",
+                                   title: "Cover sheet", document: ActivityDocument(raw: raw), estimatedSeconds: nil))
+        let doorway = ActivitiesEditorContainer.themeCardState(.doorway, model: model, app: app)
+        XCTAssertEqual(doorway?.lineArt.map(\.id), ["design"])
+        XCTAssertEqual(doorway?.lineArt.first?.name, CoverDesign.of(.doorway).lineArt?.item.name)
+        XCTAssertEqual(ActivitiesEditorContainer.themeCardState(.band, model: model, app: app)?.lineArt.count, 0)
+    }
+
     /// Owner 2026-12-14 (supersedes D19's order): the sheet opens at once with skeleton cards — before the stock list
     /// is loaded and the pictures are seeded — and its cards are built once both are in.
     func testTheSheetOpensAtOnceAndBuildsItsCardsAfterLoading() async {

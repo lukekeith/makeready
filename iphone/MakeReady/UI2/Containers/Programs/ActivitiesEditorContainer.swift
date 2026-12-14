@@ -386,7 +386,9 @@ struct ActivitiesEditorContainer: View {
     static func themeCardState(_ theme: CoverTheme, model: Model, app: AppState) -> CoverPage.State? {
         guard let cover = model.cover else { return nil }
         let starter = CoverDesign.of(theme).starterStockId.flatMap { app.stockPhotos[$0]?.mediaId }
-        let preview = CoverEditModel(document: model.document, lessonTitle: cover.lessonTitle)
+        // D29: a card shows the design alone — absent lineArt gives a line-art design its default and any other none.
+        let ownArtOnly = model.document.updating { $0[path: ["content", "lineArt"]] = nil }
+        let preview = CoverEditModel(document: ownArtOnly, lessonTitle: cover.lessonTitle)
         preview.applyDesign(theme, starterMediaId: starter)
         guard case .cover(let content) = preview.document.renderable else { return nil }
         let context = ActivityThumbnail.lessonContext(model.lessonId)
@@ -3336,7 +3338,7 @@ struct ActivitiesEditorContainer: View {
 
         /// cover-editor-polish D12: the Reset confirm's words.
         static let resetCoverTitle = "Reset the cover?"
-        static let resetCoverBody = "Every text's font, colour and size, and the date line and subtitle switches, go back to the design's. Your words, the background and the design stay."
+        static let resetCoverBody = "Every text's font, colour and size, and the date line and subtitle switches, go back to the design's. Your words, the background and the design stay. Any line art you added or moved goes back to the design's own."
         static let resetCoverConfirm = "Reset"
         static let resetCoverKeep = "Cancel"
 

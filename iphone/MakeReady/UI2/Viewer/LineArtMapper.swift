@@ -14,12 +14,20 @@ enum LineArtMapper {
             center: CGPoint(x: placement.x, y: placement.y), width: CGFloat(placement.width), rotation: placement.rotation)
     }
 
+    /// D3: the library's `kind` for the six bundled default drawings (`server/data/line-art.json`); the layer's items carry none.
+    static let defaultKinds: [String: String] = [
+        "mountain": "object", "doorway": "object", "star": "object",
+        "waves": "edge", "trail": "edge", "vine": "edge",
+    ]
+
+    static func kind(ofArtKey artKey: String) -> String { defaultKinds[artKey] ?? "object" }
+
     /// D14: a line-art design's default drawing as a placement with id `design`; nil for any other design.
     static func placement(defaultOf theme: CoverTheme) -> LineArtPlacement? {
         guard let art = CoverDesign.of(theme).lineArt else { return nil }
         let item = art.item
         return LineArtPlacement(
-            id: "design", artKey: art.artKey, name: item.name, kind: "object", w: item.w, h: item.h,
+            id: "design", artKey: art.artKey, name: item.name, kind: kind(ofArtKey: art.artKey), w: item.w, h: item.h,
             strokes: item.strokes.map { LineArtStroke(d: $0.d, tone: $0.tone, opacity: $0.opacity, dash: $0.dash, fill: $0.fill) },
             color: item.color, tones: item.tones.isEmpty ? nil : item.tones,
             x: Double(item.center.x), y: Double(item.center.y), width: Double(item.width), rotation: item.rotation)
