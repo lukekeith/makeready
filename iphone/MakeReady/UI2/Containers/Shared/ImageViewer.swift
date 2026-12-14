@@ -23,6 +23,9 @@ struct ImageViewer: View {
     /// The page the viewer settled on.
     var onIndexChange: (Int) -> Void = { _ in }
     let onClose: () -> Void
+    /// picture-preview-before-picking: a header shown the whole time in place of the close button — built with the page
+    /// on screen and a close that flies back as the close button does. nil = the close button (browse, the cover viewers).
+    var header: ((_ index: Int, _ close: @escaping () -> Void) -> AnyView)?
 
     /// One image (the cover viewers).
     init(url: String, sourceFrame: CGRect?, accessibilityLabel: String, onClose: @escaping () -> Void,
@@ -33,7 +36,8 @@ struct ImageViewer: View {
 
     init(urls: [String], startIndex: Int, sourceFrame: @escaping (Int) -> CGRect?,
          accessibilityLabel: @escaping (Int) -> String, placeholder: @escaping (Int) -> UIImage?,
-         onIndexChange: @escaping (Int) -> Void = { _ in }, onClose: @escaping () -> Void) {
+         onIndexChange: @escaping (Int) -> Void = { _ in }, onClose: @escaping () -> Void,
+         header: ((_ index: Int, _ close: @escaping () -> Void) -> AnyView)? = nil) {
         self.urls = urls
         self.startIndex = startIndex
         self.sourceFrame = sourceFrame
@@ -41,6 +45,7 @@ struct ImageViewer: View {
         self.placeholder = placeholder
         self.onIndexChange = onIndexChange
         self.onClose = onClose
+        self.header = header
     }
 
     /// The page on screen; nil until the first page change (then `startIndex`).
@@ -64,6 +69,11 @@ struct ImageViewer: View {
     @State private var closing = false
 
     private var current: Int { pageIndex ?? startIndex }
+
+    /// The key window's top safe-area inset — the status bar and the Dynamic Island.
+    @MainActor private static var windowSafeTop: CGFloat {
+        (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.top ?? 0
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -106,11 +116,25 @@ struct ImageViewer: View {
             // As on C-036 FilterMenuOverlay (OQ-C-036-6): the disc's bottom edge sits
             // max(bottom safe-area inset, `space-section-gap`) above the screen bottom.
             .overlay(alignment: .bottom) {
-                ModalCloseButton(onClose: { dismiss(fitted: fitted, viewport: viewport, origin: origin) })
-                    .padding(.bottom, max(proxy.safeAreaInsets.bottom, Token.Space.sectionGap))
-                    .opacity(showsChrome ? 1 : 0)
-                    .allowsHitTesting(showsChrome)
-                    .accessibilityHidden(!showsChrome)
+                if header == nil {
+                    ModalCloseButton(onClose: { dismiss(fitted: fitted, viewport: viewport, origin: origin) })
+                        .padding(.bottom, max(proxy.safeAreaInsets.bottom, Token.Space.sectionGap))
+                        .opacity(showsChrome ? 1 : 0)
+                        .allowsHitTesting(showsChrome)
+                        .accessibilityHidden(!showsChrome)
+                }
+            }
+            // picture-preview-before-picking: the pick header stays up, over a dark band from the top of the screen, and
+            // goes with the page while it is dragged away or closing.
+            .overlay(alignment: .top) {
+                if let header {
+                    header(current, { dismiss(fitted: fitted, viewport: viewport, origin: origin) })
+                        // The viewer ignores the safe area, so its proxy reports no top inset: the window's keeps the
+                        // header (and Select) clear of the status bar and the Dynamic Island (owner walk 2026-12-13).
+                        .padding(.top, max(proxy.safeAreaInsets.top, Self.windowSafeTop))
+                        .background(Token.layoutBackground)
+                        .opacity(ImageViewerMath.showsPickHeader(closing: closing, dragging: drag != .zero) ? 1 : 0)
+                }
             }
             .task { await open(viewport: viewport, origin: origin) }
         }
@@ -269,6 +293,10 @@ enum ImageViewerMath {
 
     /// media-viewer-paging: a tap shows the close button. With no image there is nothing to tap on
     /// and nothing to read as a viewer, so it stays up (master-search, agent walk round 1).
+    /// picture-preview-before-picking: the pick header is up at rest and while paging or zooming; it goes while the page
+    /// is dragged away or flying back.
+    static func showsPickHeader(closing: Bool, dragging: Bool) -> Bool { !closing && !dragging }
+
     static func showsClose(chromeVisible: Bool, live: Bool, dragging: Bool, hasImage: Bool, closing: Bool) -> Bool {
         guard !closing, !dragging else { return false }
         return hasImage ? chromeVisible && live : true

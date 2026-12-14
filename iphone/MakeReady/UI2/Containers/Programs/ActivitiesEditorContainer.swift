@@ -366,6 +366,12 @@ struct ActivitiesEditorContainer: View {
     }
 
     /// The pictures the page on screen needs in the image cache: its background image and a video page's still.
+    /// The cover's picture and whether it is in Ui2ImageCache yet: changes when a new picture is set and again when it lands.
+    static func coverPictureKey(_ background: ActivityCanvas<AnyView>.Background, cache: Ui2ImageCache = .shared) -> String {
+        guard let url = background.image?.imageURL else { return "none" }
+        return "\(url.absoluteString)|\(cache.image(for: url) != nil)"
+    }
+
     static func pageImageURLs(of state: ActivitiesEditorScreen.State) -> [String] {
         // Screen §47.6: the neighbours' backgrounds too, so a Preview swipe slides them in already drawn.
         let neighbours = (state.previousPage + state.nextPage).map(\.pageImageURL)
@@ -418,6 +424,10 @@ struct ActivitiesEditorContainer: View {
                     // cover-editor-polish D5: the rail shows each frame, and writes and saves once on lift.
                     onSizeChange: { value in model.changeCoverSize(value) },
                     onSizeEnded: { Task { await model.endCoverSize() } })
+                // Owner walk 2026-12-13: C-173 reads its picture from Ui2ImageCache, which SwiftUI does not observe, and the
+                // screen hands it the same closures every pass, so a picture landing after the page is drawn never reached
+                // it (dark until another edit). A new key once the picture is cached makes it read the cache again.
+                .id(Self.coverPictureKey(state.background))
 
                 if model.coverTool == .background, model.document.background.image != nil {
                     CoverFocalDragLayer(model: model)
@@ -2517,16 +2527,24 @@ struct ActivitiesEditorContainer: View {
         /// D19: the sheet opens after the stock list is loaded (a failure still opens it, its cards without starters),
         /// the cover's image and the starters are seeded, and the cards are built — so it never draws image-less cards.
         private func openThemeSheet(app: AppState) async {
-            guard !themeSheetOpen, !themeSheetOpening else { return }
+            guard !themeSheetOpen, !themeSheetOpening else {
+                WatchLog.note("editor: designs sheet not opened (open \(themeSheetOpen), opening \(themeSheetOpening))")
+                return
+            }
+            WatchLog.note("editor: designs sheet opening")
             themeSheetOpening = true
             defer { themeSheetOpening = false }
             themeSheetApp = app
             await loadStockForSheet(app: app)
             await seedImages(ActivitiesEditorContainer.themeSheetImageURLs(self, app: app))
             // The leader may have left Edit, or the page, while the pictures loaded.
-            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
+            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else {
+                WatchLog.note("editor: designs sheet dropped (left Edit while loading)")
+                return
+            }
             rebuildThemeCards()
             themeSheetOpen = true
+            WatchLog.note("editor: designs sheet open")
         }
 
         /// Builds the 24 cards' pages once; `editCover` calls it again only when what they draw has changed.
@@ -2738,7 +2756,11 @@ struct ActivitiesEditorContainer: View {
         /// cover-designs D4: a card tapped — the design applies at once; its starter photo follows when the stock list
         /// holds it, else once the list has loaded. A failed load surfaces with Retry and leaves the design without a photo.
         func selectDesign(_ theme: CoverTheme, app: AppState? = nil) async {
-            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else { return }
+            guard canvasContent == .cover, phase == .ready, coverPageMode == .edit else {
+                WatchLog.note("editor: design \(theme.rawValue) refused (content \(canvasContent), phase \(phase), mode \(coverPageMode == .edit ? "edit" : "preview"))")
+                return
+            }
+            WatchLog.note("editor: design \(theme.rawValue)")
             let app = app ?? .shared
             let known = CoverDesign.of(theme).starterStockId.flatMap { app.stockPhotos[$0]?.mediaId }
             editCover { $0.applyDesign(theme, starterMediaId: known) }
@@ -2795,6 +2817,9 @@ struct ActivitiesEditorContainer: View {
         func tapCoverText(_ slot: CoverPage.Slot) async {
             // D7: the date line is never a tap target.
             guard canvasContent == .cover, phase == .ready, coverPageMode == .edit, slot != .eyebrow else { return }
+            // Owner walk 2026-12-13: with a panel open and nothing being typed, a tap on a text is a tap off the panel —
+            // it closes the panel and opens nothing.
+            if coverEditingSlot == nil, coverTool != nil { return await closeCoverTool() }
             if coverEditingSlot != nil, coverEditingSlot != slot { finishCoverText() }
             if coverTool == .background || coverTool == .design {
                 coverTool = nil
@@ -2808,8 +2833,16 @@ struct ActivitiesEditorContainer: View {
 
         /// Owner walk 2026-12-12: a tap off the text being edited, or the header's purple check, keeps what was
         /// typed, ends the edit, dismisses the keyboard and saves. The cover stays in Edit.
+        /// Owner walk 2026-12-13: a tap off an open cover panel (Background, Font, Colour, Elements) closes it and saves
+        /// what it changed, as tapping its tool again does.
+        func closeCoverTool() async {
+            guard canvasContent == .cover, coverTool != nil, coverEditingSlot == nil else { return }
+            coverTool = nil
+            _ = await saveCover()
+        }
+
         func endCoverTextEdit() async {
-            guard canvasContent == .cover, coverEditingSlot != nil else { return }
+            guard canvasContent == .cover, coverEditingSlot != nil else { return await closeCoverTool() }
             finishCoverText()
             coverTool = nil
             UI2Keyboard.dismiss()
@@ -3331,12 +3364,15 @@ private struct CoverToolPanel: View {
         return content.eyebrowFormat
     }
 
-    /// Date line (with its five formats, each showing its live value) and Subtitle, as C-164 switch rows.
+    /// Subtitle, then Date line with its five formats (each showing its live value) beneath it, as C-164 switch rows
+    /// (owner walk 2026-12-13: the two switches together, Subtitle first).
     private var elementsPanel: some View {
         let day = ActivityThumbnail.lessonContext(model.lessonId).day
         let date = model.scheduledDate ?? Date()
         return ScrollView(.vertical) {
             VStack(spacing: 0) {
+                ToggleField(title: "Subtitle", helper: "The line under the title", on: state.subtitleVisible,
+                            onChange: { model.setSubtitleVisible($0) })
                 ToggleField(title: "Date line", helper: "The line above the title", on: state.eyebrowVisible,
                             onChange: { model.setEyebrowVisible($0) })
                 if state.eyebrowVisible {
@@ -3345,8 +3381,6 @@ private struct CoverToolPanel: View {
                                        selected: dateLineFormat == format, onSelect: { model.setEyebrowFormat(format) })
                     }
                 }
-                ToggleField(title: "Subtitle", helper: "The line under the title", on: state.subtitleVisible,
-                            onChange: { model.setSubtitleVisible($0) })
             }
             .padding(.horizontal, Token.Space.elementGap)
         }
@@ -3617,9 +3651,21 @@ private struct CoverFocalDragLayer: View {
                                 x: min(max(start.x - drag.translation.width / max(proxy.size.width, 1), 0), 1),
                                 y: min(max(start.y - drag.translation.height / max(proxy.size.height, 1), 0), 1)))
                         }
-                        .onEnded { _ in base = nil })
+                        .onEnded { drag in
+                            base = nil
+                            // Owner walk 2026-12-13: a tap (no movement) is a tap off the panel — it closes it.
+                            if ActivitiesEditorContainer.isTap(drag.translation) { Task { await model.closeCoverTool() } }
+                        })
                 .accessibilityHidden(true)
         }
+    }
+}
+
+extension ActivitiesEditorContainer {
+    /// A drag that moved less than this is a tap (points).
+    static let tapSlop: CGFloat = 6
+    static func isTap(_ translation: CGSize) -> Bool {
+        abs(translation.width) < tapSlop && abs(translation.height) < tapSlop
     }
 }
 

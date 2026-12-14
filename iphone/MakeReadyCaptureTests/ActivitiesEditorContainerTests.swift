@@ -688,6 +688,26 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(model.coverPageMode, .preview)
     }
 
+    /// Owner walk 2026-12-13: with a panel open, a tap on a text only closes the panel — it opens no text.
+    func testATapOnACoverTextWithAPanelOpenOnlyClosesThePanel() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.selectCoverTool(.background)
+        XCTAssertEqual(model.coverTool, .background)
+        await model.tapCoverText(.subtitle)
+        XCTAssertNil(model.coverTool)
+        XCTAssertNil(model.coverEditingSlot)
+    }
+
+    /// Owner walk 2026-12-13: a tap on the page with a panel open closes it.
+    func testATapOnThePageClosesAnOpenPanel() async {
+        let (model, _) = coverModel()
+        model.enterCoverEdit()
+        await model.selectCoverTool(.elements)
+        await model.endCoverTextEdit()
+        XCTAssertNil(model.coverTool)
+    }
+
     func testTappingACoverTextInEditEditsItInPlace() async {
         let (model, app) = coverModel()
         model.enterCoverEdit()
@@ -1074,6 +1094,23 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         await model.openThemeSheetForTest()
         XCTAssertEqual(model.textThemeCards["paper"]?.document.textObjects.map(\.text), ["Are you walking with God, or just walking near Him?"])
         XCTAssertEqual(model.document, before)
+    }
+
+    /// Owner walk 2026-12-13: a drag that barely moved is a tap off the cover's panel.
+    func testABarelyMovedDragIsATap() {
+        XCTAssertTrue(ActivitiesEditorContainer.isTap(CGSize(width: 2, height: -3)))
+        XCTAssertFalse(ActivitiesEditorContainer.isTap(CGSize(width: 0, height: 12)))
+    }
+
+    /// Owner walk 2026-12-13: the cover's key changes when its picture lands in the cache, so the page reads it again.
+    func testCoverPictureKeyChangesWhenThePictureLands() {
+        let url = URL(string: "https://example.com/cover-key-\(UUID().uuidString).jpg")!
+        let background = ActivityCanvas<AnyView>.Background(color: .black, gradient: nil,
+                                                            image: .init(imageURL: url, focal: CGPoint(x: 0.5, y: 0.5)), wash: nil)
+        let before = ActivitiesEditorContainer.coverPictureKey(background)
+        Ui2ImageCache.shared.seed(UIImage(), for: url)
+        XCTAssertNotEqual(ActivitiesEditorContainer.coverPictureKey(background), before)
+        XCTAssertEqual(ActivitiesEditorContainer.coverPictureKey(.init(color: .black, gradient: nil, image: nil, wash: nil)), "none")
     }
 
     /// text-edit-in-place D8: an edit that leaves a page's only box empty keeps it.

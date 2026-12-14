@@ -1995,23 +1995,38 @@ struct ActivitiesEditorScreen: View {
 
     /// D25: the object a touch at `point` grabs. Each grab area is the box scaled, padded by
     /// `grabPadding` on every side and at least `grabMinimum` square, tested in the object's
-    /// rotated frame. The edited object wins while editing; otherwise the topmost (last drawn)
-    /// object whose grab area holds the touch; nil when none does.
+    /// rotated frame; nil when none holds the touch. Owner walk 2026-12-13: a touch on an object's
+    /// own (unpadded) box grabs that object — the edited one first, else the topmost — so a
+    /// neighbour's padding never steals a tap on the text itself; only a touch in the padding alone
+    /// goes to the object whose box is nearest (ties: the edited one, then the topmost).
     static func grabTarget(at point: CGPoint, objects: [GrabArea], editedIndex: Int?) -> Int? {
-        func holds(_ area: GrabArea) -> Bool {
+        func local(_ area: GrabArea) -> CGPoint {
             let dx = point.x - area.center.x
             let dy = point.y - area.center.y
             let radians = -area.rotation.radians
-            let x = dx * cos(radians) - dy * sin(radians)
-            let y = dx * sin(radians) + dy * cos(radians)
-            let width = max(area.size.width * area.scale + 2 * grabPadding, grabMinimum)
-            let height = max(area.size.height * area.scale + 2 * grabPadding, grabMinimum)
-            return abs(x) <= width / 2 && abs(y) <= height / 2
+            return CGPoint(x: dx * cos(radians) - dy * sin(radians), y: dx * sin(radians) + dy * cos(radians))
         }
-        if let editedIndex, objects.indices.contains(editedIndex), holds(objects[editedIndex]) {
-            return editedIndex
+        func box(_ area: GrabArea) -> CGSize {
+            CGSize(width: area.size.width * area.scale, height: area.size.height * area.scale)
         }
-        return objects.indices.reversed().first { $0 != editedIndex && holds(objects[$0]) }
+        func holds(_ area: GrabArea) -> Bool {
+            let p = local(area), b = box(area)
+            let width = max(b.width + 2 * grabPadding, grabMinimum)
+            let height = max(b.height + 2 * grabPadding, grabMinimum)
+            return abs(p.x) <= width / 2 && abs(p.y) <= height / 2
+        }
+        /// How far the touch is from the object's own box (0 inside it).
+        func distance(_ area: GrabArea) -> CGFloat {
+            let p = local(area), b = box(area)
+            let dx = max(abs(p.x) - b.width / 2, 0)
+            let dy = max(abs(p.y) - b.height / 2, 0)
+            return (dx * dx + dy * dy).squareRoot()
+        }
+        // The edited object first, then topmost (last drawn) to bottom.
+        var order = Array(objects.indices.reversed())
+        if let editedIndex, let at = order.firstIndex(of: editedIndex) { order.insert(order.remove(at: at), at: 0) }
+        let candidates = order.filter { holds(objects[$0]) }
+        return candidates.min { distance(objects[$0]) < distance(objects[$1]) }
     }
 
     /// §10.10: the move follows the touches' centroid (1:1 in wu), pinch writes `scale` and rotate

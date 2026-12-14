@@ -166,13 +166,28 @@ final class MediaHomeContainerTests: XCTestCase {
         XCTAssertEqual(MediaHomeContainer.timeWindow(saved: ["nonsense"]), .all)
     }
 
-    /// text-activity D40: the background pick sits under its own header, never uploads, and a tap picks.
+    /// text-activity D40 + picture-preview-before-picking: the background pick sits under its own header, never uploads,
+    /// and a tap opens the viewer, whose header carries Select.
     func testTheActivityBackgroundPickModeBehavesAsAPicker() {
         let mode = MediaHomeContainer.Mode.pickActivityBackground(activityId: "a")
         XCTAssertFalse(MediaHomeContainer.allowsUpload(mode))
-        XCTAssertFalse(MediaHomeContainer.opensViewer(mode))
+        XCTAssertTrue(MediaHomeContainer.opensViewer(mode))
+        XCTAssertTrue(MediaHomeContainer.picksAnImage(mode))
         XCTAssertTrue(MediaHomeContainer.drawsHeader(mode))
         XCTAssertTrue(UI2Destination.chooseActivityBackground(activityId: "a").isFullScreen)
+    }
+
+    /// picture-preview-before-picking: the viewer's Select header shows only where a tap is choosing a picture.
+    func testOnlyPickModesCarryTheSelectHeader() {
+        XCTAssertFalse(MediaHomeContainer.picksAnImage(.browse))
+        XCTAssertTrue(MediaHomeContainer.opensViewer(.browse))
+    }
+
+    /// picture-preview-before-picking: the pick header is up at rest and goes while the page is dragged or flying back.
+    func testThePickHeaderGoesWhileDraggingOrClosing() {
+        XCTAssertTrue(ImageViewerMath.showsPickHeader(closing: false, dragging: false))
+        XCTAssertFalse(ImageViewerMath.showsPickHeader(closing: false, dragging: true))
+        XCTAssertFalse(ImageViewerMath.showsPickHeader(closing: true, dragging: false))
     }
 
     /// D40: the pick lands with its caller keyed by activity, once, and is taken (cleared) when read.

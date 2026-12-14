@@ -59,13 +59,22 @@ final class CoverEditModelTests: XCTestCase {
         XCTAssertEqual(m.document.raw[path: ["background", "wash", "opacity"]], .number(0.80))
     }
 
-    func testApplySolidClearsImageGradientWash() {
+    /// Owner walk 2026-12-13: a solid design keeps the leader's picture (it draws none), so it carries into the next design.
+    func testApplySolidKeepsImageClearsGradientWash() {
         let m = model(coverWithImage("m1"))
         m.applyDesign(.frame, starterMediaId: nil)
-        XCTAssertNil(m.document.raw[path: ["background", "image"]])
+        XCTAssertEqual(m.document.raw[path: ["background", "image", "mediaId"]], .string("m1"))
         XCTAssertNil(m.document.raw[path: ["background", "wash"]])
         XCTAssertNil(m.document.raw[path: ["background", "gradient"]])
         XCTAssertEqual(m.document.raw[path: ["background", "color"]], .string(CoverDesign.of(.frame).solidColor!))
+    }
+
+    /// Owner walk 2026-12-13: photo → solid → photo keeps the picture the leader chose, never a starter.
+    func testThePictureCarriesThroughASolidDesign() {
+        let m = model(coverWithImage("m1"))
+        m.applyDesign(.frame, starterMediaId: nil)
+        m.applyDesign(.tint, starterMediaId: "stock-ridge")
+        XCTAssertEqual(m.document.raw[path: ["background", "image", "mediaId"]], .string("m1"))
     }
 
     func testApplyKeepsFormatSetsSwitchesAndClearsWashOfAWashlessDesign() {
