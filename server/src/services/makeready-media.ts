@@ -30,13 +30,11 @@ export interface MakeReadyMediaInput {
   altText?: string | null
   tags?: string[]
   d2mSlug?: string | null
-  /** cover-designs D11: marks a starter photo; stored as exifData.stockId and looked up by findByStockId. */
-  stockId?: string | null
-  /** sha256 of the committed stock file, stored as exifData.stockHash so a changed file is noticed on re-import. */
-  stockHash?: string | null
   /** theme-backgrounds D1/D14: a Background carries both, or neither. */
   collection?: WireCollection
   collectionKey?: string
+  /** starters-from-backgrounds D12: never start AI enrichment, even with no alt text and no tags. */
+  skipEnrichment?: boolean
 }
 
 /** The box a stored original must fit inside (never enlarged). */
@@ -85,7 +83,7 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
     throw new MakeReadyMediaError(409, `background ${input.collectionKey} is already imported`)
   }
   const isBackground = input.collection === 'backgrounds'
-  const stem = (input.collectionKey ?? input.d2mSlug ?? input.stockId ?? 'upload').replace(/[^a-z0-9-]/gi, '-').toLowerCase()
+  const stem = (input.collectionKey ?? input.d2mSlug ?? 'upload').replace(/[^a-z0-9-]/gi, '-').toLowerCase()
   const baseName = `${stem}-${Date.now()}`
   const { url, size, original } = await writeVariants(baseName, input.image, isBackground ? BACKGROUND_LIMIT : STANDARD_LIMIT)
   const meta = await extractImageMetadata(original)
@@ -111,13 +109,13 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
       fileHash: computeFileHash(input.image),
       collection: fromWireCollection(input.collection),
       collectionKey: input.collectionKey ?? undefined,
-      exifData: input.d2mSlug ? { d2mSlug: input.d2mSlug } : input.stockId ? { stockId: input.stockId, ...(input.stockHash ? { stockHash: input.stockHash } : {}) } : undefined,
+      exifData: input.d2mSlug ? { d2mSlug: input.d2mSlug } : undefined,
     },
   })
   const tags = normalizeTags(input.tags)
   if (tags.length) await prisma.mediaTag.createMany({ data: tags.map((tag) => ({ mediaId: media.id, tag })), skipDuplicates: true })
   // D7/D21: a Background given neither alt text nor tags is enriched by the AI, without waiting for it.
-  if (isBackground && !input.altText && !tags.length) {
+  if (isBackground && !input.skipEnrichment && !input.altText && !tags.length) {
     Promise.resolve(enrichMediaWithAI(media.id, media.url, { title: media.title })).catch((error) =>
       console.error(`AI enrichment of background ${media.id} failed:`, error),
     )
@@ -234,6 +232,7 @@ export async function importBackgrounds(items: BackgroundItem[]): Promise<{ crea
         tags: item.tags,
         collection: 'backgrounds',
         collectionKey: item.key,
+        skipEnrichment: true,
       })
       out.created++
       continue

@@ -95,9 +95,9 @@ async function migrateRows(tx: Tx, mode: CoverMigrationMode, rows: Row[], result
     record(result, row.id, 'changed')
     if (mode === 'dry-run') continue
     await tx.activityDocumentBackup.upsert({
-      where: { sourceTable_sourceId: { sourceTable: 'content_activities', sourceId: row.id } },
+      where: { sourceTable_sourceId_reason: { sourceTable: 'content_activities', sourceId: row.id, reason: REASON } },
       create: { sourceTable: 'content_activities', sourceId: row.id, kind: 'cover', document: plain(row.document), reason: REASON },
-      update: { kind: 'cover', document: plain(row.document), reason: REASON },
+      update: { kind: 'cover', document: plain(row.document) },
     })
     await writeDocument(tx, row.id, next)
     touched.add(row.versionId)
