@@ -1067,12 +1067,12 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertNil(model.textThemeCards["blank"]?.themeId)
     }
 
-    /// D18: an empty page's cards draw the proof's medium sample text, which is never stored.
+    /// text-edit-in-place D10: an empty page's cards draw the themes' demo line, which is never stored.
     func testAnEmptyPagesCardsDrawTheSampleText() async {
         let (model, _) = ActivitiesEditorContainerFixture.textPage(text: "")
         let before = model.document
         await model.openThemeSheetForTest()
-        XCTAssertEqual(model.textThemeCards["paper"]?.document.textObjects.map(\.text), [ActivitiesEditorContainer.textThemeSampleText])
+        XCTAssertEqual(model.textThemeCards["paper"]?.document.textObjects.map(\.text), ["Are you walking with God, or just walking near Him?"])
         XCTAssertEqual(model.document, before)
     }
 

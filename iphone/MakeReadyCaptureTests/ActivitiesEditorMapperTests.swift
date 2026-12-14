@@ -478,6 +478,13 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertNil(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "x", themeId: "harvest-moon")))
     }
 
+    /// text-edit-in-place D5, D6: a themed page's state carries the theme's demo line as its placeholder; unthemed has none.
+    func testEditorPageStateCarriesThePlaceholder() {
+        let themed = ActivitiesEditorMapper.pageState(ActivityDocumentFixture.text(objectText: "", themeId: "paper"))
+        XCTAssertEqual(themed.placeholder, "Are you walking with God, or just walking near Him?")
+        XCTAssertNil(ActivitiesEditorMapper.pageState(ActivityDocumentFixture.text(objectText: "")).placeholder)
+    }
+
     /// D20: the drawn tier is the stored anchor's (`top` → long) or else the count's — the page is never re-resolved.
     func testTheDrawnTierFollowsTheStoredAnchorThenTheCount() {
         XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper", verticalAnchor: "top")), .long)

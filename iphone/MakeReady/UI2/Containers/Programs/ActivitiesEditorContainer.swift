@@ -319,8 +319,9 @@ struct ActivitiesEditorContainer: View {
         [.init(id: blankSlateItemID, title: "Blank slate")] + TextTheme.catalogue.map { .init(id: $0.id, title: $0.name) }
     }
 
-    /// D18: what the cards draw on a page with no text — the proof's `TEXT.medium` (design-proof.html :922), never stored.
-    static let textThemeSampleText = "Jesus didn't come to tidy up our behaviour. He came to change our hearts.\n\nRead the passage again slowly. What does it say about who God is before it says anything about who you are?"
+    /// text-edit-in-place D10 (was text-themes D18's medium sample): what the cards draw on a page with no text — the
+    /// themes' shared demo line, the placeholder the page's box shows once a theme is chosen; never stored.
+    static var textThemeSampleText: String { TextTheme.catalogue.first?.placeholder ?? "" }
 
     /// D18: the page the cards draw — this page, or with no text, one object holding the sample text.
     static func textThemeCardPage(_ page: ActivityDocument) -> ActivityDocument {

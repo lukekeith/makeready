@@ -94,6 +94,8 @@ enum ActivitiesEditorMapper {
         if kind == "text" && isThemedTextPage(document) {
             state.themeId = document.themeId
             state.themeTier = TextThemeEngine.drawTier(document)
+            // text-edit-in-place D5, D6: an empty box shows the theme's demo line; unthemed or unknown keeps C-092's own.
+            state.placeholder = document.themeId.flatMap { TextTheme.named($0)?.placeholder }
         }
         // D20: a canvas page sits at its stored anchor, as the player places it — no longer a hardcoded `.center`.
         if case .canvas(let canvas) = document.renderable { state.verticalAnchor = canvas.verticalAnchor == "top" ? .top : .center }
