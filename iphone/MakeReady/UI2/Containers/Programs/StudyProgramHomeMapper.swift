@@ -57,8 +57,9 @@ enum StudyProgramHomeMapper {
             failed: p == nil && input.failed,
             // lesson-sort D5, lesson-polish D4: the header sort button is enabled with a loaded program of 2 or more lessons.
             showsSortLessons: p != nil && lessons.count >= 2,
-            // lesson-polish D5: a lesson's sort icon is enabled from 2 activities.
-            lessonSortEnabled: lessons.map { $0.activities.count >= 2 }
+            // lesson-polish D5: a lesson's sort icon is enabled from 2 activities; the sort list
+            // leaves the cover out, so it counts none (lesson-covers-everywhere D15).
+            lessonSortEnabled: lessons.map { $0.activities.withoutCover.count >= 2 }
         )
     }
 

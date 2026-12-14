@@ -2799,6 +2799,51 @@ models:
     unique:
       - fields: [sourceTable, sourceId]
 
+  DataJob:
+    table_name: data_jobs
+    description: "lesson-covers-everywhere SC1 (D7): run-once marker for boot data jobs; finishedAt set means the job never runs again"
+    fields:
+      name:
+        type: string
+        primary: true
+      startedAt:
+        type: datetime
+        default: now()
+      finishedAt:
+        type: datetime
+        nullable: true
+      summary:
+        type: json
+        nullable: true
+
+  LessonCoverBackfillChange:
+    table_name: lesson_cover_backfill_changes
+    description: "lesson-covers-everywhere SC2 (D9, D14): one row per cover inserted or title changed by the backfill, so restore can undo it; no foreign key, the log outlives a deleted version"
+    fields:
+      id:
+        type: uuid
+        primary: true
+        default: uuid()
+      lessonVersionId:
+        type: string
+      kind:
+        type: string
+        description: "cover or title"
+      activityId:
+        type: string
+        nullable: true
+      previousTitle:
+        type: string
+        nullable: true
+      newTitle:
+        type: string
+        nullable: true
+      createdAt:
+        type: datetime
+        default: now()
+    indexes:
+      - fields: [lessonVersionId]
+
   ProgramVersion:
     table_name: program_versions
     fields:

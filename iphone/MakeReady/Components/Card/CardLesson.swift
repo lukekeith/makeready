@@ -57,8 +57,7 @@ struct CardLesson: View {
     // MARK: - Planning Mode (existing behavior)
 
     private var planningBackgroundColor: Color {
-        let isReady = !data.activities.isEmpty && data.activities.allSatisfy { $0.isConfigured }
-        return isReady ? Color.cardBackground : Color.backgroundPurple
+        data.isPlanningReady ? Color.cardBackground : Color.backgroundPurple
     }
 
     private var planningContent: some View {
@@ -66,7 +65,7 @@ struct CardLesson: View {
             dayIndicator(labelColor: Color.brandPrimary, stretch: true)
 
             // Center section: Activities or "Select activities"
-            if data.activities.isEmpty {
+            if data.contentActivities.isEmpty {
                 HStack {
                     Spacer()
                     Text("Select activities")
@@ -76,7 +75,7 @@ struct CardLesson: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(data.activities) { activity in
+                    ForEach(data.contentActivities) { activity in
                         LessonActivity(data: activity, style: activity.isConfigured ? .default : .select)
                     }
                 }

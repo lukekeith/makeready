@@ -59,6 +59,8 @@ export interface ExportPreview {
 export interface LeaderActivity {
   id: string
   activityType: string
+  /** The wire's activity kind (e.g. 'cover'), null when absent. */
+  kind: string | null
   status: 'default' | 'incomplete' | 'complete'
   /** Raw server ActivityStatus (e.g. PENDING / COMPLETE) — iOS gates the
    *  swipe "reset" button on `status == .complete` (member participation). */
@@ -196,6 +198,7 @@ function mapReadBlock(b: ApiReadBlock, index: number): LeaderReadBlock {
 export interface ApiActivity {
   id: string
   activityType?: string
+  kind?: string | null
   status?: string | null
   title?: string | null
   placeholder?: string | null
@@ -280,6 +283,7 @@ export function mapActivity(a: ApiActivity): LeaderActivity {
   return {
     id: a.id,
     activityType: a.activityType ?? 'READ',
+    kind: a.kind ?? null,
     status: activityStatus(a),
     rawStatus: a.status ?? 'PENDING',
     title: a.title ?? '',
