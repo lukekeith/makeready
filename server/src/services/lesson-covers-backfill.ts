@@ -1,13 +1,18 @@
 /**
  * lesson-covers-everywhere: the backfill that gives every lesson a cover and every "Day N" lesson a real title.
  * This half plans a program from the database (`planProgram`) and asks Claude, once per program, for its titles and
- * cover designs (`askClaude`). Neither writes. (D2, D4–D6, D10, D11, D16)
+ * cover designs (`askClaude`). Neither writes; `applyProgram` does, under locks, one transaction per program. (D2–D6, D9–D11, D13, D14, D16)
  */
 import type { Prisma, PrismaClient } from '../generated/prisma/index.js'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { documentText } from './activity-document.js'
+import { prisma } from '../lib/prisma.js'
+import { documentText, hashLessonContent } from './activity-document.js'
 import { claudeClient, CLAUDE_MODELS } from './claude.js'
-import { COVER_DESIGNS, designNeedsPhoto } from './lesson-cover-document.js'
+import { syncActivityMediaUsage } from './content-media.service.js'
+import { sumEstimatedSeconds } from './lesson-estimate.service.js'
+import { COVER_ACTIVITY_TITLE, COVER_DESIGNS, coverDocumentForDesign, designNeedsPhoto } from './lesson-cover-document.js'
+import { coverFallback } from './lesson-version.service.js'
 import { MAKEREADY_ORG_ID } from './makeready-library.js'
 
 type Db = PrismaClient | Prisma.TransactionClient
@@ -230,4 +235,74 @@ export async function askClaude(plan: ProgramPlan, deps: { send?: (prompt: strin
     if (validCovers(plan, byLesson)) return { degraded: false, choices: choicesFrom(plan, byLesson) }
   }
   return { degraded: true, choices: degradedChoices(plan) }
+}
+
+/** The offset `assignPositions` (lesson-version.service.ts) uses so `(lessonVersionId, position)` never collides while rows move. */
+const POSITION_OFFSET = 10_000
+
+/**
+ * D2, D3, D4, D6, D9, D11, D13: gives every version of the program's lessons its cover and retitles blank / "Day N"
+ * versions, in ONE transaction holding the program row and every version row. Each change is logged first; raw SQL
+ * keeps `updatedAt`. A version that changed since planning is skipped and counted once.
+ */
+export async function applyProgram(programId: string, choices: LessonChoice[]): Promise<{ covers: number; titles: number; skipped: number }> {
+  const result = { covers: 0, titles: 0, skipped: 0 }
+  await prisma.$transaction(async (tx) => {
+    // The lock publish takes, then every version row of the program in id order; `::text` fits uuid and text id columns.
+    await tx.$queryRaw`SELECT id FROM study_programs WHERE id::text = ${programId} FOR UPDATE`
+    await tx.$queryRaw`SELECT v.id FROM lesson_versions v JOIN lessons l ON l.id::text = v."lessonId"::text WHERE l."programId"::text = ${programId} ORDER BY v.id FOR UPDATE OF v`
+    const lessons = await tx.lesson.findMany({
+      where: { programId, id: { in: choices.map((c) => c.lessonId) } },
+      include: { versions: { orderBy: { id: 'asc' }, include: { activities: { orderBy: { position: 'asc' } } } } },
+    })
+    const byLesson = new Map(lessons.map((l) => [l.id, l]))
+    for (const choice of choices) {
+      const lesson = byLesson.get(choice.lessonId)
+      if (!lesson) continue
+      const activityKey = randomUUID()
+      let insertedCover = false
+      for (const version of lesson.versions) {
+        const hasCover = version.activities.some((a) => a.kind === 'cover')
+        const wantsCover = !hasCover && choice.designId !== null
+        const retitle = choice.title !== null && needsTitle(version.title)
+        const stale = (hasCover && choice.designId !== null) || (choice.title !== null && !needsTitle(version.title))
+          || (!hasCover && choice.designId === null)
+        if (stale) result.skipped++
+        if (!wantsCover && !retitle) continue
+        const finalTitle = retitle ? (choice.title as string) : version.title
+        if (retitle) {
+          await tx.lessonCoverBackfillChange.create({
+            data: { lessonVersionId: version.id, kind: 'title', previousTitle: version.title, newTitle: choice.title },
+          })
+          await tx.$executeRaw`UPDATE lesson_versions SET title = ${choice.title} WHERE id::text = ${version.id}`
+          result.titles++
+          const existing = version.activities.find((a) => a.kind === 'cover')
+          if (existing) {
+            const fallback = JSON.stringify(coverFallback(finalTitle))
+            await tx.$executeRaw`UPDATE content_activities SET document = jsonb_set(document, '{fallback}', ${fallback}::jsonb) WHERE id::text = ${existing.id}`
+          }
+        }
+        if (wantsCover) {
+          const coverId = randomUUID()
+          await tx.lessonCoverBackfillChange.create({ data: { lessonVersionId: version.id, kind: 'cover', activityId: coverId } })
+          await tx.$executeRaw`UPDATE content_activities SET position = position + ${POSITION_OFFSET} WHERE "lessonVersionId"::text = ${version.id}`
+          await tx.$executeRaw`UPDATE content_activities SET position = position - ${POSITION_OFFSET - 1} WHERE "lessonVersionId"::text = ${version.id}`
+          const document = JSON.stringify(coverDocumentForDesign({ designId: choice.designId as string, mediaId: choice.mediaId, title: finalTitle }))
+          await tx.$executeRaw`
+            INSERT INTO content_activities (id, "lessonVersionId", "activityKey", position, kind, title, document, "estimatedSeconds", "createdAt", "updatedAt")
+            SELECT ${coverId}::uuid, v.id, ${activityKey}, 0, 'cover', ${COVER_ACTIVITY_TITLE}, ${document}::jsonb, 3,
+              (now() AT TIME ZONE 'UTC'), (now() AT TIME ZONE 'UTC')
+            FROM lesson_versions v WHERE v.id::text = ${version.id}`
+          result.covers++
+          if (choice.mediaId) insertedCover = true
+        }
+        const activities = await tx.contentActivity.findMany({ where: { lessonVersionId: version.id } })
+        const contentHash = hashLessonContent({ title: finalTitle ?? '', activities })
+        const seconds = sumEstimatedSeconds(activities)
+        await tx.$executeRaw`UPDATE lesson_versions SET "contentHash" = ${contentHash}, "estimatedSeconds" = ${seconds}::integer WHERE id::text = ${version.id}`
+      }
+      if (insertedCover) await syncActivityMediaUsage(tx, activityKey)
+    }
+  }, { timeout: 60_000, maxWait: 30_000 })
+  return result
 }
