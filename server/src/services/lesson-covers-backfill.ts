@@ -11,7 +11,7 @@ import { documentText, hashLessonContent } from './activity-document.js'
 import { claudeClient, CLAUDE_MODELS } from './claude.js'
 import { syncActivityMediaUsage } from './content-media.service.js'
 import { sumEstimatedSeconds } from './lesson-estimate.service.js'
-import { COVER_ACTIVITY_TITLE, COVER_DESIGNS, coverDocumentForDesign, designNeedsPhoto } from './lesson-cover-document.js'
+import { COVER_ACTIVITY_TITLE, COVER_DESIGNS, coverDesign, coverDocumentForDesign, designNeedsPhoto } from './lesson-cover-document.js'
 import { coverFallback } from './lesson-version.service.js'
 import { MAKEREADY_ORG_ID } from './makeready-library.js'
 
@@ -159,27 +159,6 @@ function parseReply(raw: string): Reply[] | null {
   }
 }
 
-/** D6, D10: every lesson needing a cover has a valid design and picture; no adjacent design or picture repeats. */
-function validCovers(plan: ProgramPlan, byLesson: Map<string, Reply>): boolean {
-  const keys = new Set(plan.pictures.map((p) => p.key))
-  const used = new Set<string>()
-  let previous: string | null = null
-  for (const lesson of plan.lessons) {
-    if (!needsCover(lesson)) { previous = null; continue }
-    const entry = byLesson.get(lesson.lessonId)
-    if (!entry || !entry.design || !COVER_DESIGNS.some((d) => d.id === entry.design)) return false
-    if (designNeedsPhoto(entry.design)) {
-      if (!entry.picture || !keys.has(entry.picture) || used.has(entry.picture)) return false
-      used.add(entry.picture)
-    } else if (entry.picture !== null) {
-      return false
-    }
-    if (entry.design === previous) return false
-    previous = entry.design
-  }
-  return true
-}
-
 const TITLE_QUOTES = /["“”‘`]|(^|\s)['’]|['’](\s|$)/
 
 /** D5: a title that keeps every rule, else null. `taken` holds the lowercased titles already accepted in this program. */
@@ -194,15 +173,33 @@ function acceptableTitle(raw: string | null, taken: Set<string>): string | null 
   return title
 }
 
+/**
+ * D5, D6: titles are kept one lesson at a time; a cover choice that breaks a rule (unknown design, photo design without
+ * a listed or unused picture, solid design with a picture, same design as the previous lesson) falls back to `middle`
+ * with no picture for that lesson only. Every other lesson's choice stands.
+ */
 function choicesFrom(plan: ProgramPlan, byLesson: Map<string, Reply>): LessonChoice[] {
   const mediaByKey = new Map(plan.pictures.map((p) => [p.key, p.mediaId]))
   const taken = new Set<string>()
+  const usedPictures = new Set<string>()
+  let previous: string | null = null
   return plan.lessons.map((lesson) => {
     const entry = byLesson.get(lesson.lessonId)
     const title = needsNewTitle(lesson) && hasContent(lesson) ? acceptableTitle(entry?.title ?? null, taken) : null
-    if (!needsCover(lesson)) return { lessonId: lesson.lessonId, title, designId: null, mediaId: null }
-    const designId = entry?.design ?? null
-    const mediaId = designId && designNeedsPhoto(designId) && entry?.picture ? mediaByKey.get(entry.picture) ?? null : null
+    if (!needsCover(lesson)) { previous = null; return { lessonId: lesson.lessonId, title, designId: null, mediaId: null } }
+    let designId: string | null = entry?.design ?? null
+    let mediaId: string | null = null
+    let valid = designId !== null && coverDesign(designId) !== undefined && designId !== previous
+    if (valid && designNeedsPhoto(designId as string)) {
+      const key = entry?.picture ?? null
+      mediaId = key ? mediaByKey.get(key) ?? null : null
+      valid = mediaId !== null && !usedPictures.has(key as string)
+      if (valid) usedPictures.add(key as string)
+    } else if (valid && entry?.picture) {
+      valid = false
+    }
+    if (!valid) { designId = 'middle'; mediaId = null }
+    previous = designId
     return { lessonId: lesson.lessonId, title, designId, mediaId }
   })
 }
@@ -213,7 +210,7 @@ function degradedChoices(plan: ProgramPlan): LessonChoice[] {
 }
 
 /**
- * D5, D6, D10: one message to Claude for the whole program, retried once on a failed or invalid reply, then degraded.
+ * D5, D6, D10: one message to Claude for the whole program, retried once on a failed or unparseable reply, then degraded. A reply that parses is never rejected for a cover-rule slip (see choicesFrom).
  * Never writes and never opens a transaction (D11) — the caller applies the choices.
  */
 export async function askClaude(plan: ProgramPlan, deps: { send?: (prompt: string) => Promise<string> } = {}): Promise<AskClaudeResult> {
@@ -232,7 +229,7 @@ export async function askClaude(plan: ProgramPlan, deps: { send?: (prompt: strin
     }
     if (!reply) continue
     const byLesson = new Map(reply.map((r) => [r.lessonId, r]))
-    if (validCovers(plan, byLesson)) return { degraded: false, choices: choicesFrom(plan, byLesson) }
+    return { degraded: false, choices: choicesFrom(plan, byLesson) }
   }
   return { degraded: true, choices: degradedChoices(plan) }
 }

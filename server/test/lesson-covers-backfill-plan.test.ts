@@ -61,27 +61,39 @@ describe('askClaude', () => {
     expect(send).toHaveBeenCalledTimes(2)
   })
 
-  it('adjacent designs or a repeated picture make the reply invalid', async () => {
-    const same = JSON.stringify({ lessons: [
+  it('an adjacent-design slip keeps every title and sends only that lesson to middle', async () => {
+    const send = vi.fn().mockResolvedValue(JSON.stringify({ lessons: [
       { lessonId: 'L1', title: 'Grace Upon Grace', design: 'vine', picture: null },
       { lessonId: 'L2', title: 'Light in Darkness', design: 'vine', picture: null },
-    ] })
-    const send = vi.fn().mockResolvedValue(same)
-    expect((await askClaude(plan2, { send })).degraded).toBe(true)
-    expect(send).toHaveBeenCalledTimes(2)
-
-    const repeated = JSON.stringify({ lessons: [
-      { lessonId: 'L1', title: 'Grace Upon Grace', design: 'halo', picture: 'ridge' },
-      { lessonId: 'L2', title: 'Light in Darkness', design: 'tint', picture: 'ridge' },
-    ] })
-    const send2 = vi.fn().mockResolvedValue(repeated)
-    expect((await askClaude(plan2, { send: send2 })).degraded).toBe(true)
+      { lessonId: 'L3', title: 'Walking in Faith', design: 'frame', picture: null },
+    ] }))
+    const r = await askClaude({ ...plan2, lessons: [...plan2.lessons, lessonPlan(3)] }, { send })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(r.degraded).toBe(false)
+    expect(r.choices.map((c) => [c.title, c.designId, c.mediaId])).toEqual([
+      ['Grace Upon Grace', 'vine', null], ['Light in Darkness', 'middle', null], ['Walking in Faith', 'frame', null],
+    ])
   })
 
-  it('a photo design without a listed picture, or a solid design with one, is invalid', async () => {
-    const reply = (l1: object) => JSON.stringify({ lessons: [{ lessonId: 'L1', title: null, ...l1 }, { lessonId: 'L2', title: null, design: 'vine', picture: null }] })
+  it('a repeated picture keeps every title and sends only the repeat to middle', async () => {
+    const send = vi.fn().mockResolvedValue(JSON.stringify({ lessons: [
+      { lessonId: 'L1', title: 'Grace Upon Grace', design: 'halo', picture: 'ridge' },
+      { lessonId: 'L2', title: 'Light in Darkness', design: 'tint', picture: 'ridge' },
+    ] }))
+    const r = await askClaude(plan2, { send })
+    expect(r.degraded).toBe(false)
+    expect(r.choices).toEqual([
+      { lessonId: 'L1', title: 'Grace Upon Grace', designId: 'halo', mediaId: 'media-ridge' },
+      { lessonId: 'L2', title: 'Light in Darkness', designId: 'middle', mediaId: null },
+    ])
+  })
+
+  it('a photo design without a listed picture, or a solid design with one, falls back for that lesson only', async () => {
+    const reply = (l1: object) => JSON.stringify({ lessons: [{ lessonId: 'L1', title: 'Grace Upon Grace', ...l1 }, { lessonId: 'L2', title: 'Light in Darkness', design: 'vine', picture: null }] })
     for (const bad of [{ design: 'halo', picture: 'nope' }, { design: 'halo', picture: null }, { design: 'frame', picture: 'ridge' }, { design: 'nonesuch', picture: null }]) {
-      expect((await askClaude(plan2, { send: vi.fn().mockResolvedValue(reply(bad)) })).degraded).toBe(true)
+      const r = await askClaude(plan2, { send: vi.fn().mockResolvedValue(reply(bad)) })
+      expect(r.degraded).toBe(false)
+      expect(r.choices.map((c) => [c.title, c.designId, c.mediaId])).toEqual([['Grace Upon Grace', 'middle', null], ['Light in Darkness', 'vine', null]])
     }
   })
 
