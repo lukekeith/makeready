@@ -92,8 +92,8 @@ flowchart LR
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | `DataJob` (`data_jobs`: name PK, startedAt, finishedAt nullable, summary jsonb nullable) | none | run-once marker for boot jobs (D7) | planned |
-| SC2 | ADD | `LessonCoverBackfillChange` (`lesson_cover_backfill_changes`: id uuid, lessonVersionId, kind, activityId, previousTitle, newTitle, createdAt) | none | change log for restore (D9, D14) | planned |
+| SC1 | ADD | `DataJob` (`data_jobs`: name PK, startedAt, finishedAt nullable, summary jsonb nullable) | none | run-once marker for boot jobs (D7) | landed `20261214044710_lesson_cover_backfill_tables` |
+| SC2 | ADD | `LessonCoverBackfillChange` (`lesson_cover_backfill_changes`: id uuid, lessonVersionId, kind, activityId, previousTitle, newTitle, createdAt) | none | change log for restore (D9, D14) | landed `20261214044710_lesson_cover_backfill_tables` |
 
 **Data plan:** both tables are new and empty; no existing row changes at migration time. The job's data writes happen at runtime (D7), each logged first (D9). Both migrations are independent and additive; dropping them undoes them.
 
