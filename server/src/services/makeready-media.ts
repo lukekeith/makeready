@@ -33,6 +33,8 @@ export interface MakeReadyMediaInput {
   /** theme-backgrounds D1/D14: a Background carries both, or neither. */
   collection?: WireCollection
   collectionKey?: string
+  /** starters-from-backgrounds D12: never start AI enrichment, even with no alt text and no tags. */
+  skipEnrichment?: boolean
 }
 
 /** The box a stored original must fit inside (never enlarged). */
@@ -113,7 +115,7 @@ export async function createMakeReadyMedia(input: MakeReadyMediaInput) {
   const tags = normalizeTags(input.tags)
   if (tags.length) await prisma.mediaTag.createMany({ data: tags.map((tag) => ({ mediaId: media.id, tag })), skipDuplicates: true })
   // D7/D21: a Background given neither alt text nor tags is enriched by the AI, without waiting for it.
-  if (isBackground && !input.altText && !tags.length) {
+  if (isBackground && !input.skipEnrichment && !input.altText && !tags.length) {
     Promise.resolve(enrichMediaWithAI(media.id, media.url, { title: media.title })).catch((error) =>
       console.error(`AI enrichment of background ${media.id} failed:`, error),
     )
@@ -230,6 +232,7 @@ export async function importBackgrounds(items: BackgroundItem[]): Promise<{ crea
         tags: item.tags,
         collection: 'backgrounds',
         collectionKey: item.key,
+        skipEnrichment: true,
       })
       out.created++
       continue

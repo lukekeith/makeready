@@ -32,6 +32,7 @@
     "fixtures:images:refresh": "tsx fixtures/refresh-images.ts",
     "media:makeready:import": "tsx scripts/media-makeready-import.ts",
     "media:backgrounds:import": "tsx scripts/media-backgrounds-import.ts",
+    "media:backgrounds:sync": "tsx scripts/media-backgrounds-sync.ts",
     "postmigrate": "npm run db:ensure-session",
     "docs:validate": "tsx scripts/validate-openapi.ts",
     "schema:validate": "tsx scripts/schema/validate-schema.ts",
