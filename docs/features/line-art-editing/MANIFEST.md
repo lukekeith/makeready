@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:resume --path docs/features/line-art-editing
-head: 9464027c
+next: /builder:agent-walk --path docs/features/line-art-editing
+head: 162d1e39
 ticket: none
 branch: builder/line-art-editing
 pr: none
@@ -13,7 +13,7 @@ tests: walk=none review=app
 target: main
 walk: none
 verify: none
-ready: yes 2026-12-14 ebb5b2e8
+ready: yes 2026-12-14 162d1e39
 ui2: none
 auto: on 2026-12-14
 blocked: none
