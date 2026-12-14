@@ -1,5 +1,5 @@
 # line-art-editing — spec
-> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2026-12-14 — 9464027c
+> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2026-12-14 — ba7228bf
 > lg · no ticket
 
 ## Idea
