@@ -288,6 +288,26 @@ struct ActivitiesEditorScreen: View {
         /// §60.2 (D10): a Bible theme is set — the Bible bars hide verse numbers, line height,
         /// padding and vertical alignment.
         var bibleThemed: Bool = false
+        /// §64.1 (line-art-editing D7): a text page's placed drawings, drawn by C-091 with C-179
+        /// between the theme's decorations and the texts, in array order (later on top). The app
+        /// owns them; the screen draws what it is given and reports edits. Empty = none.
+        var lineArt: [LineArtLayer.Item] = []
+        /// §64.1 (§47.6): the drawings of the neighbour pages drawn beside this one in Preview, for
+        /// a neighbour whose own `lineArt` is empty.
+        var neighbourLineArt = NeighbourLineArt()
+        /// §64.1 (D5): the selected drawing, or nil. In Edit it draws the box and its 8 handles and
+        /// the Color · Artwork bar.
+        var selectedLineArtID: String?
+        /// §64.1 (D24): false draws the Line art tool disabled (the page holds 12).
+        var lineArtToolEnabled: Bool = true
+        /// §64.1 (D10): the first page of a drawing's Color palette, `#RRGGBB`; empty = no such page.
+        var designSwatches: [String] = []
+
+        /// §64.1: the neighbour pages' drawings, by side.
+        struct NeighbourLineArt: Equatable {
+            var previous: [LineArtLayer.Item] = []
+            var next: [LineArtLayer.Item] = []
+        }
 
         /// §60.4: the Bible page control bar's tools, in order — Theme first when `showsThemeTool`,
         /// then the bar's own; `bibleThemed` removes Padding and Vertical alignment (and the
@@ -443,6 +463,9 @@ struct ActivitiesEditorScreen: View {
         /// §59.1 (D18): the text page control bar's Theme — reports `onTheme`; the sheet is the
         /// container's.
         case theme
+        /// §64.1 (D12): the text page control bar's Line art — reports `onLineArt`; the picker is the
+        /// app's. `artwork` (D4) is a selected drawing's swap tool — reports `onArtwork`.
+        case lineArt, artwork
     }
 
     /// `actions[]` element (D8; 02 §7).
@@ -538,6 +561,18 @@ struct ActivitiesEditorScreen: View {
     var onPageCommand: (PageCommand) -> Void = { _ in }
     /// §59.1 (D18): the page control bar's Theme tool was tapped; the container opens its sheet.
     var onTheme: () -> Void = {}
+    /// §64.8 (D12): the page control bar's Line art tool was tapped; the app presents the picker.
+    var onLineArt: () -> Void = {}
+    /// §64.8 (D4): Artwork, the selected drawing's swap tool, was tapped; the app presents the picker.
+    var onArtwork: () -> Void = {}
+    /// §64.2: a tap on a drawing's box selects it (its id); a tap off it deselects (nil).
+    var onLineArtSelect: (String?) -> Void = { _ in }
+    /// §64.2: what a gesture changed on a drawing — once, when the gesture ends.
+    var onLineArtEdit: (LineArtEdit) -> Void = { _ in }
+    /// §64.2 (D7): a drawing dropped on the delete target — its id.
+    var onLineArtDelete: (String) -> Void = { _ in }
+    /// §64.2 (D9): the selected drawing's new colour, `#RRGGBB`.
+    var onLineArtColor: (String) -> Void = { _ in }
     /// §41.9: the block's id, and its command.
     var onBlockCommand: (String, BlockCommand) -> Void = { _, _ in }
     /// §36.2: the container's live player layer, over the still; nil draws nothing.
@@ -683,6 +718,12 @@ struct ActivitiesEditorScreen: View {
     @SwiftUI.State private var snapEngaged = SnapEngaged()
     @SwiftUI.State private var rotationEngaged: Double?
     @SwiftUI.State private var liveGuides: [ActivityCanvasGuideSegment] = []
+    // §64 (R-02, held only while fingers are down): the drawing under a gesture as the gesture has
+    // it now, what the first finger landed on (kept until the next finger-down, so the tap that
+    // follows reads it), and the width a pinch or a handle started from.
+    @SwiftUI.State private var liveDrawing: LiveDrawing?
+    @SwiftUI.State private var lineArtGrab: LineArtGrab?
+    @SwiftUI.State private var lineArtWidthBase: CGFloat = 0
     // §15.2 (round 8): the size before the slider drag in flight; nil while none is.
     @SwiftUI.State private var sizeBeforeDrag: CGFloat?
     // §47: how far the page is swiped sideways (wu, negative = towards the next), which side's page
@@ -1071,6 +1112,10 @@ struct ActivitiesEditorScreen: View {
         // none, closes the rails the previous bar opened.
         .onChange(of: state.pageMode) { _, _ in closePagedRails() }
         .onChange(of: state.selectedBlockID) { _, _ in closePagedRails() }
+        // §64.8: the Color rail is the selected drawing's — another selection, or none, closes it.
+        .onChange(of: state.selectedLineArtID) { _, _ in
+            if openTool == .color, editedIndex == nil { closePagedRails() }
+        }
         // §47.3: the container took the swipe (or left Preview) — the new page is the screen's own again.
         .onChange(of: state.activeID) { _, _ in resetSwipe() }
         .onChange(of: state.pageMode) { _, _ in resetSwipe() }
@@ -1668,7 +1713,16 @@ struct ActivitiesEditorScreen: View {
             // §59.2 (D8, D13): the theme's decorations, italic, case and line height.
             textTheme: themeForCanvas,
             // §59.3 (D19): nothing on the page moves, scales or is dragged to delete.
-            placementLocked: state.placementLocked
+            placementLocked: state.placementLocked,
+            // §64.3 (D7, D20): a text page's drawings, under its texts — as the live gesture has them.
+            lineArt: isBlockPage ? [] : shownLineArt,
+            // §64.4 (D5): the box and its 8 handles, around the drawing under a gesture or the selected one.
+            selectedLineArtID: liveDrawing?.id ?? state.selectedLineArtID,
+            // §64.10 (D30): in Edit a drawing is one accessibility element; outside it, hidden.
+            lineArtEditable: lineArtInEdit,
+            onLineArtSelect: { onLineArtSelect($0) },
+            // §64.7 (D23): a moved drawing shows its guides and the delete target on a locked page too.
+            lineArtMoving: liveDrawing != nil
         )
         // §41.7: scrolling the page with a text or a block open never takes its keyboard away.
         .scrollDismissesKeyboard(isPaged ? .never : .automatic)
@@ -1917,6 +1971,9 @@ struct ActivitiesEditorScreen: View {
         return CanvasManipulation(
             accepts: { point in point.y > top && point.y < bottom },
             canBegin: { kind in
+                // §64.5 / §64.7 (D23): a drawing moves, scales and rotates on every text page in Edit,
+                // placement-locked or not.
+                if lineArtTarget(for: kind) != nil { return true }
                 // §41.3 / §41.8 (D5): nothing moves in Preview, and no block ever does.
                 // §59.3 (D19): nor anything on a placement-locked page.
                 guard !isPreview, !isBlockPage, !state.placementLocked else { return false }
@@ -1927,10 +1984,17 @@ struct ActivitiesEditorScreen: View {
             onUpdate: { manipulate($0, unit: unit, viewport: size.height / unit) },
             onTouchDown: { point in
                 // D25: the canvas picks the object at the first finger-down, by geometry.
-                let target = point.flatMap {
+                var target = point.flatMap {
                     Self.grabTarget(at: $0, objects: grabAreas(unit: unit, viewport: size.height / unit),
                                     editedIndex: editedIndex)
                 }
+                // §64.4 (D26): then the drawing — a handle of the selected one, else nothing where a
+                // text is (text wins), else the topmost drawing.
+                let drawing = point.flatMap {
+                    lineArtHit(at: $0, textHit: target != nil, unit: unit, viewport: size.height / unit)
+                }
+                if case .handle = drawing { target = nil }
+                lineArtGrab = drawing
                 touchedIndex = target
                 tapTarget = target
                 touchWasManipulation = false
@@ -2040,6 +2104,11 @@ struct ActivitiesEditorScreen: View {
     /// `rotation`, simultaneously, about the object's centre. §9.1a: each frame goes to the display
     /// only; when the last recognizer ends, `endGesture` reports the final transform once.
     private func manipulate(_ update: CanvasManipulation.Update, unit: CGFloat, viewport: CGFloat) {
+        // §64.5: a drawing's gesture is its own — a text's never starts while one is in flight.
+        if liveDrawing != nil || (update.phase == .began && lineArtTarget(for: update.kind) != nil) {
+            manipulateLineArt(update, unit: unit, viewport: viewport)
+            return
+        }
         if update.phase == .ended {
             activeManipulations.remove(update.kind)
             // §31.2: a second finger lifting first still leaves this gesture ruled out.
@@ -2107,6 +2176,284 @@ struct ActivitiesEditorScreen: View {
         case .ended:
             break
         }
+    }
+
+    // MARK: - §64: line art on text pages
+
+    /// §64 (R-02): a drawing's placement while a gesture has it — centre and width in wu, degrees.
+    private struct LiveDrawing: Equatable {
+        var id: String
+        var center: CGPoint
+        var width: CGFloat
+        var rotation: Double
+    }
+
+    /// §64.4: what the first finger of a touch landed on.
+    private enum LineArtGrab: Equatable {
+        case drawing(String)
+        /// A handle of the selected drawing; `direction` is its place on the box, −1…1 per axis.
+        case handle(String, direction: CGPoint)
+
+        var id: String {
+            switch self {
+            case .drawing(let id), .handle(let id, _): return id
+            }
+        }
+    }
+
+    /// §64.3: the page is a text page in Edit — its drawings are selectable there, and only there.
+    private var lineArtInEdit: Bool { isPagedText && !isPreview && neighbourSafeTop == nil }
+
+    /// §64.4 (D26): one object is selected at a time — a drawing takes a touch only in Edit while no
+    /// text is open or highlighting.
+    private var lineArtTakesTouches: Bool { lineArtInEdit && !isEditingText }
+
+    /// §64.3: the drawings as drawn now — the live gesture's placement over the app's.
+    private var shownLineArt: [LineArtLayer.Item] {
+        guard let liveDrawing else { return state.lineArt }
+        return state.lineArt.map { item in
+            item.id == liveDrawing.id
+                ? item.lineArtPlaced(center: liveDrawing.center, width: liveDrawing.width, rotation: liveDrawing.rotation)
+                : item
+        }
+    }
+
+    /// §64.8: the selected drawing, while the bar is its own (Color · Artwork).
+    private var selectedLineArt: LineArtLayer.Item? {
+        guard lineArtTakesTouches, let id = state.selectedLineArtID else { return nil }
+        return state.lineArt.first { $0.id == id }
+    }
+
+    /// §64.4 (D26): what a finger at `point` (the bridge's points) lands on — a handle of the
+    /// selected drawing; else nothing where a text is (`textHit`: text wins); else the drawing drawn
+    /// last (topmost) whose box holds it.
+    private func lineArtHit(at point: CGPoint, textHit: Bool, unit: CGFloat, viewport: CGFloat) -> LineArtGrab? {
+        guard lineArtTakesTouches, !state.lineArt.isEmpty else { return nil }
+        // §41.7: the drawings follow a scrolled page, as the texts' grab areas do.
+        let offset = canvasContentTop ?? pageOffset(viewport: viewport, unit: unit)
+        let place = CGPoint(x: point.x / unit, y: point.y / unit - offset)
+        let reach = Self.lineArtHandleHit / 2 / unit
+        if let selected = state.lineArt.first(where: { $0.id == state.selectedLineArtID }) {
+            let local = selected.lineArtLocal(place)
+            let half = selected.lineArtBoxSize
+            for direction in LineArtLayer.Item.lineArtHandleDirections
+            where abs(local.x - direction.x * half.width / 2) <= reach
+                && abs(local.y - direction.y * half.height / 2) <= reach {
+                return .handle(selected.id, direction: direction)
+            }
+        }
+        if textHit { return nil }
+        // A thin drawing still has a 44 pt reach.
+        return state.lineArt.last { item in
+            let local = item.lineArtLocal(place)
+            let box = item.lineArtBoxSize
+            return abs(local.x) <= max(box.width / 2, reach) && abs(local.y) <= max(box.height / 2, reach)
+        }.map { LineArtGrab.drawing($0.id) }
+    }
+
+    /// §64.5: the drawing a recogniser acts on — the one already under the gesture; else the one
+    /// under the first finger; else, for two fingers that started off every text, the selected one.
+    /// nil while a text's gesture is in flight, the Image rail is open, or a rail other than the
+    /// drawing's Color is open.
+    private func lineArtTarget(for kind: CanvasManipulation.Kind) -> String? {
+        guard lineArtTakesTouches, dragged == nil, !isImageRailOpen, openTool == nil || openTool == .color else {
+            return nil
+        }
+        if let liveDrawing { return liveDrawing.id }
+        if let lineArtGrab { return lineArtGrab.id }
+        guard kind != .move, touchedIndex == nil, let id = state.selectedLineArtID,
+              state.lineArt.contains(where: { $0.id == id }) else { return nil }
+        return id
+    }
+
+    /// §64.5 Move / Resize / Rotate: each frame goes to the display only; when the last recogniser
+    /// ends, the gesture is reported once — `onLineArtDelete` when dropped on the armed target,
+    /// else `onLineArtEdit` with only what changed.
+    private func manipulateLineArt(_ update: CanvasManipulation.Update, unit: CGFloat, viewport: CGFloat) {
+        if update.phase == .ended {
+            activeManipulations.remove(update.kind)
+            if update.kind != .move { setDeleteTarget(nil) }
+            guard activeManipulations.isEmpty else { return }
+            let drop = liveDeleteTarget == .armed && !update.cancelled
+            let ended = liveDrawing
+            setDeleteTarget(nil)
+            deleteRuledOut = false
+            snapEngaged = SnapEngaged()
+            rotationEngaged = nil
+            liveGuides = []
+            liveDrawing = nil
+            guard let ended, let stored = state.lineArt.first(where: { $0.id == ended.id }) else { return }
+            if drop {
+                onLineArtDelete(ended.id)
+            } else if !update.cancelled, let edit = Self.lineArtEdit(from: stored, to: ended) {
+                onLineArtEdit(edit)
+            }
+            return
+        }
+        if update.phase == .began, liveDrawing == nil {
+            guard let id = lineArtTarget(for: update.kind),
+                  let item = state.lineArt.first(where: { $0.id == id }) else { return }
+            liveDrawing = LiveDrawing(id: id, center: item.center, width: item.width, rotation: item.rotation)
+            // §64.4 (D26): a drag that starts on an unselected drawing selects it and moves it.
+            if state.selectedLineArtID != id { onLineArtSelect(id) }
+        }
+        guard var next = liveDrawing, let item = state.lineArt.first(where: { $0.id == next.id }) else { return }
+        if update.phase == .began {
+            activeManipulations.insert(update.kind)
+            // Each recogniser starts from the drawing as it is now.
+            switch update.kind {
+            case .move: moveBase = next.center
+            case .pinch: lineArtWidthBase = next.width
+            case .rotate: rotationBase = next.rotation
+            }
+            if update.kind == .move, case .handle = lineArtGrab { lineArtWidthBase = next.width }
+            trackLineArtDeleteTarget(update)
+            return
+        }
+        guard activeManipulations.contains(update.kind) else { return }
+        trackLineArtDeleteTarget(update)
+        switch update.kind {
+        case .move:
+            let moved = CGSize(width: update.translation.width / unit, height: update.translation.height / unit)
+            if case .handle(_, let direction) = lineArtGrab {
+                // §64.5: a handle scales uniformly about the centre — the finger's travel read along
+                // the handle's own arm, as a share of that arm.
+                next.width = Self.lineArtWidth(
+                    from: lineArtWidthBase,
+                    scale: Self.lineArtHandleScale(direction, moved: moved, item: item, width: lineArtWidthBase))
+            } else {
+                let raw = CGPoint(x: moveBase.x + moved.width, y: moveBase.y + moved.height)
+                if liveDeleteTarget == .armed {
+                    // §31.5: while armed the object does not snap.
+                    snapEngaged = SnapEngaged()
+                    liveGuides = []
+                    next.center = raw
+                } else {
+                    next.center = snappedLineArtMove(raw, drawing: next, item: item, unit: unit, viewport: viewport)
+                }
+            }
+        case .pinch:
+            // §64.5: pinch scales uniformly, clamped 40–880 wu; it never snaps.
+            next.width = Self.lineArtWidth(from: lineArtWidthBase, scale: update.scale)
+        case .rotate:
+            // §64.5: text's rotation snapping — every 45°, engaging within 4°, releasing at 6°.
+            let snapped = Self.snapRotation(rotationBase + update.rotation * 180 / .pi, engaged: rotationEngaged)
+            if let angle = snapped.engaged, angle != rotationEngaged { Self.snapHaptic() }
+            rotationEngaged = snapped.engaged
+            next.rotation = snapped.angle
+        }
+        var transaction = Transaction()
+        transaction.animation = nil
+        withTransaction(transaction) { liveDrawing = next }
+    }
+
+    /// §64.6 (D8): one move frame snapped with the §18 engine to the closed list — the page's centre
+    /// lines and margins, every text's glyph box (§29) and every other drawing's box — in viewport
+    /// wu, as text snaps. Keeps the guides and the engaged targets; a haptic on a new engage (§18.4).
+    private func snappedLineArtMove(_ raw: CGPoint, drawing: LiveDrawing, item: LineArtLayer.Item, unit: CGFloat,
+                                    viewport: CGFloat) -> CGPoint {
+        let offset = viewportOffset(viewport: viewport, unit: unit)
+        let texts = snapBoxes(excluding: -1, offset: offset)
+        let drawings = state.lineArt.filter { $0.id != drawing.id }.map { $0.lineArtBounds.offsetBy(dx: 0, dy: offset) }
+        let result = Self.lineArtSnap(
+            CGPoint(x: raw.x, y: raw.y + offset),
+            size: CGSize(width: drawing.width, height: item.w > 0 ? drawing.width * CGFloat(item.h / item.w) : 0),
+            rotation: drawing.rotation,
+            others: texts + drawings,
+            page: .text(height: viewport),
+            unit: unit,
+            engaged: snapEngaged
+        )
+        let gainedX = result.engaged.x != nil && result.engaged.x != snapEngaged.x
+        let gainedY = result.engaged.y != nil && result.engaged.y != snapEngaged.y
+        if gainedX || gainedY { Self.snapHaptic() }
+        snapEngaged = result.engaged
+        liveGuides = result.guides
+        return CGPoint(x: result.position.x, y: result.position.y - offset)
+    }
+
+    /// §64.7 (D7): text's delete target, for a drawing — shown during a one-finger move; a second
+    /// finger, a pinch, a rotate or a handle hides it for the rest of the gesture (§31.2). It arms
+    /// while the finger is in C-091's zone, and until the finger is 12 pt past it (§32.2).
+    private func trackLineArtDeleteTarget(_ update: CanvasManipulation.Update) {
+        var isHandle = false
+        if case .handle = lineArtGrab { isHandle = true }
+        if update.kind != .move || update.touches > 1 || activeManipulations != [.move] || isHandle {
+            deleteRuledOut = true
+        }
+        guard !deleteRuledOut else {
+            setDeleteTarget(nil)
+            return
+        }
+        guard let zone = deleteZone else {
+            setDeleteTarget(.visible)
+            return
+        }
+        let reach = liveDeleteTarget == .armed ? Self.deleteHysteresis : 0
+        let armed = zone.insetBy(dx: -reach, dy: -reach).contains(update.location)
+        if armed && liveDeleteTarget != .armed { Self.snapHaptic() }
+        setDeleteTarget(armed ? .armed : .visible)
+    }
+
+    /// §64.5: the uniform scale a handle drag asks for — the handle's arm from the box centre (page
+    /// wu, rotated with the box), and the finger's travel along it.
+    private static func lineArtHandleScale(_ direction: CGPoint, moved: CGSize, item: LineArtLayer.Item,
+                                           width: CGFloat) -> CGFloat {
+        let half = CGSize(width: width / 2, height: item.w > 0 ? width * CGFloat(item.h / item.w) / 2 : 0)
+        let radians = item.rotation * .pi / 180
+        let local = CGPoint(x: direction.x * half.width, y: direction.y * half.height)
+        let arm = CGPoint(x: local.x * cos(radians) - local.y * sin(radians),
+                          y: local.x * sin(radians) + local.y * cos(radians))
+        let length = arm.x * arm.x + arm.y * arm.y
+        guard length > 0 else { return 1 }
+        return max(((arm.x + moved.width) * arm.x + (arm.y + moved.height) * arm.y) / length, 0)
+    }
+
+    /// §64.2 `LineArtEdit`: only what the gesture changed; nil when it changed nothing.
+    private static func lineArtEdit(from stored: LineArtLayer.Item, to ended: LiveDrawing) -> LineArtEdit? {
+        var edit = LineArtEdit(id: stored.id)
+        if ended.center.x != stored.center.x { edit.x = ended.center.x }
+        if ended.center.y != stored.center.y { edit.y = ended.center.y }
+        if ended.width != stored.width { edit.width = ended.width }
+        if ended.rotation != stored.rotation { edit.rotation = ended.rotation }
+        return edit == LineArtEdit(id: stored.id) ? nil : edit
+    }
+
+    /// §64.9 (D9, D10): C-094 for the selected drawing — `designSwatches` as page one (when not
+    /// empty), then `palettePages`. A tap resolves to the swatch's own hex and is reported; the
+    /// drawing's colour is the app's.
+    private func lineArtPalette(_ item: LineArtLayer.Item) -> some View {
+        TextColorPalette(
+            currentColor: Self.hexColor(item.color) ?? Token.textPrimary,
+            swatches: lineArtPalettePages,
+            page: palettePage,
+            onSelect: { picked in
+                if let hex = lineArtHex(picked) { onLineArtColor(hex) }
+            },
+            onPageChange: { palettePage = $0 },
+            onWellTap: onEyedropper,
+            showsWell: state.showsEyedropper,
+            swatchMaterial: true,
+            toolbarTone: state.toolbarTone
+        )
+        .ui2Element("C-094 TextColorPalette")
+    }
+
+    /// §64.9 (D10): the design's own colours, in the order given; a value that is not `#RRGGBB` is
+    /// left out. GAP — activities-editor §64.9: a design swatch's VoiceOver name is not stated.
+    private var designSwatchPage: [TextColorPalette.NamedColor] {
+        state.designSwatches.enumerated().compactMap { index, hex in
+            Self.hexColor(hex).map { TextColorPalette.NamedColor(name: "Design color \(index + 1)", color: $0) }
+        }
+    }
+
+    private var lineArtPalettePages: [[TextColorPalette.NamedColor]] {
+        designSwatchPage.isEmpty ? Self.palettePages : [designSwatchPage] + Self.palettePages
+    }
+
+    /// §64.9: a design swatch resolves to that swatch's own hex; any other to its preset's (§9.2).
+    private func lineArtHex(_ picked: Color) -> String? {
+        state.designSwatches.first { Self.hexColor($0) == picked } ?? Self.presetHex(picked)
     }
 
     // MARK: - §31 (D48): drag to delete
@@ -2509,7 +2856,14 @@ struct ActivitiesEditorScreen: View {
     private func swipedInPage(unit: CGFloat, safeTop: CGFloat) -> some View {
         if swipes, neighbourID(swipeSide) != nil {
             let page = (swipeSide > 0 ? state.nextPage : state.previousPage).first
-                .map { ActivitiesEditorScreen(neighbour: $0, safeTop: safeTop) }
+                .map { neighbour -> ActivitiesEditorScreen in
+                    // §64.1: the neighbour's drawings — its own, else `neighbourLineArt`'s for its side.
+                    var neighbour = neighbour
+                    if neighbour.lineArt.isEmpty {
+                        neighbour.lineArt = swipeSide > 0 ? state.neighbourLineArt.next : state.neighbourLineArt.previous
+                    }
+                    return ActivitiesEditorScreen(neighbour: neighbour, safeTop: safeTop)
+                }
             Group {
                 if swipeSide < 0 && state.previousIsCover && hasCoverPage {
                     // §52.3: the cover comes in full screen, as the outgoing cover is drawn.
@@ -3042,7 +3396,8 @@ struct ActivitiesEditorScreen: View {
         return shownBlocks.first { $0.id == id }
     }
 
-    /// §41.5: the page control bar — text (D3) Background · Actions; Bible (§45.1, order §46) Background ·
+    /// §41.5: the page control bar — text (D3) Background · Line art (§64.8) · Actions, or Color ·
+    /// Artwork while a drawing is selected; Bible (§45.1, order §46) Background ·
     /// + Add · Padding · Actions · Vertical alignment; then ✓, fixed at the right while the rest scrolls
     /// when it does not fit.
     private var pageControlBar: some View {
@@ -3055,9 +3410,17 @@ struct ActivitiesEditorScreen: View {
                         // §45.3: + Add is disabled only when every row of its panel is.
                         barTool(tool, disabled: tool == .add && !state.canAddVerse && !state.canAddBlock)
                     }
+                } else if selectedLineArt != nil {
+                    // §64.8 (D4): a selected drawing shows exactly two tools, Color then Artwork.
+                    ForEach(Self.lineArtSelectedTools, id: \.self) { tool in
+                        barButton(Self.glyph(for: tool), tool == .color ? Self.lineArtColorLabel : Self.toolLabel(tool),
+                                  selected: openTool == tool) { tap(tool) }
+                    }
                 } else {
                     if state.showsThemeTool { barTool(.theme) }
                     barTool(.background)
+                    // §64.8 (D12, D24): Line art — disabled while the page holds 12.
+                    barTool(.lineArt, disabled: !state.lineArtToolEnabled)
                     if state.showsActionsTool { barTool(.actions) }
                 }
             }
@@ -3168,6 +3531,9 @@ struct ActivitiesEditorScreen: View {
         case .background, .actions:
             topRail
             middleRail
+        case .color where selectedLineArt != nil:
+            // §64.9: the selected drawing's Color.
+            if let item = selectedLineArt { lineArtPalette(item) }
         case .add where isBlockPage:
             addPanel
         case .padding where isBlockPage:
@@ -3947,7 +4313,9 @@ struct ActivitiesEditorScreen: View {
             // §41.7 (D3): both are on the page control bar instead.
             case .background, .actions: return !isPaged
             // §59.1: Theme is the page control bar's alone.
-            case .size, .lineHeight, .padding, .verticalAlignment, .verseNumbers, .add, .theme: return false
+            // §64.8: Line art and Artwork are the page control bar's alone.
+            case .size, .lineHeight, .padding, .verticalAlignment, .verseNumbers, .add, .theme, .lineArt, .artwork:
+                return false
             default: return true
             }
         }
@@ -4013,7 +4381,17 @@ struct ActivitiesEditorScreen: View {
             // §59.1 (D18): reported, as the cover's Design is; any open rail closes first.
             setOpenTool(nil)
             onTheme()
+        case .lineArt:
+            // §64.8 (D12): reported, as Theme is — the picker is the app's.
+            setOpenTool(nil)
+            onLineArt()
+        case .artwork:
+            // §64.8 (D4): reported — the picker is the app's.
+            setOpenTool(nil)
+            onArtwork()
         default:
+            // §64.9: a drawing's Color opens on the design page.
+            if tool == .color, selectedLineArt != nil, openTool != .color { palettePage = 0 }
             // §10.1: tapping the open tool again closes its rails.
             setOpenTool(openTool == tool ? nil : tool)
         }
@@ -4032,6 +4410,12 @@ struct ActivitiesEditorScreen: View {
             endField()
         } else if openTool == .background || openTool == .actions {
             setOpenTool(nil)
+        } else if point != nil, lineArtTakesTouches, let lineArtGrab {
+            // §64.4 (D5, D26): a tap on a drawing's box selects it (text, above it, took its own tap).
+            if case .drawing(let id) = lineArtGrab, id != state.selectedLineArtID { onLineArtSelect(id) }
+        } else if point != nil, lineArtTakesTouches, tapTarget == nil, state.selectedLineArtID != nil {
+            // §64.4: a tap off the selected drawing deselects it, and does nothing else.
+            onLineArtSelect(nil)
         } else if point != nil, let tapTarget, tapTarget == editedIndex {
             // D25: a tap inside the edited object's grab area stays in the edit.
         } else if point != nil, let tapTarget, !isEditingText || tapTarget == highlightingIndex {
@@ -4632,6 +5016,9 @@ struct ActivitiesEditorScreen: View {
         case .add: return .plus
         // §59.1 (D3): the cover's Design glyph — "the same theme control icon button".
         case .theme: return .layoutDashboard
+        // §64.8: the cover editor's Line art and Artwork glyphs — the same two controls.
+        case .lineArt: return .pencil
+        case .artwork: return .repeatArrows
         }
     }
 
@@ -4673,8 +5060,13 @@ struct ActivitiesEditorScreen: View {
         case .verseNumbers: return "Verse numbers"
         case .add: return "Add"
         case .theme: return "Theme"
+        case .lineArt: return "Line art"
+        case .artwork: return "Artwork"
         }
     }
+
+    /// §64.8: a selected drawing's Color tool ("Colour" is a text's).
+    private static let lineArtColorLabel = "Color"
 
     /// §10.2 / §10.6: the tools that act on a selected text object.
     private static let textTools: Set<Tool> = [.color, .alignment, .font, .animation]
@@ -4839,6 +5231,8 @@ struct ActivitiesEditorScreen: View {
     /// FLAGGED LITERAL — §32.2 (D50): the zone grows by this (pt) before the finger disarms it —
     /// an undrawn default.
     private static let deleteHysteresis: CGFloat = 12
+    /// FLAGGED LITERAL — C-091 §2 layer 4 (E4): a handle's 44 pt hit area — a drawing's handles too.
+    private static let lineArtHandleHit: CGFloat = 44
     /// FLAGGED LITERAL — §28 (D39, owner 2026-11-11): the other objects' opacity while one is edited.
     private static let editDimOpacity: Double = 0.1
     /// §10.3: the wash colour before one is chosen — `color-black`'s value.
@@ -5391,6 +5785,116 @@ extension ActivitiesEditorScreen.State {
         return s
     }()
 
+    // MARK: §64.13 — line art on text pages
+
+    /// A bundled library drawing (C-173's `CoverDesign` copy) placed on the page.
+    private static func drawing(_ theme: CoverTheme, id: String, x: CGFloat, y: CGFloat, width: CGFloat,
+                                color: String) -> [LineArtLayer.Item] {
+        guard let item = CoverDesign.of(theme).lineArt?.item else { return [] }
+        return [LineArtLayer.Item(id: id, name: item.name, w: item.w, h: item.h, strokes: item.strokes, color: color,
+                                  tones: [], center: CGPoint(x: x, y: y), width: width, rotation: 0)]
+    }
+
+    /// lineart-idle — an unthemed text page in Edit with one drawing above its text; the bar shows
+    /// Background · Line art · Actions.
+    static let lineartIdle: Self = {
+        var s = base
+        s.canSave = true
+        s.pageMode = "edit"
+        s.pageColorHex = "#141F6B"
+        s.objectTexts = ["Be still, and know that I am God."]
+        s.objectFonts = ["serif"]
+        s.objectWeights = ["bold"]
+        s.objectSizes = [35.8]
+        s.objectAlignments = ["center"]
+        s.objectColors = [white]
+        s.objectXs = [220]
+        s.objectYs = [600]
+        s.objectWidths = [377.3]
+        s.objectHeights = [84.6]
+        s.textContentExtent = 557.7...642.3
+        s.lineArt = drawing(.summit, id: "art-1", x: 220, y: 360, width: 280, color: "#E8D9A8")
+        return s
+    }()
+    /// lineart-selected — the drawing selected: the box, its 8 handles, Color · Artwork on the bar.
+    static let lineartSelected: Self = {
+        var s = lineartIdle
+        s.selectedLineArtID = "art-1"
+        return s
+    }()
+    /// lineart-drag-guide — mid-drag: the drawing on the page's vertical centre line, its guide
+    /// drawn, the delete target up and the bars gone.
+    static let lineartDragGuide: Self = {
+        var s = lineartSelected
+        s.editorMode = "manipulating"
+        s.centerGuide = true
+        s.deleteTargetShown = true
+        return s
+    }()
+    /// lineart-tool-disabled — the page holds 12 drawings: the Line art tool draws disabled.
+    static let lineartToolDisabled: Self = {
+        var s = lineartIdle
+        let rows: [CGFloat] = [170, 280, 390, 780]
+        var drawings: [LineArtLayer.Item] = []
+        for index in 0..<12 {
+            let x = CGFloat(100 + 120 * (index % 3))
+            let id = "art-\(index + 1)"
+            drawings += drawing(.summit, id: id, x: x, y: rows[index / 3], width: 80, color: "#E8D9A8")
+        }
+        s.lineArt = drawings
+        s.lineArtToolEnabled = false
+        return s
+    }()
+    /// lineart-themed-selected — a themed, placement-locked page with a drawing selected: the
+    /// lock is the texts' alone.
+    static let lineartThemedSelected: Self = {
+        var s = base
+        s.canSave = true
+        s.pageMode = "edit"
+        s.showsThemeTool = true
+        s.themeId = "sunday"
+        s.themeTier = .short
+        s.placementLocked = true
+        s.pageColorHex = "#1D2A6B"
+        s.objectTexts = ["This is the day."]
+        s.objectFonts = ["display"]
+        s.objectWeights = ["bold"]
+        s.objectSizes = [38.1]
+        s.objectAlignments = ["left"]
+        s.objectColors = [white]
+        s.objectXs = [220]
+        s.objectYs = [493.7]
+        s.objectWidths = [377.3]
+        s.objectHeights = [45]
+        s.textContentExtent = 471.2...516.2
+        s.lineArt = drawing(.northstar, id: "art-1", x: 220, y: 300, width: 200, color: "#FFD23F")
+        s.selectedLineArtID = "art-1"
+        return s
+    }()
+    /// lineart-color-design — Color open on the selected drawing, the design's page first.
+    static let lineartColorDesign: Self = {
+        var s = lineartThemedSelected
+        s.openTool = "color"
+        s.designSwatches = ["#FFFFFF", "#FFD23F", "#1D2A6B", "#000000"]
+        return s
+    }()
+    /// lineart-preview-neighbour — Preview, half-way to the next page, which carries a drawing.
+    static let lineartPreviewNeighbour: Self = {
+        var s = lineartIdle
+        s.pageMode = "preview"
+        s.slideIDs = swipeSlideIDs
+        s.slideLabels = swipeSlideLabels
+        s.activeID = "activity-2"
+        var next = lineartIdle
+        next.pageMode = "preview"
+        next.pageColorHex = "#0D3B1F"
+        next.objectTexts = ["Give thanks in all circumstances."]
+        next.lineArt = drawing(.stillwaters, id: "art-1", x: 220, y: 760, width: 440, color: "#BFE6E0")
+        s.nextPage = [next]
+        s.previewSwipeOffset = -220
+        return s
+    }()
+
     /// §60.4: a Bible flow page in Edit with the Theme tool, for tests and previews.
     static func biblePageFixture() -> Self {
         var s = bibleEditEmpty
@@ -5635,6 +6139,48 @@ extension ActivitiesEditorScreen.State {
 
 #Preview("Preview swipe edge") {
     ActivitiesEditorScreen(state: .previewSwipeEdge)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Lineart idle") {
+    ActivitiesEditorScreen(state: .lineartIdle)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Lineart selected") {
+    ActivitiesEditorScreen(state: .lineartSelected)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Lineart drag guide") {
+    ActivitiesEditorScreen(state: .lineartDragGuide)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Lineart tool disabled") {
+    ActivitiesEditorScreen(state: .lineartToolDisabled)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Lineart themed selected") {
+    ActivitiesEditorScreen(state: .lineartThemedSelected)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Lineart color design") {
+    ActivitiesEditorScreen(state: .lineartColorDesign)
+        .safeAreaPadding(.top, 59)
+        .frame(width: 440, height: 956, alignment: .top)
+}
+
+#Preview("Lineart preview neighbour") {
+    ActivitiesEditorScreen(state: .lineartPreviewNeighbour)
         .safeAreaPadding(.top, 59)
         .frame(width: 440, height: 956, alignment: .top)
 }

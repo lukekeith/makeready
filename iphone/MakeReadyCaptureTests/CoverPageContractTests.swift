@@ -16,15 +16,36 @@ final class CoverPageContractTests: XCTestCase {
     }
 
     func testTheToolStripOffersItsTwoStates() {
-        XCTAssertEqual(CoverToolStripFixture.toolIds(), ["design", "background", "elements", "reset", "done"])
+        XCTAssertEqual(CoverToolStripFixture.toolIds(), ["design", "background", "elements", "lineArt", "reset", "done"])
         XCTAssertEqual(CoverToolStripFixture.toolIds(editing: true), ["font", "colour", "done"])
+        XCTAssertEqual(CoverToolStripFixture.toolIds(drawingSelected: true), ["colour", "artwork", "done"])
+        XCTAssertEqual(CoverEditorScreen.lineArtSelectedTools, [.colour, .artwork])
+    }
+
+    /// cover-editor §3 Pure entry points (line-art-editing D6, D8).
+    func testLineArtPureEntryPoints() {
+        XCTAssertEqual(ActivitiesEditorScreen.lineArtWidth(from: 200, scale: 10), 880)
+        XCTAssertEqual(ActivitiesEditorScreen.lineArtWidth(from: 200, scale: 0.01), 40)
+        XCTAssertEqual(ActivitiesEditorScreen.lineArtWidth(from: 200, scale: 1.5), 300)
+        let size = CGSize(width: 200, height: 100)
+        let text = ActivitiesEditorScreen.lineArtSnap(CGPoint(x: 218, y: 476), size: size, rotation: 0, others: [],
+                                                      page: .text(height: 956))
+        XCTAssertEqual(text.position, CGPoint(x: 220, y: 478))
+        let edge = ActivitiesEditorScreen.lineArtSnap(CGPoint(x: 158, y: 300), size: size, rotation: 0,
+                                                      others: [CGRect(x: 60, y: 600, width: 120, height: 40)],
+                                                      page: .text(height: 956))
+        XCTAssertEqual(edge.position.x, 160)
+        let cover = ActivitiesEditorScreen.lineArtSnap(CGPoint(x: 300, y: 72), size: size, rotation: 0, others: [],
+                                                       page: .cover(height: 900))
+        XCTAssertEqual(cover.position.y, 74)
+        XCTAssertFalse(cover.guides.isEmpty)
     }
 
     /// cover-designs D6a: the two bar states without the ✓ (the ✓ "done" stays in the bar by design).
     func testCoverBarToolIdsForDesigns() {
         let idle = CoverToolStripFixture.toolIds().filter { $0 != "done" }
         let editing = CoverToolStripFixture.toolIds(editing: true).filter { $0 != "done" }
-        XCTAssertEqual(idle, ["design", "background", "elements", "reset"])
+        XCTAssertEqual(idle, ["design", "background", "elements", "lineArt", "reset"])
         XCTAssertEqual(editing, ["font", "colour"])
     }
 

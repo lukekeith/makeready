@@ -1823,8 +1823,14 @@ struct CaptureComponent: Codable {
     // ── screen cover-editor ──
     // Reused as-is: `theme`, `eyebrow`, `title`, `subtitle`, the three styles, `background` and
     // `toolbarTone` and `editingSlot` (same names, same types).
-    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | design | elements | reset
+    let selectedTool: String?                  // CoverEditorScreen.Tool raw value: font | colour | background | design | elements | lineArt | artwork | reset
     let sizeValue: Double?                     // cover-editor §3 — 0…1, 1 at the top; absent = no size rail
+    // cover-editor line art (2026-12-14). Reused as-is: `lineArt` (C-173's; absent = the design's
+    // default drawing, [] = none). Additive:
+    var selectedLineArtID: String? = nil       // cover-editor §3 · activities-editor §64 — the selected drawing's id; absent = none
+    var lineArtToolEnabled: Bool? = nil        // cover-editor §3 — absent = true
+    var designSwatches: [String]? = nil        // cover-editor §3 — #RRGGBB; absent = []
+    var lineArtGesture: CaptureUI2LineArtGesture? = nil  // cover-editor §3 — capture-only pinned gesture
     // ── preview props ──
     // C-174 ThemeSheet build 2026-12-12. Reused as-is: `title`, `items` (`id` + `title` of each
     // CaptureListItem) and `selectedID` (C-106's). Additive:
@@ -2079,6 +2085,8 @@ struct CaptureEditorPage: Codable {
     let verticalAnchor: String?                // center · top
     // activities-editor §60.1 (Bible themes): the neighbour's own flow theme.
     let flowTheme: CaptureFlowTheme?
+    // ── screen activities-editor §64 (line art) ──
+    var lineArt: [CaptureListItem]? = nil      // the neighbour's `[LineArtLayer.Item]`; absent = none
 }
 
 /// activities-editor §60.6 `FlowThemeStyle` — every field optional; a missing one takes the
@@ -2722,6 +2730,21 @@ struct CaptureUI2LineArtStroke: Codable {
 struct CaptureUI2LineArtPoint: Codable {
     let x: Double?
     let y: Double?
+}
+
+/// cover-editor §3 `LineArtGesture` — a pinned live gesture: the dragged drawing's id, its drag
+/// offset (wu), the engaged guides (page wu) and whether the delete target shows.
+struct CaptureUI2LineArtGesture: Codable {
+    let id: String?
+    let offset: CaptureUI2LineArtPoint?
+    let guides: [CaptureUI2LineArtGuide]?
+    let deleteTargetShown: Bool?
+}
+
+/// One guide segment of a `LineArtGesture`, page wu.
+struct CaptureUI2LineArtGuide: Codable {
+    let from: CaptureUI2LineArtPoint?
+    let to: CaptureUI2LineArtPoint?
 }
 
 /// A DialogOverlay action button (label + style).

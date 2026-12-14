@@ -5393,7 +5393,7 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
     let selectedTool: MakeReadyUI.CoverEditorScreen.Tool?
     if let raw = c.selectedTool {
         guard let named = MakeReadyUI.CoverEditorScreen.Tool(rawValue: raw) else {
-            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.selectedTool must be font, colour, background, design, elements or reset")
+            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.selectedTool must be font, colour, background, design, elements, lineArt, artwork or reset")
         }
         selectedTool = named
     } else {
@@ -5415,6 +5415,24 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
     // page starts at the top of the screen: this screen fills the whole fixture device (the
     // activities-editor case's mechanism). Its insets are real safe areas, so the screen reads
     // them the way it does in the app, and the runner's top padding is undone.
+    // §3 `lineArtGesture` (capture-only): absent = no pinned gesture. `id` is required; the rest default.
+    var lineArtGesture: MakeReadyUI.LineArtGesture?
+    if let pinned = c.lineArtGesture {
+        guard let id = pinned.id else {
+            throw ViewRegistryError.unknownView("screen.2.0.cover-editor: props.lineArtGesture needs id")
+        }
+        let guides: [MakeReadyUI.ActivityCanvasGuideSegment] = try (pinned.guides ?? []).map { guide in
+            guard let fromX = guide.from?.x, let fromY = guide.from?.y, let toX = guide.to?.x, let toY = guide.to?.y else {
+                throw ViewRegistryError.unknownView(
+                    "screen.2.0.cover-editor: every lineArtGesture guide needs from {x, y} and to {x, y}")
+            }
+            return .init(from: CGPoint(x: fromX, y: fromY), to: CGPoint(x: toX, y: toY))
+        }
+        lineArtGesture = .init(id: id,
+                               offset: CGSize(width: pinned.offset?.x ?? 0, height: pinned.offset?.y ?? 0),
+                               guides: guides,
+                               deleteTargetShown: pinned.deleteTargetShown ?? false)
+    }
     let device = FixtureDeviceMetrics(fixture.devices.first)
     return AnyView(MakeReadyUI.CoverEditorScreen(
         state: .init(
@@ -5431,10 +5449,18 @@ private func buildScreenCoverEditor(_ fixture: CaptureFixture) throws -> AnyView
             subtitleVisible: c.subtitleVisible ?? sample.subtitleVisible,
             day: c.day?.intValue ?? sample.day,
             eyebrowIsDay: c.eyebrowIsDay ?? sample.eyebrowIsDay,
+            // §3 `lineArt`: absent = the design's default drawing (none outside the six line-art
+            // designs), as the app reads a stored cover (line-art-editing D14); [] = none.
+            lineArt: try c.lineArt.map(ui2C173LineArt)
+                ?? MakeReadyUI.CoverDesign.of(theme).lineArt.map { [$0.item] } ?? [],
+            selectedLineArtID: c.selectedLineArtID,
+            lineArtToolEnabled: c.lineArtToolEnabled ?? sample.lineArtToolEnabled,
+            designSwatches: c.designSwatches ?? sample.designSwatches,
             editingSlot: editingSlot,
             toolbarTone: c.toolbarTone.flatMap(MakeReadyUI.ToolbarTone.init(rawValue:)) ?? sample.toolbarTone,
             selectedTool: selectedTool,
-            sizeValue: c.sizeValue.map { CGFloat($0) }
+            sizeValue: c.sizeValue.map { CGFloat($0) },
+            lineArtGesture: lineArtGesture
         )
     )
     .safeAreaPadding(.top, device.safeArea.top)
@@ -6255,6 +6281,8 @@ private func editorPage(_ payload: CaptureEditorPage) throws -> MakeReadyUI.Acti
     page.verticalAnchor = payload.verticalAnchor == "top" ? .top : page.verticalAnchor
     // §60.1: the neighbour's own Bible theme.
     page.flowTheme = payload.flowTheme.map(editorFlowTheme) ?? page.flowTheme
+    // §64.1: the neighbour's own drawings.
+    page.lineArt = try payload.lineArt.map(ui2C173LineArt) ?? page.lineArt
     return page
 }
 
@@ -6467,7 +6495,12 @@ private func buildScreenActivitiesEditor(_ fixture: CaptureFixture) throws -> An
             placeholder: c.placeholder ?? sample.placeholder,
             // §60 (Bible themes).
             flowTheme: c.flowTheme.map(editorFlowTheme) ?? sample.flowTheme,
-            bibleThemed: c.bibleThemed ?? sample.bibleThemed
+            bibleThemed: c.bibleThemed ?? sample.bibleThemed,
+            // §64 (line art on text pages): `[LineArtLayer.Item]`, decoded as C-173's `lineArt` is.
+            lineArt: try c.lineArt.map(ui2C173LineArt) ?? sample.lineArt,
+            selectedLineArtID: c.selectedLineArtID ?? sample.selectedLineArtID,
+            lineArtToolEnabled: c.lineArtToolEnabled ?? sample.lineArtToolEnabled,
+            designSwatches: c.designSwatches ?? sample.designSwatches
         ),
         // §35.5 `video-recorder-inline`: a stand-in in the slot — the real recorder is the
         // container's (the `video-recorder` screen), which this screen never draws.

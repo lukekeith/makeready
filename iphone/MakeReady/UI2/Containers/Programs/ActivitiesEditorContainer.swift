@@ -3314,6 +3314,8 @@ extension ActivitiesEditorContainer {
         state.subtitleVisible = page.subtitleVisible
         state.day = page.day
         state.eyebrowIsDay = page.eyebrowIsDay
+        // cover-editor §3 `lineArt`: the screen now draws what it is given — the page's drawings as the mapper resolves them.
+        state.lineArt = page.lineArt
         state.toolbarTone = coverToolbarTone(of: model.document)
         state.selectedTool = model.coverTool
         // cover-preview-mode: the text being edited shows what was typed, exactly; the cover model trims as it stores.
@@ -3409,8 +3411,9 @@ private struct CoverToolPanel: View {
                 backgroundTool
             case .elements:
                 elementsPanel
-            case .design, .reset:
+            case .design, .reset, .lineArt, .artwork:
                 // Design opens the ThemeSheet (D3) and Reset asks first (D6): neither opens a panel above the bar.
+                // Line art and Artwork (cover-editor §6) open the line-art picker: no panel above the bar either.
                 EmptyView()
             }
         }
