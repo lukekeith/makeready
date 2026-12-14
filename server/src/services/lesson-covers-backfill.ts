@@ -389,3 +389,69 @@ export async function restoreBackfill(scope: { programId?: string; lessonId?: st
   }
   return result
 }
+
+export interface BackfillProgramResult {
+  programId: string
+  covers: number
+  titles: number
+  degraded: boolean
+  failed: boolean
+  durationMs: number
+  choices: LessonChoice[]
+}
+export interface BackfillRun { programs: BackfillProgramResult[]; durationMs: number }
+
+const idList = (ids: string[]) => (ids.length ? ids.join(',') : 'none')
+
+/**
+ * D7, D9, D10: walks programs by id, plans, asks Claude and (in `apply`) writes, one program at a time. `dry-run` writes
+ * nothing and opens no locking transaction. A program whose apply throws is logged, marked `failed`, and the run goes on.
+ * Programs with no lesson needing a cover or a title are skipped without a line.
+ */
+export async function runBackfill(opts: {
+  mode: 'dry-run' | 'apply'
+  programIds?: string[]
+  send?: (prompt: string) => Promise<string>
+  log?: (line: string) => void
+}): Promise<BackfillRun> {
+  const log = opts.log ?? ((line: string) => console.log(line))
+  const started = Date.now()
+  const programIds = opts.programIds
+    ?? (await prisma.studyProgram.findMany({ select: { id: true }, orderBy: { id: 'asc' } })).map((p) => p.id)
+  const programs: BackfillProgramResult[] = []
+  for (const programId of programIds) {
+    const programStarted = Date.now()
+    const plan = await planProgram(prisma, programId)
+    if (!plan.lessons.some((l) => l.versionIdsNeedingCover.length > 0 || l.versionIdsNeedingTitle.length > 0)) continue
+    const asked = await askClaude(plan, { send: opts.send })
+    let covers = 0
+    let titles = 0
+    let failed = false
+    if (opts.mode === 'apply') {
+      try {
+        const applied = await applyProgram(programId, asked.choices)
+        covers = applied.covers
+        titles = applied.titles
+      } catch (error) {
+        failed = true
+        console.error(`[lesson-covers] ${programId} apply failed:`, error)
+      }
+    } else {
+      const byLesson = new Map(asked.choices.map((c) => [c.lessonId, c]))
+      for (const lesson of plan.lessons) {
+        const choice = byLesson.get(lesson.lessonId)
+        if (choice?.designId) covers += lesson.versionIdsNeedingCover.length
+        if (choice?.title) titles += lesson.versionIdsNeedingTitle.length
+      }
+    }
+    const durationMs = Date.now() - programStarted
+    programs.push({ programId, covers, titles, degraded: asked.degraded, failed, durationMs, choices: asked.choices })
+    log(`[lesson-covers] ${programId} covers ${covers} titles ${titles} ${durationMs}ms${asked.degraded ? ' degraded' : ''}${failed ? ' failed' : ''}`)
+  }
+  const durationMs = Date.now() - started
+  log(
+    `[lesson-covers] done: programs ${programs.length}, covers ${programs.reduce((n, p) => n + p.covers, 0)}, titles ${programs.reduce((n, p) => n + p.titles, 0)}, ` +
+    `degraded ${idList(programs.filter((p) => p.degraded).map((p) => p.programId))}, failed ${idList(programs.filter((p) => p.failed).map((p) => p.programId))}, ${durationMs}ms`
+  )
+  return { programs, durationMs }
+}
