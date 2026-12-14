@@ -1,12 +1,12 @@
 size: md
 state: planned
 next: /builder:resume --path docs/features/text-edit-in-place
-head: 1f4ecfc1
+head: 36afbeef
 ticket: none
 branch: main
 pr: none
 apps: iphone
-contract: open
+contract: frozen 2026-12-13
 hold: none
 go-ahead: Luke 2026-12-13 (here)
 tests: walk=risk review=slice
