@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 @testable import MakeReady
 
 /// theme-artwork: the placements, drawings and pages its tests share.
@@ -36,6 +37,15 @@ enum ThemeArtworkFixture {
         entry.id = id
         entry.fromTheme = theme
         return entry
+    }
+
+    /// A default drawing's box: present, centred at (`x`, `y`) and `width` wide, in wu, within 0.05.
+    static func assertBox(_ item: LineArtLayer.Item?, x: Double, y: Double, width: Double,
+                          file: StaticString = #filePath, line: UInt = #line) {
+        guard let item else { return XCTFail("no item", file: file, line: line) }
+        XCTAssertEqual(Double(item.center.x), x, accuracy: 0.05, "centre x", file: file, line: line)
+        XCTAssertEqual(Double(item.center.y), y, accuracy: 0.05, "centre y", file: file, line: line)
+        XCTAssertEqual(Double(item.width), width, accuracy: 0.05, "width", file: file, line: line)
     }
 
     /// A Deep teal text page whose `content.lineArt` is `entries` (nil = absent).
