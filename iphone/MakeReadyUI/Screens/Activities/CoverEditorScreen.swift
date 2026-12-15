@@ -807,10 +807,17 @@ struct CoverEditorScreen: View {
         case .elements: return .listChecks
         // §2 names `shapes` and `replace`; neither is in the glyph library, so each takes the
         // library glyph that best fits its label (replaceable without a re-spec of the layout).
-        case .lineArt: return .pencil
+        // theme-artwork D1: Line art draws two overlapping circles, as on the text and Bible bars.
+        case .lineArt: return .blend
         case .artwork: return .repeatArrows
         case .reset: return .rotateCcw
         }
+    }
+
+    /// theme-artwork D2: a tool's label as the bar shows it with no drawing selected — the swap tool
+    /// reads "Change artwork".
+    static func toolLabel(_ tool: Tool) -> String {
+        label(of: tool, drawingSelected: false)
     }
 
     /// §3 Accessibility: the tools' labels (C-102 `accessibilityLabel`).
@@ -823,7 +830,7 @@ struct CoverEditorScreen: View {
         case .design: return "Design"
         case .elements: return "Elements"
         case .lineArt: return "Line art"
-        case .artwork: return "Artwork"
+        case .artwork: return "Change artwork"
         case .reset: return "Reset"
         }
     }
