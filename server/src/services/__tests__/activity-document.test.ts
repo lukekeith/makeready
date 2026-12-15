@@ -488,6 +488,32 @@ describe('bible flow', () => {
     expect(r.document.content.blocks[0]).toMatchObject({ glow: 'soft', highlights: [{ id: 'h', noteMarkdown: 'n' }] })
     expect(parseActivityDocument({ ...doc, kind: 'text' }, 'text').ok).toBe(false)
   })
+
+  // theme-artwork SC1, SC2, D8, D17: a flow page carries line art, validated like a text page's.
+  const lineArtEntry = (over: Record<string, unknown> = {}) => ({
+    id: 'a1', artKey: 'dove', name: 'Dove', kind: 'object', w: 169.7, h: 212,
+    strokes: [{ d: 'M0,0 L1,1' }, { d: 'M2,2', tone: 3, opacity: 0.4, dash: [4, 6], fill: true }],
+    color: '#F6CB61', transform: { x: 220, y: 300, width: 200, rotation: -12.5 }, ...over,
+  })
+
+  it('a flow page takes a valid lineArt and stores it as sent', () => {
+    const art = [lineArtEntry({ fromTheme: 'tintteal', future: 1 }), lineArtEntry({ id: 'a2', transform: { x: 428.8, y: 2400, width: 353.66, rotation: 0 } })]
+    const r: any = parseActivityDocument(flow([textBlock('t1')], [], { lineArt: art }), 'bible')
+    expect(r.ok && r.document.content.lineArt).toEqual(art)
+    expect(parseActivityDocument(flow([textBlock('t1')], [], { lineArt: [] }), 'bible').ok).toBe(true)
+  })
+
+  it('a flow page refuses a bad lineArt', () => {
+    const bad: unknown[][] = [
+      Array.from({ length: 13 }, (_, i) => lineArtEntry({ id: `a${i}` })), [lineArtEntry(), lineArtEntry()],
+      [lineArtEntry({ strokes: [{ d: 'M0,0', tone: 4 }] })], [lineArtEntry({ transform: { x: 0, y: 0, width: 39, rotation: 0 } })],
+      [lineArtEntry({ fromTheme: 'x'.repeat(41) })], [lineArtEntry({ fromTheme: '' })], [lineArtEntry({ fromTheme: 7 })],
+    ]
+    for (const art of bad) {
+      const r: any = parseActivityDocument(flow([textBlock('t1')], [], { lineArt: art }), 'bible')
+      expect(r.ok).toBe(false); expect(r.code).toBe('VALIDATION'); expect(r.error).toMatch(/^content\.lineArt/)
+    }
+  })
 })
 
 describe('bible canvas to flow switch (D17)', () => {
@@ -696,5 +722,16 @@ describe('content.lineArt', () => {
   it('an oversized document is TOO_LARGE before its shape is checked', () => {
     const huge = Array.from({ length: 12 }, (_, i) => entry({ id: `a${i}`, strokes: Array(64).fill({ d: 'M'.repeat(8000) }) }))
     expect(parseActivityDocument(withArt('text', huge), 'text')).toMatchObject({ ok: false, code: 'TOO_LARGE' })
+  })
+
+  // theme-artwork SC2, D17: the mark on an untouched theme default.
+  it('fromTheme round-trips on text and cover and its length is checked', () => {
+    for (const kind of ['text', 'cover']) {
+      const art = [entry({ fromTheme: 'deepteal' })]
+      const r: any = parseActivityDocument(withArt(kind, art), kind)
+      expect(r.ok && r.document.content.lineArt).toEqual(art)
+      expect(parseActivityDocument(withArt(kind, [entry({ fromTheme: 'x'.repeat(40) })]), kind).ok).toBe(true)
+      expect(parseActivityDocument(withArt(kind, [entry({ fromTheme: 'x'.repeat(41) })]), kind)).toMatchObject({ ok: false, code: 'VALIDATION' })
+    }
   })
 })

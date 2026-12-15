@@ -98,7 +98,10 @@ export const lineArtStrokeSchema = z
   })
   .passthrough()
 
-/** line-art-editing D3/D19/D28: placed drawings on a text or cover page. Accept or reject only; stored as sent. */
+/**
+ * line-art-editing D3/D19/D28: placed drawings on a text or cover page — and, since theme-artwork (D8), a Bible flow
+ * page. Accept or reject only; stored as sent.
+ */
 const lineArtEntry = z
   .object({
     id: z.string().min(1),
@@ -113,6 +116,8 @@ const lineArtEntry = z
     transform: z
       .object({ x: z.number(), y: z.number(), width: z.number().min(40).max(880), rotation: z.number() })
       .passthrough(),
+    // theme-artwork D11, D17: the design or theme id this entry is the untouched default of. Never checked against a catalogue.
+    fromTheme: z.string().min(1).max(40).optional(),
   })
   .passthrough()
 
@@ -264,6 +269,8 @@ const bibleFlowContent = z
     padding: z.number().min(16).max(64),
     blocks: z.array(flowBlock).max(40),
     passages: z.array(biblePassage).max(40),
+    // theme-artwork D8 (SC1): a flow page carries line art. Here, not by `.extend` — this schema is refined below.
+    lineArt,
   })
   .passthrough()
   .superRefine((content, ctx) => {
