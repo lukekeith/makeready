@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { FixtureContext } from '../context.js'
+import { type FixtureContext, createContext } from '../context.js'
 import { FIXTURE_PROGRAM_IDS } from '../ids.js'
 import { FIXTURE_BACKGROUNDS } from '../images/backgrounds/index.js'
 import {
@@ -10,8 +10,10 @@ import {
   LIBRARY_SIZE,
   MANIFEST_PATH,
   assertFixtureBucket,
+  fixtureImagesOn,
   keyStamp,
   manifestOf,
+  seedBackgrounds,
   seedImages,
   selectImages,
   sourceFile,
@@ -172,5 +174,24 @@ describe('fixture Backgrounds (theme-backgrounds D15, D21)', () => {
       expect(b.title && b.altText && b.tags.length).toBeTruthy()
       expect(existsSync(new URL(`../images/backgrounds/${b.file}`, import.meta.url))).toBe(true)
     }
+  })
+})
+
+describe('fixture Backgrounds on the run context (fixtures-covers-and-themes D15)', () => {
+  it('the images switch is off under vitest, without R2, and when told', () => {
+    const r2 = { R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY_ID: 'b', R2_SECRET_ACCESS_KEY: 'c', R2_BUCKET_NAME: 'makeready-dev', R2_PUBLIC_URL: 'http://x' }
+    expect(fixtureImagesOn({ ...r2 })).toBe(true)
+    expect(fixtureImagesOn({ ...r2, FIXTURE_IMAGES: 'off' })).toBe(false)
+    expect(fixtureImagesOn({ ...r2, VITEST: 'true' })).toBe(false)
+    expect(fixtureImagesOn({})).toBe(false)
+  })
+
+  it('with images off the Background step touches nothing, and a new context has none', async () => {
+    const findMany = vi.fn()
+    const ctx = { prisma: { media: { findMany } }, backgrounds: [] as string[] }
+    await seedBackgrounds(ctx as unknown as FixtureContext)
+    expect(findMany).not.toHaveBeenCalled()
+    expect(ctx.backgrounds).toEqual([])
+    expect(createContext({} as never, new Date('2026-12-14T12:00:00Z')).backgrounds).toEqual([])
   })
 })

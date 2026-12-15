@@ -50,15 +50,15 @@ describe('activity-new fixture layer (program-lesson-add-activity D18)', () => {
     ])
   })
 
-  it('gives lessons 2, 1 and 0 activities, and the single lesson none', async () => {
+  it('gives lessons 2, 1 and 0 pages, and the single lesson none, each after its cover', async () => {
     const { prisma, ctx } = fakeCtx()
     await full(ctx)
     const versions = prisma.lessonVersion.createMany.mock.calls[0][0].data
     const versionOf = (id: string) => versions.find((v: { lessonId: string }) => v.lessonId === id).id
     const rows = prisma.contentActivity.createMany.mock.calls[0][0].data
     const count = (id: string) => rows.filter((a: { lessonVersionId: string }) => a.lessonVersionId === versionOf(id)).length
-    expect([count(lessonId(200, 1)), count(lessonId(200, 2)), count(lessonId(200, 3)), count(lessonId(201, 1))]).toEqual([2, 1, 0, 0])
+    expect([count(lessonId(200, 1)), count(lessonId(200, 2)), count(lessonId(200, 3)), count(lessonId(201, 1))]).toEqual([3, 2, 1, 1])
     expect(new Set(rows.map((a: { id: string }) => a.id)).size).toBe(rows.length)
-    expect(rows.map((a: { kind: string }) => a.kind)).toEqual(['text', 'write', 'text'])
+    expect(rows.map((a: { kind: string }) => a.kind)).toEqual(['cover', 'text', 'write', 'cover', 'text', 'cover', 'cover'])
   })
 })

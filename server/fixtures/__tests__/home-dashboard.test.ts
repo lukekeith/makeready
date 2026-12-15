@@ -11,10 +11,14 @@ import {
   badWeekFactor,
   behindBy,
   fatigue,
+  HISTORY_PROGRAMS,
   habitOf,
+  historyLessonVersions,
   memberRate,
 } from '../screens/home-dashboard.js'
-import { FIXTURE_ENROLLMENT_IDS } from '../ids.js'
+import { activityId, lessonId, lessonVersionId } from '../base.js'
+import { FIXTURE_ENROLLMENT_IDS, fixtureId } from '../ids.js'
+import { studyLessons } from '../study-content.js'
 
 describe('apportion', () => {
   it('splits a total exactly, at least one per slot, within caps', () => {
@@ -143,5 +147,18 @@ describe('layer discovery (D2, D6)', () => {
       'youtube-editor',
     ])
     expect(availableScenarios(layers.screens)).toEqual(['full', 'sparse', 'empty', 'new-group'])
+  })
+})
+
+describe('history programs carry real lessons', () => {
+  it("a history program's versions carry the table's lessons", () => {
+    const p = HISTORY_PROGRAMS[0]
+    const versions = historyLessonVersions(p)
+    expect(versions.map((v) => v.title)).toEqual(studyLessons(p.name).map((l) => l.title))
+    expect(versions[2]).toMatchObject({ id: lessonVersionId(p.index, 3), lessonId: lessonId(p.index, 3), number: 1 })
+    expect(versions[2].activities!.map((a) => a.kind)).toEqual(['bible', 'poll', 'text'])
+    expect(versions[2].activities!.map((a) => a.activityKey)).toEqual([1, 2, 3].map((o) => activityId(p.index, 3, o)))
+    expect(versions[2].activities![0].id).toBe(fixtureId('contentActivity', 1000031))
+    expect(versions[2].coverSubtitle).toBe(studyLessons(p.name)[2].reference)
   })
 })

@@ -147,6 +147,8 @@ export interface FixtureContext {
   readonly rand: Prng
   /** What the base layer created — screen layers read it, never re-create it (D2). */
   readonly created: FixtureCreated
+  /** Media ids of the fixture Backgrounds in FIXTURE_BACKGROUNDS order; empty when images are off (D15). */
+  backgrounds: string[]
   daysAgo(n: number): Date
   atLocalHour(date: Date, hour: number): Date
   /** The Chicago calendar date `dayOffset` days from today (−1 = yesterday). */
@@ -181,6 +183,7 @@ export function createContext(prisma: PrismaClient, now: Date, seed: number = FI
       enrollments: [],
       schedules: [],
     },
+    backgrounds: [],
     daysAgo: (n) => daysAgo(now, n),
     atLocalHour: (date, hour) => atLocalHour(date, hour),
     dateOf: (dayOffset) => addDays(today, dayOffset),

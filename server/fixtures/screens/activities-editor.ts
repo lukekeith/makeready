@@ -124,7 +124,16 @@ function rawTextPage(
     fallback: { title, body: 'Update the app to see this.' },
     content: { type: 'canvas', verticalAnchor: e.anchor ?? 'center', objects: [rawTextObject(text, e.object)] },
   }
-  return { id: fixtureId('contentActivity', TEXT_THEME_BASE + n), activityKey: `fixture-editor-theme-${n}`, kind: 'text', title, document }
+  // Pages 1, 2, 5 and 6 are the walk's unthemed pages; 3 and 4 carry a theme key already (D8).
+  const unthemed = [1, 2, 5, 6].includes(n) ? 'text-themes walk: the page the walk themes by hand' : undefined
+  return {
+    id: fixtureId('contentActivity', TEXT_THEME_BASE + n),
+    activityKey: `fixture-editor-theme-${n}`,
+    kind: 'text',
+    title,
+    document,
+    ...(unthemed ? { unthemed } : {}),
+  }
 }
 
 /** The walk's six pages, in order (text-themes walk steps 1–7). */

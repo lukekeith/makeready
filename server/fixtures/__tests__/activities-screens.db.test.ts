@@ -9,6 +9,7 @@ import { thumbnailFromDocument } from '../../src/services/next-study-thumbnail.j
 import { SAMPLE_POSTER_URL } from '../activity-samples.js'
 import { VIDEO_THUMBNAIL_URL } from '../screens/groups-detail.js'
 import { videoActivityKey } from '../base.js'
+import { BIBLE_THEMES } from '../themes.js'
 import { FIXTURE_IDS as ids, fixtureId } from '../ids.js'
 import { type FixturesDb, TEST_DB_URL, openFixturesDb } from './db-harness.js'
 
@@ -28,9 +29,18 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
   it('the full player scenario holds every kind, a long page and the six-block Bible example', async () => {
     await runScenario('activities-player', 'full')
     const acts = await db.prisma.contentActivity.findMany({ where: { lessonVersionId: ids.activitiesPlayer.lessonVersionId } })
-    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write']))
+    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['cover', 'text', 'bible', 'video', 'youtube', 'write']))
     const bible = acts.find((a) => a.kind === 'bible')!.document as any
-    expect(bible.content.blocks.map((b: any) => b.role ?? b.kind)).toEqual(['citation', 'scripture', 'body', 'spacer', 'citation', 'scripture'])
+    // The dressing themes this Bible flow page (applyBibleTheme), and the theme's citation placement moves each citation
+    // beside its own scripture block: b1 (John 3:16) with b2, b5 (John 1:3) with b6. Without pictures the page's
+    // activityKey hashes to 'lamp' (cite 'bottom': scripture, then citation); with pictures to 'tintwine' (cite 'top').
+    const theme = BIBLE_THEMES.find((t) => t.id === bible.theme.id)!
+    expect(['lamp', 'tintwine']).toContain(theme.id)
+    const bottom = theme.cite === 'bottom'
+    expect(bible.content.blocks.map((b: any) => b.role ?? b.kind)).toEqual(
+      bottom ? ['scripture', 'citation', 'body', 'spacer', 'scripture', 'citation'] : ['citation', 'scripture', 'body', 'spacer', 'citation', 'scripture'],
+    )
+    expect(bible.content.blocks.map((b: any) => b.id)).toEqual(bottom ? ['b2', 'b1', 'b3', 'b4', 'b6', 'b5'] : ['b1', 'b2', 'b3', 'b4', 'b5', 'b6'])
     expect(bible.content.passages).toHaveLength(2)
     expect(parseActivityDocument(bible, 'bible')).toMatchObject({ ok: true })
     expect(acts.some((a) => (a.document as any).background?.image?.mediaId)).toBe(true)
@@ -49,7 +59,7 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
   it('the editor lesson holds its draft with every kind', async () => {
     await runScenario('activities-editor', 'full')
     const acts = await db.prisma.contentActivity.findMany({ where: { lessonVersionId: ids.activitiesEditor.lessonVersionId } })
-    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write']))
+    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['cover', 'text', 'bible', 'video', 'youtube', 'write']))
   }, 180_000)
 
   it('the Cover Samples lesson starts with a valid styled cover then a text page', async () => {
@@ -106,9 +116,12 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
     const playerVideo = (player.document as any).content.videoId
     const counts = (id: string) => Promise.all([videoActivityUseCount(db.prisma, id), videoVersionUseCount(db.prisma, id)])
     expect(await counts(playerVideo)).toEqual([1, 2])
-    // Foundations of Faith and Walking Through John: 21 + 30 lessons, plus enrollment 4's two customized versions.
+    // Activities (usage rows, saved for the two base studies only): Foundations of Faith and Walking Through John, 21 + 30 lessons.
+    // Versions (document scan): those 51, plus enrollment 4's two customized versions, plus the ten list studies' shape-2
+    // Watch pages (one per lesson at position 2, 8, 14, ...: 3+3+5+4+3+4+3+3+4+3 = 35). Those pages carry keys of their
+    // own (programs 100-109) but no usage rows: the list studies seed none, so only the version count sees them.
     const watch = fixtureId('video', 1)
-    expect(await counts(watch)).toEqual([51, 53])
+    expect(await counts(watch)).toEqual([51, 88])
     const media = await db.prisma.media.findMany({ where: { videoId: watch } })
     expect(media.map((m) => [m.type, m.thumbnailUrl])).toEqual([['video', VIDEO_THUMBNAIL_URL]])
     const row = await db.prisma.contentActivity.findFirstOrThrow({ where: { activityKey: videoActivityKey(1, 1) } })

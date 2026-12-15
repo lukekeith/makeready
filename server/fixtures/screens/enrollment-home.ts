@@ -10,7 +10,7 @@
  * all of it with the Prayer Team (group cascade).
  */
 import { youtubeDocument, textDocument, textObject } from '../activity-documents.js'
-import { lessonId, lessonVersionId, programVersionId, scheduleId } from '../base.js'
+import { baseLessonHeading, lessonId, lessonVersionId, programVersionId, scheduleId } from '../base.js'
 import { FIXTURE_TZ, type FixtureContext } from '../context.js'
 import { FIXTURE_LEADER_GROUP_ID, FIXTURE_LEADER_USER_ID, FIXTURE_PROGRAM_IDS, fixtureId } from '../ids.js'
 import { customizeLessons, scheduleLessons, seedImageMedia } from '../lesson-content.js'
@@ -64,7 +64,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
         id: fixtureId('lessonVersion', 950_000 + day),
         lessonId: lessonId(PROGRAM_INDEX, day),
         number: 1,
-        title: `Day ${day}`,
+        ...baseLessonHeading(PROGRAM_INDEX, day),
         basedOnVersionId: base,
         activities: [
           { id: fixtureId('contentActivity', 950_000 + day * 2 - 1), activityKey: `fixture-950-${day}-1`, kind: 'youtube', title: 'Watch: Overview', document: youtubeDocument('G-2e9mMf7E8', { imageMediaId: youtubeMedia }) },
