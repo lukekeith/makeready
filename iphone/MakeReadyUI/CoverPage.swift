@@ -104,11 +104,12 @@ struct CoverDesign {
     let solidColor: String?
     /// D20a: the colour under a shaped design's image window.
     let baseColor: String?
-    /// §4 (line-art-editing D13, D14): nil except for the six line-art designs — the library
-    /// drawing the design names and a bundled copy of it in its default box, `rotation` 0, in the
-    /// design's line colour. The page draws it only when the caller passes `item` as `lineArt`.
+    /// §4 (line-art-editing D13, D14; theme-artwork D5): nil except for nine designs — the six
+    /// line-art designs, `horizon`, `halo` and `evergreen` — the library drawing the design names
+    /// and a copy of it from `LineArtLibrary` in its default box, `rotation` 0, in the design's
+    /// line colour. The page draws it only when the caller passes `item` as `lineArt`.
     private(set) var lineArt: (artKey: String, item: LineArtLayer.Item)?
-    /// §4: the design's line colour as `#RRGGBB`; nil where the design has no line art.
+    /// §4: the design's line colour as `#RRGGBB`; non-nil for the same nine designs, nil elsewhere.
     var lineColor: String? { lineArt?.item.color }
 
     /// §4: the slot's default look.
@@ -129,12 +130,20 @@ struct CoverDesign {
     /// carries the box centre and width in wu (line-art-editing D13, D22).
     private static func art(_ key: String, x: CGFloat, y: CGFloat, w: CGFloat,
                             color: String) -> (artKey: String, item: LineArtLayer.Item)? {
-        guard let drawing = CoverLineArtLibrary.drawings[key] else { return nil }
+        guard let drawing = LineArtLibrary.drawings[key] else { return nil }
         let height = w * CGFloat(drawing.h / drawing.w)
-        return (key, LineArtLayer.Item(
-            id: key, name: drawing.name, w: drawing.w, h: drawing.h, strokes: drawing.strokes,
-            color: color, tones: [],
-            center: CGPoint(x: wu(x + w / 2), y: wu(y + height / 2)), width: wu(w), rotation: 0))
+        return art(key, centre: CGPoint(x: wu(x + w / 2), y: wu(y + height / 2)), width: wu(w), color: color)
+    }
+
+    /// §2 `lineArt` (theme-artwork D5, D7): the bundled drawing `key` in its default box, given in
+    /// wu. FLAGGED LITERALS — `centre` and `width` are §2's defaults table for `horizon`, `halo`
+    /// and `evergreen`, the box that puts the drawing's line where the painted shape's line was.
+    private static func art(_ key: String, centre: CGPoint, width: CGFloat,
+                            color: String) -> (artKey: String, item: LineArtLayer.Item)? {
+        guard let item = LineArtLibrary.item(key: key, centre: centre, width: width, color: color) else {
+            return nil
+        }
+        return (key, item)
     }
 
     // swiftlint:disable function_body_length
@@ -233,21 +242,24 @@ struct CoverDesign {
                 eyebrow: s("sans", .bold, 12, "#FFCF8B", .top),
                 title: s("serif", .bold, 36, white, .bottom, lh: 1.05),
                 subtitle: s("serif", .regular, 16, "#CFE7E6", .bottom, italic: true),
-                wash: ("#0A4654", 0.80), starterStockId: "lake", solidColor: nil, baseColor: nil)
+                wash: ("#0A4654", 0.80), starterStockId: "lake", solidColor: nil, baseColor: nil,
+                lineArt: art("horizon", centre: CGPoint(x: 220.00, y: 397.47), width: 413.00, color: "#FFCF8B"))
         case .halo:
             return CoverDesign(
                 family: .colourised,
                 eyebrow: s("sans", .bold, 12, "#D9B26F", .centre),
                 title: s("classic", .medium, 46, white, .centre, italic: true, lh: 1.0),
                 subtitle: s("sans", .medium, 15, "#EFD9DF", .centre, lh: 1.4),
-                wash: ("#5C162C", 0.82), starterStockId: "milkyway", solidColor: nil, baseColor: nil)
+                wash: ("#5C162C", 0.82), starterStockId: "milkyway", solidColor: nil, baseColor: nil,
+                lineArt: art("rings", centre: CGPoint(x: 389.62, y: 285.50), width: 391.63, color: "#D9B26F"))
         case .evergreen:
             return CoverDesign(
                 family: .colourised,
                 eyebrow: s("sans", .bold, 11, "#E8D9A8", .centre),
                 title: s("serif", .medium, 44, white, .centre, lh: 1.02),
                 subtitle: s("serif", .regular, 16, "#CFE0D4", .centre, italic: true),
-                wash: ("#16402C", 0.80), starterStockId: "river", solidColor: nil, baseColor: nil)
+                wash: ("#16402C", 0.80), starterStockId: "river", solidColor: nil, baseColor: nil,
+                lineArt: art("plaincross", centre: CGPoint(x: 220.00, y: 291.09), width: 68.83, color: "#E8D9A8"))
         case .frame:
             return CoverDesign(
                 family: .solid,
@@ -830,33 +842,19 @@ struct CoverPage: View {
             left: u(24), right: u(24), align: .center)
     }
 
-    /// `horizon`: deep teal over the photo, a gold sun ring cut by a horizon line, a serif title below.
+    /// `horizon`: deep teal over the photo, a serif title below. Its sun and horizon line are line
+    /// art, drawn only when the caller passes them (theme-artwork D4, D5).
     private var horizonLayout: some View {
-        let gold = Self.hex("#FFCF8B") ?? .orange
-        return ZStack(alignment: .topLeading) {
-            ZStack(alignment: .top) {
-                Circle().stroke(gold, lineWidth: u(2)).frame(width: u(230), height: u(230))
-                Rectangle().fill(gold).frame(width: u(230 + 120), height: u(2)).offset(y: u(230) * 0.62)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, u(240))
-            .decoration("Sun")
+        ZStack(alignment: .topLeading) {
             pin(eyebrowText(.center), top: u(190), align: .center)
             pin(titleBlock(.center, gap: u(10)), left: u(28), right: u(28), top: u(520), align: .center)
         }
     }
 
-    /// `halo`: wine over the photo, a double gold ring running off the right edge, a large italic title.
+    /// `halo`: wine over the photo, a large italic title. Its double ring is line art, drawn only
+    /// when the caller passes it (theme-artwork D4, D5).
     private var haloLayout: some View {
-        let gold = Self.hex("#D9B26F") ?? .yellow
-        return ZStack(alignment: .topLeading) {
-            ZStack {
-                Circle().stroke(gold, lineWidth: u(2))
-                Circle().stroke(gold.opacity(0.5), lineWidth: u(1)).padding(u(24))
-            }
-            .frame(width: u(330), height: u(330))
-            .offset(x: 440 + u(120) - u(330), y: u(90))
-            .decoration("Rings")
+        ZStack(alignment: .topLeading) {
             pin(VStack(alignment: .leading, spacing: u(12)) {
                 eyebrowText(.left)
                 titleBlock(.left, gap: u(12))
@@ -864,17 +862,10 @@ struct CoverPage: View {
         }
     }
 
-    /// `evergreen`: forest green over the photo, a fine cream cross above a large centred serif title.
+    /// `evergreen`: forest green over the photo, a large centred serif title. Its cross is line art,
+    /// drawn only when the caller passes it (theme-artwork D4, D5).
     private var evergreenLayout: some View {
-        let cream = Self.hex("#E8D9A8") ?? .white
-        return ZStack(alignment: .topLeading) {
-            ZStack(alignment: .top) {
-                Rectangle().fill(cream).frame(width: u(2), height: u(60))
-                Rectangle().fill(cream).frame(width: u(40), height: u(2)).offset(y: u(60) * 0.32)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, u(230))
-            .decoration("Cross")
+        ZStack(alignment: .topLeading) {
             pin(VStack(spacing: u(12)) {
                 eyebrowText(.center)
                 titleBlock(.center, gap: u(12))
@@ -1397,62 +1388,6 @@ private struct LineArtTextBlock {
         default: return LineArtTextBlock()
         }
     }
-}
-
-/// The six line-art designs' drawings (line-art-editing D13, D14): bundled copies of the library
-/// entries of `server/data/line-art.json` (on main: `docs/features/lesson-themes/line-art.json`)
-/// whose `id` is the key, so a cover whose stored document leaves `lineArt` absent still draws
-/// what released builds draw. FLAGGED LITERALS — every path is the library's, verbatim.
-private enum CoverLineArtLibrary {
-    struct Drawing {
-        let name: String
-        let w: Double
-        let h: Double
-        let strokes: [LineArtLayer.Stroke]
-    }
-
-    static let drawings: [String: Drawing] = [
-        "mountain": Drawing(name: "Mountain", w: 212, h: 116.3, strokes: [
-            .init(d: "M11.8,110.3 L66.3,45.4 L88.3,65.1 L118.5,6 L157.9,76.7 L200.2,110.3"),
-            .init(d: "M108,25.7 L118.5,6 L130.1,28"),
-            .init(d: "M6,110.3 L206,110.3", opacity: 0.5)
-        ]),
-        "waves": Drawing(name: "Waves", w: 212, h: 51.7, strokes: [
-            .init(d: "M6,10.6 Q30.9,1.4 55.9,10.6 T105.7,10.6 T155.6,10.6 T206,10.6"),
-            .init(d: "M6,25.8 Q30.9,16.7 55.9,25.8 T105.7,25.8 T155.6,25.8 T206,25.8", opacity: 0.7),
-            .init(d: "M6,41.1 Q30.9,32 55.9,41.1 T105.7,41.1 T155.6,41.1 T206,41.1", opacity: 0.45)
-        ]),
-        "trail": Drawing(name: "Trail", w: 62.7, h: 212, strokes: [
-            .init(d: "M56.7,206 C35.7,178 64.4,157 45.5,126.1 C28.7,97.4 -4.2,107.9 9.1,70.1 C18.2,44.9 30.8,33 22.4,14.1", dash: [0.7, 3.2]),
-            .init(d: "M24.9,9.2 A3.2,3.2 0 1 0 18.6,9.2 A3.2,3.2 0 1 0 24.9,9.2 Z")
-        ]),
-        "doorway": Drawing(name: "Doorway", w: 126.3, h: 212, strokes: [
-            .init(d: "M19.7,198 L19.7,49.4 A43.4,43.4 0 0 1 106.6,49.4 L106.6,198"),
-            .init(d: "M30,198 L30,52.8 A33.1,33.1 0 0 1 96.3,52.8 L96.3,198", opacity: 0.45),
-            .init(d: "M6,198 L120.3,198"),
-            .init(d: "M15.1,206 L111.2,206", opacity: 0.5)
-        ]),
-        "vine": Drawing(name: "Vine", w: 40.6, h: 212, strokes: [
-            .init(d: "M17.3,206 C7.8,167.9 30,142.5 18,104.4 C8.4,72.7 28.1,47.3 20.5,6"),
-            .init(d: "M16.8,158.3 A5.1,2.2 -40 1 0 9,164.8 A5.1,2.2 -40 1 0 16.8,158.3 Z"),
-            .init(d: "M32.3,135.9 A5.1,2.2 35 1 0 24,130.1 A5.1,2.2 35 1 0 32.3,135.9 Z"),
-            .init(d: "M14.5,85.6 A5.1,2.2 -35 1 0 6.2,91.5 A5.1,2.2 -35 1 0 14.5,85.6 Z"),
-            .init(d: "M34.4,62.5 A5.1,2.2 30 1 0 25.6,57.4 A5.1,2.2 30 1 0 34.4,62.5 Z"),
-            .init(d: "M20.5,20 A5.1,2.2 -30 1 0 11.7,25 A5.1,2.2 -30 1 0 20.5,20 Z")
-        ]),
-        "star": Drawing(name: "Star", w: 212, h: 212, strokes: [
-            .init(d: "M102.4,40 L108.8,95.3 L164,101.7 L108.8,108.1 L102.4,163.3 L96,108.1 L40.7,101.7 L96,95.3 Z"),
-            .init(d: "M102.4,6 L102.4,27.3", opacity: 0.6),
-            .init(d: "M102.4,176.1 L102.4,197.4", opacity: 0.6),
-            .init(d: "M6,101.7 L27.3,101.7", opacity: 0.6),
-            .init(d: "M177.5,101.7 L198.8,101.7", opacity: 0.6),
-            .init(d: "M14.6,27.3 A1.6,1.6 0 1 0 11.5,27.3 A1.6,1.6 0 1 0 14.6,27.3 Z", fill: true),
-            .init(d: "M191.8,20.2 A1.6,1.6 0 1 0 188.7,20.2 A1.6,1.6 0 1 0 191.8,20.2 Z", fill: true),
-            .init(d: "M177.7,204.4 A1.6,1.6 0 1 0 174.5,204.4 A1.6,1.6 0 1 0 177.7,204.4 Z", fill: true),
-            .init(d: "M28.8,190.3 A1.6,1.6 0 1 0 25.7,190.3 A1.6,1.6 0 1 0 28.8,190.3 Z", fill: true),
-            .init(d: "M206,133.6 A1.6,1.6 0 1 0 202.9,133.6 A1.6,1.6 0 1 0 206,133.6 Z", fill: true)
-        ])
-    ]
 }
 
 /// `viewfinder`'s four corner brackets.

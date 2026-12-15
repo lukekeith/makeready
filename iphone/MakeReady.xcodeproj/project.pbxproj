@@ -255,6 +255,7 @@
 		2B1B9261A6911D68CC34DCDA /* RailCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A2B14AE206097F6F8A725C4 /* RailCard.swift */; };
 		2C232F7299593A7028C53F62 /* LessonPreviewScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B06678E2DA4BABB47BCF39 /* LessonPreviewScreen.swift */; };
 		2C25F170FE52E12AD8C1DF5D /* EnrollmentDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 215FF66B2A077CDDF6606CB1 /* EnrollmentDraft.swift */; };
+		2C312E0235782D36FD4891E1 /* LineArtLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF6D3E7620CD862ED10A6B8 /* LineArtLibrary.swift */; };
 		2C375E57C78E71ED456B6480 /* ActionMenuPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1681DAEA5430D2516E342A63 /* ActionMenuPresentation.swift */; };
 		2C3E86D7CFB297A1BF1EB88B /* SectionScrollMorph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A257F5EC3FBA0C5012CD73 /* SectionScrollMorph.swift */; };
 		2C43784A0AF6F2A6068916B5 /* ViewRegistryKeysTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3DDACB6F789C9E6425207CC /* ViewRegistryKeysTests.swift */; };
@@ -1531,6 +1532,7 @@
 		EDA28756EEB6FACBFA35632C /* InlineActionRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D0CE3C78CC3210A6AED03A /* InlineActionRow.swift */; };
 		EE39ECC96773338E8C8AE272 /* AllDayEventChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FCF28B58C2A0FB50DD2A838 /* AllDayEventChip.swift */; };
 		EEFAA06D9F04624652415EE5 /* ActivityViewerContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E43A7F842FE65DF6925316C /* ActivityViewerContainer.swift */; };
+		EF01A7FF17CD1AC005ACE63C /* LineArtLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF6D3E7620CD862ED10A6B8 /* LineArtLibrary.swift */; };
 		EF0558B317270BE18CCB0F8D /* HomeKpiPickerScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DE91DF06FB7BC0A51884820 /* HomeKpiPickerScreen.swift */; };
 		EF4C33A2C2D3E232A434229F /* EnrollmentHomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A5388D6230CC74F99CFFE3 /* EnrollmentHomeScreen.swift */; };
 		EF674998AEC36ED8F21EAAE0 /* CourierPrime-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9A27FE155C9AA54B30805FDC /* CourierPrime-Bold.ttf */; };
@@ -2449,6 +2451,7 @@
 		CA4EDD5274781FBF3D270F88 /* ProgramDecodingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgramDecodingTests.swift; sourceTree = "<group>"; };
 		CA8BAD795766933EB914B6AE /* PersistedStateVersionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PersistedStateVersionTests.swift; sourceTree = "<group>"; };
 		CACHIMG0002000000000001 /* CachedAsyncImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachedAsyncImage.swift; sourceTree = "<group>"; };
+		CAF6D3E7620CD862ED10A6B8 /* LineArtLibrary.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtLibrary.swift; sourceTree = "<group>"; };
 		CAL_BAR00000000000001 /* CalendarBottomBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarBottomBar.swift; sourceTree = "<group>"; };
 		CAL_CTL00000000000001 /* SplitMonthCalendarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitMonthCalendarController.swift; sourceTree = "<group>"; };
 		CAL_DAY00000000000001 /* CalendarDayCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarDayCell.swift; sourceTree = "<group>"; };
@@ -4084,6 +4087,7 @@
 				A6096081F4998AA9015B22AE /* LineArtLayer.swift */,
 				349DDC9EEDB6BC11ECD37AFD /* LineArtPickerSheet.swift */,
 				4F4E7B43BCC796D9F3C354BA /* LineArtEditing.swift */,
+				CAF6D3E7620CD862ED10A6B8 /* LineArtLibrary.swift */,
 			);
 			path = MakeReadyUI;
 			sourceTree = "<group>";
@@ -5678,6 +5682,7 @@
 				C0641FDF6D1DCD35090B6984 /* LineArtLayer.swift in Sources */,
 				8A920B6BE1B838BC481CC44C /* LineArtPickerSheet.swift in Sources */,
 				9F36A1A19CBC37DD2179C6F1 /* LineArtEditing.swift in Sources */,
+				2C312E0235782D36FD4891E1 /* LineArtLibrary.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -5927,6 +5932,7 @@
 				67165851576C5DC6B0E87896 /* LineArtLayer.swift in Sources */,
 				94C54696FD36345EF47D4201 /* LineArtPickerSheet.swift in Sources */,
 				36EFDF4905FA4EDACCD5ACD4 /* LineArtEditing.swift in Sources */,
+				EF01A7FF17CD1AC005ACE63C /* LineArtLibrary.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
