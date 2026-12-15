@@ -14,42 +14,86 @@ enum LineArtMapper {
             center: CGPoint(x: placement.x, y: placement.y), width: CGFloat(placement.width), rotation: placement.rotation)
     }
 
-    /// D3: the library's `kind` for the six bundled default drawings (`server/data/line-art.json`); the layer's items carry none.
+    /// D3: the library's `kind` for the bundled default drawings (`server/data/line-art.json`); the layer's items carry none.
     static let defaultKinds: [String: String] = [
         "mountain": "object", "doorway": "object", "star": "object",
         "waves": "edge", "trail": "edge", "vine": "edge",
+        "ring": "object", "rings": "object", "horizon": "object", "quote": "object", "plaincross": "object",
     ]
 
     static func kind(ofArtKey artKey: String) -> String { defaultKinds[artKey] ?? "object" }
 
-    /// D14: a line-art design's default drawing as a placement with id `design`; nil for any other design.
+    /// The implicit default's id: a default drawn while `content.lineArt` is absent is never stored under it (theme-artwork D11).
+    static let defaultID = "design"
+
+    /// D14: a cover design's default drawing as a placement with id `design`; nil for a design with none.
     static func placement(defaultOf theme: CoverTheme) -> LineArtPlacement? {
-        guard let art = CoverDesign.of(theme).lineArt else { return nil }
-        let item = art.item
-        return LineArtPlacement(
-            id: "design", artKey: art.artKey, name: item.name, kind: kind(ofArtKey: art.artKey), w: item.w, h: item.h,
+        CoverDesign.of(theme).lineArt.map { placement(artKey: $0.artKey, item: $0.item) }
+    }
+
+    /// A design's or theme's bundled default as a placement with id `design`.
+    static func placement(artKey: String, item: LineArtLayer.Item) -> LineArtPlacement {
+        LineArtPlacement(
+            id: defaultID, artKey: artKey, name: item.name, kind: kind(ofArtKey: artKey), w: item.w, h: item.h,
             strokes: item.strokes.map { LineArtStroke(d: $0.d, tone: $0.tone, opacity: $0.opacity, dash: $0.dash, fill: $0.fill) },
             color: item.color, tones: item.tones.isEmpty ? nil : item.tones,
             x: Double(item.center.x), y: Double(item.center.y), width: Double(item.width), rotation: item.rotation)
     }
 
-    /// D14, D7: a cover's drawings — absent draws the design's default, `[]` none, entries as stored (no default added).
-    static func items(for content: CoverContent) -> [LineArtLayer.Item] {
-        if let stored = content.lineArt { return stored.map(item) }
-        return placement(defaultOf: content.theme).map { [item($0)] } ?? []
-    }
-
-    /// The items a page draws: a cover's (D14), a text canvas page's own entries (absent = none), nothing on any other
-    /// kind even with the field present (D28).
-    static func items(for document: ActivityDocument) -> [LineArtLayer.Item] {
+    /// theme-artwork D5: the page's design's or theme's default drawing as a placement with id `design` — a cover's design,
+    /// a text canvas page's text theme, a Bible flow page's Bible theme. Nil when the page has none, its id is unknown, or
+    /// it is none of those three kinds.
+    static func defaultPlacement(for document: ActivityDocument) -> LineArtPlacement? {
         switch document.renderable {
         case .cover(let content):
-            return items(for: content)
+            return placement(defaultOf: content.theme)
         case .canvas:
-            guard case .string("text")? = document.raw[path: ["kind"]] else { return [] }
-            return (document.lineArt ?? []).map(item)
+            guard isKind(document, "text"), let id = document.themeId, let art = TextTheme.named(id)?.lineArt else { return nil }
+            return placement(artKey: art.artKey, item: art.item)
+        case .flow:
+            guard isKind(document, "bible"), let id = document.themeId, let art = BibleThemeCatalog.theme(id: id)?.lineArt else {
+                return nil
+            }
+            return placement(artKey: art.artKey, item: art.item)
         default:
-            return []
+            return nil
         }
+    }
+
+    /// theme-artwork D5, D12 — the one resolver: the placements a page draws, in order. Absent draws its default, `[]`
+    /// none, entries as stored; an entry marked by another design or theme is not drawn, and the page's own default shows
+    /// in its place (the reading rule). Only covers, text canvas pages and Bible flow pages draw line art (D8, D28).
+    static func placements(for document: ActivityDocument) -> [LineArtPlacement] {
+        guard drawsLineArt(document) else { return [] }
+        return LineArtDocument.drawn(document, themeId: LineArtDocument.themeId(of: document), default: defaultPlacement(for: document))
+    }
+
+    /// D14, D7: a cover's drawings, by the same rule, from its decoded content.
+    static func items(for content: CoverContent) -> [LineArtLayer.Item] {
+        LineArtDocument.drawn(entries: content.lineArt, themeId: content.theme.rawValue, default: placement(defaultOf: content.theme))
+            .map(item)
+    }
+
+    /// The items a page draws — `placements(for:)` as layer items. theme-artwork D10: on a Bible page a drawing whose box
+    /// lies wholly at or below the page's bottom (its blocks' height, at least 956) is left out; it stays in the document.
+    static func items(for document: ActivityDocument) -> [LineArtLayer.Item] {
+        let items = placements(for: document).map(item)
+        guard document.flow != nil, let stack = BibleScripture.stack(of: document) else { return items }
+        let bottom = CGFloat(stack.height)
+        return items.filter { $0.lineArtBounds.minY < bottom }
+    }
+
+    /// theme-artwork D8: the kinds that draw line art — a cover, a text canvas page, a Bible flow page.
+    static func drawsLineArt(_ document: ActivityDocument) -> Bool {
+        switch document.renderable {
+        case .cover: return true
+        case .canvas: return isKind(document, "text")
+        case .flow: return isKind(document, "bible")
+        default: return false
+        }
+    }
+
+    private static func isKind(_ document: ActivityDocument, _ kind: String) -> Bool {
+        document.raw[path: ["kind"]] == .string(kind)
     }
 }

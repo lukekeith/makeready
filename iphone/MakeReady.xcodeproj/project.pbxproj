@@ -1293,6 +1293,7 @@
 		C7A47A000000000000000104 /* LineArtThemeMarkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A47A000000000000000103 /* LineArtThemeMarkTests.swift */; };
 		C7A47A000000000000000106 /* LineArtThemeSwitchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A47A000000000000000105 /* LineArtThemeSwitchTests.swift */; };
 		C7A47A000000000000000108 /* ThemeArtworkDefaultsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A47A000000000000000107 /* ThemeArtworkDefaultsTests.swift */; };
+		C7A47A00000000000000010A /* ThemeArtworkDrawTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A47A000000000000000109 /* ThemeArtworkDrawTests.swift */; };
 		C7B10932EF1AA0D7DD82FED4 /* VideoEditSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 320401372154C000047D6AC6 /* VideoEditSession.swift */; };
 		C7B8DEE6DF0905BA1065A22B /* ActivityCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC46E2108C5EB2210D78735E /* ActivityCanvas.swift */; };
 		C7C4A7901865D0A5C3B84446 /* HomeDashboardContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A4D695AE2ACBC8DD649960 /* HomeDashboardContainer.swift */; };
@@ -2441,6 +2442,7 @@
 		C7A47A000000000000000103 /* LineArtThemeMarkTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtThemeMarkTests.swift; sourceTree = "<group>"; };
 		C7A47A000000000000000105 /* LineArtThemeSwitchTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineArtThemeSwitchTests.swift; sourceTree = "<group>"; };
 		C7A47A000000000000000107 /* ThemeArtworkDefaultsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThemeArtworkDefaultsTests.swift; sourceTree = "<group>"; };
+		C7A47A000000000000000109 /* ThemeArtworkDrawTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ThemeArtworkDrawTests.swift; sourceTree = "<group>"; };
 		C7C8693C230ADF20B08F1D3D /* BibleVersesScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BibleVersesScreen.swift; path = Screens/Activities/BibleVersesScreen.swift; sourceTree = "<group>"; };
 		C7E93F580C92683100EC5EF7 /* RailTool.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RailTool.swift; sourceTree = "<group>"; };
 		C8317984007B14F8F31FC56D /* TaskDisc.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TaskDisc.swift; sourceTree = "<group>"; };
@@ -3421,6 +3423,7 @@
 				C7A47A000000000000000103 /* LineArtThemeMarkTests.swift */,
 				C7A47A000000000000000105 /* LineArtThemeSwitchTests.swift */,
 				C7A47A000000000000000107 /* ThemeArtworkDefaultsTests.swift */,
+				C7A47A000000000000000109 /* ThemeArtworkDrawTests.swift */,
 				C7A47A000000000000000101 /* ThemeArtworkFixtures.swift */,
 				C1A7A0000000000000000A106 /* LineArtPaletteTests.swift */,
 				C1A7A0000000000000000E04 /* LineArtDesignTests.swift */,
@@ -4948,6 +4951,7 @@
 				C7A47A000000000000000104 /* LineArtThemeMarkTests.swift in Sources */,
 				C7A47A000000000000000106 /* LineArtThemeSwitchTests.swift in Sources */,
 				C7A47A000000000000000108 /* ThemeArtworkDefaultsTests.swift in Sources */,
+				C7A47A00000000000000010A /* ThemeArtworkDrawTests.swift in Sources */,
 				C7A47A000000000000000102 /* ThemeArtworkFixtures.swift in Sources */,
 				C1A7A0000000000000000A107 /* LineArtPaletteTests.swift in Sources */,
 				C1A7A0000000000000000E05 /* LineArtDesignTests.swift in Sources */,

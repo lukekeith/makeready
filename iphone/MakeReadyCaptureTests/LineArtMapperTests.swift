@@ -28,14 +28,18 @@ final class LineArtMapperTests: XCTestCase {
         XCTAssertEqual(items.first?.width, 200); XCTAssertEqual(items.first?.name, "Dove"); XCTAssertEqual(items.first?.strokes.first?.tone, 2)
         let text = LineArtDocument.placing(dove, in: ActivityDocumentFixture.text(objectText: "Hi"), center: .zero, color: "#FFFFFF")!.document
         XCTAssertEqual(LineArtMapper.items(for: text).count, 1); XCTAssertTrue(LineArtMapper.items(for: ActivityDocumentFixture.text(objectText: "Hi")).isEmpty)
+        // theme-artwork D8: a Bible page the app reads as flow draws its entry (it supersedes line-art-editing D28 there).
         var bible = text.raw; bible[path: ["kind"]] = .string("bible")
-        XCTAssertTrue(LineArtMapper.items(for: ActivityDocument(raw: bible)).isEmpty)   // D28
+        XCTAssertNotNil(ActivityDocument(raw: bible).flow)
+        XCTAssertEqual(LineArtMapper.items(for: ActivityDocument(raw: bible)).count, 1)
+        var video = text.raw; video[path: ["kind"]] = .string("video")
+        XCTAssertTrue(LineArtMapper.items(for: ActivityDocument(raw: video)).isEmpty)   // D28: no other kind
     }
 
     func testTheCoverStateCarriesTheItemsAndThumbnailsRenderAgain() {
         guard case .cover(let content) = cover("vine").renderable, case .cover(let none) = cover("vine", lineArt: .array([])).renderable else { return XCTFail("not a cover") }
         XCTAssertEqual(ActivityViewerMapper.coverState(content, lessonTitle: "G", day: 1, mode: .player).lineArt.count, 1)
         XCTAssertTrue(ActivityViewerMapper.coverState(none, lessonTitle: "G", day: 1, mode: .thumbnail).lineArt.isEmpty)
-        XCTAssertEqual(ActivityThumbnail.renderVersion, 11)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 12)
     }
 }

@@ -90,7 +90,8 @@ enum ActivityViewerMapper {
                 s.pageLineArt.append([])
             case .activity(let activity):
                 append(activity, index: index, to: &s, media: payload.media, playback: playback)
-                // line-art-editing D20: every page takes a row, so the arrays stay parallel; the screen draws a text page's.
+                // line-art-editing D20: every page takes a row, so the arrays stay parallel; the screen draws a text page's
+                // and, theme-artwork D8, a Bible page's (its theme's default while `lineArt` is absent, D5).
                 s.pageLineArt.append(LineArtMapper.items(for: activity.document))
             }
         }

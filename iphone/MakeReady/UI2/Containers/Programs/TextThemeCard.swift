@@ -20,6 +20,8 @@ struct TextThemeCard: View {
         let tier: TextTheme.Tier
         let verticalAnchor: ActivityCanvas<AnyView>.VerticalAnchor
         let contentExtent: ClosedRange<CGFloat>?
+        /// theme-artwork D14: the theme's default drawing — the card's copy carries none of the page's own drawings.
+        var lineArt: [LineArtLayer.Item] = []
     }
 
     let state: State?
@@ -33,7 +35,8 @@ struct TextThemeCard: View {
                     content: { AnyView(Self.objects(of: state.document)) },
                     verticalAnchor: state.verticalAnchor,
                     contentExtent: state.contentExtent,
-                    textTheme: state.themeId.map { ($0, state.tier) }
+                    textTheme: state.themeId.map { ($0, state.tier) },
+                    lineArt: state.lineArt
                 )
                 .frame(width: Self.pageWidth, height: Self.pageHeight)
                 .scaleEffect(proxy.size.width / Self.pageWidth, anchor: .topLeading)
@@ -68,7 +71,8 @@ struct TextThemeCard: View {
     @MainActor
     static func state(_ theme: TextTheme?, page: ActivityDocument, stock: [StockPhoto],
                       media: [String: MediaMapEntry]) -> State {
-        let document = theme.map { TextThemeDocument.apply($0, to: page, stock: stock) } ?? TextThemeDocument.blankSlate(page)
+        let copy = cardPage(page)
+        let document = theme.map { TextThemeDocument.apply($0, to: copy, stock: stock) } ?? TextThemeDocument.blankSlate(copy)
         let tier = theme.map {
             TextThemeEngine.resolve(theme: $0, texts: document.textObjects.map(\.text), overrides: [], current: []).tier
         } ?? .short
@@ -76,6 +80,15 @@ struct TextThemeCard: View {
             document.raw[path: ["content", "verticalAnchor"]] == .string("top") ? .top : .center
         return State(document: document, background: ActivityViewerMapper.coverBackground(document.background, media: media),
                      themeId: theme?.id, tier: tier, verticalAnchor: anchor,
-                     contentExtent: ActivityViewerMapper.objectExtent(of: document))
+                     contentExtent: ActivityViewerMapper.objectExtent(of: document),
+                     lineArt: LineArtMapper.items(for: document))
+    }
+
+    /// theme-artwork D14: the page a card draws from — a copy without `content.lineArt`, so the card shows the theme's
+    /// default drawing and none of the page's own.
+    static func cardPage(_ page: ActivityDocument) -> ActivityDocument {
+        var copy = page
+        copy.lineArt = nil
+        return copy
     }
 }

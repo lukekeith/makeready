@@ -196,13 +196,13 @@ final class ActivityThumbnailTests: XCTestCase {
     }
 
     /// bible-themes F7: slides cached before Bible themes drew re-render once.
-    func testThumbnailRenderVersionBumped() { XCTAssertEqual(ActivityThumbnail.renderVersion, 11) }
+    func testThumbnailRenderVersionBumped() { XCTAssertEqual(ActivityThumbnail.renderVersion, 12) }
 
-    /// write-activity D19: a write's slide is its write page; `renderVersion` is 11 (10 since themed pages drew, text-themes D20).
+    /// write-activity D19: a write's slide is its write page; `renderVersion` is 12 (theme-artwork D18; 10 since themed pages drew, text-themes D20).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
         XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
-        XCTAssertEqual(ActivityThumbnail.renderVersion, 11)
+        XCTAssertEqual(ActivityThumbnail.renderVersion, 12)
     }
 
     /// D3/D19: the filled page and the zero state both render.

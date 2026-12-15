@@ -36,7 +36,9 @@ enum ActivityThumbnail {
     ///     carries the theme id (text-themes D20); a themed Bible page re-renders with it (bible-themes F7).
     /// 11 = the six line-art covers draw their drawing through the one layer, and a text page its placed drawings
     ///     (line-art-editing F1).
-    static let renderVersion = 11
+    /// 12 = Horizon, Halo and Evergreen covers and the ring, cross and quote themes draw their shape as line art, and
+    ///     a Bible page its drawings (theme-artwork D18).
+    static let renderVersion = 12
     private static let slotWidth: CGFloat = 392
 
     /// How a rail slide is drawn (poll-activity D19g).

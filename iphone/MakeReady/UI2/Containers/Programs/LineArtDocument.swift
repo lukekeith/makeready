@@ -142,7 +142,12 @@ enum LineArtDocument {
     /// D5, D12: the placements the page draws, in order — `normalized`'s result without writing it. A default that is
     /// not stored is drawn as it was passed, keeping its id.
     static func drawn(_ document: ActivityDocument, themeId: String?, default placement: LineArtPlacement?) -> [LineArtPlacement] {
-        guard let entries = document.lineArt else { return placement.map { [$0] } ?? [] }
+        drawn(entries: document.lineArt, themeId: themeId, default: placement)
+    }
+
+    /// `drawn(_:themeId:default:)` on a page's entries as read (nil = `content.lineArt` absent).
+    static func drawn(entries: [LineArtPlacement]?, themeId: String?, default placement: LineArtPlacement?) -> [LineArtPlacement] {
+        guard let entries else { return placement.map { [$0] } ?? [] }
         guard entries.contains(where: { isStale($0, themeId: themeId) }) else { return entries }
         let kept = entries.filter { !isStale($0, themeId: themeId) }
         if kept.isEmpty { return placement.map { [$0] } ?? [] }

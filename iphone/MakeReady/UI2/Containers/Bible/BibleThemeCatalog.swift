@@ -7,6 +7,7 @@
 //  owns this list (D7): the server stores only the id, so adding a theme is app-only.
 //
 
+import CoreGraphics
 import Foundation
 
 struct BibleTheme: Equatable, Identifiable {
@@ -414,4 +415,34 @@ enum BibleThemeCatalog {
         )
     ]
     // swiftlint:enable function_body_length
+}
+
+// MARK: - The default drawing (theme-artwork D4, D5, D7)
+
+extension BibleTheme {
+    /// theme-artwork D4, D5, D7: the line-art drawing this theme draws while a page's `content.lineArt` is absent — Teal
+    /// tint's ring, Forest tint's cross, Lamp's quote mark, which `FlowThemeLayers` no longer paints (the strings stay in
+    /// `decorations`: a `cross` still starts the text zone at 160, F8). A `LineArtLibrary` copy in the box that puts its
+    /// line where the painted shape's was, in the flow content's space, in the theme's accent. Nil for every other theme.
+    var lineArt: (artKey: String, item: LineArtLayer.Item)? {
+        let art: (key: String, centre: CGPoint, width: CGFloat, opacity: Double?)
+        switch id {
+        case "tintteal":
+            // theme-artwork D7: the ⌀300 ring at left 233, top 60 (proof), stroked inside, at 0.6 — as on a text page.
+            art = ("ring", CGPoint(x: 428.80, y: 235.11), 353.66, 0.6)
+        case "tintforest":
+            // theme-artwork D7, F22: the 28 × 42 cross centred, top 104 (proof), on a square box.
+            art = ("plaincross", CGPoint(x: 220.00, y: 139.95), 47.47, nil)
+        case "lamp":
+            // theme-artwork D7: the quote mark at 0.22. A Bible page set it at wu(70) with no line-box inset, so it sits
+            // higher than a text page's.
+            let box = LineArtLibrary.quoteBox(textTop: TextTheme.wu(70))
+            art = ("quote", box.centre, box.width, 0.22)
+        default:
+            return nil
+        }
+        guard let item = LineArtLibrary.item(key: art.key, centre: art.centre, width: art.width, color: accent,
+                                             strokeOpacity: art.opacity) else { return nil }
+        return (art.key, item)
+    }
 }

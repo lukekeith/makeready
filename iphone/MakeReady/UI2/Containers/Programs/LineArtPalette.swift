@@ -37,14 +37,61 @@ enum LineArtPalette {
         return page(colors)
     }
 
+    /// theme-artwork D13: a Bible theme's colours — ink, accent, panel, split and band colours, then its background's
+    /// (a solid colour, a tint's wash, a gradient's stops); each as `#RRGGBB`, an alpha suffix dropped. Nil when unthemed,
+    /// unknown or Blank slate.
+    static func biblePage(themeId: String?) -> [String]? {
+        guard let themeId, let theme = BibleThemeCatalog.theme(id: themeId), !theme.isBlank else { return nil }
+        var colors = [theme.ink, theme.accent] + [theme.panel, theme.split, theme.band].compactMap { $0 }
+        switch theme.background {
+        case .solid(let color): colors.append(color)
+        case .photo: break
+        case .tint(_, let rgb): colors += [hex(rgb: rgb)].compactMap { $0 }
+        case .gradient(let css): colors += hexStops(in: css)
+        }
+        return page(colors.compactMap(rgbHex))
+    }
+
     /// D12: the first colour of the document's own swatch page, else white.
     static func defaultColor(for document: ActivityDocument) -> String {
         let first: String?
         switch document.renderable {
         case .cover(let content): first = coverPage(content.theme).first
+        case .flow: first = biblePage(themeId: document.themeId)?.first
         default: first = textPage(themeId: document.themeId)?.first
         }
         return first ?? "#FFFFFF"
+    }
+
+    /// `#RRGGBB` from `#RRGGBB` or `#RRGGBBAA`; nil for anything else.
+    private static func rgbHex(_ value: String) -> String? {
+        guard value.hasPrefix("#"), value.count == 7 || value.count == 9, value.dropFirst().allSatisfy(\.isHexDigit) else {
+            return nil
+        }
+        return String(value.prefix(7))
+    }
+
+    /// Every `#RRGGBB` in a CSS gradient string, in order.
+    private static func hexStops(in css: String) -> [String] {
+        let characters = Array(css)
+        var stops: [String] = []
+        var index = 0
+        while index + 6 < characters.count {
+            if characters[index] == "#", characters[(index + 1)...(index + 6)].allSatisfy(\.isHexDigit) {
+                stops.append(String(characters[index...(index + 6)]))
+                index += 7
+            } else {
+                index += 1
+            }
+        }
+        return stops
+    }
+
+    /// `#RRGGBB` from the proof's `"r,g,b"`; nil when it is not three 0–255 numbers.
+    private static func hex(rgb: String) -> String? {
+        let parts = rgb.split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        guard parts.count == 3, parts.allSatisfy({ (0...255).contains($0) }) else { return nil }
+        return String(format: "#%02X%02X%02X", parts[0], parts[1], parts[2])
     }
 
     /// D10: uppercased, de-duplicated in order, cut to 9, then white and black while there is room.

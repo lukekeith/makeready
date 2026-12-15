@@ -18,6 +18,8 @@ struct FlowThemeCard: View {
         let background: ActivityCanvas<AnyView>.Background
         /// nil = Blank slate, which draws no theme layers.
         let style: FlowThemeStyle?
+        /// theme-artwork D14: the theme's default drawing — the card's copy carries none of the page's own drawings.
+        var lineArt: [LineArtLayer.Item] = []
     }
 
     let state: State?
@@ -53,6 +55,11 @@ struct FlowThemeCard: View {
             if let style = state.style {
                 FlowThemeLayers(style: style, pageHeight: pageHeight, content: style.panel == nil ? nil : contentRect(of: state.document),
                                 bandCitation: band.map { frames[$0].text })
+            }
+            // theme-artwork D8, D14, F9: the drawings over the theme's layers and under the blocks, in content space.
+            if !state.lineArt.isEmpty {
+                LineArtLayer(items: state.lineArt)
+                    .frame(width: pageWidth, height: pageHeight, alignment: .topLeading)
             }
             ForEach(Array(objects.enumerated()), id: \.offset) { position, object in
                 Group {
@@ -96,8 +103,17 @@ struct FlowThemeCard: View {
     static func state(_ theme: BibleTheme?, page: ActivityDocument, stock: [StockPhoto],
                       media: [String: MediaMapEntry]) -> State {
         let applied = theme ?? BibleThemeCatalog.theme(id: "blank")
-        let document = applied.map { BibleTheming.apply($0, to: page, stock: stock) } ?? page
+        let copy = cardPage(page)
+        let document = applied.map { BibleTheming.apply($0, to: copy, stock: stock) } ?? copy
         return State(document: document, background: ActivityViewerMapper.coverBackground(document.background, media: media),
-                     style: ActivitiesEditorMapper.flowTheme(for: document))
+                     style: ActivitiesEditorMapper.flowTheme(for: document), lineArt: LineArtMapper.items(for: document))
+    }
+
+    /// theme-artwork D14: the page a card draws from — a copy without `content.lineArt`, so the card shows the theme's
+    /// default drawing and none of the page's own.
+    static func cardPage(_ page: ActivityDocument) -> ActivityDocument {
+        var copy = page
+        copy.lineArt = nil
+        return copy
     }
 }
