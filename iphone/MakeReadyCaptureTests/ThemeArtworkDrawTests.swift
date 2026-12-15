@@ -54,7 +54,12 @@ final class ThemeArtworkDrawTests: XCTestCase {
         let textQuote = try XCTUnwrap(TextTheme.named("blush")?.lineArt?.item)
         XCTAssertEqual(quote.center.x, textQuote.center.x, accuracy: 0.05)
         XCTAssertEqual(quote.width, textQuote.width, accuracy: 0.05)
-        XCTAssertLessThan(quote.center.y, textQuote.center.y)          // a text page's quote sits lower by today's line-box inset
+        // D7: each keeps the height today's painter gave it — a text page's quote at wu(70) plus the CSS line-box inset, a
+        // Bible page's at wu(70). The classic face's ascent + descent exceeds its size, so the inset is negative (-37.3 wu).
+        let size = TextTheme.wu(200)
+        let metrics = CanvasTextObject.Font.classic.uiFont(weight: .bold, size: size)
+        let inset = (size - (metrics.ascender - metrics.descender)) / 2
+        XCTAssertEqual(textQuote.center.y - quote.center.y, inset, accuracy: 0.05)
         XCTAssertEqual(BibleThemeCatalog.all.filter { $0.lineArt != nil }.map(\.id).sorted(), ["lamp", "tintforest", "tintteal"])
     }
 
