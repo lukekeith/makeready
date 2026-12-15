@@ -288,7 +288,12 @@ struct CaptureComponent: Codable {
 
     let icon: String?                          // Button: SF Symbol (ActionButton / BoxButton)
     let iconPosition: String?                  // BoxButton: left | right | none
-    let style: String?                         // BoxButton: solid | border
+    // RETYPED 2026-12-15 (/d2m:component:build C-177), by the same reasoning and in the same
+    // shape as `selected`, `size`, `day` and `date` above. This was `String?` (BoxButton, C-020,
+    // C-046, C-068, C-102 …). C-177 FlowThemeLayers §4's first prop is ALSO named `style` and is
+    // a `FlowThemeStyle` object, and the build may not bend a contract's prop name — so the field
+    // decodes both shapes: every existing reader asks for `.stringValue`; C-177 asks for `.flowTheme`.
+    let style: CaptureStringOrFlowTheme?       // BoxButton: solid | border; OR C-177's FlowThemeStyle
     let fullWidth: Bool?                       // BoxButton: stretch to container width
     // ── Calendar / Content / Loading ──
     let showViewModes: Bool?
@@ -1852,6 +1857,11 @@ struct CaptureComponent: Codable {
     // `markedID` and `visible` as-is. Additive:
     let search: String?                        // C-180 — the search text
     let activeTag: String?                     // C-180 — the tag whose chip is active; absent = none
+    // ── preview props ──
+    // C-177 FlowThemeStyle build 2026-12-15: reuses `pageHeight` (page units) and `background`
+    // (C-091's payload, as the §3 preview ground — a harness key, not a §4 prop) as-is; `style`
+    // and `content` are widened above. Additive:
+    let bandCitation: String?                  // C-177 — the band's citation; absent = none
 }
 
 /// C-174 §4 `card` — the sample lesson the capture case draws in every card (a C-173 CoverPage in
@@ -2137,14 +2147,23 @@ struct CaptureUI2CanvasWidthHandles: Codable {
 
 /// Decodes a JSON value that may be either C-091's `content` slot (an array of children) or
 /// C-052's `DayChip.Content` object. Same either-shape pattern as `CaptureDateOrBlock`.
+///
+/// WIDENED 2026-12-15 (/d2m:component:build C-177): C-177 FlowThemeLayers §4's `content` is a
+/// `CGRect?` in page units — `{"x", "y", "width", "height"}`, tried before C-052's object (whose
+/// keys are all optional, so it would swallow a rect). Existing readers are unchanged.
 struct CaptureContentOrChildren: Codable {
     let children: [CaptureUI2CanvasChild]?
     let dayChip: CaptureUI2DayChipContent?
+    var rect: CaptureFlowRect? = nil
 
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let c = try? container.decode([CaptureUI2CanvasChild].self) {
             children = c
+            dayChip = nil
+        } else if let r = try? container.decode(CaptureFlowRect.self) {
+            rect = r
+            children = nil
             dayChip = nil
         } else if let d = try? container.decode(CaptureUI2DayChipContent.self) {
             dayChip = d
@@ -2159,8 +2178,45 @@ struct CaptureContentOrChildren: Codable {
         var container = encoder.singleValueContainer()
         if let children {
             try container.encode(children)
+        } else if let rect {
+            try container.encode(rect)
         } else {
             try container.encode(dayChip)
+        }
+    }
+}
+
+/// C-177 §4 `content: CGRect?` — the block stack the panel wraps, page units (440 wide).
+struct CaptureFlowRect: Codable {
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+}
+
+/// `style` decodes a String (BoxButton and the other string styles) OR C-177's `FlowThemeStyle`
+/// object — see the RETYPED note on the field.
+struct CaptureStringOrFlowTheme: Codable {
+    let stringValue: String?
+    let flowTheme: CaptureFlowTheme?
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if let s = try? container.decode(String.self) {
+            stringValue = s
+            flowTheme = nil
+        } else {
+            stringValue = nil
+            flowTheme = try container.decode(CaptureFlowTheme.self)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        if let flowTheme {
+            try container.encode(flowTheme)
+        } else {
+            try container.encode(stringValue)
         }
     }
 }

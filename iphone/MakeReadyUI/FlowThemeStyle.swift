@@ -2,8 +2,9 @@
 //  FlowThemeStyle.swift
 //  MakeReadyUI — the UI 2.0 module
 //
-//  Built from activities-editor §60.6 in d2m (bible-themes SPEC D2–D4, design-proof.html
-//  §Bible themes). PREVIEW ONLY: referenced by no screen, route, tab or flag.
+//  Built from C-177-flow-theme-style in d2m (§2 geometry, §3 states, §4 props) — first landed
+//  from activities-editor §60.6 (bible-themes SPEC D2–D4, design-proof.html §Bible themes).
+//  PREVIEW ONLY: referenced by no screen, route, tab or flag.
 //
 
 import SwiftUI
@@ -216,7 +217,7 @@ struct FlowThemeLayers: View {
                     .ui2Element("Band")
             }
             ForEach(Array(style.decorations.enumerated()), id: \.offset) { _, name in
-                decoration(name)
+                if Self.paints(name) { decoration(name) }
             }
             if let panel = style.panel, let content {
                 panelView(panel, around: content)
@@ -232,6 +233,14 @@ struct FlowThemeLayers: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
         .ui2Element("Flow theme layers")
+    }
+
+    /// C-177 §2 (theme-artwork D4, D5): whether this view paints `decoration`. `ring`, `cross` and
+    /// `quote` stay in a style's `decorations` — the list also sets the text zone (F8) — but are
+    /// drawn as C-179 line art from each Bible theme's default, so they are never painted here.
+    /// Every other string answers true (an unknown one draws nothing).
+    static func paints(_ decoration: String) -> Bool {
+        !["ring", "cross", "quote"].contains(decoration)
     }
 
     /// §60.1 panel: the content padded 22 × k, 14 × k rounded, a 6 × k accent top border when
@@ -270,23 +279,6 @@ struct FlowThemeLayers: View {
                 .stroke(accent, lineWidth: wu(2))
                 .frame(width: Self.width - wu(32), height: Self.band - wu(200))
                 .offset(x: wu(16), y: wu(100)).ui2Element("Corners")
-        case "quote":
-            SwiftUI.Text(verbatim: "\u{201C}")
-                .font(CanvasTextObject.Font.classic.face(weight: .bold, size: wu(200)))
-                .foregroundStyle(accent.opacity(0.22))
-                .fixedSize()
-                .offset(x: wu(18), y: wu(70)).ui2Element("Quote")
-        case "ring":
-            Circle().strokeBorder(accent.opacity(0.6), lineWidth: wu(2))
-                .frame(width: wu(300), height: wu(300))
-                .offset(x: wu(393 - 300 + 140), y: wu(60)).ui2Element("Ring")
-        case "cross":
-            ZStack(alignment: .topLeading) {
-                accent.frame(width: wu(2), height: wu(42)).offset(x: wu(13))
-                accent.frame(width: wu(28), height: wu(2)).offset(y: wu(42) * 0.3)
-            }
-            .frame(width: wu(28), height: wu(42), alignment: .topLeading)
-            .offset(x: (Self.width - wu(28)) / 2, y: wu(104)).ui2Element("Cross")
         case "numeral":
             // The proof strokes "23" (1.6 × k, accent, 0.35); SwiftUI has no text stroke, so the
             // numeral is filled at a lower opacity.

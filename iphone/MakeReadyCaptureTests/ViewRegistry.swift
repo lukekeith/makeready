@@ -188,7 +188,7 @@ private func buildCaptureViewPart5(_ fixture: CaptureFixture, authManager: AuthM
         // value to guess. `title` is `String?` outright. Every other prop has a §4 default:
         // showTitle / showIcons true, leadingGlyph back, leadingLabel "Cancel", trailingLabel "Done",
         // trailingEnabled true, leadingEnabled true, trailingLoading false (D66), showsDone false.
-        guard let styleRaw = c.style else {
+        guard let styleRaw = c.style?.stringValue else {
             throw ViewRegistryError.unknownView("component.ui2.C-040: missing props.style")
         }
         let ui2C040Style: MakeReadyUI.PageHeader.Style
@@ -619,7 +619,7 @@ private func buildCaptureViewPart6(_ fixture: CaptureFixture, authManager: AuthM
             throw ViewRegistryError.unknownView("component.ui2.C-033: missing state.component")
         }
         let ui2C033Style: MakeReadyUI.ObjectCard.Style
-        switch c.style {
+        switch c.style?.stringValue {
         case "default": ui2C033Style = .standard
         case "noBar": ui2C033Style = .noBar
         case "program": ui2C033Style = .program
@@ -689,7 +689,7 @@ private func buildCaptureViewPart6(_ fixture: CaptureFixture, authManager: AuthM
         guard let fieldRaw = c.field, let field = MakeReadyUI.FieldGroup.Field(rawValue: fieldRaw) else {
             throw ViewRegistryError.unknownView("component.ui2.C-046: props.field must be Text|Multiline Text|Phone")
         }
-        guard let styleRaw = c.style, let ui2C046Style = MakeReadyUI.FieldGroup.Style(rawValue: styleRaw) else {
+        guard let styleRaw = c.style?.stringValue, let ui2C046Style = MakeReadyUI.FieldGroup.Style(rawValue: styleRaw) else {
             throw ViewRegistryError.unknownView("component.ui2.C-046: props.style must be Default|Focus")
         }
         guard let layoutRaw = c.layout, let ui2C046Layout = MakeReadyUI.FieldGroup.Layout(rawValue: layoutRaw) else {
@@ -1224,7 +1224,7 @@ private func buildCaptureViewPart6(_ fixture: CaptureFixture, authManager: AuthM
             throw ViewRegistryError.unknownView("component.ui2.C-049: props.label is required")
         }
         let ui2C049Style: MakeReadyUI.LinkButton.Style
-        if let raw = c.style {
+        if let raw = c.style?.stringValue {
             guard let parsed = MakeReadyUI.LinkButton.Style(rawValue: raw) else {
                 throw ViewRegistryError.unknownView("component.ui2.C-049: props.style must be default|muted")
             }
@@ -1617,7 +1617,7 @@ private func buildCaptureViewPart7(_ fixture: CaptureFixture, authManager: AuthM
         guard let ui2C068Label = c.label else {
             throw ViewRegistryError.unknownView("component.ui2.C-068: missing props.label")
         }
-        guard let ui2C068Style = MakeReadyUI.TagChip.Style(rawValue: c.style ?? "default") else {
+        guard let ui2C068Style = MakeReadyUI.TagChip.Style(rawValue: c.style?.stringValue ?? "default") else {
             throw ViewRegistryError.unknownView("component.ui2.C-068: props.style must be default|solid")
         }
         return declareCase(
@@ -1715,7 +1715,7 @@ private func buildCaptureViewPart7(_ fixture: CaptureFixture, authManager: AuthM
         guard let ui2C020Title = c.title else {
             throw ViewRegistryError.unknownView("component.ui2.C-020: props.title is required")
         }
-        guard let ui2C020Style = MakeReadyUI.SectionHeader.Style(rawValue: c.style ?? "section") else {
+        guard let ui2C020Style = MakeReadyUI.SectionHeader.Style(rawValue: c.style?.stringValue ?? "section") else {
             throw ViewRegistryError.unknownView("component.ui2.C-020: props.style must be section|block")
         }
         let ui2C020Accessory: MakeReadyUI.SectionHeader.Accessory
@@ -5101,6 +5101,9 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
     case "component.ui2.C-176":
         // Out of line for the same stack-frame reason as C-175.
         return try buildComponentC176(fixture)
+    case "component.ui2.C-177":
+        // Out of line for the same stack-frame reason as C-175.
+        return try buildComponentC177(fixture)
     case "component.ui2.C-179":
         // Out of line for the same stack-frame reason as C-175.
         return try buildComponentC179(fixture)
@@ -7409,7 +7412,7 @@ private func buildUI2C102(_ fixture: CaptureFixture) throws -> AnyView {
     guard let ui2C102Tone = c.tone.flatMap(MakeReadyUI.IconButton.Tone.init(rawValue:)) else {
         throw ViewRegistryError.unknownView("component.ui2.C-102: props.tone must be default|destructive")
     }
-    guard let ui2C102Style = c.style.flatMap(MakeReadyUI.IconButton.Style.init(rawValue:)) else {
+    guard let ui2C102Style = c.style?.stringValue.flatMap(MakeReadyUI.IconButton.Style.init(rawValue:)) else {
         throw ViewRegistryError.unknownView("component.ui2.C-102: props.style must be outlined|plain")
     }
     guard let ui2C102Selected = c.selected?.boolValue else {
@@ -8706,6 +8709,7 @@ enum ViewRegistry {
         "screen.2.0.cover-editor",
         "component.ui2.C-174",
         "component.ui2.C-176",
+        "component.ui2.C-177",
     ]
 }
 
@@ -9492,6 +9496,42 @@ private func buildComponentC176(_ fixture: CaptureFixture) throws -> AnyView {
         ZStack(alignment: .topLeading) {
             UI2TextThemePreviewGround(theme: theme)
             MakeReadyUI.TextThemeDecorations(theme: theme, tier: tier, contentHeight: CGFloat(contentHeight))
+        },
+        PreviewFrame(width: 440, height: 956, margin: 0)
+    )
+}
+
+// MARK: - C-177 FlowThemeStyle
+
+/// `component.ui2.C-177` — C-177's `FlowThemeLayers`, the layers alone, over its §3 preview ground.
+/// See the case in `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildComponentC177(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("component.ui2.C-177: missing state.component")
+    }
+    // C-177 §4 (R-07): `style` and `pageHeight` are required; `content` and `bandCitation` are
+    // optional (nil = no panel, no band citation). A missing style field takes FlowThemeStyle's
+    // own default (Blank slate's), as §4 states.
+    guard let payload = c.style?.flowTheme else {
+        throw ViewRegistryError.unknownView("component.ui2.C-177: props.style must be a FlowThemeStyle object")
+    }
+    guard let pageHeight = c.pageHeight else {
+        throw ViewRegistryError.unknownView("component.ui2.C-177: props.pageHeight is required (page units, ≥ 956)")
+    }
+    let content = c.content?.rect.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
+    // §3 Preview ground: the theme's solid colour, or a tint / photo theme's tint colour — the
+    // capture case's, never the view's. The page is the viewport, 440 × 956, no page margin (the
+    // C-176 precedent).
+    return declareCase(
+        ZStack(alignment: .topLeading) {
+            c.background.flatMap { ui2C091Hex($0.color) } ?? Color.clear
+            MakeReadyUI.FlowThemeLayers(
+                style: editorFlowTheme(payload),
+                pageHeight: CGFloat(pageHeight),
+                content: content,
+                bandCitation: c.bandCitation
+            )
         },
         PreviewFrame(width: 440, height: 956, margin: 0)
     )
