@@ -8,8 +8,8 @@
  */
 import { FIXTURE_TZ, FixtureError, type ScenarioFn, addDays, weekdayOf } from './context.js'
 import { seedBackgrounds, seedImages } from './images.js'
-import { textDocument, textObject, videoDocument, writeDocument } from './activity-documents.js'
-import { type ScheduleSeed, publishProgramVersion, scheduleLessons } from './lesson-content.js'
+import { videoDocument, writeDocument } from './activity-documents.js'
+import { type ActivitySeed, type ScheduleSeed, publishProgramVersion, scheduleLessons } from './lesson-content.js'
 import {
   FIXTURE_EMPTY_GROUP_ID,
   FIXTURE_ENROLLMENT_IDS,
@@ -27,6 +27,7 @@ import {
   FIXTURE_USER_ID,
   fixtureId,
 } from './ids.js'
+import { shapePages, studyLessons } from './study-content.js'
 
 export const FIXTURE_USER_NAME = 'Fixture Leader'
 export const FIXTURE_ORG_NAME = 'MakeReady Fixtures'
@@ -118,6 +119,44 @@ export const programVersionId = (programIndex: number) => fixtureId('programVers
 /** The key of a base lesson's video activity (analytics recognises a watched video through it). */
 export const videoActivityKey = (programIndex: number, day: number) => activityId(programIndex, day, 2)
 export const scheduleId = (enrollmentIndex: number, day: number) => fixtureId('schedule', enrollmentIndex * 1000 + day)
+
+const programOf = (programIndex: number) => PROGRAMS.find((p) => p.index === programIndex)!
+const lessonContent = (programIndex: number, day: number) => studyLessons(programOf(programIndex).name)[day - 1]
+
+/** D10: a base lesson's title and, when it follows a passage, the cover's subtitle. */
+export function baseLessonHeading(programIndex: number, day: number): { title: string; coverSubtitle: string | undefined } {
+  const content = lessonContent(programIndex, day)
+  return { title: content.title, coverSubtitle: content.reference }
+}
+
+/**
+ * D11: a base lesson's pages — its shape's pages merged with the three kept pages (text keyed order 1, the 20-minute
+ * video keyed order 2, write keyed order 3), so progress and analytics rows keep matching. Shape pages take the kept
+ * keys where the kind fits, otherwise orders 4, 5… in shape order; a missing kept video follows the first page, a
+ * missing kept write goes last.
+ */
+export function baseLessonActivities(programIndex: number, day: number): ActivitySeed[] {
+  const content = lessonContent(programIndex, day)
+  const rowId = (order: number) => fixtureId('contentActivity', (programIndex * 1000 + day) * 10 + order)
+  const seed = (order: number, page: { kind: string; title: string; document: unknown; estimatedSeconds?: number }): ActivitySeed => ({
+    id: rowId(order),
+    activityKey: activityId(programIndex, day, order),
+    ...page,
+  })
+  const taken = new Set<number>()
+  let next = 4
+  const pages = shapePages(content, day).map((page) => {
+    const kept = page.kind === 'text' ? 1 : page.kind === 'write' ? 3 : page.kind === 'video' ? 2 : 0
+    const order = kept && !taken.has(kept) ? kept : next++
+    taken.add(order)
+    return seed(order, page)
+  })
+  if (!taken.has(2)) {
+    pages.splice(1, 0, seed(2, { kind: 'video', title: 'Watch', document: videoDocument(fixtureId('video', 1)), estimatedSeconds: VIDEO_SECONDS }))
+  }
+  if (!taken.has(3)) pages.push(seed(3, { kind: 'write', title: 'Reflect', document: writeDocument({ title: content.prompt }) }))
+  return pages
+}
 
 const dayNumbers = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 
@@ -268,7 +307,7 @@ export const seedBase: ScenarioFn = async (ctx) => {
   })
   // D15: the fixture Backgrounds exist before any lesson is written.
   await seedBackgrounds(ctx)
-  // Each lesson: one published version with a text page, a 20-minute video and a write prompt; each program: version 1.
+  // Each lesson: one published version built from the study content (baseLessonActivities); each program: version 1.
   for (const p of PROGRAMS) {
     await publishProgramVersion(ctx, {
       programId: p.id,
@@ -278,32 +317,9 @@ export const seedBase: ScenarioFn = async (ctx) => {
         id: lessonVersionId(p.index, day),
         lessonId: lessonId(p.index, day),
         number: 1,
-        title: `Day ${day}`,
+        ...baseLessonHeading(p.index, day),
         estimatedSeconds: 1500,
-        activities: [
-          {
-            id: fixtureId('contentActivity', (p.index * 1000 + day) * 10 + 1),
-            activityKey: activityId(p.index, day, 1),
-            kind: 'text',
-            title: 'Read',
-            document: textDocument([textObject({ id: 'o1', role: 'body', text: `Read John ${day} slowly, twice.` })]),
-          },
-          {
-            id: fixtureId('contentActivity', (p.index * 1000 + day) * 10 + 2),
-            activityKey: videoActivityKey(p.index, day),
-            kind: 'video',
-            title: 'Watch',
-            document: videoDocument(fixtureId('video', 1)),
-            estimatedSeconds: VIDEO_SECONDS,
-          },
-          {
-            id: fixtureId('contentActivity', (p.index * 1000 + day) * 10 + 3),
-            activityKey: activityId(p.index, day, 3),
-            kind: 'write',
-            title: 'Reflect',
-            document: writeDocument('What stood out to you today?'),
-          },
-        ],
+        activities: baseLessonActivities(p.index, day),
       })),
     })
   }

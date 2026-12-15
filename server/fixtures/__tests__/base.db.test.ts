@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { ENROLLMENT_PLAN, PROGRAMS, lessonOffsets } from '../base.js'
+import { ENROLLMENT_PLAN, PROGRAMS, lessonOffsets, videoActivityKey } from '../base.js'
 import { addDays, localDate } from '../context.js'
 import { countFixtureRows } from '../counts.js'
 import {
@@ -78,7 +78,7 @@ describe.skipIf(!TEST_DB_URL)('fixtures base layer against the test database (D1
       study_programs: 2,
       lessons: 51,
       lesson_versions: 51,
-      content_activities: 204, // 153 pages + a cover on each of the 51 lesson versions
+      content_activities: 255, // 204 pages (84 + 120) + a cover on each of the 51 lesson versions
       enrollments: 4,
       scheduled_lessons: 102,
       lesson_progress: 0,
@@ -89,6 +89,19 @@ describe.skipIf(!TEST_DB_URL)('fixtures base layer against the test database (D1
       media_usages: 0,
     })
   }, 120_000)
+
+  it('no base lesson version is titled "Day N", copies included, and each keeps its 20-minute video', async () => {
+    expect((await db.run('reset', 'empty')).content_activities).toBe(255)
+    await db.run('reset', 'full')
+    const lessons = await db.prisma.lesson.findMany({ where: { programId: { in: PROGRAMS.map((p) => p.id) } }, select: { id: true } })
+    const versions = await db.prisma.lessonVersion.findMany({ where: { lessonId: { in: lessons.map((l) => l.id) } } })
+    expect(versions.length).toBeGreaterThan(51)
+    expect(versions.filter((v) => /^Day \d+$/.test(v.title ?? "")).map((v) => v.id)).toEqual([])
+    for (const p of PROGRAMS) {
+      const rows = await db.prisma.contentActivity.findMany({ where: { kind: 'video', estimatedSeconds: 1200, lessonVersion: { lesson: { programId: p.id }, enrollmentId: null } } })
+      expect(rows.map((r) => r.activityKey as string).sort()).toEqual(Array.from({ length: p.days }, (_, i) => videoActivityKey(p.index, i + 1)).sort())
+    }
+  }, 180_000)
 
   it('builds the D3/D11/D12 identity, groups, members and programs', async () => {
     await db.run('reset', 'empty')

@@ -18,7 +18,7 @@
  * Creates no org, user or group.
  */
 import { textDocument, textObject, videoDocument, youtubeDocument } from '../activity-documents.js'
-import { PROGRAMS, lessonId, lessonVersionId, scheduleId, videoActivityKey } from '../base.js'
+import { PROGRAMS, baseLessonHeading, lessonId, lessonVersionId, scheduleId, videoActivityKey } from '../base.js'
 import { customizeLessons, seedActivityUsages, seedImageMedia } from '../lesson-content.js'
 import type { FixtureContext } from '../context.js'
 import { FIXTURE_ENROLLMENT_IDS, FIXTURE_GROUP_IDS, FIXTURE_MEMBER_IDS, FIXTURE_ORG_ID, FIXTURE_USER_ID, fixtureId } from '../ids.js'
@@ -168,7 +168,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
         id: fixtureId('lessonVersion', 4000 + day),
         lessonId: lessonId(1, day),
         number: 1,
-        title: `Day ${day}`,
+        ...baseLessonHeading(1, day),
         basedOnVersionId: lessonVersionId(1, day),
         activities: [
           { id: activity(1), activityKey: `fixture-groups-detail-${day}-1`, kind: 'youtube', title: 'Watch: Overview of John', document: youtubeDocument('G-2e9mMf7E8', { imageMediaId: youtubeMedia }) },
