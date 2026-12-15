@@ -614,8 +614,15 @@ struct CoverPage: View {
 
     // MARK: - §2 Designs
 
+    /// Type-erased: `layers(height:)` draws this up to three times, and with the 24-design switch
+    /// inlined each time the Release compiler aborts on `page` ("Possible non-terminating type
+    /// substitution detected", Swift 6.3.3). The AnyView keeps `page`'s type small; nothing drawn changes.
+    private func designLayout(height: CGFloat) -> AnyView {
+        AnyView(designSwitch(height: height))
+    }
+
     @ViewBuilder
-    private func designLayout(height: CGFloat) -> some View {
+    private func designSwitch(height: CGFloat) -> some View {
         switch state.theme {
         case .middle: middleLayout
         case .center: centerLayout
