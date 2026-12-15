@@ -107,3 +107,6 @@ iphone/capture/fixtures/ztmp-*/
 
 # Staging TestFlight fixture key (staging-fixtures D13)
 iphone/Staging.local.xcconfig
+
+# Xcode DerivedData from building to the phone (/phone-watch, /release: -derivedDataPath build-device)
+/build-device/
