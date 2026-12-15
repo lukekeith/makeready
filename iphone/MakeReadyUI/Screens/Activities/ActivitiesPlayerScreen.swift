@@ -87,6 +87,7 @@ struct ActivitiesPlayerScreen: View {
         /// activities-editor §64 (line-art-editing D7, D20): each text page's placed drawings, drawn
         /// by C-091 with C-179 LineArtLayer between the theme's decorations and the texts, exactly as
         /// the editor's Preview draws them; nothing is tappable. Empty (or past the end) = none.
+        /// activities-editor §65.11: a Bible page's too, drawn inside its content (see `canvasContent`).
         var pageLineArt: [[LineArtLayer.Item]] = []
         /// activities-editor §60 (bible-themes D4): each Bible page's render-only theme, drawn the
         /// same way as the editor draws it. nil (or past the end) = none, today's page exactly.
@@ -470,7 +471,8 @@ struct ActivitiesPlayerScreen: View {
             // §59 (D8, D13, D20): the theme's decorations, italic, case and line height.
             textTheme: page.themeId.flatMap { id in page.themeTier.map { (id, $0) } },
             // activities-editor §64 (D7, D20): the drawings under the texts; never tappable.
-            lineArt: page.lineArt
+            // §65.2: a Bible page's are drawn inside its content instead, so C-091 gets none.
+            lineArt: page.kind == .bible ? [] : page.lineArt
         )
         .ui2Element(canvasName(page))
         .overlay(alignment: .bottom) {
@@ -495,6 +497,14 @@ struct ActivitiesPlayerScreen: View {
                 FlowThemeLayers(style: flow, pageHeight: max(page.height, Self.referenceHeight),
                                 content: flow.panel == nil ? nil : themedContentRect(page),
                                 bandCitation: bandCitation(page).map { page.objects[$0].text })
+            }
+            // activities-editor §65.11 (D8, D15): a Bible page's drawings — after the theme's layers,
+            // before the blocks, clipped to the page's height; untappable.
+            if page.kind == .bible, !page.lineArt.isEmpty {
+                LineArtLayer(items: page.lineArt)
+                    .frame(width: Self.referenceWidth, height: max(page.height, Self.referenceHeight), alignment: .topLeading)
+                    .clipped()
+                    .ui2Element("C-179 LineArtLayer")
             }
             let zoned = zonedRects(page)
             ForEach(page.objects, id: \.index) { object in
@@ -887,8 +897,9 @@ extension ActivitiesPlayerScreen {
                 verticalAnchor: v(state.pageVerticalAnchors) == "top" ? .top : .center,
                 themeId: v(state.pageThemeIds).isEmpty ? nil : v(state.pageThemeIds),
                 themeTier: TextTheme.Tier(rawValue: v(state.pageThemeTiers)),
-                // activities-editor §64: text pages only — a Bible page draws none.
-                lineArt: Kind(rawValue: v(state.pageKinds)) == .canvas ? Self.value(state.pageLineArt, position, []) : [],
+                // activities-editor §64 / §65.11: text and Bible pages.
+                lineArt: [.canvas, .bible].contains(Kind(rawValue: v(state.pageKinds)))
+                    ? Self.value(state.pageLineArt, position, []) : [],
                 flowTheme: Self.value(state.pageFlowThemes, position, nil),
                 zoneCentred: v(state.pageVerticalAlignments) == "center",
                 title: v(state.pageTitles),

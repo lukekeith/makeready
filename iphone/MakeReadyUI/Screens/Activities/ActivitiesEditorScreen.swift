@@ -314,7 +314,8 @@ struct ActivitiesEditorScreen: View {
         /// scripture bar's Line height and Verse numbers, §60.2).
         var bibleTools: [Tool] {
             var tools: [Tool] = showsThemeTool ? [.theme] : []
-            tools += [.background, .add]
+            // §65.8 (D8): Line art right after Background.
+            tools += [.background, .lineArt, .add]
             if !bibleThemed { tools.append(.padding) }
             if showsActionsTool { tools.append(.actions) }
             if !bibleThemed { tools.append(.verticalAlignment) }
@@ -724,6 +725,8 @@ struct ActivitiesEditorScreen: View {
     @SwiftUI.State private var liveDrawing: LiveDrawing?
     @SwiftUI.State private var lineArtGrab: LineArtGrab?
     @SwiftUI.State private var lineArtWidthBase: CGFloat = 0
+    // §65.4 (D21): what the last finger-down on a Bible page lands on, by the tap ladder.
+    @SwiftUI.State private var bibleTapHit: BibleTap?
     // §15.2 (round 8): the size before the slider drag in flight; nil while none is.
     @SwiftUI.State private var sizeBeforeDrag: CGFloat?
     // §47: how far the page is swiped sideways (wu, negative = towards the next), which side's page
@@ -893,7 +896,11 @@ struct ActivitiesEditorScreen: View {
         // §41.3 / §41.8: Preview is never an edit mode; a block page edits in place, so only its
         // highlighting is one.
         if isPreview { return .idle }
-        if isBlockPage { return state.editorMode == "highlighting" ? .highlighting : .idle }
+        if isBlockPage {
+            // §65.5 (D9): a drawing's one-finger move puts a Bible page in its manipulating mode.
+            if liveDeleteTarget != nil || state.editorMode == "manipulating" { return .manipulating }
+            return state.editorMode == "highlighting" ? .highlighting : .idle
+        }
         // D48 fix: a live one-finger drag IS Manipulating on screen — the container never sets
         // "manipulating", so without this the header and the opaque bottom bar stayed up and hid
         // the trash circle drawn under them.
@@ -1661,7 +1668,8 @@ struct ActivitiesEditorScreen: View {
             // shows the canvas that mode while the target is up.
             // §41.9 (D32): a block page stays `idle` to C-091, which scrolls in that mode only.
             // §41.7 (D29): a text page scrolls while a text is open, too.
-            mode: isBlockPage ? .idle
+            // §65.5 (D9): a drawing under a gesture locks a Bible page's scroll; its move shows the target.
+            mode: isBlockPage ? (mode == .manipulating || liveDrawing != nil ? .manipulating : .idle)
                 : Self.canvasMode(liveDeleteTarget != nil ? .manipulating : mode, textPage: isPagedText, voiceOver: voiceOver),
             content: { AnyView(canvasContent(objects, unit: unit, viewport: viewport, topInset: insets.top)) },
             onTapEmpty: { point in
@@ -1791,12 +1799,24 @@ struct ActivitiesEditorScreen: View {
                                     content: flow.panel == nil ? nil : themedContentRect,
                                     bandCitation: bandCitationIndex.map { shownBlocks[$0].text })
                 }
+                // §65.2 (D8): the drawings inside the content — over the theme's layers, under the
+                // blocks, clipped to the page's height. In Preview they take no touch (D15).
+                if !state.lineArt.isEmpty {
+                    LineArtLayer(items: shownLineArt)
+                        .frame(width: Self.referenceWidth, height: bibleContentHeight, alignment: .topLeading)
+                        .clipped()
+                        .ui2Element("C-179 LineArtLayer")
+                }
                 blockStack
                     // §60.1: verse styles, quotes, drop cap and italic are C-092's.
                     .environment(\.flowThemeStyle, state.flowTheme)
                     // §61.4 (D3): the fade only on the passage tier (`scrolls`), only while it overflows.
                     .modifier(FlowThemeFadeMask(active: state.flowTheme?.scrolls == true && themedOverflows,
                                                 viewport: viewport))
+                if lineArtInEdit && !state.lineArt.isEmpty {
+                    bibleLineArtFurniture
+                        .zIndex(1)
+                }
             } else {
                 ForEach(objects.indices, id: \.self) { index in
                     canvasObject(objects[index], index: index, unit: unit, viewport: viewport)
@@ -1983,6 +2003,18 @@ struct ActivitiesEditorScreen: View {
             },
             onUpdate: { manipulate($0, unit: unit, viewport: size.height / unit) },
             onTouchDown: { point in
+                if isBlockPage {
+                    // §65.4 / §65.5 (D9, D21): a Bible page's drawings — the tap ladder, and the
+                    // selected drawing or a handle of it for a drag.
+                    let place = point.map { bibleContentPoint($0, unit: unit, viewport: size.height / unit) }
+                    bibleTapHit = place.flatMap { lineArtTakesTouches ? Self.bibleTap(at: $0, lineArt: bibleVisibleLineArt,
+                                                                                         blockFrames: stackFrames) : nil }
+                    lineArtGrab = place.flatMap { bibleLineArtGrab(at: $0, unit: unit) }
+                    touchedIndex = nil
+                    tapTarget = nil
+                    touchWasManipulation = false
+                    return
+                }
                 // D25: the canvas picks the object at the first finger-down, by geometry.
                 var target = point.flatMap {
                     Self.grabTarget(at: $0, objects: grabAreas(unit: unit, viewport: size.height / unit),
@@ -2202,11 +2234,15 @@ struct ActivitiesEditorScreen: View {
     }
 
     /// §64.3: the page is a text page in Edit — its drawings are selectable there, and only there.
-    private var lineArtInEdit: Bool { isPagedText && !isPreview && neighbourSafeTop == nil }
+    /// §65.2 (D8): and a Bible page in Edit, the same way.
+    private var lineArtInEdit: Bool { isPaged && !isPreview && neighbourSafeTop == nil }
 
     /// §64.4 (D26): one object is selected at a time — a drawing takes a touch only in Edit while no
     /// text is open or highlighting.
-    private var lineArtTakesTouches: Bool { lineArtInEdit && !isEditingText }
+    /// §65.4 (D9): on a Bible page, also while no block is typed in.
+    private var lineArtTakesTouches: Bool {
+        lineArtInEdit && !isEditingText && !(isBlockPage && !state.typingBlockID.isEmpty)
+    }
 
     /// §64.3: the drawings as drawn now — the live gesture's placement over the app's.
     private var shownLineArt: [LineArtLayer.Item] {
@@ -2265,6 +2301,197 @@ struct ActivitiesEditorScreen: View {
               state.lineArt.contains(where: { $0.id == id }) else { return nil }
         return id
     }
+
+    // MARK: - §65: line art on Bible pages
+
+    /// §65.10 `bibleTap`: what a tap on a Bible page in Edit selects.
+    enum BibleTap: Equatable {
+        case drawing(String)
+        case block(Int)
+        case empty
+    }
+
+    /// §65.4 (D21): the tap ladder — (1) within 16 wu of a drawing's stroke, or inside one of its
+    /// filled shapes, topmost first, also over a block; (2) a block; (3) inside a drawing's box,
+    /// topmost first; (4) empty. `point`, `lineArt` (drawing order) and `blockFrames` are in content
+    /// space, wu.
+    static func bibleTap(at point: CGPoint, lineArt: [LineArtLayer.Item], blockFrames: [CGRect]) -> BibleTap {
+        if let item = lineArt.last(where: { LineArtEditing.strokeHit(point, item: $0, tolerance: bibleStrokeReach) }) {
+            return .drawing(item.id)
+        }
+        if let index = blockFrames.firstIndex(where: { $0.contains(point) }) { return .block(index) }
+        if let item = lineArt.last(where: { item in
+            let local = item.lineArtLocal(point)
+            let box = item.lineArtBoxSize
+            return abs(local.x) <= box.width / 2 && abs(local.y) <= box.height / 2
+        }) {
+            return .drawing(item.id)
+        }
+        return .empty
+    }
+
+    /// FLAGGED LITERAL — activities-editor §65.4 (D21): a tap within 16 wu of a stroke hits it.
+    private static let bibleStrokeReach: CGFloat = 16
+
+    /// §65.7 (D10): the Bible page's height — its blocks', at least 956 wu. A drawing never changes it.
+    private var bibleContentHeight: CGFloat {
+        max(Self.referenceHeight, state.pageHeight, stackFrames.last?.maxY ?? 0)
+    }
+
+    /// §65.7 (D10): a drawing wholly below the page's bottom is kept but not drawn, and takes no touch.
+    private var bibleVisibleLineArt: [LineArtLayer.Item] {
+        shownLineArt.filter { $0.lineArtBounds.minY < bibleContentHeight }
+    }
+
+    /// A bridge point (pt from the screen's top) in the Bible page's content space (wu).
+    private func bibleContentPoint(_ point: CGPoint, unit: CGFloat, viewport: CGFloat) -> CGPoint {
+        CGPoint(x: point.x / unit, y: point.y / unit - (canvasContentTop ?? pageOffset(viewport: viewport, unit: unit)))
+    }
+
+    /// §65.5 (D9): what a drag on a Bible page takes — a handle of the selected drawing, else the
+    /// selected drawing's box; an unselected drawing is never dragged (the page scrolls).
+    private func bibleLineArtGrab(at place: CGPoint, unit: CGFloat) -> LineArtGrab? {
+        guard lineArtTakesTouches, let id = state.selectedLineArtID,
+              let selected = bibleVisibleLineArt.first(where: { $0.id == id }) else { return nil }
+        let local = selected.lineArtLocal(place)
+        let box = selected.lineArtBoxSize
+        let reach = Self.lineArtHandleHit / 2 / unit
+        for direction in LineArtLayer.Item.lineArtHandleDirections
+        where abs(local.x - direction.x * box.width / 2) <= reach && abs(local.y - direction.y * box.height / 2) <= reach {
+            return .handle(id, direction: direction)
+        }
+        guard abs(local.x) <= max(box.width / 2, reach), abs(local.y) <= max(box.height / 2, reach) else { return nil }
+        return .drawing(id)
+    }
+
+    /// §65.4 (D9): selecting a drawing ends a block's typing, highlighting and any open bar panel.
+    private func selectBibleLineArt(_ id: String) {
+        endField()
+        setOpenTool(nil)
+        if mode == .highlighting { onEndHighlighting() }
+        if !state.selectedBlockID.isEmpty || !state.typingBlockID.isEmpty { onSelectBlock("") }
+        if id != state.selectedLineArtID { onLineArtSelect(id) }
+    }
+
+    /// §65.7 (D10): a dragged drawing's centre stays inside 0…440 and 0…the page's height.
+    private func bibleHeld(_ center: CGPoint) -> CGPoint {
+        CGPoint(x: min(max(center.x, 0), LineArt.pageWidth), y: min(max(center.y, 0), bibleContentHeight))
+    }
+
+    /// §65.6 (D9): one move frame on a Bible page, snapped in content space to the page's centre
+    /// line, its side margins, every block's frame and every other drawing's box; the guides are
+    /// drawn where the content sits on screen now.
+    private func snappedBibleLineArtMove(_ raw: CGPoint, drawing: LiveDrawing, item: LineArtLayer.Item,
+                                         unit: CGFloat, viewport: CGFloat) -> CGPoint {
+        let drawings = state.lineArt.filter { $0.id != drawing.id }.map(\.lineArtBounds)
+        let result = Self.lineArtSnap(
+            raw,
+            size: CGSize(width: drawing.width, height: item.w > 0 ? drawing.width * CGFloat(item.h / item.w) : 0),
+            rotation: drawing.rotation,
+            others: stackFrames + drawings,
+            page: .bible(height: bibleContentHeight, padding: shownPadding),
+            unit: unit,
+            engaged: snapEngaged
+        )
+        let gainedX = result.engaged.x != nil && result.engaged.x != snapEngaged.x
+        let gainedY = result.engaged.y != nil && result.engaged.y != snapEngaged.y
+        if gainedX || gainedY { Self.snapHaptic() }
+        snapEngaged = result.engaged
+        let top = canvasContentTop ?? pageOffset(viewport: viewport, unit: unit)
+        liveGuides = result.guides.map {
+            ActivityCanvasGuideSegment(from: CGPoint(x: $0.from.x, y: $0.from.y + top),
+                                       to: CGPoint(x: $0.to.x, y: $0.to.y + top))
+        }
+        return bibleHeld(result.position)
+    }
+
+    /// §65.2 / §65.3 (D8, F12): above the blocks, in content space — each drawing's accessibility
+    /// element (§64.10) and the selected drawing's box with its 8 handles. Over a block the
+    /// selected drawing is traced above it as a faint, fill-less outline, so the handles read as its.
+    /// Takes no touch: a tap and every drag are the bridge's.
+    private var bibleLineArtFurniture: some View {
+        let boxedID = liveDrawing?.id ?? state.selectedLineArtID
+        let boxed = bibleVisibleLineArt.first { $0.id == boxedID }
+        let blocks = zip(shownBlocks, stackFrames).filter { $0.0.kind != "spacer" }.map(\.1)
+        return ZStack(alignment: .topLeading) {
+            ForEach(bibleVisibleLineArt) { item in
+                Color.clear
+                    .frame(width: item.width, height: item.lineArtBoxSize.height)
+                    .rotationEffect(.degrees(item.rotation))
+                    .position(x: item.center.x, y: item.center.y)
+                    .accessibilityElement()
+                    .accessibilityLabel("\(item.name), line art")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { selectBibleLineArt(item.id) }
+            }
+            if let boxed {
+                if blocks.contains(where: { $0.intersects(boxed.lineArtBounds) }) {
+                    LineArtLayer(items: [Self.outline(of: boxed)])
+                        .opacity(Self.lineArtOverBlockOpacity)
+                        .ui2Element("C-179 LineArtLayer 2")
+                }
+                lineArtSelectionBox(boxed)
+            }
+        }
+        .frame(width: Self.referenceWidth, height: bibleContentHeight, alignment: .topLeading)
+        .clipped()
+        .allowsHitTesting(false)
+    }
+
+    /// §65.3 (F12): the drawing's strokes alone — its fills left out.
+    private static func outline(of item: LineArtLayer.Item) -> LineArtLayer.Item {
+        LineArtLayer.Item(id: item.id, name: item.name, w: item.w, h: item.h,
+                          strokes: item.strokes.filter { $0.fill != true }, color: item.color, tones: item.tones,
+                          center: item.center, width: item.width, rotation: item.rotation)
+    }
+
+    /// §65.3: the box text pages have (§64.4) — a rectangle around the drawing's box, rotated with
+    /// it, 4 corner discs and 4 side capsules in the width handles' colour.
+    private func lineArtSelectionBox(_ item: LineArtLayer.Item) -> some View {
+        let size = item.lineArtBoxSize
+        return ZStack {
+            Rectangle()
+                .strokeBorder(Token.white100, lineWidth: Self.lineArtBoxLine)
+            ForEach(Array(LineArtLayer.Item.lineArtHandleDirections.enumerated()), id: \.offset) { index, direction in
+                lineArtSelectionHandle(direction, box: size)
+                    .ui2Element("Handle \(index + 1)")
+                    .position(x: size.width / 2 * (1 + direction.x), y: size.height / 2 * (1 + direction.y))
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .ui2Element("Drawing selection")
+        .rotationEffect(.degrees(item.rotation))
+        .position(x: item.center.x, y: item.center.y)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func lineArtSelectionHandle(_ direction: CGPoint, box: CGSize) -> some View {
+        if direction.x != 0 && direction.y != 0 {
+            Circle()
+                .fill(Token.white100)
+                .frame(width: Self.lineArtCornerHandle, height: Self.lineArtCornerHandle)
+        } else if direction.x != 0 {
+            Capsule()
+                .fill(Token.white100)
+                .frame(width: Self.lineArtSideHandle.width,
+                       height: min(Self.lineArtSideHandle.height, box.height / Self.lineArtSideHandleShare))
+        } else {
+            Capsule()
+                .fill(Token.white100)
+                .frame(width: min(Self.lineArtSideHandle.height, box.width / Self.lineArtSideHandleShare),
+                       height: Self.lineArtSideHandle.width)
+        }
+    }
+
+    /// FLAGGED LITERALS — C-091 §4 `selectedLineArtID` (§64.4): the box's 1 pt line, the 12 pt corner
+    /// disc, the text handle's 6 × 28 capsule along a side, at most a third of a short side.
+    private static let lineArtBoxLine: CGFloat = 1
+    private static let lineArtCornerHandle: CGFloat = 12
+    private static let lineArtSideHandle = CGSize(width: 6, height: 28)
+    private static let lineArtSideHandleShare: CGFloat = 3
+    /// FLAGGED LITERAL — activities-editor §65.3 (F12, new-design default): the faint outline over a block.
+    private static let lineArtOverBlockOpacity: Double = 0.4
 
     /// §64.5 Move / Resize / Rotate: each frame goes to the display only; when the last recogniser
     /// ends, the gesture is reported once — `onLineArtDelete` when dropped on the armed target,
@@ -2327,7 +2554,7 @@ struct ActivitiesEditorScreen: View {
                     // §31.5: while armed the object does not snap.
                     snapEngaged = SnapEngaged()
                     liveGuides = []
-                    next.center = raw
+                    next.center = isBlockPage ? bibleHeld(raw) : raw
                 } else {
                     next.center = snappedLineArtMove(raw, drawing: next, item: item, unit: unit, viewport: viewport)
                 }
@@ -2352,6 +2579,7 @@ struct ActivitiesEditorScreen: View {
     /// wu, as text snaps. Keeps the guides and the engaged targets; a haptic on a new engage (§18.4).
     private func snappedLineArtMove(_ raw: CGPoint, drawing: LiveDrawing, item: LineArtLayer.Item, unit: CGFloat,
                                     viewport: CGFloat) -> CGPoint {
+        if isBlockPage { return snappedBibleLineArtMove(raw, drawing: drawing, item: item, unit: unit, viewport: viewport) }
         let offset = viewportOffset(viewport: viewport, unit: unit)
         let texts = snapBoxes(excluding: -1, offset: offset)
         let drawings = state.lineArt.filter { $0.id != drawing.id }.map { $0.lineArtBounds.offsetBy(dx: 0, dy: offset) }
@@ -2928,7 +3156,15 @@ struct ActivitiesEditorScreen: View {
             endField()
         } else if mode == .highlighting {
             onEndHighlighting()
-        } else if !state.selectedBlockID.isEmpty || !state.typingBlockID.isEmpty {
+        } else if !state.typingBlockID.isEmpty {
+            onSelectBlock("")
+        } else if lineArtTakesTouches, case .drawing(let id)? = bibleTapHit {
+            // §65.4 (D21): a tap inside a drawing's box, with no block under it, selects it.
+            selectBibleLineArt(id)
+        } else if lineArtTakesTouches, state.selectedLineArtID != nil {
+            // §65.4 (D9): with a drawing selected an empty tap only deselects — no block is added.
+            onLineArtSelect(nil)
+        } else if !state.selectedBlockID.isEmpty {
             onSelectBlock("")
         } else if openTool != nil {
             setOpenTool(nil)
@@ -2992,6 +3228,14 @@ struct ActivitiesEditorScreen: View {
     /// scripture's words never are).
     private func tapBlock(_ block: State.Block) {
         guard !touchWasManipulation else { return }
+        // §65.4 (D21): a tap near a drawing's stroke, or in its filled shape, selects the drawing
+        // even over a block.
+        if lineArtTakesTouches, case .drawing(let id)? = bibleTapHit {
+            selectBibleLineArt(id)
+            return
+        }
+        // §65.4: selecting a block deselects the drawing.
+        if lineArtInEdit, state.selectedLineArtID != nil { onLineArtSelect(nil) }
         endField()
         if block.id != state.selectedBlockID {
             onSelectBlock(block.id)
@@ -3404,17 +3648,20 @@ struct ActivitiesEditorScreen: View {
         HStack(spacing: Token.Space.elementGap) {
             fittingBar {
                 // §59.1 (D18): Theme first, when the host passes it — reported, never a rail.
-                if isBlockPage {
-                    // §60.3 / §60.4: the Bible bar is `bibleTools`, Theme first when shown.
-                    ForEach(state.bibleTools, id: \.self) { tool in
-                        // §45.3: + Add is disabled only when every row of its panel is.
-                        barTool(tool, disabled: tool == .add && !state.canAddVerse && !state.canAddBlock)
-                    }
-                } else if selectedLineArt != nil {
-                    // §64.8 (D4): a selected drawing shows exactly two tools, Color then Artwork.
+                if selectedLineArt != nil {
+                    // §64.8 (D4): a selected drawing shows exactly two tools, Color then Artwork —
+                    // §65.8 (F12): on a Bible page too, in place of the Bible tools.
                     ForEach(Self.lineArtSelectedTools, id: \.self) { tool in
                         barButton(Self.glyph(for: tool), tool == .color ? Self.lineArtColorLabel : Self.toolLabel(tool),
                                   selected: openTool == tool) { tap(tool) }
+                    }
+                } else if isBlockPage {
+                    // §60.3 / §60.4: the Bible bar is `bibleTools`, Theme first when shown.
+                    ForEach(state.bibleTools, id: \.self) { tool in
+                        // §45.3: + Add is disabled only when every row of its panel is.
+                        // §65.8 (D8): Line art is disabled while the page holds 12.
+                        barTool(tool, disabled: tool == .add ? !state.canAddVerse && !state.canAddBlock
+                                    : tool == .lineArt && !state.lineArtToolEnabled)
                     }
                 } else {
                     if state.showsThemeTool { barTool(.theme) }
@@ -5020,8 +5267,8 @@ struct ActivitiesEditorScreen: View {
         case .add: return .plus
         // §59.1 (D3): the cover's Design glyph — "the same theme control icon button".
         case .theme: return .layoutDashboard
-        // §64.8: the cover editor's Line art and Artwork glyphs — the same two controls.
-        case .lineArt: return .pencil
+        // §64.8: the cover editor's Artwork glyph — the same control. §65.1 (D1): Line art draws `blend`.
+        case .lineArt: return .blend
         case .artwork: return .repeatArrows
         }
     }
@@ -5047,8 +5294,8 @@ struct ActivitiesEditorScreen: View {
         verticalAlignmentOptions.contains { $0.code == value } ? value : "top"
     }
 
-    /// R-17: each tool's accessibility label, from §3 Tools.
-    private static func toolLabel(_ tool: Tool) -> String {
+    /// R-17: each tool's accessibility label, from §3 Tools. §65.1: `static` so a test can pin it.
+    static func toolLabel(_ tool: Tool) -> String {
         switch tool {
         case .color: return "Colour"
         case .background: return "Background"
@@ -5065,7 +5312,8 @@ struct ActivitiesEditorScreen: View {
         case .add: return "Add"
         case .theme: return "Theme"
         case .lineArt: return "Line art"
-        case .artwork: return "Artwork"
+        // §65.1 (D2): the swap tool reads "Change artwork".
+        case .artwork: return "Change artwork"
         }
     }
 

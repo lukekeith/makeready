@@ -37,6 +37,7 @@ enum GlyphName: String, CaseIterable {
     case barChart2 = "bar-chart-2"
     case barChart3 = "bar-chart-3"
     case bell = "bell"
+    case blend = "blend"
     case bold = "bold"
     case bookOpen = "book-open"
     case bot = "bot"

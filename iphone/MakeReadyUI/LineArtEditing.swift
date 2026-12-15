@@ -34,6 +34,31 @@ struct LineArtGesture: Equatable {
 enum LineArtPage: Equatable {
     case text(height: CGFloat)
     case cover(height: CGFloat)
+    /// activities-editor §65.6 (D9): a Bible block page — `height` its content's (wu), `padding` its
+    /// side margins. No horizontal page-centre line and no top or bottom margin: the page scrolls.
+    case bible(height: CGFloat, padding: CGFloat)
+}
+
+/// activities-editor §65.10: the pure hit test a Bible page's tap ladder (D21) runs.
+enum LineArtEditing {
+    /// True when `point` (the drawing's own page space, wu) lies within `tolerance` wu of any of
+    /// `item`'s strokes as drawn — its box, width and rotation applied — or inside one of its filled
+    /// shapes. A stroke whose path does not parse is never hit.
+    static func strokeHit(_ point: CGPoint, item: LineArtLayer.Item, tolerance: CGFloat) -> Bool {
+        guard item.w > 0, item.h > 0, item.width > 0 else { return false }
+        let box = item.lineArtBoxSize
+        let scale = box.width / CGFloat(item.w)
+        let local = item.lineArtLocal(point)
+        // The point in the drawing's own viewBox units.
+        let inBox = CGPoint(x: (local.x + box.width / 2) / scale, y: (local.y + box.height / 2) / scale)
+        let reach = tolerance / scale
+        return item.strokes.contains { stroke in
+            guard let path = SVGPathData.path(stroke.d) else { return false }
+            if stroke.fill == true { return path.contains(inBox) }
+            return path.strokedPath(StrokeStyle(lineWidth: 2 * reach, lineCap: .round, lineJoin: .round))
+                .contains(inBox)
+        }
+    }
 }
 
 // MARK: - A placed drawing's geometry (page wu) — activities-editor §64, C-091
@@ -127,14 +152,25 @@ extension ActivitiesEditorScreen {
             height = drawn
             top = Snap.padding
             bottom = drawn - Snap.padding
+        case .bible(let drawn, _):
+            height = drawn
+            top = 0
+            bottom = drawn
+        }
+        // §65.6: a Bible page's side margins are its own padding, and it has no vertical page targets.
+        var margin = Snap.padding
+        var pageRows = true
+        if case .bible(_, let padding) = page {
+            margin = padding
+            pageRows = false
         }
         let anchors: [SnapAnchor] = [.leading, .centre, .trailing]
         func every(_ source: SnapSource, _ value: CGFloat) -> [SnapTarget] {
             anchors.map { SnapTarget(source: source, anchor: $0, value: value) }
         }
         var xTargets = every(.pageCentre, Snap.pageCentre)
-            + every(.padding, Snap.padding) + every(.padding, LineArt.pageWidth - Snap.padding)
-        var yTargets = every(.pageCentre, height / 2) + every(.padding, top) + every(.padding, bottom)
+            + every(.padding, margin) + every(.padding, LineArt.pageWidth - margin)
+        var yTargets = pageRows ? every(.pageCentre, height / 2) + every(.padding, top) + every(.padding, bottom) : []
         for (index, box) in others.enumerated() {
             xTargets += every(.layer(index), box.minX) + every(.layer(index), box.midX) + every(.layer(index), box.maxX)
             yTargets += every(.layer(index), box.minY) + every(.layer(index), box.midY) + every(.layer(index), box.maxY)

@@ -153,7 +153,7 @@ private struct StrokeShape: Shape {
 
 /// SVG path data → `Path` (§2): the full grammar, `M L H V C S Q T A Z`, absolute and relative.
 /// Any malformed input yields nil — the stroke then draws nothing.
-private struct SVGPathData {
+struct SVGPathData {
     private let bytes: [UInt8]
     private var index = 0
     private var path = Path()
