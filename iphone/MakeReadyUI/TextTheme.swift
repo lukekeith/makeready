@@ -272,3 +272,40 @@ extension TextTheme {
                   decorations: [.side])
     ]
 }
+
+// MARK: - The default drawing (theme-artwork D4, D5, D7)
+
+extension TextTheme {
+    /// theme-artwork D4, D5, D7: the line-art drawing this theme draws while a page's `content.lineArt` is
+    /// absent — its ring, cross or quote mark, which C-176 no longer paints (the decoration stays in
+    /// `decorations`, because it sets the text zone, F8). A `LineArtLibrary` copy in the box that puts its
+    /// line where the painted shape's was, in the theme's accent. Nil for every other theme.
+    var lineArt: (artKey: String, item: LineArtLayer.Item)? {
+        let art: (key: String, centre: CGPoint, width: CGFloat, opacity: Double?)
+        switch id {
+        case "coral", "deepteal":
+            // FLAGGED LITERALS — theme-artwork D7: the ⌀300 ring at left 233, top 60 (proof), stroked inside, at 0.6.
+            art = ("ring", CGPoint(x: 428.80, y: 235.11), 353.66, 0.6)
+        case "forest":
+            // FLAGGED LITERALS — theme-artwork D7, F22: the 28 × 42 cross centred, top 104 (proof), on a square box.
+            art = ("plaincross", CGPoint(x: 220.00, y: 139.95), 47.47, nil)
+        case "blush", "wine":
+            // FLAGGED LITERAL — theme-artwork D7: the quote mark at 0.22, laid over the glyph today's painter set.
+            let box = LineArtLibrary.quoteBox(textTop: Self.quoteTextTop)
+            art = ("quote", box.centre, box.width, 0.22)
+        default:
+            return nil
+        }
+        guard let item = LineArtLibrary.item(key: art.key, centre: art.centre, width: art.width, color: accent,
+                                             strokeOpacity: art.opacity) else { return nil }
+        return (art.key, item)
+    }
+
+    /// The top of the quote mark's text where C-176 painted it before theme-artwork: `wu(70)` plus the inset a
+    /// CSS line-height of 1 adds — the glyph's ascent + descent centred in a box `wu(200)` tall (F13).
+    private static var quoteTextTop: CGFloat {
+        let size = wu(200)
+        let metrics = CanvasTextObject.Font.classic.uiFont(weight: .bold, size: size)
+        return wu(70) + (size - (metrics.ascender - metrics.descender)) / 2
+    }
+}
