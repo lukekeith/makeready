@@ -1,7 +1,7 @@
 size: lg
 state: audited
 next: /builder:resume --path docs/features/theme-artwork
-head: 4c7ca7c8
+head: ab1030d9
 ticket: none
 branch: main
 pr: none
