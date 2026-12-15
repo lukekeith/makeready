@@ -51,6 +51,6 @@ describe('line art library sync', () => {
     expect(JSON.parse(readFileSync(resolve(__dirname, '../package.json'), 'utf8')).scripts['data:line-art']).toBe('tsx src/scripts/line-art-sync.ts')
     expect(readFileSync(resolve(__dirname, '../src/index.ts'), 'utf8')).toMatch(/runLineArtSyncOnBoot\(\)/)
     await expect(runLineArtSyncOnBoot()).resolves.toBeUndefined()
-    expect(await prisma.lineArt.count()).toBe(141)
+    expect(await prisma.lineArt.count()).toBe(146)
   })
 })

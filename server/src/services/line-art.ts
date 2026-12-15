@@ -91,7 +91,7 @@ const writable = (drawing: LibraryDrawing, position: number, contentHash: string
 })
 
 /**
- * A first boot runs one `create` per drawing (141, ~3.7 KB of jsonb each) over a network database; Prisma's 5s
+ * A first boot runs one `create` per drawing (146, ~3.7 KB of jsonb each) over a network database; Prisma's 5s
  * interactive-transaction default would roll that back on every boot, leaving the library empty.
  */
 const LINE_ART_TRANSACTION_OPTIONS = { timeout: 60_000, maxWait: 10_000 }
