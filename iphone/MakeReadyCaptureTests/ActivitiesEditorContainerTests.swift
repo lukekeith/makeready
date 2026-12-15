@@ -1007,6 +1007,24 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(model.document, before); XCTAssertFalse(model.themeSheetOpen)
     }
 
+    /// theme-artwork D20: Select with the page's own design still marked brings a deleted shape back and touches nothing else;
+    /// on an untouched page it changes nothing.
+    func testSelectOnTheSameThemeRestoresADeletedShapeAndTouchesNothingElse() async {
+        let (model, app) = stockedApp(["river": "m-river"])
+        model.enterCoverEdit()
+        await model.selectCoverTool(.design, app: app); model.markTheme("horizon"); await model.confirmThemeSheet(app: app)
+        let untouched = model.document
+        await model.selectCoverTool(.design, app: app); await model.confirmThemeSheet(app: app)
+        XCTAssertEqual(model.document, untouched); XCTAssertFalse(model.themeSheetOpen)          // nothing to restore
+        await model.deleteLineArt(ActivitiesEditorContainer.Model.implicitLineArtID)
+        XCTAssertEqual(model.document.lineArt, [])
+        var expected = model.document.raw
+        expected[path: ["content", "lineArt"]] = nil
+        await model.selectCoverTool(.design, app: app); await model.confirmThemeSheet(app: app)
+        XCTAssertEqual(model.document.raw, expected)                                             // only content.lineArt changed
+        XCTAssertEqual(LineArtMapper.placements(for: model.document).map(\.artKey), ["horizon"])
+    }
+
     func testDesignOpensSheetOnlyInEdit() async {
         let (model, _) = coverModel()
         await model.selectCoverTool(.design)

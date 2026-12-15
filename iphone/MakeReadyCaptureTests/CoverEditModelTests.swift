@@ -178,15 +178,21 @@ final class CoverEditModelTests: XCTestCase {
         XCTAssertEqual(LineArtDocument.materialized(designed(.middle)), designed(.middle))
     }
 
-    func testChangingDesignKeepsEveryDrawingAndResetRemovesThem() {
+    /// theme-artwork D12, D16 (supersedes line-art-editing D15): a switch takes the untouched default and keeps an edited one.
+    func testChangingDesignTakesTheUntouchedShapeAndKeepsAnEditedOne() {
         let m = model(designed(.summit))
+        m.applyDesign(.horizon, starterMediaId: nil)
+        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]])
+        XCTAssertEqual(LineArtMapper.placements(for: m.document).map(\.artKey), ["horizon"])
+        m.editLineArt { LineArtDocument.recoloring(id: $0.lineArt![0].id, hex: "#FF0000", in: $0) }
+        XCTAssertEqual(m.document.lineArt?.map(\.fromTheme), [nil])
+        m.applyDesign(.evergreen, starterMediaId: nil)
+        XCTAssertEqual(m.document.lineArt?.map(\.artKey), ["horizon", "plaincross"])
+        XCTAssertEqual(m.document.lineArt?.map(\.fromTheme), [nil, "evergreen"])
         m.applyDesign(.band, starterMediaId: nil)
-        XCTAssertEqual(m.document.lineArt?.map(\.artKey), ["mountain"])
-        let kept = m.document.lineArt
-        m.applyDesign(.vine, starterMediaId: nil)
-        XCTAssertEqual(m.document.lineArt, kept)
+        XCTAssertEqual(m.document.lineArt?.map(\.artKey), ["horizon"])
         m.resetToDesign()
-        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]])   // D25
+        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]])   // D16, line-art-editing D25
     }
 
     func testALineArtDesignAddsItsDrawingOnlyToAPageWithNone() {

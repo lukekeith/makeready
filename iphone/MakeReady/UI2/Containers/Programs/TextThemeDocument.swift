@@ -22,11 +22,13 @@ enum TextThemeDocument {
             theme: theme, texts: doc.textObjects.map(\.text), overrides: [], current: [], measure: measure)
         // The background is replaced whole: a theme owns the ground, so no earlier colour, wash or gradient may linger.
         let background = background(for: theme, doc: doc, stock: stock)
-        return doc.updating { raw in
+        let applied = doc.updating { raw in
             raw[path: ["theme", "id"]] = .string(theme.id)
             raw[path: ["background"]] = background
             write(result, to: &raw, clearingEffects: true)
         }
+        // theme-artwork D12: the old theme's untouched shape goes, the new theme's default comes.
+        return LineArtDocument.switched(applied, from: doc)
     }
 
     /// D6, D22: no theme, a white ground, and every object on the plain defaults, stacked when there are several.
@@ -48,7 +50,7 @@ enum TextThemeDocument {
             centres.append(objects.count == 1 ? plain.y : top + height / 2)
             top += height + gap
         }
-        return doc.updating { raw in
+        let cleared = doc.updating { raw in
             raw[path: ["theme"]] = nil
             raw[path: ["background"]] = .object(["color": .string(plain.background)])
             raw[path: ["content", "verticalAnchor"]] = .string(plain.verticalAnchor)
@@ -63,6 +65,8 @@ enum TextThemeDocument {
                 writeTransform(x: plain.x, y: centre, width: plain.width, scale: 1, rotation: 0, to: &raw, at: base)
             }
         }
+        // theme-artwork D12: the old theme's untouched shape goes; Blank slate has no default.
+        return LineArtDocument.switched(cleared, from: doc)
     }
 
     /// D12: tier, sizes and placement again, keeping each object's overridden values (D11). Unthemed pages, pages of an id

@@ -25,7 +25,7 @@ enum BibleTheming {
             styled(block, with: theme, resolved: resolved)
         }
         let ground = background(for: theme, in: document, stock: stock)
-        return document.updating { raw in
+        let applied = document.updating { raw in
             raw[path: ["theme", "id"]] = theme.isBlank ? nil : .string(theme.id)
             if theme.isBlank { raw[path: ["theme"]] = nil }
             raw[path: ["background"]] = ground
@@ -33,6 +33,8 @@ enum BibleTheming {
             raw[path: ["content", "verticalAlignment"]] = .string(resolved.verticalAlignment)
             raw[path: ["content", "blocks"]] = .array(blocks)
         }
+        // theme-artwork D12: the old theme's untouched shape goes, the new theme's default comes (Blank slate has none).
+        return LineArtDocument.switched(applied, from: document)
     }
 
     /// D3, D10: the tier again from the page's new verse count — sizes, line height, alignment, vertical alignment and

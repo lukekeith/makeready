@@ -2776,10 +2776,10 @@ struct ActivitiesEditorContainer: View {
             return kind == "text" && canvasContent == .activity && document.flow == nil
         }
 
-        /// D24: the Line art tool is enabled while the page draws fewer than 12 drawings — a cover's implicit default counts (D24).
+        /// D24: the Line art tool is enabled while the page draws fewer than 12 drawings — a design's or theme's implicit
+        /// default counts (D24, theme-artwork D5).
         var lineArtToolEnabled: Bool {
-            if canvasContent == .cover { return LineArtMapper.items(for: document).count < LineArtDocument.maxEntries }
-            return LineArtDocument.canAdd(to: document)
+            LineArtMapper.placements(for: document).count < LineArtDocument.maxEntries
         }
 
         /// D10: the first swatch page — the cover design's or the text theme's colours; nil on an unthemed text page.
@@ -2788,28 +2788,25 @@ struct ActivitiesEditorContainer: View {
             return LineArtPalette.textPage(themeId: document.themeId)
         }
 
-        /// The drawing `id` names on this page: its own entry, or a cover's implicit default (D14); nil when there is none.
+        /// The drawing `id` names on this page, as it draws: its own entry, or its design's or theme's implicit default
+        /// (`design`, D14; theme-artwork D5 on a text or Bible page too); nil when there is none.
         func lineArtEntry(_ id: String) -> LineArtPlacement? {
-            if let entry = document.lineArt?.first(where: { $0.id == id }) { return entry }
-            guard canvasContent == .cover, id == Self.implicitLineArtID, document.lineArt == nil,
-                  case .cover(let content) = document.renderable else { return nil }
-            return LineArtMapper.placement(defaultOf: content.theme)
+            LineArtMapper.placements(for: document).first { $0.id == id }
         }
 
-        /// D14: one line-art change on the cover, through `CoverEditModel.editLineArt`. The implicit default is written first and the
-        /// change lands on its new id, which a selection on `design` follows. Returns the id the change ran on.
+        /// D14, theme-artwork D11: one line-art change on any page. The document is prepared first — the reading rule, then
+        /// the implicit default written out marked — and the change lands on the entry's id there, which a selection on
+        /// `design` follows. A cover's change runs through `CoverEditModel.editLineArt`. Returns the id the change ran on.
         @discardableResult
-        private func editCoverLineArt(_ id: String, _ change: (String, ActivityDocument) -> ActivityDocument) -> String {
-            let implicit = id == Self.implicitLineArtID && document.lineArt == nil
-            var target = id
-            editCover { cover in
-                cover.editLineArt { document in
-                    if implicit, let written = document.lineArt?.first?.id { target = written }
-                    return change(target, document)
-                }
+        private func editLineArtEntry(_ id: String, _ change: (String, ActivityDocument) -> ActivityDocument) -> String {
+            let ready = LineArtDocument.prepared(document, editing: id)
+            if canvasContent == .cover {
+                editCover { cover in cover.editLineArt { _ in change(ready.id, ready.document) } }
+            } else {
+                document = change(ready.id, ready.document)
             }
-            if target != id, selectedLineArtID == id { selectedLineArtID = target }
-            return target
+            if ready.id != id, selectedLineArtID == id { selectedLineArtID = ready.id }
+            return ready.id
         }
 
         /// D5, D26: a tap or drag on a drawing selects it (nil deselects); text selection and typing end.
@@ -2834,34 +2831,22 @@ struct ActivitiesEditorContainer: View {
                 LineArtDocument.transforming(id: id, x: edit.x.map(Double.init), y: edit.y.map(Double.init),
                                              width: edit.width.map(Double.init), rotation: edit.rotation, in: document)
             }
-            if canvasContent == .cover { editCoverLineArt(edit.id, transform); return }
-            document = transform(edit.id, document)
+            editLineArtEntry(edit.id, transform)
         }
 
         /// D9: the selected drawing's colour.
         func setLineArtColor(_ hex: String) {
             guard let id = selectedLineArtID else { return }
-            if canvasContent == .cover {
-                editCoverLineArt(id) { LineArtDocument.recoloring(id: $0, hex: hex, in: $1) }
-                return
-            }
-            document = LineArtDocument.recoloring(id: id, hex: hex, in: document)
+            editLineArtEntry(id) { LineArtDocument.recoloring(id: $0, hex: hex, in: $1) }
         }
 
         /// D6: dropped on the delete target — removed, deselected and saved.
         func deleteLineArt(_ id: String) async {
             let before = document
-            if canvasContent == .cover {
-                let target = editCoverLineArt(id) { LineArtDocument.removing(id: $0, from: $1) }
-                if selectedLineArtID == target { selectedLineArtID = nil }
-                guard document != before else { return }
-                _ = await saveCover()
-                return
-            }
-            document = LineArtDocument.removing(id: id, from: document)
-            if selectedLineArtID == id { selectedLineArtID = nil }
+            let target = editLineArtEntry(id) { LineArtDocument.removing(id: $0, from: $1) }
+            if selectedLineArtID == target || selectedLineArtID == id { selectedLineArtID = nil }
             guard document != before else { return }
-            _ = await saveIfChanged()
+            if canvasContent == .cover { _ = await saveCover() } else { _ = await saveIfChanged() }
         }
 
         /// D11, D12: the Line art tool (`swap` nil) or Artwork (the selected drawing's id). An add does nothing at 12 (D24).
@@ -2908,14 +2893,15 @@ struct ActivitiesEditorContainer: View {
                         }
                     }
                     if let placedID { selectLineArt(placedID) }
-                } else if let placed = LineArtDocument.placing(drawing, in: document, center: Self.lineArtCenter, color: color) {
+                } else if let placed = LineArtDocument.placing(drawing, in: LineArtDocument.prepared(document),
+                                                               center: Self.lineArtCenter, color: color) {
+                    // theme-artwork D11: the theme's implicit default is written first, marked, so the new one lands beside it.
                     document = placed.document
                     selectLineArt(placed.id)
                 }
             case .swap(let id, let artKey):
                 if drawing.key != artKey {
-                    let swap = { (id: String, document: ActivityDocument) in LineArtDocument.swapping(id: id, with: drawing, in: document) }
-                    if onCover { editCoverLineArt(id, swap) } else { document = swap(id, document) }
+                    editLineArtEntry(id) { LineArtDocument.swapping(id: $0, with: drawing, in: $1) }
                 }
             }
             lineArtPicker = nil
@@ -2951,11 +2937,21 @@ struct ActivitiesEditorContainer: View {
         /// A card tapped: it only becomes the marked one — no document change, no save.
         func markTheme(_ id: String) { markedThemeID = id }
 
-        /// Select: applies the marked card (an unchanged mark applies nothing), closes, and saves once.
+        /// Select: applies the marked card, closes, and saves once. theme-artwork D20: Select with the page's own theme still
+        /// marked runs only the line-art restore — a missing shape comes back, nothing else changes, and the page saves only
+        /// when it did change. A real switch clears the drawing selection (D12).
         func confirmThemeSheet(app: AppState? = nil) async {
             guard themeSheetOpen else { return }
             let app = app ?? themeSheetApp
-            if let id = markedThemeID, id != currentThemeID {
+            if let id = markedThemeID, id == currentThemeID {
+                let restored = LineArtDocument.restoringTheme(document, themeId: LineArtDocument.themeId(of: document),
+                                                              default: LineArtMapper.defaultPlacement(for: document))
+                if restored != document {
+                    if canvasContent == .cover { editCover { $0.replaceDocument(restored) } } else { document = restored }
+                    selectedLineArtID = nil
+                }
+            } else if let id = markedThemeID {
+                selectedLineArtID = nil
                 if canvasContent == .cover {
                     await selectDesign(CoverTheme(rawValue: id), app: app)
                 } else if document.flow != nil {
@@ -3145,10 +3141,9 @@ struct ActivitiesEditorContainer: View {
             WatchLog.note("editor: design \(theme.rawValue)")
             let app = app ?? .shared
             let known = CoverDesign.of(theme).starterStockId.flatMap { app.stockPhotos[$0]?.mediaId }
-            let selectedImplicit = selectedLineArtID == Self.implicitLineArtID && document.lineArt == nil
             editCover { $0.applyDesign(theme, starterMediaId: known) }
-            // D15: leaving the design wrote its implicit drawing out under a new id; the selection follows it.
-            if selectedImplicit { selectedLineArtID = document.lineArt?.first?.id }
+            // theme-artwork D12: a design switch clears the drawing selection (the untouched default it named may be gone).
+            selectedLineArtID = nil
             if known == nil { await placeStarter(for: theme, app: app) }
         }
 
