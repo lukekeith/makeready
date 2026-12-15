@@ -233,12 +233,51 @@ async function readSource(slug: string): Promise<Buffer> {
   return readFile(file)
 }
 
+/**
+ * fixtures-covers-and-themes D15: whether fixture pictures are placed this run — false when
+ * FIXTURE_IMAGES is off, under vitest unless forced on, and without R2 settings unless forced on.
+ */
+export function fixtureImagesOn(env: NodeJS.ProcessEnv = process.env): boolean {
+  const flag = env.FIXTURE_IMAGES
+  if (flag === 'off') return false
+  if (env.VITEST && flag !== 'on') return false
+  if (flag !== 'on' && r2Unconfigured(env)) return false
+  return true
+}
+
+/**
+ * theme-backgrounds D15/D21: the six fixture Backgrounds, with committed text so the AI is never
+ * called. Run before any lesson is written (fixtures-covers-and-themes D15): the ids land on
+ * `ctx.backgrounds` in FIXTURE_BACKGROUNDS order, and stay empty when the images switch is off.
+ */
+export async function seedBackgrounds(ctx: FixtureContext): Promise<void> {
+  if (!fixtureImagesOn()) return
+  assertFixtureBucket()
+  const backgrounds = await importBackgrounds(
+    await Promise.all(
+      FIXTURE_BACKGROUNDS.map(async ({ file, ...b }) => ({ ...b, file: await readFile(path.join(IMAGE_DIR, 'backgrounds', file)) })),
+    ),
+  )
+  console.log(`fixtures: Backgrounds — ${backgrounds.created} created, ${backgrounds.repaired} repaired, ${backgrounds.skipped} already there`)
+  const rows = await ctx.prisma.media.findMany({
+    where: { collectionKey: { in: FIXTURE_BACKGROUNDS.map((b) => b.key) } },
+    select: { id: true, collectionKey: true },
+  })
+  const idByKey = new Map(rows.map((r) => [r.collectionKey, r.id]))
+  ctx.backgrounds = FIXTURE_BACKGROUNDS.map((b) => {
+    const id = idByKey.get(b.key)
+    if (!id) throw new FixtureError(`fixture Background ${b.key} missing after import`)
+    return id
+  })
+}
+
 /** Run after the base graph exists: covers on groups and programs, the media library, avatars. */
 export async function seedImages(ctx: FixtureContext): Promise<void> {
-  const flag = process.env.FIXTURE_IMAGES
-  if (flag === 'off' || (process.env.VITEST && flag !== 'on')) return
-  if (flag !== 'on' && r2Unconfigured()) {
-    console.warn('fixtures: ⚠️  no R2 settings — skipping fixture images (covers, library, avatars); FIXTURE_IMAGES=on makes this an error')
+  if (!fixtureImagesOn()) {
+    const flag = process.env.FIXTURE_IMAGES
+    if (flag !== 'off' && !process.env.VITEST) {
+      console.warn('fixtures: ⚠️  no R2 settings — skipping fixture images (covers, library, avatars); FIXTURE_IMAGES=on makes this an error')
+    }
     return
   }
   assertFixtureBucket()
@@ -336,14 +375,6 @@ export async function seedImages(ctx: FixtureContext): Promise<void> {
     const out = await importFromCatalog(items)
     console.log(`fixtures: MakeReady library — ${out.created} created, ${out.repaired} repaired, ${out.skipped} already there`)
   }
-
-  // theme-backgrounds D15/D21: the six fixture Backgrounds, with committed text so the AI is never called.
-  const backgrounds = await importBackgrounds(
-    await Promise.all(
-      FIXTURE_BACKGROUNDS.map(async ({ file, ...b }) => ({ ...b, file: await readFile(path.join(IMAGE_DIR, 'backgrounds', file)) })),
-    ),
-  )
-  console.log(`fixtures: Backgrounds — ${backgrounds.created} created, ${backgrounds.repaired} repaired, ${backgrounds.skipped} already there`)
 }
 
 /** Clear of base's media (n ≤ ~30) and study-program-home's usage (101). */

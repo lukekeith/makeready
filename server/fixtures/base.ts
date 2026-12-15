@@ -7,7 +7,7 @@
  * user (ui2-members-browse T7) and its one group are deleted with it by reset (wipe.ts).
  */
 import { FIXTURE_TZ, FixtureError, type ScenarioFn, addDays, weekdayOf } from './context.js'
-import { seedImages } from './images.js'
+import { seedBackgrounds, seedImages } from './images.js'
 import { textDocument, textObject, videoDocument, writeDocument } from './activity-documents.js'
 import { type ScheduleSeed, publishProgramVersion, scheduleLessons } from './lesson-content.js'
 import {
@@ -266,6 +266,8 @@ export const seedBase: ScenarioFn = async (ctx) => {
   await prisma.lesson.createMany({
     data: PROGRAMS.flatMap((p) => dayNumbers(p.days).map((day) => ({ id: lessonId(p.index, day), programId: p.id, position: day }))),
   })
+  // D15: the fixture Backgrounds exist before any lesson is written.
+  await seedBackgrounds(ctx)
   // Each lesson: one published version with a text page, a 20-minute video and a write prompt; each program: version 1.
   for (const p of PROGRAMS) {
     await publishProgramVersion(ctx, {
