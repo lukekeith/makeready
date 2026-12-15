@@ -1,14 +1,14 @@
 size: md
 state: planned
 next: /builder:resume --path docs/features/fixtures-covers-and-themes
-head: cf30b2b8
+head: fd32dc4c
 ticket: none
 branch: builder/fixtures-covers-and-themes
 pr: none
 apps: server
 contract: none
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-14
 tests: walk=none review=end
 target: main
 walk: none
