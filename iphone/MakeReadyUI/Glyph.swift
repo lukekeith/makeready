@@ -190,6 +190,7 @@ enum GlyphName: String, CaseIterable {
     case rotateCw = "rotate-cw"
     case save = "save"
     case scale = "scale"
+    case scanSquare = "scan-square"
     case scissors = "scissors"
     case searchCarbon = "search-carbon"
     case sendFilled = "send-filled"
