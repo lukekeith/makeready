@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseActivityDocument } from '../../src/services/activity-document.js'
-import { SHAPES, shapeOf, shapePages, studyLessons } from '../study-content.js'
+import { SHAPES, STUDY_CONTENT, shapeOf, shapePages, studyLessons } from '../study-content.js'
 
 const BASE = ['Foundations of Faith', 'Walking Through John']
 const each = (names: readonly string[]) => names.flatMap((name) => studyLessons(name).map((lesson, i) => ({ name, lesson, position: i + 1 })))
@@ -54,5 +54,30 @@ describe('study content', () => {
     const scripture = bible.content.blocks.find((b: any) => b.kind === 'scripture')
     expect([scripture.startNumber, scripture.text]).toEqual([john[0].excerpt!.verseStart, john[0].excerpt!.verses.join('\n')])
     expect(shapePages(john[1], 2)[1]).toMatchObject({ kind: 'video', estimatedSeconds: 1200 })
+  })
+
+  const LIST: Array<[string, number]> = [
+    ['The Sermon on the Mount', 14], ['Psalms of Ascent', 15], ['Acts: The Early Church', 28], ['Prayer That Changes Things', 21],
+    ['Parables of Jesus', 18], ['Genesis: Beginnings', 24], ['James: Faith at Work', 15], ['Philippians: Joy', 16],
+    ['Ruth and Esther', 20], ['The Lord’s Prayer', 14],
+  ]
+
+  it("the ten list studies have their lesson counts and obey the table's rules", () => {
+    expect(LIST.map(([name]) => studyLessons(name).length)).toEqual(LIST.map(([, days]) => days))
+    expect(Object.keys(STUDY_CONTENT)).toHaveLength(12)
+    for (const { name, lesson, position } of each(LIST.map(([n]) => n))) {
+      const words = lesson.title.trim().split(/\s+/).length
+      expect(words >= 2 && words <= 6, `${name}: ${lesson.title}`).toBe(true)
+      expect(lesson.title).not.toMatch(/^Day \d+$|grace/i)
+      const pages = shapePages(lesson, position)
+      expect(pages.map((p) => p.kind)).toEqual(SHAPES[shapeOf(position)])
+      for (const p of pages) expect(parseActivityDocument(p.document, p.kind).ok, `${lesson.title} ${p.kind}`).toBe(true)
+      if (lesson.excerpt) {
+        expect([1, 2, 3, 4, 5]).toContain(lesson.excerpt.verses.length)
+        expect(lesson.excerpt.verses.length).toBe(lesson.excerpt.verseEnd - lesson.excerpt.verseStart + 1)
+        expect(lesson.reference, lesson.title).toBeTruthy()
+      }
+    }
+    for (const [name] of LIST) expect(new Set(studyLessons(name).map((l) => l.title)).size).toBe(studyLessons(name).length)
   })
 })

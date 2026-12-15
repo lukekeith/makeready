@@ -35,8 +35,9 @@
  * opens n ≥ 1_000_000, resume opens n ≥ 2_000_000.
  */
 import type { Prisma } from '../../src/generated/prisma/index.js'
-import { PROGRAMS, VIDEO_SECONDS, WEEKDAYS, lessonId, lessonVersionId, programVersionId } from '../base.js'
-import { publishProgramVersion } from '../lesson-content.js'
+import { PROGRAMS, VIDEO_SECONDS, WEEKDAYS, activityId, lessonId, lessonVersionId, programVersionId } from '../base.js'
+import { type VersionSeed, publishProgramVersion } from '../lesson-content.js'
+import { shapePages, studyLessons } from '../study-content.js'
 import { placeProgramCovers } from '../images.js'
 import { FIXTURE_TZ, type FixtureContext, FixtureError, addDays, localDate, weekdayOf, zonedTime } from '../context.js'
 import { FIXTURE_ENROLLMENT_IDS, FIXTURE_GROUP_IDS, FIXTURE_MEMBER_IDS, FIXTURE_ORG_ID, FIXTURE_USER_ID, fixtureId } from '../ids.js'
@@ -70,6 +71,28 @@ export const HISTORY_PROGRAMS = [
   { name: 'Ruth and Esther', days: 20 },
   { name: 'The Lord’s Prayer', days: 14 },
 ].map((p, i) => ({ ...p, id: fixtureId('program', 100 + i), index: 100 + i }))
+
+/**
+ * D10: one history program's versions — each lesson's title, its passage as the cover's subtitle and its shape's pages
+ * (the dressing adds the cover and the themes). No progress or analytics row names these pages (D13).
+ */
+export function historyLessonVersions(p: (typeof HISTORY_PROGRAMS)[number]): VersionSeed[] {
+  return studyLessons(p.name).map((content, i) => {
+    const n = i + 1
+    return {
+      id: lessonVersionId(p.index, n),
+      lessonId: lessonId(p.index, n),
+      number: 1,
+      title: content.title,
+      coverSubtitle: content.reference,
+      activities: shapePages(content, n).map((page, k) => ({
+        id: fixtureId('contentActivity', (p.index * 1000 + n) * 10 + k + 1),
+        activityKey: activityId(p.index, n, k + 1),
+        ...page,
+      })),
+    }
+  })
+}
 
 /** D21: opening windows (local hours) per habit. */
 export const HABITS = {
@@ -488,18 +511,13 @@ async function seedHistorySchedules(ctx: FixtureContext, offsetOf: (date: string
       }))
     ),
   })
-  // Each past program: one published version per lesson (no activities), frozen as the program's version 1.
+  // Each past program: one published version per lesson (D10: real titles and pages), frozen as the program's version 1.
   for (const p of HISTORY_PROGRAMS) {
     await publishProgramVersion(ctx, {
       programId: p.id,
       programVersionId: programVersionId(p.index),
       publishedAt: ctx.daysAgo(HISTORY_DAYS + 30),
-      versions: Array.from({ length: p.days }, (_, i) => ({
-        id: lessonVersionId(p.index, i + 1),
-        lessonId: lessonId(p.index, i + 1),
-        number: 1,
-        title: `Day ${i + 1}`,
-      })),
+      versions: historyLessonVersions(p),
     })
   }
   await placeProgramCovers(ctx, HISTORY_PROGRAMS.map((p) => p.id))

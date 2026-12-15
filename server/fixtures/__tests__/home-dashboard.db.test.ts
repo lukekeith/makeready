@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { addDays, localDate, zonedTime } from '../context.js'
+import { ENROLL_PROGRAM_ID } from '../screens/groups-enroll-program.js'
+import { HISTORY_PROGRAMS } from '../screens/home-dashboard.js'
 import { FIXTURE_ENROLLMENT_IDS, FIXTURE_GROUP_IDS, FIXTURE_MEMBER_IDS, FIXTURE_ORG_ID, FIXTURE_USER_ID } from '../ids.js'
 import { GROUPS_DETAIL_MEMBERSHIP_EVENT_IDS } from '../screens/groups-detail.js'
 import { type FixturesDb, TEST_DB_URL, openFixturesDb } from './db-harness.js'
@@ -278,5 +280,17 @@ describe.skipIf(!TEST_DB_URL)('home-dashboard layer against the test database (D
       expect(g.memberCount).toBe(g.groupName === "Women's Bible Study" ? 22 : 8)
       expect(g.percent).toBeGreaterThan(0)
     }
+  }, 180_000)
+
+  it('after a full reset the list studies hold real lessons and Romans stays bare', async () => {
+    await db.run('reset', 'full')
+    const lessons = await db.prisma.lesson.findMany({ where: { programId: { in: HISTORY_PROGRAMS.map((p) => p.id) } }, select: { id: true } })
+    const list = await db.prisma.lessonVersion.findMany({ where: { lessonId: { in: lessons.map((l) => l.id) } } })
+    expect(list).toHaveLength(185)
+    expect(list.filter((v) => /^Day \d+$/.test(v.title ?? ''))).toEqual([])
+    expect(await db.prisma.contentActivity.count({ where: { lessonVersionId: { in: list.map((v) => v.id) }, kind: 'cover' } })).toBe(185)
+    expect(await db.prisma.contentActivity.count({ where: { lessonVersionId: { in: list.map((v) => v.id) } } })).toBeGreaterThanOrEqual(555)
+    const romans = await db.prisma.lessonVersion.findMany({ where: { lesson: { programId: ENROLL_PROGRAM_ID } } })
+    expect(romans.map((v) => v.title ?? '').sort()).toEqual(Array.from({ length: 12 }, (_, i) => `Day ${i + 1}`).sort())
   }, 180_000)
 })
