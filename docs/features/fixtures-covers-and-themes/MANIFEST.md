@@ -9,6 +9,8 @@ apps: server
 contract: none
 hold: none
 go-ahead: none
+tests: walk=none review=end
+target: main
 walk: none
 verify: none
 ui2: none
