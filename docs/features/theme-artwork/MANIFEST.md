@@ -1,7 +1,7 @@
 size: lg
-state: building
+state: built
 next: /builder:resume --path docs/features/theme-artwork
-head: 84e74c1d
+head: 31b46954
 ticket: none
 branch: main
 pr: none
@@ -12,6 +12,7 @@ go-ahead: Luke 2026-12-14 (here)
 tests: walk=risk review=slice
 walk: none
 verify: none
+ready: none
 ui2: none
 auto: off
 build: here
