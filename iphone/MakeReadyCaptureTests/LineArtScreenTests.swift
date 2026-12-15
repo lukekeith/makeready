@@ -54,6 +54,9 @@ final class LineArtScreenTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorScreen.bibleTap(at: CGPoint(x: 220, y: 150), lineArt: [ring], blockFrames: [block]), .empty)
         let dot = self.ring("d", fill: true)
         XCTAssertTrue(LineArtEditing.strokeHit(CGPoint(x: 220, y: 300), item: dot, tolerance: 16))
+        // A filled shape's outline is a stroke too (the quote mark is all filled shapes): 14 wu out hits, 20 doesn't.
+        XCTAssertTrue(LineArtEditing.strokeHit(CGPoint(x: 334, y: 300), item: dot, tolerance: 16))
+        XCTAssertFalse(LineArtEditing.strokeHit(CGPoint(x: 340, y: 300), item: dot, tolerance: 16))
         XCTAssertEqual(ActivitiesEditorScreen.bibleTap(at: CGPoint(x: 320, y: 300), lineArt: [ring, dot], blockFrames: [block]), .drawing("d"))
     }
 
