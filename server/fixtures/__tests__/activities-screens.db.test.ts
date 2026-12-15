@@ -116,9 +116,12 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
     const playerVideo = (player.document as any).content.videoId
     const counts = (id: string) => Promise.all([videoActivityUseCount(db.prisma, id), videoVersionUseCount(db.prisma, id)])
     expect(await counts(playerVideo)).toEqual([1, 2])
-    // Foundations of Faith and Walking Through John: 21 + 30 lessons, plus enrollment 4's two customized versions.
+    // Activities (usage rows, saved for the two base studies only): Foundations of Faith and Walking Through John, 21 + 30 lessons.
+    // Versions (document scan): those 51, plus enrollment 4's two customized versions, plus the ten list studies' shape-2
+    // Watch pages (one per lesson at position 2, 8, 14, ...: 3+3+5+4+3+4+3+3+4+3 = 35). Those pages carry keys of their
+    // own (programs 100-109) but no usage rows: the list studies seed none, so only the version count sees them.
     const watch = fixtureId('video', 1)
-    expect(await counts(watch)).toEqual([51, 53])
+    expect(await counts(watch)).toEqual([51, 88])
     const media = await db.prisma.media.findMany({ where: { videoId: watch } })
     expect(media.map((m) => [m.type, m.thumbnailUrl])).toEqual([['video', VIDEO_THUMBNAIL_URL]])
     const row = await db.prisma.contentActivity.findFirstOrThrow({ where: { activityKey: videoActivityKey(1, 1) } })
