@@ -1,12 +1,12 @@
 size: lg
-state: planned
+state: building
 next: /builder:resume --path docs/features/theme-artwork
-head: c5fd44e5
+head: 84e74c1d
 ticket: none
 branch: main
 pr: none
 apps: server+iphone
-contract: open
+contract: frozen 2026-12-14
 hold: none
 go-ahead: Luke 2026-12-14 (here)
 tests: walk=risk review=slice

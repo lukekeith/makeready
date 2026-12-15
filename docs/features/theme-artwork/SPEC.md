@@ -106,8 +106,8 @@ Everything line-art-editing ruled still holds except where a row below says it s
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | EDIT | activity document `content.lineArt` — now also validated on `bible` flow content | document | Bible pages carry line art (D8) | planned — validation only, no migration |
-| SC2 | ADD | activity document `content.lineArt[].fromTheme` (optional string) | document | marks an untouched default (D11) | planned — validation only, no migration |
+| SC1 | EDIT | activity document `content.lineArt` — now also validated on `bible` flow content | document | Bible pages carry line art (D8) | landed — validation only, no migration (84e74c1d) |
+| SC2 | ADD | activity document `content.lineArt[].fromTheme` (optional string) | document | marks an untouched default (D11) | landed — validation only, no migration (84e74c1d) |
 
 **Data plan:** no table changes and no migration. The five drawings reach `line_art` through the existing sync (`npm run data:line-art`, and every server boot), appended at the end so no existing row's position changes. No stored document is rewritten: a themed page with no `lineArt` shows its theme's default shape where the shape is painted today (D5, D7). SC1 and SC2 are independent of each other and of the library file. The server keeps unknown keys today, so a phone and a server on either side of this change work together in any order.
 
