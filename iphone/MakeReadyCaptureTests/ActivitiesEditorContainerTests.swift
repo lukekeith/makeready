@@ -2805,7 +2805,8 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         model.selectLineArt("design"); model.editLineArt(.init(id: "design", x: 100, y: 100, width: 300, rotation: 45))
         let moved = try XCTUnwrap(model.document.lineArt)
         await model.selectCoverTool(.design, app: app); model.markTheme("frame"); await model.confirmThemeSheet(app: app)
-        XCTAssertEqual(model.document.lineArt, moved); XCTAssertEqual(model.selectedLineArtID, moved.first?.id)
+        // theme-artwork D12: the moved (edited) drawing is kept as it is, and a switch clears the selection.
+        XCTAssertEqual(model.document.lineArt, moved); XCTAssertNil(model.selectedLineArtID)
         await model.openResetCover(); await model.confirmResetCover()
         XCTAssertNil(model.document.raw[path: ["content", "lineArt"]]); XCTAssertNil(model.selectedLineArtID)
     }
