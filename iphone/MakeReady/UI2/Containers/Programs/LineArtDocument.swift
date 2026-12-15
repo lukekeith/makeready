@@ -93,6 +93,63 @@ enum LineArtDocument {
         return next
     }
 
+    // MARK: - theme-artwork D11, D12, D20: themes and their untouched defaults
+    //
+    // These touch only `content.lineArt` and never read state. `placement` is the theme's default as the resolver hands
+    // it over (id `design`, unmarked); written into the array it always gets a new id and the theme's mark.
+
+    /// D11: the id a page stores for its design or theme — a cover's `content.theme` after the legacy mapping
+    /// (`top` → `numeral`, `bottom` → `band`), any other page's `theme.id`; nil when there is none.
+    static func themeId(of document: ActivityDocument) -> String? {
+        guard case .string("cover")? = document.raw[path: ["kind"]] else { return document.themeId }
+        guard case .string(let stored)? = document.raw[path: ["content", "theme"]] else { return nil }
+        return CoverContent.theme(forStoredId: stored).rawValue
+    }
+
+    /// D12: picking another design or theme. Every marked entry goes, every other stays as it is; none left → absent,
+    /// so the new theme's default shows; otherwise the new default joins them, marked, below 12.
+    static func switchingTheme(_ document: ActivityDocument, toThemeId themeId: String?,
+                               default placement: LineArtPlacement?) -> ActivityDocument {
+        guard let entries = document.lineArt else { return document }
+        let kept = entries.filter { $0.fromTheme == nil }
+        return writing(kept, appending: placement, markedBy: themeId, to: document)
+    }
+
+    /// D20: Select with the page's own theme still marked. Nothing changes while its untouched default is there;
+    /// otherwise marked entries go and the default comes back — unless a kept entry already is that drawing (a shape
+    /// the leader moved), or the page holds 12.
+    static func restoringTheme(_ document: ActivityDocument, themeId: String?,
+                               default placement: LineArtPlacement?) -> ActivityDocument {
+        guard let entries = document.lineArt, !entries.contains(where: { $0.fromTheme != nil && $0.fromTheme == themeId }) else {
+            return document
+        }
+        let kept = entries.filter { $0.fromTheme == nil }
+        let missing = placement.map { shape in !kept.contains { $0.artKey == shape.artKey } } ?? false
+        if !kept.isEmpty, kept.count == entries.count, !missing { return document }
+        return writing(kept, appending: missing ? placement : nil, markedBy: themeId, to: document)
+    }
+
+    /// D12's reading rule, written into the document: an entry marked by another theme is dropped and, once the page
+    /// holds no entry marked by its own, that theme's default joins it — as a switch would have left it.
+    static func normalized(_ document: ActivityDocument, themeId: String?,
+                           default placement: LineArtPlacement?) -> ActivityDocument {
+        guard let entries = document.lineArt, entries.contains(where: { isStale($0, themeId: themeId) }) else { return document }
+        let kept = entries.filter { !isStale($0, themeId: themeId) }
+        let hasOwn = kept.contains { $0.fromTheme != nil }
+        return writing(kept, appending: hasOwn ? nil : placement, markedBy: themeId, to: document)
+    }
+
+    /// D5, D12: the placements the page draws, in order — `normalized`'s result without writing it. A default that is
+    /// not stored is drawn as it was passed, keeping its id.
+    static func drawn(_ document: ActivityDocument, themeId: String?, default placement: LineArtPlacement?) -> [LineArtPlacement] {
+        guard let entries = document.lineArt else { return placement.map { [$0] } ?? [] }
+        guard entries.contains(where: { isStale($0, themeId: themeId) }) else { return entries }
+        let kept = entries.filter { !isStale($0, themeId: themeId) }
+        if kept.isEmpty { return placement.map { [$0] } ?? [] }
+        guard let placement, kept.count < maxEntries, !kept.contains(where: { $0.fromTheme != nil }) else { return kept }
+        return kept + [placement]
+    }
+
     /// D11: drawings whose name or any tag contains the trimmed search (case-insensitive) and, when `tag` is set, carry it. Library order.
     static func filter(_ library: [LineArtDrawing], search: String, tag: String?) -> [LineArtDrawing] {
         let needle = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -126,6 +183,30 @@ enum LineArtDocument {
         return next
     }
 
+    /// D12: marked, but not by the page's current design or theme.
+    private static func isStale(_ entry: LineArtPlacement, themeId: String?) -> Bool {
+        entry.fromTheme != nil && entry.fromTheme != themeId
+    }
+
+    /// D11, D12: `kept` written as the page's line art — absent when empty — with `placement` appended under a new id
+    /// and marked `themeId`, when given and the page has room.
+    private static func writing(_ kept: [LineArtPlacement], appending placement: LineArtPlacement?, markedBy themeId: String?,
+                                to document: ActivityDocument) -> ActivityDocument {
+        var next = document
+        guard !kept.isEmpty else {
+            next.lineArt = nil
+            return next
+        }
+        var entries = kept
+        if var placement, entries.count < maxEntries {
+            placement.id = newID(avoiding: Set(entries.map(\.id)))
+            placement.fromTheme = themeId
+            entries.append(placement)
+        }
+        next.lineArt = entries
+        return next
+    }
+
     private static func isHexColor(_ value: String) -> Bool {
         value.count == 7 && value.hasPrefix("#") && value.dropFirst().allSatisfy(\.isHexDigit)
     }
@@ -133,5 +214,12 @@ enum LineArtDocument {
     /// `"a"` + 8 lowercase hex.
     private static func newID() -> String {
         "a" + String(format: "%08x", UInt32.random(in: .min ... .max))
+    }
+
+    /// D11: a new id the array does not hold yet (never `design`).
+    private static func newID(avoiding taken: Set<String>) -> String {
+        var id = newID()
+        while taken.contains(id) { id = newID() }
+        return id
     }
 }
