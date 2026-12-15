@@ -138,7 +138,8 @@ enum ActivitiesEditorMapper {
     /// text-themes D18: Theme comes first, and only on a `text` page drawn as a canvas — never on a flow page or
     /// another kind.
     static func pageBarTools(kind: String, isFlow: Bool) -> [ActivitiesEditorScreen.Tool] {
-        if isFlow { return [.background, .add, .padding, .actions, .verticalAlignment] }
+        // theme-artwork D8: Line art follows Background on a Bible page too (the screen puts Theme in front).
+        if isFlow { return [.background, .lineArt, .add, .padding, .actions, .verticalAlignment] }
         // line-art-editing D12: Line art follows Background on a canvas text page.
         return kind == "text" ? [.theme, .background, .lineArt, .actions] : [.background, .actions]
     }

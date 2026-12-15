@@ -286,6 +286,7 @@ struct ActivitiesEditorContainer: View {
         screen.onLineArtEdit = { model.editLineArt($0) }
         screen.onLineArtDelete = { id in Task { await model.deleteLineArt(id) } }
         screen.onLineArtColor = { model.setLineArtColor($0) }
+        screen.onPageScroll = { model.notePageScroll($0) }
         return screen
     }
 
@@ -779,8 +780,9 @@ struct ActivitiesEditorContainer: View {
         }
         state.editingIndex = model.editingIndex
         applyPageMode(model, to: &state)
-        // line-art-editing D4, D10, D24: the selected drawing, the tool's state and the first swatch page.
-        if model.kind == "text", model.canvasContent == .activity {
+        // line-art-editing D4, D10, D24: the selected drawing, the tool's state and the first swatch page — on a text page
+        // and, theme-artwork D8, a Bible page.
+        if model.kind == "text" || model.kind == "bible", model.canvasContent == .activity {
             state.selectedLineArtID = model.selectedLineArtID
             state.lineArtToolEnabled = model.lineArtToolEnabled
             state.designSwatches = model.lineArtSwatches ?? []
@@ -1500,6 +1502,7 @@ struct ActivitiesEditorContainer: View {
         /// D32: a tap on a block, or "" to deselect. Typing or highlighting in another block ends first, and saves.
         func selectBlock(_ id: String) async {
             guard isEditingBlocks, id != selectedBlockID, id.isEmpty || block(id) != nil else { return }
+            if !id.isEmpty { selectedLineArtID = nil }   // theme-artwork D9: one thing selected at a time
             let ended = finishBlockEdit()
             select(id)
             if ended { _ = await saveIfChanged() }
@@ -1508,6 +1511,7 @@ struct ActivitiesEditorContainer: View {
         /// D8: a second tap on the selected text block opens it for typing.
         func typeBlock(_ id: String) {
             guard isEditingBlocks, id == selectedBlockID, typingBlockID.isEmpty, let block = block(id), block.kind == .text else { return }
+            selectedLineArtID = nil   // theme-artwork D9: starting to type deselects the drawing
             startTyping(id, text: block.text, added: false)
         }
 
@@ -2769,11 +2773,28 @@ struct ActivitiesEditorContainer: View {
         /// The id a cover's implicit default drawing is selected and edited under, until its first edit writes it (D14).
         static let implicitLineArtID = "design"
 
-        /// A `text` page drawn as a canvas takes line art, themed or not (D23), and so does a cover in Edit; no other kind does (D28).
+        /// A `text` page drawn as a canvas takes line art, themed or not (D23), and so does a cover in Edit — and, theme-artwork
+        /// D8, a Bible page the app reads as flow, in Edit; no other kind does (D28).
         private var takesLineArt: Bool {
             guard phase == .ready else { return false }
             if canvasContent == .cover { return coverPageMode == .edit }
-            return kind == "text" && canvasContent == .activity && document.flow == nil
+            guard canvasContent == .activity else { return false }
+            if kind == "bible" { return document.flow != nil && pageMode == .edit }
+            return kind == "text" && document.flow == nil
+        }
+
+        /// theme-artwork D8: the Bible page's scroll (wu), as the screen reports it — where a new drawing is centred. Not
+        /// observed: it changes every scrolled frame and nothing draws from it.
+        @ObservationIgnored private var pageScroll: CGFloat = 0
+
+        /// theme-artwork D8: the screen's page scroll, reported as it changes.
+        func notePageScroll(_ scroll: CGFloat) { pageScroll = scroll }
+
+        /// D12, theme-artwork D8: where a drawing added from the picker is centred — x 220 and the visible canvas's vertical
+        /// middle; on a Bible page the middle of what the scrolled page shows, held inside the page.
+        private var lineArtAddCenter: CGPoint {
+            guard document.flow != nil, let height = BibleScripture.stack(of: document)?.height else { return Self.lineArtCenter }
+            return CGPoint(x: Self.lineArtCenter.x, y: min(max(pageScroll + Self.lineArtCenter.y, 0), CGFloat(height)))
         }
 
         /// D24: the Line art tool is enabled while the page draws fewer than 12 drawings — a design's or theme's implicit
@@ -2785,6 +2806,8 @@ struct ActivitiesEditorContainer: View {
         /// D10: the first swatch page — the cover design's or the text theme's colours; nil on an unthemed text page.
         var lineArtSwatches: [String]? {
             if canvasContent == .cover { return cover.map { LineArtPalette.coverPage($0.theme) } }
+            // theme-artwork D13: a Bible page's first page is its theme's colours.
+            if document.flow != nil { return LineArtPalette.biblePage(themeId: document.themeId) }
             return LineArtPalette.textPage(themeId: document.themeId)
         }
 
@@ -2819,6 +2842,12 @@ struct ActivitiesEditorContainer: View {
                     if coverEditingSlot != nil { finishCoverText(); UI2Keyboard.dismiss() }
                 } else {
                     if editingIndex >= 0 { _ = endTextEditing() }
+                    // theme-artwork D9: on a Bible page a drawing's selection ends a block's typing (the keyboard goes
+                    // down) and highlighting, saved as a tap on another block saves it.
+                    if finishBlockEdit() {
+                        UI2Keyboard.dismiss()
+                        Task { _ = await saveIfChanged() }
+                    }
                     select("")
                 }
             }
@@ -2826,10 +2855,17 @@ struct ActivitiesEditorContainer: View {
         }
 
         /// D6, D23: a move, resize or rotation, themed pages included; the document saves with the page, as text edits do.
+        /// theme-artwork D10: on a Bible page the centre is held inside 0…440 × 0…the page's height.
         func editLineArt(_ edit: LineArtEdit) {
+            var x = edit.x.map(Double.init)
+            var y = edit.y.map(Double.init)
+            if document.flow != nil, let height = BibleScripture.stack(of: document)?.height {
+                x = x.map { min(max($0, 0), 440) }
+                y = y.map { min(max($0, 0), height) }
+            }
             let transform = { (id: String, document: ActivityDocument) in
-                LineArtDocument.transforming(id: id, x: edit.x.map(Double.init), y: edit.y.map(Double.init),
-                                             width: edit.width.map(Double.init), rotation: edit.rotation, in: document)
+                LineArtDocument.transforming(id: id, x: x, y: y, width: edit.width.map(Double.init), rotation: edit.rotation,
+                                             in: document)
             }
             editLineArtEntry(edit.id, transform)
         }
@@ -2894,7 +2930,7 @@ struct ActivitiesEditorContainer: View {
                     }
                     if let placedID { selectLineArt(placedID) }
                 } else if let placed = LineArtDocument.placing(drawing, in: LineArtDocument.prepared(document),
-                                                               center: Self.lineArtCenter, color: color) {
+                                                               center: lineArtAddCenter, color: color) {
                     // theme-artwork D11: the theme's implicit default is written first, marked, so the new one lands beside it.
                     document = placed.document
                     selectLineArt(placed.id)

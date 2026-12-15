@@ -1085,4 +1085,67 @@ final class BibleEditorTests: XCTestCase {
         XCTAssertEqual(BibleTier.of(verseCount: BibleTier.verseCount(in: model.document.flow!)), .long)
         XCTAssertEqual(model.document.flow!.verticalAlignment.rawValue, "top")
     }
+
+    // MARK: theme-artwork — a Bible page's line art in the editor (D8, D9, D10, D13)
+
+    /// `blockDoc` with the Bible theme `themeId`, in Edit.
+    private func themedEditing(_ themeId: String) throws -> ActivitiesEditorContainer.Model {
+        editing(BibleTheming.apply(try XCTUnwrap(BibleThemeCatalog.theme(id: themeId)), to: Self.blockDoc)).0
+    }
+
+    func testABiblePageTakesADrawingMovesItRecoloursItAndDeletesIt() async throws {
+        let model = try themedEditing("tintteal")
+        var state = screenState(model)
+        XCTAssertEqual(state.lineArt.map(\.id), ["design"])                      // Teal tint's ring, its implicit default
+        XCTAssertEqual(Array(state.bibleTools.prefix(3)), [.theme, .background, .lineArt])
+        XCTAssertTrue(state.lineArtToolEnabled)
+        let height = state.pageHeight
+        model.selectLineArt("design")
+        model.editLineArt(.init(id: "design", x: 100, y: 99_999, width: nil, rotation: nil))
+        let ring = try XCTUnwrap(model.document.lineArt?.first)
+        XCTAssertNil(ring.fromTheme)                                             // D11: the edit clears the mark
+        XCTAssertEqual(ring.x, 100)
+        XCTAssertEqual(ring.y, Double(height))                                   // D10: held inside the page
+        state = screenState(model)
+        XCTAssertEqual(state.selectedLineArtID, ring.id)
+        XCTAssertEqual(state.designSwatches, LineArtPalette.biblePage(themeId: "tintteal"))   // D13
+        model.setLineArtColor("#112233")
+        XCTAssertEqual(model.document.lineArt?.first?.color, "#112233")
+        XCTAssertEqual(screenState(model).pageHeight, height)                    // D10: a drawing never moves the page's end
+        await model.deleteLineArt(ring.id)
+        XCTAssertEqual(model.document.lineArt, [])
+        XCTAssertTrue(screenState(model).lineArt.isEmpty)
+    }
+
+    func testOneThingIsSelectedAtATimeOnABiblePageAndTheToolStopsAtTwelve() async throws {
+        let model = try themedEditing("tintteal")
+        await model.selectBlock("n1")
+        model.typeBlock("n1")
+        XCTAssertEqual(model.typingBlockID, "n1")
+        model.selectLineArt("design")                                            // D9: ends the typing and the block's selection
+        XCTAssertEqual(model.selectedBlockID, "")
+        XCTAssertEqual(model.typingBlockID, "")
+        XCTAssertEqual(model.selectedLineArtID, "design")
+        await model.selectBlock("s1")                                            // D9: selecting a block deselects the drawing
+        XCTAssertNil(model.selectedLineArtID)
+        var doc = model.document
+        doc.lineArt = (0..<12).map { ThemeArtworkFixture.own("dove", "a\($0)", x: 220, y: 300, width: 200) }
+        XCTAssertFalse(screenState(editing(doc).0).lineArtToolEnabled)            // D8, D24: none past 12
+    }
+
+    /// D8, line-art-editing D12: a drawing added from the picker lands at x 220, on the middle of what the scrolled page
+    /// shows, and is selected.
+    func testADrawingAddedOnAScrolledBiblePageLandsOnWhatIsShown() async throws {
+        let app = AppState()
+        app.lineArt = [LineArtDrawing(key: "dove", name: "Dove", kind: "object", w: 169.7, h: 212, tags: ["peace"],
+                                      strokes: [LineArtStroke(d: "M0,0 L1,1", tone: nil, opacity: nil, dash: nil, fill: nil)])]
+        let model = editing(Self.john3AllDoc).0
+        model.notePageScroll(1000)
+        await model.openLineArtPicker(swap: nil, app: app)
+        model.lineArtPicker?.mark("dove")
+        await model.confirmLineArtPicker()
+        let placed = try XCTUnwrap(model.document.lineArt?.last)
+        XCTAssertEqual([placed.x, placed.y], [220, 1478])
+        XCTAssertEqual(model.selectedLineArtID, placed.id)
+    }
 }
