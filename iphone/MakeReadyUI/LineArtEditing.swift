@@ -43,7 +43,12 @@ enum LineArtPage: Equatable {
 enum LineArtEditing {
     /// True when `point` (the drawing's own page space, wu) lies within `tolerance` wu of any of
     /// `item`'s strokes as drawn — its box, width and rotation applied — or inside one of its filled
-    /// shapes. A stroke whose path does not parse is never hit.
+    /// shapes; a filled shape's outline is a stroke too, so the tolerance reaches past its edge. A
+    /// stroke whose path does not parse is never hit.
+    ///
+    /// The reach is measured as the distance to the flattened outline, never as a stroked path's
+    /// `contains`: the outline of a stroked closed shape fills its whole inside under the non-zero
+    /// rule, so a ring's empty centre would take a tap meant for the verse under it (D21).
     static func strokeHit(_ point: CGPoint, item: LineArtLayer.Item, tolerance: CGFloat) -> Bool {
         guard item.w > 0, item.h > 0, item.width > 0 else { return false }
         let box = item.lineArtBoxSize
@@ -54,10 +59,41 @@ enum LineArtEditing {
         let reach = tolerance / scale
         return item.strokes.contains { stroke in
             guard let path = SVGPathData.path(stroke.d) else { return false }
-            if stroke.fill == true { return path.contains(inBox) }
-            return path.strokedPath(StrokeStyle(lineWidth: 2 * reach, lineCap: .round, lineJoin: .round))
-                .contains(inBox)
+            if stroke.fill == true, path.contains(inBox) { return true }
+            return distance(from: inBox, to: path) <= reach
         }
+    }
+
+    /// The shortest distance from `point` to `path`'s outline, its curves flattened to segments
+    /// (within a quarter of a unit), each closed subpath including its closing segment.
+    static func distance(from point: CGPoint, to path: Path) -> CGFloat {
+        var best = CGFloat.infinity
+        var start = CGPoint.zero
+        var last = CGPoint.zero
+        func segment(_ a: CGPoint, _ b: CGPoint) {
+            let dx = b.x - a.x
+            let dy = b.y - a.y
+            let length2 = dx * dx + dy * dy
+            let t = length2 == 0 ? 0 : max(0, min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length2))
+            best = min(best, hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy)))
+        }
+        path.cgPath.flattened(threshold: 0.25).applyWithBlock { element in
+            let element = element.pointee
+            switch element.type {
+            case .moveToPoint:
+                start = element.points[0]
+                last = start
+            case .addLineToPoint:
+                segment(last, element.points[0])
+                last = element.points[0]
+            case .closeSubpath:
+                segment(last, start)
+                last = start
+            default:
+                break   // a flattened path holds only moves, lines and closes
+            }
+        }
+        return best
     }
 }
 
