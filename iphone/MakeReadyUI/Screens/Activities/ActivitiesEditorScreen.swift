@@ -574,6 +574,9 @@ struct ActivitiesEditorScreen: View {
     var onLineArtDelete: (String) -> Void = { _ in }
     /// §64.2 (D9): the selected drawing's new colour, `#RRGGBB`.
     var onLineArtColor: (String) -> Void = { _ in }
+    /// theme-artwork D8: C-091's page scroll (wu) whenever it changes — report-only, so the app can centre a drawing
+    /// added from the picker on the visible part of a scrolled Bible page.
+    var onPageScroll: (CGFloat) -> Void = { _ in }
     /// §41.9: the block's id, and its command.
     var onBlockCommand: (String, BlockCommand) -> Void = { _, _ in }
     /// §36.2: the container's live player layer, over the still; nil draws nothing.
@@ -1708,7 +1711,9 @@ struct ActivitiesEditorScreen: View {
                 ? .init(top: headerBottom, bottom: (containerHeight + keyboardOverlap) / unit)
                 : .init(),
             // §33.1 (D51): the page scroll, so the edit slot stays on the slider's screen point.
-            onPageScrollChange: { scroll in if scroll != canvasPageScroll { canvasPageScroll = scroll } },
+            onPageScrollChange: { scroll in
+                if scroll != canvasPageScroll { canvasPageScroll = scroll; onPageScroll(scroll) }
+            },
             // §11 (D24): otherwise (`text` pages) the canvas is fixed to the screen in every mode —
             // no scroll range, no scroll insets, no autoscroll. The header and bottom area stay
             // opaque over it.
