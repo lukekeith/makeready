@@ -1,9 +1,9 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/features/fixtures-covers-and-themes
-head: 23439d94
+head: 617b3aa3
 ticket: none
-branch: main
+branch: builder/fixtures-covers-and-themes
 pr: none
 apps: server
 contract: none
