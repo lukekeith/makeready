@@ -5274,7 +5274,8 @@ struct ActivitiesEditorScreen: View {
         case .theme: return .layoutDashboard
         // §64.8: the cover editor's Artwork glyph — the same control. §65.1 (D1): Line art draws `blend`.
         case .lineArt: return .blend
-        case .artwork: return .scanSquare
+        // Change artwork draws the same two circles: both tools open the line-art picker (owner 2026-12-15).
+        case .artwork: return .blend
         }
     }
 

@@ -809,8 +809,8 @@ struct CoverEditorScreen: View {
         // library glyph that best fits its label (replaceable without a re-spec of the layout).
         // theme-artwork D1: Line art draws two overlapping circles, as on the text and Bible bars.
         case .lineArt: return .blend
-        // Change artwork draws lucide's scan-square, as on the text and Bible bars (owner 2026-12-15).
-        case .artwork: return .scanSquare
+        // Change artwork draws the same two circles: both tools open the line-art picker (owner 2026-12-15).
+        case .artwork: return .blend
         case .reset: return .rotateCcw
         }
     }
