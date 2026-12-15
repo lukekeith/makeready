@@ -1,4 +1,5 @@
 # fixtures-covers-and-themes — spec
+> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2026-12-14 — 7be6b116
 > md · ticket: none
 
 ## Idea
@@ -152,14 +153,3 @@ House rules that bind: layers read base entities and never create orgs, users or
 | F15 | Nothing enforces "`server/src/` never imports `fixtures/`" but a comment (`fixture-access.ts:5`). | No change here; `themes.ts` is imported by fixtures only, and the typecheck of `src` alone would catch the reverse import. |
 | F16 | The "284 / 3 / 86 / 11" counts in §Idea were not re-counted (no database in the audit). The three covers are the activities-editor cover lessons. | build-time risk: the reset test task asserts the after-state, which does not depend on these. |
 | F17 | Client and iPhone "not affected" re-derived: no test or seed in either reads a live fixture database or depends on "Day N" or coverless lessons; `parseActivityDocument` passes unknown keys through and already accepts `theme` on text and Bible pages and covers (`activity-document.ts:443-464`). The fixtures guard allows development or test on a local host, or the named staging endpoint (`server/fixtures/guard.ts`). | Both ⬜ rows stand. |
-
-## Plan
-
-The plan, task by task: `docs/features/fixtures-covers-and-themes/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · The fixture theme table and the two theme writers
-- Phase 1 · Task 2 · Fixture Backgrounds on the run context, ahead of the lessons
-- Phase 1 · Task 3 · Dress every version in `writeVersions`, with the closed opt-out list
-- Phase 2 · Task 4 · The study content module, with the two base studies' lessons
-- Phase 2 · Task 5 · The base studies and their customized copies use the content
-- Phase 2 · Task 6 · The ten list studies get their lessons
