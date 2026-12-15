@@ -41,15 +41,18 @@ describe('lesson-sort fixture layer (lesson-sort D4, D14)', () => {
     expect(versions.map((v) => [v.lessonId, v.status])).toEqual(LESSON_SORT_IDS.lessonIds.map((id) => [id, 'DRAFT']))
     const kinds = LESSON_SORT_IDS.draftVersionIds.map((id) => rows.filter((r) => r.lessonVersionId === id).map((r) => r.kind))
     expect(kinds).toEqual([
-      ['text', 'bible'], ['bible', 'text', 'poll'], ['poll', 'text'], ['text', 'write', 'bible', 'poll'],
-      ['write'], [], ['bible', 'text', 'write'], ['text', 'poll'],
+      ['cover', 'text', 'bible'], ['cover', 'bible', 'text', 'poll'], ['cover', 'poll', 'text'], ['cover', 'text', 'write', 'bible', 'poll'],
+      ['cover', 'write'], ['cover'], ['cover', 'bible', 'text', 'write'], ['cover', 'text', 'poll'],
     ])
   })
 
   it('tells every lesson and page apart', async () => {
-    const { versions, rows } = await run()
+    const { versions, rows: all } = await run()
+    let rows = all
     expect(new Set(versions.map((v) => v.title)).size).toBe(8)
     expect(Math.max(...versions.map((v) => v.title.length))).toBeGreaterThan(40)
+    expect(rows.filter((r) => r.kind === 'cover')).toHaveLength(8)
+    rows = rows.filter((r) => r.kind !== 'cover')
     expect(rows.map((r) => r.id)).toEqual(Array.from({ length: 17 }, (_, i) => fixtureId('contentActivity', 2_180_001 + i)))
     for (const field of ['activityKey', 'title', 'document'] as const) {
       expect(new Set(rows.map((r) => JSON.stringify(r[field]))).size).toBe(17)

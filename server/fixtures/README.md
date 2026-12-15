@@ -186,6 +186,20 @@ It lives in `new-group.ts` with its own wipe, which removes rows under its org (
 added) but keeps member rows, minus their org and group links. `full` never touches its ids, and
 `reset -- new-group` then `reset -- full` leaves both worlds intact.
 
+## Covers and themes
+
+Both are automatic. `writeVersions` runs every version through `dressVersion` (`dressing.ts`) first: a version with no
+`cover` page gains one at position 1, and every `text` canvas page and `bible` flow page with no `theme` key gets a theme.
+The design and each theme come from a hash of the lesson id or the page's `activityKey`, so a reset always writes the
+same lessons. Pictures are used only when the fixture Backgrounds exist (images on).
+
+To opt a page out, set `unthemed: '<reason>'` on its `ActivitySeed`; to opt a study out of its covers and themes, set
+`bare: '<reason>'` on its `VersionSeed`s. Neither flag is stored. The list is closed and tested
+(`dressing.db.test.ts`): the text-themes walk pages 1, 2, 5 and 6, `fixture-bible-1`, and Romans in 12 Days.
+
+`fixtures/themes.ts` copies the app's catalogue (`TextTheme.swift`, `BibleThemeCatalog.swift`) and must follow it; a
+drift test compares the id sets.
+
 ## Layers
 
 `index.ts` → `base.ts` → every file in `screens/`, in filename order, all sharing one

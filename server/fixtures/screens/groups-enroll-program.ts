@@ -71,7 +71,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
     programId: ENROLL_PROGRAM_ID,
     programVersionId: fixtureId('programVersion', 900),
     publishedAt: ctx.daysAgo(60),
-    versions: days.map((day) => ({ id: versionIdFor(day), lessonId: lessonIdFor(day), number: 1, title: `Day ${day}` })),
+    versions: days.map((day) => ({ id: versionIdFor(day), lessonId: lessonIdFor(day), number: 1, title: `Day ${day}`, bare: 'keeps Day N titles and no pages: npm run data:lesson-covers needs lessons to act on' })),
   })
   // Ran days −40 … −29: ended before today, so it counts as completed (D8/D17).
   await prisma.enrollment.create({

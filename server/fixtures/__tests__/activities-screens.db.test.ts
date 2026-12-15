@@ -28,7 +28,7 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
   it('the full player scenario holds every kind, a long page and the six-block Bible example', async () => {
     await runScenario('activities-player', 'full')
     const acts = await db.prisma.contentActivity.findMany({ where: { lessonVersionId: ids.activitiesPlayer.lessonVersionId } })
-    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write']))
+    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['cover', 'text', 'bible', 'video', 'youtube', 'write']))
     const bible = acts.find((a) => a.kind === 'bible')!.document as any
     expect(bible.content.blocks.map((b: any) => b.role ?? b.kind)).toEqual(['citation', 'scripture', 'body', 'spacer', 'citation', 'scripture'])
     expect(bible.content.passages).toHaveLength(2)
@@ -49,7 +49,7 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
   it('the editor lesson holds its draft with every kind', async () => {
     await runScenario('activities-editor', 'full')
     const acts = await db.prisma.contentActivity.findMany({ where: { lessonVersionId: ids.activitiesEditor.lessonVersionId } })
-    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['text', 'bible', 'video', 'youtube', 'write']))
+    expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['cover', 'text', 'bible', 'video', 'youtube', 'write']))
   }, 180_000)
 
   it('the Cover Samples lesson starts with a valid styled cover then a text page', async () => {

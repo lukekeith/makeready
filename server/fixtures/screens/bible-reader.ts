@@ -89,7 +89,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
         title: 'Day 1',
         estimatedSeconds: 300,
         activities: [
-          { id: fixtureId('contentActivity', ACTIVITY_BASE + 1), activityKey: 'fixture-bible-1', kind: 'bible', title: 'John 3:16b-18', document: d10Document() },
+          { id: fixtureId('contentActivity', ACTIVITY_BASE + 1), activityKey: 'fixture-bible-1', kind: 'bible', title: 'John 3:16b-18', document: d10Document(), unthemed: 'the defaults a new Bible page gets (bible-screens.db.test.ts pins them)' },
           { id: fixtureId('contentActivity', ACTIVITY_BASE + 2), activityKey: 'fixture-bible-2', kind: 'bible', title: 'Bible', document: legacyDocument() },
         ],
       },

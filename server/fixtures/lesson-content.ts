@@ -9,6 +9,7 @@
  */
 import { documentMediaRefs, hashLessonContent } from '../src/services/activity-document.js'
 import type { FixtureContext } from './context.js'
+import { dressVersion } from './dressing.js'
 import { FIXTURE_ORG_ID, FIXTURE_USER_ID, fixtureId } from './ids.js'
 
 export interface ActivitySeed {
@@ -18,6 +19,8 @@ export interface ActivitySeed {
   title: string
   document: unknown
   estimatedSeconds?: number
+  /** Opt-out from theming (dressing.ts); the value is the reason. Never stored. */
+  unthemed?: string
 }
 
 export interface VersionSeed {
@@ -30,13 +33,18 @@ export interface VersionSeed {
   enrollmentId?: string
   basedOnVersionId?: string
   activities?: ActivitySeed[]
+  /** Opt-out from the cover and the themes (dressing.ts); the value is the reason. Never stored. */
+  bare?: string
+  /** Shown under the title on the cover the dressing adds. */
+  coverSubtitle?: string
 }
 
 const CHUNK = 5000
 
-/** Writes versions and their activities (positions 1…n in array order). */
-export async function writeVersions(ctx: FixtureContext, versions: VersionSeed[], publishedAt: Date): Promise<void> {
+/** Writes versions, dressed with a cover and themes first (dressing.ts), and their activities (positions 1…n in array order). */
+export async function writeVersions(ctx: FixtureContext, seeds: VersionSeed[], publishedAt: Date): Promise<void> {
   const { prisma } = ctx
+  const versions = seeds.map((v) => dressVersion(v, ctx.backgrounds ?? []))
   for (let i = 0; i < versions.length; i += CHUNK) {
     await prisma.lessonVersion.createMany({
       data: versions.slice(i, i + CHUNK).map((v) => ({

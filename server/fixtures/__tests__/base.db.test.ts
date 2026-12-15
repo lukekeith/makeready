@@ -78,7 +78,7 @@ describe.skipIf(!TEST_DB_URL)('fixtures base layer against the test database (D1
       study_programs: 2,
       lessons: 51,
       lesson_versions: 51,
-      content_activities: 153,
+      content_activities: 204, // 153 pages + a cover on each of the 51 lesson versions
       enrollments: 4,
       scheduled_lessons: 102,
       lesson_progress: 0,

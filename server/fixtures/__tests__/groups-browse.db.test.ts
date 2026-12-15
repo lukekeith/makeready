@@ -66,17 +66,17 @@ describe.skipIf(!TEST_DB_URL)('groups-browse layers against the test database (D
     expect(requests.map((r) => `${r.member!.firstName} ${r.member!.lastName}`)).toEqual(['Esther Graham', 'Ruth Hamilton'])
   })
 
-  it('gives the next lessons three activities, each with a thumbnail', async () => {
+  it('gives the next lessons three pages after the cover, each with a thumbnail', async () => {
     for (const id of NEXT_LESSON_SCHEDULE_IDS) {
       const scheduled = await db.prisma.scheduledLesson.findUniqueOrThrow({
         where: { id },
         select: { currentVersion: { select: { activities: { orderBy: { position: 'asc' } } } } },
       })
       const activities = scheduled.currentVersion.activities
-      expect(activities.map((a) => a.kind)).toEqual(['youtube', 'video', 'text'])
+      expect(activities.map((a) => a.kind)).toEqual(['cover', 'youtube', 'video', 'text'])
       const media = await db.prisma.media.findMany({ where: { organizationId: FIXTURE_ORG_ID } })
       const map = Object.fromEntries(media.map((m) => [m.id, { url: m.url, kind: 'image' as const }]))
-      for (const a of activities) expect(thumbnailFromDocument(a.document, map)).toMatch(/^https:\/\//)
+      for (const a of activities.filter((p) => p.kind !== 'cover')) expect(thumbnailFromDocument(a.document, map)).toMatch(/^https:\/\//)
     }
   })
 
