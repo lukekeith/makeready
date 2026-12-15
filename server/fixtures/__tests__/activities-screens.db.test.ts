@@ -9,6 +9,7 @@ import { thumbnailFromDocument } from '../../src/services/next-study-thumbnail.j
 import { SAMPLE_POSTER_URL } from '../activity-samples.js'
 import { VIDEO_THUMBNAIL_URL } from '../screens/groups-detail.js'
 import { videoActivityKey } from '../base.js'
+import { BIBLE_THEMES } from '../themes.js'
 import { FIXTURE_IDS as ids, fixtureId } from '../ids.js'
 import { type FixturesDb, TEST_DB_URL, openFixturesDb } from './db-harness.js'
 
@@ -30,7 +31,16 @@ describe.skipIf(!TEST_DB_URL)('activities screens (text-activity Task 17)', () =
     const acts = await db.prisma.contentActivity.findMany({ where: { lessonVersionId: ids.activitiesPlayer.lessonVersionId } })
     expect(new Set(acts.map((a) => a.kind))).toEqual(new Set(['cover', 'text', 'bible', 'video', 'youtube', 'write']))
     const bible = acts.find((a) => a.kind === 'bible')!.document as any
-    expect(bible.content.blocks.map((b: any) => b.role ?? b.kind)).toEqual(['citation', 'scripture', 'body', 'spacer', 'citation', 'scripture'])
+    // The dressing themes this Bible flow page (applyBibleTheme), and the theme's citation placement moves each citation
+    // beside its own scripture block: b1 (John 3:16) with b2, b5 (John 1:3) with b6. Without pictures the page's
+    // activityKey hashes to 'lamp' (cite 'bottom': scripture, then citation); with pictures to 'tintwine' (cite 'top').
+    const theme = BIBLE_THEMES.find((t) => t.id === bible.theme.id)!
+    expect(['lamp', 'tintwine']).toContain(theme.id)
+    const bottom = theme.cite === 'bottom'
+    expect(bible.content.blocks.map((b: any) => b.role ?? b.kind)).toEqual(
+      bottom ? ['scripture', 'citation', 'body', 'spacer', 'scripture', 'citation'] : ['citation', 'scripture', 'body', 'spacer', 'citation', 'scripture'],
+    )
+    expect(bible.content.blocks.map((b: any) => b.id)).toEqual(bottom ? ['b2', 'b1', 'b3', 'b4', 'b6', 'b5'] : ['b1', 'b2', 'b3', 'b4', 'b5', 'b6'])
     expect(bible.content.passages).toHaveLength(2)
     expect(parseActivityDocument(bible, 'bible')).toMatchObject({ ok: true })
     expect(acts.some((a) => (a.document as any).background?.image?.mediaId)).toBe(true)
