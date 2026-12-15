@@ -5780,6 +5780,8 @@ private func buildScreenActivitiesPlayer(_ fixture: CaptureFixture) throws -> An
             pageWashOpacities: c.pageWashOpacities ?? [],
             pageThemeIds: c.pageThemeIds ?? [],              // §59 (text themes)
             pageThemeTiers: c.pageThemeTiers ?? [],
+            // §3 Line art on flow pages: each page's drawings, decoded as C-173's `lineArt` is.
+            pageLineArt: try (c.pageLineArt ?? []).map(ui2C173LineArt),
             pageFlowThemes: (c.pageFlowThemes ?? []).map { $0.map(editorFlowTheme) },  // §60 (Bible themes)
             pageVerticalAnchors: c.pageVerticalAnchors ?? [],
             pageTitles: c.pageTitles ?? [],
