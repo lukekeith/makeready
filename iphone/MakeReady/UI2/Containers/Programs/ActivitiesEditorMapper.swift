@@ -102,7 +102,10 @@ enum ActivitiesEditorMapper {
         // D20: a canvas page sits at its stored anchor, as the player places it — no longer a hardcoded `.center`.
         if case .canvas(let canvas) = document.renderable { state.verticalAnchor = canvas.verticalAnchor == "top" ? .top : .center }
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
-        if kind == "text" || kind == "bible" { state.toolbarTone = toolbarTone(for: background) }
+        if kind == "text" || kind == "bible" {
+            let themeId = kind == "text" && isThemedTextPage(document) ? document.themeId : nil
+            state.toolbarTone = toolbarTone(for: background, themeId: themeId)
+        }
         if let flow = document.flow, let stack = BibleScripture.stack(of: document) {
             applyBlockStack(flow, stack: stack, limits: BibleFlowEditing.limits(of: document), to: &state)
         }
@@ -179,16 +182,30 @@ enum ActivitiesEditorMapper {
     }
 
     /// D35: dark icons on a light page. A solid colour's WCAG relative luminance, or a visible gradient's mean over its
-    /// stops (the base and each blob colour), at or above 0.5 gives `.dark`; an image, no background or an unreadable
-    /// colour gives `.light`.
-    static func toolbarTone(for background: ActivityBackground?) -> ToolbarTone {
-        guard let background, background.image == nil else { return .light }
+    /// stops (the base and each blob colour), at or above 0.5 gives `.dark`; no background or an unreadable colour gives
+    /// `.light`. A photo gives `.light` unless the page behind the controls is not the photo: a theme that shows it only
+    /// in a window (Window) is toned from the page colour, and a wash at `opaqueWash` or more from the wash colour.
+    static func toolbarTone(for background: ActivityBackground?, themeId: String? = nil) -> ToolbarTone {
+        guard let background else { return .light }
         var colours = [background.color]
-        if let gradient = background.gradient, !gradient.hidden { colours = [gradient.base] + gradient.blobs.map(\.color) }
+        if background.image != nil {
+            if case .window? = themeId.flatMap({ TextTheme.named($0) })?.background {
+                colours = [background.color]
+            } else if let wash = background.wash, wash.opacity >= opaqueWash {
+                colours = [wash.color]
+            } else {
+                return .light
+            }
+        } else if let gradient = background.gradient, !gradient.hidden {
+            colours = [gradient.base] + gradient.blobs.map(\.color)
+        }
         let luminances = colours.compactMap(relativeLuminance)
         guard !luminances.isEmpty else { return .light }
         return luminances.reduce(0, +) / Double(luminances.count) >= 0.5 ? .dark : .light
     }
+
+    /// The wash opacity from which the wash, not the photo under it, is what the controls sit on.
+    static let opaqueWash = 0.6
 
     /// WCAG relative luminance of `#RRGGBB` (an alpha pair after it is ignored); nil when unreadable.
     private static func relativeLuminance(_ hex: String) -> Double? {

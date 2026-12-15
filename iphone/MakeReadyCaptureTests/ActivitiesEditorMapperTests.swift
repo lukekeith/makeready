@@ -243,6 +243,21 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: nil), .light)
     }
 
+    func testAWindowThemeIsTonedFromItsPageColourNotItsPhoto() {
+        let window = ActivityBackground(color: "#EFE7DA", image: .init(mediaId: "m1", focal: nil), wash: nil, motion: nil)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: window, themeId: "window"), .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: window, themeId: "summit"), .light)
+    }
+
+    func testAnOpaqueWashTonesThePhotoPage() {
+        func washed(_ hex: String, _ opacity: Double) -> ActivityBackground {
+            ActivityBackground(color: "#000000", image: .init(mediaId: "m1", focal: nil), wash: .init(color: hex, opacity: opacity), motion: nil)
+        }
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: washed("#FFFFFF", 0.8)), .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: washed("#FFFFFF", 0.3)), .light)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: washed("#0A4654", 0.8)), .light)
+    }
+
     func testTheStateCarriesTheToneForTextAndBibleOnly() {
         let white = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["background"]] = .object(["color": .string("#FFFFFF")]) }
         XCTAssertEqual(ActivitiesEditorMapper.state(document: white, media: [:], slides: [], activeID: "a").toolbarTone, .dark)
