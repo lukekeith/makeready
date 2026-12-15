@@ -18,7 +18,7 @@ import SwiftUI
 /// background and adds no other outer padding.
 ///
 /// Controlled (R-01): every §3 state is a prop combination — `state` + `progress` +
-/// `metaChips` (+ `description`, + `caption`) give the five symbols, `progress = 0` and `cover = nil` the two ruled
+/// `metaChips` (+ `description`, + `caption`, + `captionLead`, + `captionTone`) give the five symbols, `progress = 0` and `cover = nil` the two ruled
 /// undesigned rows. The only internal state is the ephemeral pressed look (R-02), which the
 /// button style owns.
 struct StudyProgramRow: View {
@@ -33,6 +33,14 @@ struct StudyProgramRow: View {
         case complete = "Complete"
         case enrolled = "Enrolled"
         case program = "Program"
+    }
+
+    /// §4 `captionTone` — `accent | muted`, nested per R-06 / R-36: "the colour of `caption` —
+    /// `accent` = `color-accent` (today's), `muted` = `color-text-secondary`". Raw values are
+    /// §4's spellings, the strings the fixture carries.
+    enum CaptionTone: String {
+        case accent
+        case muted
     }
 
     /// One entry of §4 `metaChips: [C-043 MetaChip]` — "each element a C-043 prop tuple
@@ -54,10 +62,16 @@ struct StudyProgramRow: View {
     /// `Condensed`/`Enrolled`, one line, ellipsized in `Program`. Ignored in the other states".
     /// Unrequired (R-07: two of five variants show the row without it).
     let description: String?
-    /// §4 `caption` — "`Program` only (D59): the plain `color-accent` line under the
-    /// description — the caller's whole string … One line, ellipsized. Ignored in the other
-    /// states". Unrequired.
+    /// §4 `caption` — "`Program` only (D59): the caller's whole string … drawn as the trailing
+    /// item of the one-line caption line in the colour `captionTone` picks (`color-accent` by
+    /// default). One line, ellipsized. Ignored in the other states". Unrequired.
     let caption: String?
+    /// §4 `captionLead` — "`Program` only (owner request 2026-12-14): muted text drawn BEFORE
+    /// `caption` on the same line, `color-text-secondary` … Both present → separated by " · "
+    /// in `color-text-secondary`; one alone → no separator. Ignored in the other states".
+    let captionLead: String?
+    /// §4 `captionTone` — "`Program` only: the colour of `caption`". Default `.accent`.
+    let captionTone: CaptionTone
     /// §4 `progress` — "passed straight to C-057 in `Progress` / `Complete`; `Complete` pins
     /// 1.0 whatever is passed; ignored in `Condensed`, `Enrolled` and `Program`". Required.
     let progress: Double
@@ -78,6 +92,8 @@ struct StudyProgramRow: View {
         title: String,
         description: String? = nil,
         caption: String? = nil,
+        captionLead: String? = nil,
+        captionTone: CaptionTone = .accent,
         progress: Double,
         metaChips: [Chip],
         cover: Image? = nil
@@ -86,6 +102,8 @@ struct StudyProgramRow: View {
         self.title = title
         self.description = description
         self.caption = caption
+        self.captionLead = captionLead
+        self.captionTone = captionTone
         self.progress = progress
         self.metaChips = metaChips
         self.cover = cover
@@ -98,6 +116,8 @@ struct StudyProgramRow: View {
         title: String,
         description: String? = nil,
         caption: String? = nil,
+        captionLead: String? = nil,
+        captionTone: CaptionTone = .accent,
         progress: Double,
         metaChips: [Chip],
         cover: Image? = nil,
@@ -107,6 +127,8 @@ struct StudyProgramRow: View {
         self.title = title
         self.description = description
         self.caption = caption
+        self.captionLead = captionLead
+        self.captionTone = captionTone
         self.progress = progress
         self.metaChips = metaChips
         self.cover = cover
@@ -202,17 +224,18 @@ struct StudyProgramRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .ui2Element("Details")
         case .program:
-            // §2 `Program` (D59): description "single line, ellipsized", then the caption —
-            // "no C-043 chip, no C-057 bar"; "a nil or empty `description` or `caption` drops
-            // its line and its gap" (column 20 + 8 + 20 + 8 + 20 = 76). Owner 2026-10-30: the
-            // lines below move up, but "the column holds its 76", so the row stays 108.
+            // §2 `Program` (D59): description "single line, ellipsized", then the caption
+            // line — "no C-043 chip, no C-057 bar"; "a nil or empty `description` or caption
+            // line drops its line and its gap" (column 20 + 8 + 20 + 8 + 20 = 76). Owner
+            // 2026-10-30: the lines below move up, but "the column holds its 76", so the row
+            // stays 108.
             VStack(alignment: .leading, spacing: Token.Space.elementGap) {
                 titleText
                 if let description, !description.isEmpty {
                     singleLineDescriptionText(description)
                 }
-                if let caption, !caption.isEmpty {
-                    captionText(caption)
+                if let captionLine {
+                    captionLineText(captionLine)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: Self.programColumnHeight, alignment: .topLeading)
@@ -260,13 +283,37 @@ struct StudyProgramRow: View {
             .ui2Element("Description")
     }
 
-    /// §2 `Program` caption: "the `caption` string as plain text, `color-accent`, single line,
-    /// ellipsized, 20pt line box" — `type-page-title` (Regular 14/20), ratified by the owner in
-    /// OQ-C-059-004 (2026-10-20).
-    private func captionText(_ text: String) -> some View {
-        Text(text)
+    /// §2 `Program` caption line, as one `Text`: "drawn left to right as up to two items: the
+    /// optional lead (`captionLead`, `color-text-secondary`), then the caption (`caption`,
+    /// coloured by `captionTone`) … When both are present they are separated by " · " … drawn
+    /// in `color-text-secondary`; one present alone draws with no separator; neither drops the
+    /// line" (`nil` here). "With no lead and `accent` tone the line is today's single
+    /// `color-accent` string, unchanged."
+    private var captionLine: Text? {
+        let lead = captionLead.flatMap { $0.isEmpty ? nil : $0 }
+        let trailing = caption.flatMap { $0.isEmpty ? nil : $0 }
+        let leadText = lead.map { Text($0).foregroundStyle(Token.textSecondary) }
+        let trailingText = trailing.map {
+            Text($0).foregroundStyle(captionTone == .muted ? Token.textSecondary : Token.accent)
+        }
+        switch (leadText, trailingText) {
+        case let (leadText?, trailingText?):
+            return leadText + Text(" · ").foregroundStyle(Token.textSecondary) + trailingText
+        case let (leadText?, nil):
+            return leadText
+        case let (nil, trailingText?):
+            return trailingText
+        case (nil, nil):
+            return nil
+        }
+    }
+
+    /// §2 `Program` caption line: "ONE line, 20pt line box, `type-page-title`,
+    /// tail-ellipsized" — `type-page-title` (Regular 14/20), ratified by the owner in
+    /// OQ-C-059-004 (2026-10-20); "the whole line tail-ellipsizes" (owner request 2026-12-14).
+    private func captionLineText(_ line: Text) -> some View {
+        line
             .designTextStyle(Token.TypeStyle.pageTitle)
-            .foregroundStyle(Token.accent)
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity, alignment: .leading)

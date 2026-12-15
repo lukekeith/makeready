@@ -2283,7 +2283,8 @@ private func buildCaptureViewPart8(_ fixture: CaptureFixture, authManager: AuthM
             throw ViewRegistryError.unknownView("component.ui2.C-059: missing state.component")
         }
         // C-059 §4: `state`, `title`, `progress` and `metaChips` are required (no contract
-        // default), so a nil is a fixture bug. `description`, `caption` and `cover` default to nil;
+        // default), so a nil is a fixture bug. `description`, `caption`, `captionLead` and `cover`
+        // default to nil, `captionTone` to §4's `.accent`;
         // `onTap` is §4's no-op default (the initializer without it) — no render effect.
         guard let ui2C059State = c.state.flatMap(MakeReadyUI.StudyProgramRow.State.init(rawValue:)) else {
             throw ViewRegistryError.unknownView("component.ui2.C-059: props.state must be Condensed|Progress|Complete|Enrolled|Program")
@@ -2338,12 +2339,21 @@ private func buildCaptureViewPart8(_ fixture: CaptureFixture, authManager: AuthM
             }
             ui2C059Cover = Image(uiImage: uiImage)
         }
+        var ui2C059CaptionTone = MakeReadyUI.StudyProgramRow.CaptionTone.accent
+        if let raw = c.captionTone {
+            guard let tone = MakeReadyUI.StudyProgramRow.CaptionTone(rawValue: raw) else {
+                throw ViewRegistryError.unknownView("component.ui2.C-059: props.captionTone must be accent|muted")
+            }
+            ui2C059CaptionTone = tone
+        }
         return declareCase(
             MakeReadyUI.StudyProgramRow(
                 state: ui2C059State,
                 title: ui2C059Title,
                 description: c.description,
                 caption: c.caption,
+                captionLead: c.captionLead,
+                captionTone: ui2C059CaptionTone,
                 progress: ui2C059Progress,
                 metaChips: ui2C059Chips,
                 cover: ui2C059Cover
@@ -6211,6 +6221,7 @@ private func buildScreenStudyPrograms(_ fixture: CaptureFixture) throws -> AnyVi
             programTitles: c.programTitles ?? sample.programTitles,
             programDescriptions: c.programDescriptions ?? sample.programDescriptions,
             programEnrollmentCounts: c.programEnrollmentCounts ?? sample.programEnrollmentCounts,
+            programLessonCounts: c.programLessonCounts ?? sample.programLessonCounts,
             programCoverURLs: programCoverURLs
         )
     ))

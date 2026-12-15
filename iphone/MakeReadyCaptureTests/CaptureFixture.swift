@@ -834,6 +834,9 @@ struct CaptureComponent: Codable {
     let cover: String?                         // C-059 — cover URL → `cover: Image?`
     // C-059 update 2026-10-20 (D59): §4 `caption: String?` — the `Program` state's line.
     let caption: String?                       // C-059 — `Program` caption, e.g. "3 enrolled"
+    // C-059 change 2026-12-14: §4 `captionLead: String?` and `captionTone: accent | muted`.
+    let captionLead: String?                   // C-059 — muted lead before the caption, e.g. "12 lessons"
+    let captionTone: String?                   // C-059 — `StudyProgramRow.CaptionTone` raw value
     // ── preview props ──
     // C-063 LessonCard build 2026-09-29. `title` and `progress` already exist above under the
     // contract's own names and types. §4 `slides` entries carry `image` by URL (C-079
@@ -1290,6 +1293,7 @@ struct CaptureComponent: Codable {
     // `orgOptions`, `leaderOptions`, `loading`, `failed`, `programTitles`, `programDescriptions`
     // and `programCoverURLs` (same names, same types).
     let programEnrollmentCounts: [Int]?
+    let programLessonCounts: [Int]?
     // ── preview props ──
     // C-110 CopyableCodeCard build 2026-10-20. Both additive; no field of either name existed.
     let code: String?                          // C-110 — the code shown, verbatim

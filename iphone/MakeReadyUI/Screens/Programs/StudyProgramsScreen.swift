@@ -60,6 +60,9 @@ struct StudyProgramsScreen: View {
         var programDescriptions: [String]
         /// «n» of the C-059 `caption` "«n» enrolled" — `_count.enrollments` (OQ-study-programs-006).
         var programEnrollmentCounts: [Int]
+        /// «n» of the C-059 `captionLead` "«n» lessons" — the program's live lesson count (owner request
+        /// 2026-12-14). A row with no value here draws no lead.
+        var programLessonCounts: [Int] = []
         /// C-059 `cover`, resolved from the media cache by URL (R-19/R-32); "" = none.
         var programCoverURLs: [String]
     }
@@ -247,6 +250,11 @@ struct StudyProgramsScreen: View {
         .padding(.horizontal, Token.Space.pageMargin)
     }
 
+    /// The C-059 `captionLead`: "«n» lessons", "1 lesson" at one (owner request 2026-12-14).
+    private static func lessonsLabel(_ count: Int) -> String {
+        count == 1 ? "1 lesson" : "\(count) lessons"
+    }
+
     /// §2: "This screen passes `title`, `description`, `caption` (\"«n» enrolled\"), `cover` and
     /// `onTap`, and restates none of the row's geometry. `progress` and `metaChips` are ignored
     /// in `Program` (C-059 §4); the screen passes `0` and `[]`."
@@ -256,6 +264,9 @@ struct StudyProgramsScreen: View {
             title: state.programTitles[row],
             description: state.programDescriptions[safe: row],
             caption: state.programEnrollmentCounts[safe: row].map { "\($0) enrolled" },
+            captionLead: state.programLessonCounts[safe: row].map(Self.lessonsLabel),
+            // Owner request 2026-12-14: "0 enrolled" is muted, not accent.
+            captionTone: state.programEnrollmentCounts[safe: row] == 0 ? .muted : .accent,
             progress: 0,
             metaChips: [],
             cover: Self.cachedImage(state.programCoverURLs[safe: row]),
@@ -358,6 +369,8 @@ extension StudyProgramsScreen.State {
         "A study program that is my favorite"
     ]
     private static let frameEnrollmentCounts = [3, 3, 3]
+    /// Sample lesson counts for the frame's three rows (no frame draws them; owner request 2026-12-14).
+    private static let frameLessonCounts = [30, 21, 12]
     private static let frameCoverURLs = [
         "https://picsum.photos/seed/c059/128/176",
         "https://picsum.photos/seed/c059/128/176",
@@ -394,6 +407,7 @@ extension StudyProgramsScreen.State {
         programTitles: frameTitles,
         programDescriptions: frameDescriptions,
         programEnrollmentCounts: frameEnrollmentCounts,
+        programLessonCounts: frameLessonCounts,
         programCoverURLs: frameCoverURLs
     )
 
@@ -412,6 +426,7 @@ extension StudyProgramsScreen.State {
         programTitles: frameTitles,
         programDescriptions: frameDescriptions,
         programEnrollmentCounts: frameEnrollmentCounts,
+        programLessonCounts: frameLessonCounts,
         programCoverURLs: frameCoverURLs
     )
 

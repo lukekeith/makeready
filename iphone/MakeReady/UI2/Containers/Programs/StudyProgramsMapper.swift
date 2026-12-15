@@ -58,6 +58,8 @@ enum StudyProgramsMapper {
             programTitles: rows.map(\.name),
             programDescriptions: rows.map { $0.description ?? "" },
             programEnrollmentCounts: rows.map { $0._count?.enrollments ?? 0 },
+            // The server keeps `days` at the program's live lesson count.
+            programLessonCounts: rows.map(\.days),
             programCoverURLs: rows.map { $0.coverImageUrl ?? "" }
         )
         return Output(state: state, programIds: rows.map(\.id))

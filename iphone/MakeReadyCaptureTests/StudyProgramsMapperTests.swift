@@ -6,8 +6,8 @@ import XCTest
 final class StudyProgramsMapperTests: XCTestCase {
     private func program(_ id: String, _ name: String, updated: TimeInterval = 0, creator: String? = "u1",
                          leader: String? = nil, org: String? = "o1", enrolled: Int? = nil,
-                         cover: String? = nil, description: String? = nil) -> StudyProgram {
-        StudyProgram(id: id, name: name, description: description, coverImageUrl: cover, creatorId: creator,
+                         cover: String? = nil, description: String? = nil, days: Int = 0) -> StudyProgram {
+        StudyProgram(id: id, name: name, description: description, days: days, coverImageUrl: cover, creatorId: creator,
                      updatedAt: Date(timeIntervalSince1970: updated),
                      _count: enrolled.map { ProgramCount(lessons: nil, enrollments: $0) },
                      leaderId: leader, organizationId: org)
@@ -42,6 +42,12 @@ final class StudyProgramsMapperTests: XCTestCase {
         XCTAssertEqual(out.state.programDescriptions, ["Daily", ""])
         XCTAssertEqual(out.state.programCoverURLs, ["https://img/a.jpg", ""])
         XCTAssertEqual(out.state.programEnrollmentCounts, [4, 0])
+    }
+
+    /// study-card-lesson-count: a row's lesson count is the program's `days`, which the server keeps at its live lessons.
+    func testRowsCarryTheirLessonCount() {
+        let out = output([program("a", "Walk", days: 30), program("b", "Run", updated: -1)])
+        XCTAssertEqual(out.state.programLessonCounts, [30, 0])
     }
 
     /// D3: a leader pick matches the program's leader OR its creator; two same-named leaders
