@@ -77,9 +77,17 @@ enum LineArtDocument {
     /// D14: a line-art cover whose `lineArt` is absent gets its design's default drawing written out, under a fresh id, so an
     /// edit (or leaving the design) has an entry to act on. Any other document comes back as it was.
     static func materialized(_ document: ActivityDocument) -> ActivityDocument {
-        guard case .cover(let content) = document.renderable, document.lineArt == nil,
-              var placement = LineArtMapper.placement(defaultOf: content.theme) else { return document }
+        guard case .cover(let content) = document.renderable else { return document }
+        return materialized(document, default: LineArtMapper.placement(defaultOf: content.theme), themeId: content.theme.rawValue)
+    }
+
+    /// theme-artwork D5, D11: a page whose `lineArt` is absent gets `placement` — its theme's default — written out as
+    /// the one entry, under a new id and marked `fromTheme: themeId`, so an edit has an entry to act on (the edit then
+    /// clears the mark). `[]`, entries, or no default leave the document as it was.
+    static func materialized(_ document: ActivityDocument, default placement: LineArtPlacement?, themeId: String?) -> ActivityDocument {
+        guard document.lineArt == nil, var placement else { return document }
         placement.id = newID()
+        placement.fromTheme = themeId
         var next = document
         next.lineArt = [placement]
         return next
@@ -107,10 +115,12 @@ enum LineArtDocument {
 
     // MARK: - Private
 
-    /// D23: the document with `edit` applied to the entry `id`; unchanged when no entry has that id.
+    /// D23: the document with `edit` applied to the entry `id`; unchanged when no entry has that id. theme-artwork D11:
+    /// any committed edit — also one that ends on the value it started with — takes the entry's `fromTheme` mark off.
     private static func editing(id: String, in document: ActivityDocument, _ edit: (inout LineArtPlacement) -> Void) -> ActivityDocument {
         guard var entries = document.lineArt, let index = entries.firstIndex(where: { $0.id == id }) else { return document }
         edit(&entries[index])
+        entries[index].fromTheme = nil
         var next = document
         next.lineArt = entries
         return next

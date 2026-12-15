@@ -56,9 +56,12 @@ struct LineArtPlacement: Hashable, Identifiable {
     var y: Double
     var width: Double
     var rotation: Double
+    /// theme-artwork D11: the design or theme id this entry is the untouched default of; nil once it is edited, and on
+    /// every entry a leader placed. Written explicitly — nil removes the key.
+    var fromTheme: String?
 
     init(id: String, artKey: String, name: String, kind: String, w: Double, h: Double, strokes: [LineArtStroke],
-         color: String, tones: [String]?, x: Double, y: Double, width: Double, rotation: Double) {
+         color: String, tones: [String]?, x: Double, y: Double, width: Double, rotation: Double, fromTheme: String? = nil) {
         self.id = id
         self.artKey = artKey
         self.name = name
@@ -72,9 +75,10 @@ struct LineArtPlacement: Hashable, Identifiable {
         self.y = y
         self.width = width
         self.rotation = rotation
+        self.fromTheme = fromTheme
     }
 
-    /// nil when a field the contract requires is missing or the wrong type.
+    /// nil when a field the contract requires is missing or the wrong type. An optional field of the wrong type reads as nil.
     init?(json: JSONValue) {
         guard case .object = json,
               case .string(let id)? = json[path: ["id"]], case .string(let artKey)? = json[path: ["artKey"]],
@@ -85,12 +89,14 @@ struct LineArtPlacement: Hashable, Identifiable {
               case .number(let x)? = json[path: ["transform", "x"]], case .number(let y)? = json[path: ["transform", "y"]],
               case .number(let width)? = json[path: ["transform", "width"]],
               case .number(let rotation)? = json[path: ["transform", "rotation"]] else { return nil }
+        var fromTheme: String?
+        if case .string(let mark)? = json[path: ["fromTheme"]] { fromTheme = mark }
         self.init(id: id, artKey: artKey, name: name, kind: kind, w: w, h: h, strokes: strokes, color: color,
                   tones: json[path: ["tones"]].flatMap { Self.decode([String].self, $0) },
-                  x: x, y: y, width: width, rotation: rotation)
+                  x: x, y: y, width: width, rotation: rotation, fromTheme: fromTheme)
     }
 
-    /// The entry as the contract stores it. A nil `tones` is left out, never written as null.
+    /// The entry as the contract stores it. A nil `tones` or `fromTheme` is left out, never written as null.
     var json: JSONValue { written(over: nil) }
 
     /// The entry written over `base`: only the contract's keys are set, so any other key `base` carries survives (D3).
@@ -106,6 +112,7 @@ struct LineArtPlacement: Hashable, Identifiable {
         entry[path: ["strokes"]] = Self.encode(strokes) ?? .array([])
         entry[path: ["color"]] = .string(color)
         entry[path: ["tones"]] = tones.map { .array($0.map(JSONValue.string)) }
+        entry[path: ["fromTheme"]] = fromTheme.map(JSONValue.string)
         if case .object(_)? = entry[path: ["transform"]] {} else { entry[path: ["transform"]] = .object([:]) }
         entry[path: ["transform", "x"]] = .number(x)
         entry[path: ["transform", "y"]] = .number(y)
