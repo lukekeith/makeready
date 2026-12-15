@@ -116,19 +116,28 @@ struct TextThemeDecorations: View {
     private func shapes(u: CGFloat, span: CGFloat) -> some View {
         let accent = Self.color(theme.accent)
         ForEach(Array(theme.decorations.enumerated()), id: \.offset) { _, decoration in
-            switch decoration {
-            case .rule: rule(accent, u: u)
-            case .side: side(accent, u: u, span: span)
-            case .frame: frame(accent, u: u, span: span)
-            case .quote: quote(accent, u: u)
-            case .ring: ring(accent, u: u)
-            case .dots: dots(u: u, span: span)
-            case .ruled: ruled(u: u, span: span)
-            case .corners: corners(accent, u: u, span: span)
-            case .cross: cross(accent, u: u)
-            case .tab: tab(accent, u: u)
-            case .arch, .split, .panel: EmptyView()
+            if Self.paints(decoration) {
+                switch decoration {
+                case .rule: rule(accent, u: u)
+                case .side: side(accent, u: u, span: span)
+                case .frame: frame(accent, u: u, span: span)
+                case .dots: dots(u: u, span: span)
+                case .ruled: ruled(u: u, span: span)
+                case .corners: corners(accent, u: u, span: span)
+                case .tab: tab(accent, u: u)
+                case .quote, .ring, .cross, .arch, .split, .panel: EmptyView()
+                }
             }
+        }
+    }
+
+    /// §2 / §4 entry point — whether this layer paints `decoration`. False for `.ring`, `.cross` and
+    /// `.quote`: those are line art drawn by C-179 (theme-artwork D4, D5); the themes keep them in
+    /// `decorations` because the list also sets the text zone (F8). True for every other case.
+    static func paints(_ decoration: TextTheme.Decoration) -> Bool {
+        switch decoration {
+        case .ring, .cross, .quote: false
+        default: true
         }
     }
 
@@ -160,36 +169,6 @@ struct TextThemeDecorations: View {
             .frame(width: rect.width * u, height: rect.height * u)
             .ui2Element("Frame")
             .offset(x: rect.minX * u, y: rect.minY * u)
-    }
-
-    /// §2b quote: "“" in the `classic` face at Bold (§1 deviation 1), 200 size, line-height 1,
-    /// left 18, top 70 (the top of the line box), accent @ 0.22.
-    private func quote(_ accent: Color, u: CGFloat) -> some View {
-        let size = TextTheme.wu(200) * u
-        let metrics = CanvasTextObject.Font.classic.uiFont(weight: .bold, size: size)
-        // CSS line-height 1: the glyph's ascent + descent sits centred in a box `size` tall, so the
-        // text's own top lands half the difference above the line box's top.
-        let lineBoxInset = (size - (metrics.ascender - metrics.descender)) / 2
-        return Text("\u{201C}")
-            .font(CanvasTextObject.Font.classic.face(weight: .bold, size: size))
-            .foregroundStyle(accent)
-            // FLAGGED LITERAL — C-176 §2: quote opacity 0.22, no token.
-            .opacity(0.22)
-            .fixedSize()
-            .ui2Element("Quote mark")
-            .offset(x: TextTheme.wu(18) * u, y: TextTheme.wu(70) * u + lineBoxInset)
-    }
-
-    /// §2b ring: ⌀300 with a 2 line, right −140, top 60, accent @ 0.6; clipped at the right edge.
-    private func ring(_ accent: Color, u: CGFloat) -> some View {
-        let diameter = TextTheme.wu(300)
-        return Circle()
-            .strokeBorder(accent, lineWidth: TextTheme.wu(2) * u)
-            // FLAGGED LITERAL — C-176 §2: ring opacity 0.6, no token.
-            .opacity(0.6)
-            .frame(width: diameter * u, height: diameter * u)
-            .ui2Element("Ring")
-            .offset(x: (Self.canvasWidth + TextTheme.wu(140) - diameter) * u, y: TextTheme.wu(60) * u)
     }
 
     /// §2b dots: a dot grid over the first band — r 1.4 softening to 1.6, tile 22, each dot at its
@@ -274,26 +253,6 @@ struct TextThemeDecorations: View {
         }
     }
 
-    /// §2b cross: a 28 × 42 box centred on x, top 104; a full-height bar 2 wide down its middle and
-    /// a crossbar 2 tall at 30% of its height.
-    private func cross(_ accent: Color, u: CGFloat) -> some View {
-        let width = TextTheme.wu(28)
-        let height = TextTheme.wu(42)
-        let line = TextTheme.wu(2)
-        return ZStack(alignment: .topLeading) {
-            accent
-                .frame(width: line * u, height: height * u)
-                .offset(x: (width - line) / 2 * u)
-            accent
-                .frame(width: width * u, height: line * u)
-                // FLAGGED LITERAL — C-176 §2b: crossbar at 30% of the box.
-                .offset(y: height * 0.3 * u)
-        }
-        .frame(width: width * u, height: height * u, alignment: .topLeading)
-        .ui2Element("Cross")
-        .offset(x: (Self.canvasWidth - width) / 2 * u, y: TextTheme.wu(104) * u)
-    }
-
     /// §2b tab: 56 × 6, left 28, top 120.
     private func tab(_ accent: Color, u: CGFloat) -> some View {
         accent
@@ -345,7 +304,7 @@ struct TextThemeDecorations: View {
     /// The height the page-long decorations cover, in canvas units: the first band, or the whole
     /// page when long text grows it past the band (owner 2026-12-14 — a decoration that wraps text
     /// grows with the text). Frame, corners, side bar, ruled lines and dots use it; the accents
-    /// placed from the top (rule, tab, quote, ring, cross) do not move.
+    /// placed from the top (rule, tab) do not move.
     static func span(height: CGFloat, u: CGFloat) -> CGFloat {
         guard u > 0 else { return band }
         return max(band, height / u)
