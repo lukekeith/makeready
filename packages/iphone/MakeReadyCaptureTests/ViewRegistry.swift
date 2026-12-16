@@ -5348,7 +5348,7 @@ private func ui2C174ThemeCards(kind: String, card: CaptureUI2ThemeSheetCard, ids
             "background": .object(["color": .string("#1C1C1E")]), "actions": .array([]),
             "content": .object(["type": .string("canvas"), "verticalAnchor": .string("center"), "objects": .array([])])
         ]))
-        let page = ActivitiesEditorContainer.textThemeCardPage(empty)
+        let page = ActivitiesEditorContainer.textThemeCardPage(empty, catalogue: .builtIn)
         for id in ids {
             let theme = id == ActivitiesEditorContainer.blankSlateItemID ? nil : MakeReady.TextTheme.named(id)
             guard theme != nil || id == ActivitiesEditorContainer.blankSlateItemID else {
