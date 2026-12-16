@@ -348,9 +348,10 @@ struct CoverDesign {
 
 extension CoverDesign {
     /// member-preview D11: the design `id` in a served (or the built-in) catalogue. An id the catalogue does not
-    /// hold, or an entry this build cannot draw, gets `middle` (D22) — the catalogue's, else the built-in one.
+    /// hold, or a family this build cannot draw, gets `middle` (D22) — the catalogue's, else the built-in one. A line
+    /// art this build cannot draw is only dropped from the design (`init(entry:)`), never the whole design.
     static func resolve(id: String, in designs: DesignCatalogue) -> CoverDesign {
-        if let entry = designs.coverDesigns.first(where: { $0.id == id }), entry.drawable,
+        if let entry = designs.coverDesigns.first(where: { $0.id == id }),
            let design = CoverDesign(entry: entry) {
             return design
         }

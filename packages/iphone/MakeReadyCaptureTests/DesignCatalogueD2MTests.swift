@@ -18,4 +18,20 @@ final class DesignCatalogueD2MTests: XCTestCase {
         XCTAssertEqual(unknown.slot(.title).anchor, middle.slot(.title).anchor)
         XCTAssertEqual(unknown.slot(.eyebrow).font, middle.slot(.eyebrow).font)
     }
+
+    /// D11: a known family whose only unknown value is a line-art key draws without the drawing, not as `middle`.
+    func testServedCoverWithUnknownArtKeyDrawsWithoutTheDrawing() throws {
+        var entry = try XCTUnwrap(DesignCatalogue.builtIn.coverDesigns.first { $0.lineArt != nil && $0.id != "middle" })
+        let builtIn = CoverDesign.resolve(id: entry.id, in: .builtIn)
+        entry.id = "served"
+        entry.lineArt?.artKey = "no-such-art"
+        var served = DesignCatalogue.builtIn
+        served.coverDesigns.append(entry)
+        let design = CoverDesign.resolve(id: "served", in: served)
+        XCTAssertNil(design.lineArt)
+        XCTAssertEqual(design.family, builtIn.family)
+        XCTAssertEqual(design.starterStockId, builtIn.starterStockId)
+        XCTAssertEqual(design.slot(.title).size, builtIn.slot(.title).size)
+        XCTAssertNotNil(builtIn.lineArt)
+    }
 }
