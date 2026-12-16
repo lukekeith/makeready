@@ -7,7 +7,7 @@ import { prisma } from '../lib/prisma.js'
 import { ContentError } from './content-errors.js'
 import { resolveLessonAccess } from './lesson-version.service.js'
 import { canManageOrgContent, enrollmentManageFilter } from './permission.js'
-import { PREVIEW_TOKEN_TTL_SECONDS, previewSecret, signPreviewToken, type PreviewClaims } from './preview-token.js'
+import { PREVIEW_TOKEN_TTL_SECONDS, previewSecret, signPreviewToken, verifyPreviewToken, type PreviewClaims } from './preview-token.js'
 
 type Tx = Prisma.TransactionClient
 
@@ -106,4 +106,15 @@ export async function assertPreviewAccess(claims: PreviewClaims): Promise<void> 
     return
   }
   if (!(await resolveLessonAccess(prisma, claims.userId, version.lessonId))) throw gone()
+}
+
+/** D15's order for every read under `/api/preview/*`: signature (401), expiry (410), then access (404 `PREVIEW_GONE`). */
+export async function authorizePreviewToken(token: string): Promise<PreviewClaims> {
+  const verified = verifyPreviewToken(token)
+  if (!verified.ok) {
+    if (verified.reason === 'expired') throw new ContentError(410, 'PREVIEW_EXPIRED', 'This preview has expired')
+    throw new ContentError(401, 'PREVIEW_INVALID', 'Invalid preview token')
+  }
+  await assertPreviewAccess(verified.claims)
+  return verified.claims
 }

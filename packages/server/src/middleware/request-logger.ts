@@ -25,6 +25,7 @@ const SKIP_PREFIXES = [
   '/themes/',                // static CSS files
   '/api/activity-logs',      // don't log log queries
   '/api/admin/activity-logs', // don't log admin log queries
+  '/api/preview/',           // the path carries a preview token (member-preview D42)
 ]
 
 function shouldSkip(path: string): boolean {
