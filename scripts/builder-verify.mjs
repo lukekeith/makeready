@@ -17,7 +17,7 @@ function run(cmd, args, cwd = root, env = process.env) {
 function noServerEnv() {
   for (const name of ['.env', '.env.test']) {
     try { lstatSync(join(root, 'packages/server', name)) } catch (e) { if (e.code === 'ENOENT') continue; throw e }
-    throw new Error(`Verifier refuses packages/server/${name}; use a clean disposable checkout (never read the 1Password pipe)`)
+    throw new Error(`Verifier refuses packages/server/${name}; use a clean disposable checkout (never read the real secrets)`)
   }
 }
 const safeEnv = {

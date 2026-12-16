@@ -20,9 +20,9 @@ asking** — owner ruling 2026-12-09: "if I run that and my phone is plugged in 
 just build/start the app on my phone". Build from the current checkout:
 
 ```bash
-cd iphone && xcodebuild -project MakeReady.xcodeproj -scheme MakeReady \
-  -destination 'id=00008150-000471E01440401C' -derivedDataPath ../build-device -allowProvisioningUpdates build
-cd .. && git checkout iphone/MakeReady/Info.plist   # the build bumps CFBundleVersion
+cd packages/iphone && xcodebuild -project MakeReady.xcodeproj -scheme MakeReady \
+  -destination 'id=00008150-000471E01440401C' -derivedDataPath ../../build-device -allowProvisioningUpdates build
+cd ../.. && git checkout packages/iphone/MakeReady/Info.plist   # the build bumps CFBundleVersion
 xcrun devicectl device install app --device 194BD8EF-9735-59B9-A133-925DC19B1BD1 \
   build-device/Build/Products/Debug-iphoneos/MakeReady.app
 ```
@@ -57,11 +57,11 @@ exits, the app was closed or crashed: say which (a crash leaves a `MakeReady-*.i
   `nav: calendar → root › activitiesEditor`, `nav: section Library`, `nav: overlay video-recorder`
   (UI2ShellModel), `calendar: mode day`, `calendar: day Wednesday, December 9, 2026`, `menu: lesson menu
   open` / `→ Edit lesson` / `dismissed`, `calendar: event tap ignored (…)`. Map a destination to its
-  container under `iphone/MakeReady/UI2/Containers/` and its d2m view under `iphone/MakeReadyUI/`. Other
+  container under `packages/iphone/MakeReady/UI2/Containers/` and its d2m view under `packages/iphone/MakeReadyUI/`. Other
   screens' in-screen menus and sheets don't report yet — say so rather than guess, and offer to add a
   `WatchLog.note` for the one the owner is testing.
 - **Adding watch lines:** only through `WatchLog.note(...)` (never a bare `Log.*`/print for watch
-  purposes), from app code under `iphone/MakeReady/` — d2m views stay side-effect free; give them a
+  purposes), from app code under `packages/iphone/MakeReady/` — d2m views stay side-effect free; give them a
   report-only `on…Change` callback (fast lane, `input-added-with-default`) and log in the container.
 - **What went wrong?** — `grep -a -iE "error|fail|warn|cancel" "$L" | tail`; `[state]` lines are
   `recordError` calls (context names the screen and action).

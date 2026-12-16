@@ -8,7 +8,7 @@
 
 **Architecture:** MakeReady media are ordinary `Media` rows in one flagged Organization (`isMakeReady`) owned by a disabled system user; one read rule opens them to every signed-in user and the generic write paths refuse that org. A new cross-source listing (`/api/media/browse`, `/api/media/sources`) feeds the iPhone Media page, which filters by Source on-device; covers picked from the library carry `sourceMediaId` so the server records a usage instead of capturing a copy.
 
-**Tech Stack:** server — Express + Prisma + Atlas (YAML schema), vitest, R2 via `uploadImageVariants`; iphone — SwiftUI `@Observable` + Actions, UI2 shell (`UI2Destination`, `.filterMenuPresentation`, `ActionMenuOverlay`), d2m channel for `iphone/MakeReadyUI/`, XCTest in `MakeReadyCaptureTests`.
+**Tech Stack:** server — Express + Prisma + Atlas (YAML schema), vitest, R2 via `uploadImageVariants`; iphone — SwiftUI `@Observable` + Actions, UI2 shell (`UI2Destination`, `.filterMenuPresentation`, `ActionMenuOverlay`), d2m channel for `packages/iphone/MakeReadyUI/`, XCTest in `MakeReadyCaptureTests`.
 
 **Spec:** `docs/features/media-library/SPEC.md` · code map: `.builder/media-library/audit-digest.md`
 
@@ -16,9 +16,9 @@
 
 - Read FIRST the recipe skill or REFERENCE section named on your task's `Recipe:` line, then the SPEC section it implements. The spec is the contract, and **SPEC §Contract is frozen** — if the shape you need differs from it, STOP and report it rather than changing either side.
 - **Your task touches ONE app.** Its `App:` line says which. Do not edit another app "while you are in there": a consumer change that is not in your task is a contract violation the spec did not authorize.
-- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `server/src` edit, or your test hits the old code.
+- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `packages/server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `packages/server/src` edit, or your test hits the old code.
 - Client: Vue islands mounted into Blade, not an SPA (except `/admin`); Pinia domain stores for API data and UI stores for view state, never a component-level `fetch`; admin API through the `/admin/api/{path}` proxy; design-token SCSS only — `npm run guard` enforces it and you report your DELTA, not a green exit; 🔴 never `window.confirm`/`alert`/`prompt` — use the confirm-dialog service with a `.btn--danger` confirm.
-- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `iphone/`, never the repo root. 🔴 You stage your commit and STOP — an iPhone commit is the human's to approve.
+- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `packages/iphone/`, never the repo root. 🔴 You stage your commit and STOP — an iPhone commit is the human's to approve.
 - Tests ship WITH the task: a service's unit test, a route's request test, a component's test, a schema change's `schema:validate` in the same commit. TDD: the failing test first.
 - Commits: **exactly one commit for this task** — code and tests together — `<type>(media-library): <subject>` where TICKET is the one in your brief. If review sends you back, each fix round is its own commit. **Never `git commit --amend`.**
 - Never create a branch, a worktree or a ticket. Never open a PR. Never write to monday.com. Never hand-edit a committed migration. Never write a UI 2.0 contract, registry row or note — those belong to `/ui2-*` and `/d2m-*`.
@@ -28,25 +28,25 @@
 
 | Phase | App | Tasks | Goal | Gates |
 |---|---|---|---|---|
-| 1 | server | 1–3 | MakeReady org exists, its media are readable everywhere and writable only through the super-admin API | `cd server && npx tsc --noEmit` · `npx tsc --noEmit -p fixtures` · `npm run test:run` (scratch DB) · `npm run schema:validate` · `docker restart makeready-server` |
+| 1 | server | 1–3 | MakeReady org exists, its media are readable everywhere and writable only through the super-admin API | `cd packages/server && npx tsc --noEmit` · `npx tsc --noEmit -p fixtures` · `npm run test:run` (scratch DB) · `npm run schema:validate` · `docker restart makeready-server` |
 | 2 | server | 4–7 | browse/sources, library-pick covers, event capture, import command + fixtures; contract frozen | same as phase 1 |
-| 3 | iphone | 8 | d2m delivers the Source chip on media-home and the media-picker screen | `npm run ios:build-check` · `cd iphone && swiftlint --baseline .swiftlint-baseline.json` |
-| 4 | iphone | 9–13 | the app reads browse, filters by source, uploads, and picks covers from the library | `npm run ios:build-check -- --test` · `cd iphone && swiftlint --baseline .swiftlint-baseline.json` |
+| 3 | iphone | 8 | d2m delivers the Source chip on media-home and the media-picker screen | `npm run ios:build-check` · `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` |
+| 4 | iphone | 9–13 | the app reads browse, filters by source, uploads, and picks covers from the library | `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` |
 
 ---
 
 ### Task 1: MakeReady org flag, system owner and `ensureMakeReadyOrg`
 App: server
 Phase: 1
-Recipe: `/api` · server/.claude/CLAUDE.md §Database Management
+Recipe: `/api` · packages/server/.claude/CLAUDE.md §Database Management
 
 **Files:**
-- Modify: `server/schema/schema.yaml` (Organization, ~506-540) — add `isMakeReady`
-- Generated: `server/prisma/schema.prisma`, `server/atlas/migrations/*` (via schema:generate + atlas diff)
-- Create: `server/src/services/makeready-library.ts`
-- Modify: `server/src/services/organization.ts:144-163` — filter `isMakeReady: false`
-- Modify: `server/scripts/schema/run-seeds.ts:293-320` — skip the MakeReady org
-- Test: `server/src/services/__tests__/makeready-library.test.ts`
+- Modify: `packages/server/schema/schema.yaml` (Organization, ~506-540) — add `isMakeReady`
+- Generated: `packages/server/prisma/schema.prisma`, `packages/server/atlas/migrations/*` (via schema:generate + atlas diff)
+- Create: `packages/server/src/services/makeready-library.ts`
+- Modify: `packages/server/src/services/organization.ts:144-163` — filter `isMakeReady: false`
+- Modify: `packages/server/scripts/schema/run-seeds.ts:293-320` — skip the MakeReady org
+- Test: `packages/server/src/services/__tests__/makeready-library.test.ts`
 
 **Interfaces:**
 - Produces: `MAKEREADY_ORG_ID`, `MAKEREADY_SYSTEM_USER_ID` (fixed UUID constants), `ensureMakeReadyOrg(): Promise<{ orgId: string; userId: string }>`, `isMakeReadyOrg(orgId: string): Promise<boolean>` (memoized per process).
@@ -77,7 +77,7 @@ describe('ensureMakeReadyOrg', () => {
 })
 ```
 
-- [ ] **Step 2: Run it and watch it fail** — `cd server && DATABASE_URL=postgresql://postgres:postgres@localhost:5434/mr_test_scratch npx vitest run src/services/__tests__/makeready-library.test.ts` → FAIL, module not found (🔴 scratch DB only: create it with `docker exec makeready-postgres createdb -U postgres mr_test_scratch`, apply migrations with atlas `--var database_url=…/mr_test_scratch`, drop it after)
+- [ ] **Step 2: Run it and watch it fail** — `cd packages/server && DATABASE_URL=postgresql://postgres:postgres@localhost:5434/mr_test_scratch npx vitest run src/services/__tests__/makeready-library.test.ts` → FAIL, module not found (🔴 scratch DB only: create it with `docker exec makeready-postgres createdb -U postgres mr_test_scratch`, apply migrations with atlas `--var database_url=…/mr_test_scratch`, drop it after)
 
 - [ ] **Step 3: Schema** — in `schema.yaml` Organization fields add:
 
@@ -92,7 +92,7 @@ and an index `- fields: [isMakeReady]`. Run `npm run schema:validate && npm run 
 - [ ] **Step 4: Service**
 
 ```ts
-// server/src/services/makeready-library.ts — media-library D6/D15
+// packages/server/src/services/makeready-library.ts — media-library D6/D15
 import { prisma } from '../db.js'
 export const MAKEREADY_ORG_ID = '0a4e5e11-0000-4000-8000-00000000a11b'
 export const MAKEREADY_SYSTEM_USER_ID = '0a4e5e11-0000-4000-8000-00000000a11a'
@@ -131,10 +131,10 @@ Phase: 1
 Recipe: `/api` · SPEC D16
 
 **Files:**
-- Modify: `server/src/services/permission.ts:179-251` (`hasPermission` — media.read on a MakeReady-org media row)
-- Modify: `server/src/services/media-library.ts:470-475` (usages detail) and `server/src/routes/media.ts:1580-1630` (usages/detail)
-- Modify: `server/src/routes/media.ts:1171-1311, 1386` (upload, batch) and `:996` (DELETE)
-- Test: `server/src/routes/__tests__/media-makeready-access.test.ts`
+- Modify: `packages/server/src/services/permission.ts:179-251` (`hasPermission` — media.read on a MakeReady-org media row)
+- Modify: `packages/server/src/services/media-library.ts:470-475` (usages detail) and `packages/server/src/routes/media.ts:1580-1630` (usages/detail)
+- Modify: `packages/server/src/routes/media.ts:1171-1311, 1386` (upload, batch) and `:996` (DELETE)
+- Test: `packages/server/src/routes/__tests__/media-makeready-access.test.ts`
 
 **Interfaces:**
 - Consumes: `isMakeReadyOrg`, `ensureMakeReadyOrg`, `MAKEREADY_ORG_ID` (Task 1)
@@ -160,9 +160,9 @@ Phase: 1
 Recipe: `/api` · SPEC D2, D15, D18, §Contract
 
 **Files:**
-- Modify: `server/src/services/makeready-library.ts` — `createMakeReadyMedia`, `updateMakeReadyMedia`, `deleteMakeReadyMedia`
-- Create: `server/src/routes/makeready-media.ts`; mount in `server/src/index.ts` beside the media routes (~276/446)
-- Test: `server/src/routes/__tests__/makeready-media.test.ts`
+- Modify: `packages/server/src/services/makeready-library.ts` — `createMakeReadyMedia`, `updateMakeReadyMedia`, `deleteMakeReadyMedia`
+- Create: `packages/server/src/routes/makeready-media.ts`; mount in `packages/server/src/index.ts` beside the media routes (~276/446)
+- Test: `packages/server/src/routes/__tests__/makeready-media.test.ts`
 
 **Interfaces:**
 - Consumes: `ensureMakeReadyOrg` (Task 1); `uploadImageVariants` and `extractImageMetadata` as used by `/media/upload` (media.ts:1206-1240)
@@ -180,9 +180,9 @@ Phase: 2
 Recipe: `/api` · SPEC D4, D16, D17, §Contract · build-time risk F11: register both GETs above `GET /media/:mediaId` (media.ts:394)
 
 **Files:**
-- Modify: `server/src/services/media-library.ts` — `listSources(userId)`, `listBrowse(filters)` reusing `listLibrary`'s where-builder
-- Modify: `server/src/routes/media.ts` (new GETs above :394, with OpenAPI blocks)
-- Test: `server/src/routes/__tests__/media-browse.test.ts`
+- Modify: `packages/server/src/services/media-library.ts` — `listSources(userId)`, `listBrowse(filters)` reusing `listLibrary`'s where-builder
+- Modify: `packages/server/src/routes/media.ts` (new GETs above :394, with OpenAPI blocks)
+- Test: `packages/server/src/routes/__tests__/media-browse.test.ts`
 
 **Interfaces:**
 - Consumes: `getUserOrganizations`, `ensureMakeReadyOrg`, `MAKEREADY_ORG_ID`, `hasPermission`
@@ -200,10 +200,10 @@ Phase: 2
 Recipe: `/api` · SPEC D10, D12
 
 **Files:**
-- Modify: `server/src/routes/groups.ts:1265-1345`, `server/src/routes/programs.ts:3905-3985` — zod `sourceMediaId: z.string().uuid().optional()`
-- Modify: `server/src/routes/events.ts:1334-1398` — capture
-- Modify: `server/src/services/media-library.ts` — `recordLibraryPick({ sourceMediaId, resourceOrgId, usageType, resourceId, resourceName })`
-- Test: `server/src/routes/__tests__/cover-library-pick.test.ts`
+- Modify: `packages/server/src/routes/groups.ts:1265-1345`, `packages/server/src/routes/programs.ts:3905-3985` — zod `sourceMediaId: z.string().uuid().optional()`
+- Modify: `packages/server/src/routes/events.ts:1334-1398` — capture
+- Modify: `packages/server/src/services/media-library.ts` — `recordLibraryPick({ sourceMediaId, resourceOrgId, usageType, resourceId, resourceName })`
+- Test: `packages/server/src/routes/__tests__/cover-library-pick.test.ts`
 
 **Interfaces:**
 - Consumes: `isMakeReadyOrg`, `captureToLibrary`
@@ -221,9 +221,9 @@ Phase: 2
 Recipe: `/api` · SPEC D5, D15 · build-time risk F10: resize to 1200px before posting, back off on 429
 
 **Files:**
-- Modify: `server/src/services/makeready-library.ts` — `importFromCatalog(items: CatalogItem[], opts)`; re-upload when `objectExists` is false (as `placeLadder`, fixtures/images.ts:203-208)
-- Create: `server/scripts/media-makeready-import.ts`; `server/package.json` script `media:makeready:import`
-- Test: `server/src/services/__tests__/makeready-import.test.ts`
+- Modify: `packages/server/src/services/makeready-library.ts` — `importFromCatalog(items: CatalogItem[], opts)`; re-upload when `objectExists` is false (as `placeLadder`, fixtures/images.ts:203-208)
+- Create: `packages/server/scripts/media-makeready-import.ts`; `packages/server/package.json` script `media:makeready:import`
+- Test: `packages/server/src/services/__tests__/makeready-import.test.ts`
 
 **Interfaces:**
 - Consumes: `createMakeReadyMedia` (Task 3)
@@ -238,14 +238,14 @@ Recipe: `/api` · SPEC D5, D15 · build-time risk F10: resize to 1200px before p
 ### Task 7: Fixtures — 223 MakeReady covers and a second org; freeze the contract
 App: server
 Phase: 2
-Recipe: `server/fixtures/README.md` · SPEC D5, D20
+Recipe: `packages/server/fixtures/README.md` · SPEC D5, D20
 
 **Files:**
-- Modify: `server/fixtures/images.ts` (manifest type + `makeready` list + per-image `tags`; import inside the storage gate 219-224)
-- Modify: `server/fixtures/refresh-images.ts` (select every live `Use=cover`, write flat, record tags)
-- Modify: `server/fixtures/base.ts:123-150` (second org "Northside Fellowship", FIXTURE_USER_ID Admin) and `server/fixtures/ids.ts`
-- Modify: `server/fixtures/__tests__/base.db.test.ts:63-85` (counts)
-- Add: `server/fixtures/images/*.jpg` (new covers) + `manifest.json`
+- Modify: `packages/server/fixtures/images.ts` (manifest type + `makeready` list + per-image `tags`; import inside the storage gate 219-224)
+- Modify: `packages/server/fixtures/refresh-images.ts` (select every live `Use=cover`, write flat, record tags)
+- Modify: `packages/server/fixtures/base.ts:123-150` (second org "Northside Fellowship", FIXTURE_USER_ID Admin) and `packages/server/fixtures/ids.ts`
+- Modify: `packages/server/fixtures/__tests__/base.db.test.ts:63-85` (counts)
+- Add: `packages/server/fixtures/images/*.jpg` (new covers) + `manifest.json`
 
 **Interfaces:**
 - Consumes: `importFromCatalog` (Task 6)
@@ -264,7 +264,7 @@ Phase: 3
 Recipe: root CLAUDE.md §d2m-built views · SPEC D7, D9 · build-time risk F13: the picker screen is new in d2m
 
 **Files:**
-- Modified by d2m (never by hand): `iphone/MakeReadyUI/Screens/Media/MediaHomeScreen.swift`, a new `iphone/MakeReadyUI/Screens/Media/MediaPickerScreen.swift`, `ViewRegistry.swift`
+- Modified by d2m (never by hand): `packages/iphone/MakeReadyUI/Screens/Media/MediaHomeScreen.swift`, a new `packages/iphone/MakeReadyUI/Screens/Media/MediaPickerScreen.swift`, `ViewRegistry.swift`
 
 **Interfaces:**
 - Produces (as d2m names them — read the result and record the exact inputs in the ledger): media-home State gains a Source chip (first chip, label rule as Tags) with an `onSource` closure; `MediaPickerScreen` = C-040 header (back, title "Choose image") + media-home's body, tile tap → `onTap(id, frame)`.
@@ -279,10 +279,10 @@ Phase: 4
 Recipe: `/ios-error-surface` · SPEC §iphone State
 
 **Files:**
-- Modify: `iphone/MakeReady/State/Models/MediaModels.swift:40-98` (`MediaLibraryItem.organizationId: String?`, `isMakeReady: Bool?`; new `MediaSource`)
-- Modify: `iphone/MakeReady/State/AppState.swift` (`mediaSources`, `mediaSourcesKey`, clear on sign-out 954-999)
-- Modify: `iphone/MakeReady/State/Actions/MediaActions.swift:183-233` (`loadSources()`, `loadAllMedia()`)
-- Test: `iphone/MakeReadyCaptureTests/ModelDecodingTests.swift`, `MediaLoadAllPhotosTests.swift`, `StatePersistenceRoundTripTests.swift`
+- Modify: `packages/iphone/MakeReady/State/Models/MediaModels.swift:40-98` (`MediaLibraryItem.organizationId: String?`, `isMakeReady: Bool?`; new `MediaSource`)
+- Modify: `packages/iphone/MakeReady/State/AppState.swift` (`mediaSources`, `mediaSourcesKey`, clear on sign-out 954-999)
+- Modify: `packages/iphone/MakeReady/State/Actions/MediaActions.swift:183-233` (`loadSources()`, `loadAllMedia()`)
+- Test: `packages/iphone/MakeReadyCaptureTests/ModelDecodingTests.swift`, `MediaLoadAllPhotosTests.swift`, `StatePersistenceRoundTripTests.swift`
 
 **Interfaces:**
 - Produces: `struct MediaSource: Codable, Identifiable, Hashable { id, name: String; isMakeReady, canUpload: Bool }`; `MediaActions.loadSources() async`; `MediaActions.loadAllMedia(pageSize: Int = 200) async -> PhotoLoadOutcome` against `/api/media/browse`; `AppState.mediaSourcesKey: String?` (sorted source ids joined by ",").
@@ -299,9 +299,9 @@ Phase: 4
 Recipe: `/ios-error-surface` · SPEC D13, D8
 
 **Files:**
-- Create: `iphone/MakeReady/State/Actions/MediaUploadQueue.swift`
-- Modify: `iphone/MakeReady/State/Actions/MediaActions.swift:396-452` (`uploadPhoto(image:orgId:sourceData:)`, `uploadVideo(url:orgId:)` via `/media/upload` `type: 'video'` + the returned `uploadUrl`)
-- Test: `iphone/MakeReadyCaptureTests/MediaUploadQueueTests.swift`
+- Create: `packages/iphone/MakeReady/State/Actions/MediaUploadQueue.swift`
+- Modify: `packages/iphone/MakeReady/State/Actions/MediaActions.swift:396-452` (`uploadPhoto(image:orgId:sourceData:)`, `uploadVideo(url:orgId:)` via `/media/upload` `type: 'video'` + the returned `uploadUrl`)
+- Test: `packages/iphone/MakeReadyCaptureTests/MediaUploadQueueTests.swift`
 
 **Interfaces:**
 - Consumes: `MediaSource` (Task 9)
@@ -319,8 +319,8 @@ Phase: 4
 Recipe: SPEC D7, D22
 
 **Files:**
-- Modify: `iphone/MakeReady/UI2/Containers/Media/MediaHomeMapper.swift:27-94`
-- Test: `iphone/MakeReadyCaptureTests/MediaHomeMapperTests.swift`
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Media/MediaHomeMapper.swift:27-94`
+- Test: `packages/iphone/MakeReadyCaptureTests/MediaHomeMapperTests.swift`
 
 **Interfaces:**
 - Consumes: `MediaSource`, item `organizationId`/`isMakeReady` (Task 9)
@@ -338,9 +338,9 @@ Phase: 4
 Recipe: `/present-overlay` · `/ios-error-surface` · SPEC D7, D8, D13
 
 **Files:**
-- Modify: `iphone/MakeReady/UI2/Containers/Media/MediaHomeContainer.swift` (load gate on `mediaSourcesKey`, `loadSources` + `loadAllMedia`, Source chip menu, PhotosPicker, Upload-to)
-- Modify: `iphone/MakeReady/UI2/Shell/TopNavHost.swift:100-108` (Media add slot → container upload)
-- Test: `iphone/MakeReadyCaptureTests/MediaHomeContainerTests.swift`
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Media/MediaHomeContainer.swift` (load gate on `mediaSourcesKey`, `loadSources` + `loadAllMedia`, Source chip menu, PhotosPicker, Upload-to)
+- Modify: `packages/iphone/MakeReady/UI2/Shell/TopNavHost.swift:100-108` (Media add slot → container upload)
+- Test: `packages/iphone/MakeReadyCaptureTests/MediaHomeContainerTests.swift`
 
 **Interfaces:**
 - Consumes: Tasks 8–11
@@ -358,14 +358,14 @@ Phase: 4
 Recipe: `/push-page` · `/present-overlay` · SPEC D9, D10
 
 **Files:**
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/ImageFramingModel.swift:5-11` (`newPick(UIImage, takenAt: String? = nil, sourceMediaId: String? = nil)`)
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverContainer.swift:60-91,213-220`, `iphone/MakeReady/UI2/Containers/Members/EditMemberAvatarContainer.swift:73`
-- Modify: `iphone/MakeReady/UI2/Containers/Shared/CoverOwner.swift:30-53` (`save(… sourceMediaId:)`, coverTap no-cover → menu)
-- Modify: `iphone/MakeReady/State/Actions/GroupActions.swift:370-410`, `ProgramActions.swift:671-710` (body `sourceMediaId`)
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/GroupDetailContainer.swift:122-177`, `Programs/StudyProgramHomeContainer.swift:94-106,185-215` (menu rows)
-- Modify: `iphone/MakeReady/UI2/Shell/UI2ShellModel.swift:19-60` (`.chooseCoverFromLibrary(owner: CoverOwner)`), `UI2Shell.swift:187-212`
-- Create: `iphone/MakeReady/UI2/Containers/Media/MediaPickerContainer.swift`
-- Test: `iphone/MakeReadyCaptureTests/CoverLibraryPickTests.swift`
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/ImageFramingModel.swift:5-11` (`newPick(UIImage, takenAt: String? = nil, sourceMediaId: String? = nil)`)
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverContainer.swift:60-91,213-220`, `packages/iphone/MakeReady/UI2/Containers/Members/EditMemberAvatarContainer.swift:73`
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Shared/CoverOwner.swift:30-53` (`save(… sourceMediaId:)`, coverTap no-cover → menu)
+- Modify: `packages/iphone/MakeReady/State/Actions/GroupActions.swift:370-410`, `ProgramActions.swift:671-710` (body `sourceMediaId`)
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/GroupDetailContainer.swift:122-177`, `Programs/StudyProgramHomeContainer.swift:94-106,185-215` (menu rows)
+- Modify: `packages/iphone/MakeReady/UI2/Shell/UI2ShellModel.swift:19-60` (`.chooseCoverFromLibrary(owner: CoverOwner)`), `UI2Shell.swift:187-212`
+- Create: `packages/iphone/MakeReady/UI2/Containers/Media/MediaPickerContainer.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/CoverLibraryPickTests.swift`
 
 **Interfaces:**
 - Consumes: `MediaPickerScreen` (Task 8), mapper (Task 11), `loadAllMedia` (Task 9)

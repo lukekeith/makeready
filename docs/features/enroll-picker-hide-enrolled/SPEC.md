@@ -33,9 +33,9 @@ scheduled — select anyway" when the draft's schedule dates fall on the group's
 fetched by `EnrollSelectScheduleContainer.existingLessonDates`[3]. The checklist screen already has one
 amber warning line, `groupIneligibleMessage`, under the Group row[4]. `POST /api/enrollments` has no
 duplicate-pair check[5].
-[1] iphone/MakeReady/UI2/Containers/Enrollments/EnrollPickerWarnings.swift; EnrollSelectProgramContainer.swift; EnrollSelectGroupContainer.swift
-[2] iphone/MakeReady/State/Models/EnrollmentModels.swift:184 [3] EnrollSelectScheduleContainer.swift:43
-[4] iphone/MakeReadyUI/Screens/Groups/GroupsEnrollProgramScreen.swift:73 [5] server/src/routes/enrollments.ts:137
+[1] packages/iphone/MakeReady/UI2/Containers/Enrollments/EnrollPickerWarnings.swift; EnrollSelectProgramContainer.swift; EnrollSelectGroupContainer.swift
+[2] packages/iphone/MakeReady/State/Models/EnrollmentModels.swift:184 [3] EnrollSelectScheduleContainer.swift:43
+[4] packages/iphone/MakeReadyUI/Screens/Groups/GroupsEnrollProgramScreen.swift:73 [5] packages/server/src/routes/enrollments.ts:137
 
 **Approaches considered.** Chosen: mute + block + fixed metadata text (owner, after first choosing hide).
 Rejected: hiding unavailable rows — the leader can't see why a program is missing; keeping the menus —
@@ -103,7 +103,7 @@ No schema change (established 2026-10-29).
 
 ## server
 
-`server/src/routes/enrollments.ts` POST `/enrollments`: the D6 guard placed before the transaction that
+`packages/server/src/routes/enrollments.ts` POST `/enrollments`: the D6 guard placed before the transaction that
 creates the enrollment, schedules, events and welcome post. Swagger block gains the 409.
 
 ## iphone
@@ -117,7 +117,7 @@ creates the enrollment, schedules, events and welcome post. Swagger block gains 
 - `EnrollChecklistMapper` sets `scheduleWarningMessage` per D5 from the draft and the fetched lesson dates;
   `EnrollChecklistContainer` fetches them per D8.
 - Enroll's error path maps 409 `already_enrolled` to D7's banner text.
-- d2m: three `request_project_change` calls (D9) — `iphone/MakeReadyUI/` is never edited by hand.
+- d2m: three `request_project_change` calls (D9) — `packages/iphone/MakeReadyUI/` is never edited by hand.
 
 ## Testing
 

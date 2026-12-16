@@ -116,14 +116,14 @@ not part of the row.
 
 ## 5. Data & API
 
-Read-only screen. Verified against the makeready-api MCP + `server/prisma/schema.prisma`
+Read-only screen. Verified against the makeready-api MCP + `packages/server/prisma/schema.prisma`
 2026-09-02:
 
 | Need | Endpoint | Status |
 |---|---|---|
-| Invite record (recipient phone, sent date, inviter, per-group status + dates) | `GET /api/invites/{token}` (verified — public, token-addressed; `server/src/routes/invites.ts`) | **API-GAP: leader-facing invite detail** — the design aggregates MULTIPLE group invitations under one recipient phone, but `Invite` is one row per token with a single `groupId`; needs an assembled by-recipient payload (invites + statuses) with leader auth |
+| Invite record (recipient phone, sent date, inviter, per-group status + dates) | `GET /api/invites/{token}` (verified — public, token-addressed; `packages/server/src/routes/invites.ts`) | **API-GAP: leader-facing invite detail** — the design aggregates MULTIPLE group invitations under one recipient phone, but `Invite` is one row per token with a single `groupId`; needs an assembled by-recipient payload (invites + statuses) with leader auth |
 | Linked member (avatar, name, age, role, birthday, joined) | `Member.birthday`/`gender` verified earlier; member lookup by phone + `GET /api/members/{memberId}/profile` (verified) | ✅ pieces exist; linkage-by-phone rule belongs to the assembled payload |
-| Invitation timeline (sent / link-clicked / invited / accepted events) | — (`Invite` has only `createdAt`/`acceptedAt`; no click tracking or event log) | **API-GAP: invite event history** — an event model (shape: invite ref, type from a closed taxonomy, timestamp, group ref) + capture of link-click events in the join flow (`server/src/routes/join.ts`) |
+| Invitation timeline (sent / link-clicked / invited / accepted events) | — (`Invite` has only `createdAt`/`acceptedAt`; no click tracking or event log) | **API-GAP: invite event history** — an event model (shape: invite ref, type from a closed taxonomy, timestamp, group ref) + capture of link-click events in the join flow (`packages/server/src/routes/join.ts`) |
 
 Writes: none.
 
@@ -147,7 +147,7 @@ capabilities:
 | Legacy element | Disposition |
 |---|---|
 | `ShareInviteSheet` (org-wide QR/join-code invite creation — `Components/`, per `leader-app-library-page` dossier) | **not this screen** — creation/sharing flow is unplaced in 2.0; gap-analysis candidate |
-| Web join flows (`/join/{token}`, `server/src/routes/join.ts`) + `GET /api/invites/{token}` | **carried as the data source**; the join flow additionally must emit the timeline's click events (§5 gap) |
+| Web join flows (`/join/{token}`, `packages/server/src/routes/join.ts`) + `GET /api/invites/{token}` | **carried as the data source**; the join flow additionally must emit the timeline's click events (§5 gap) |
 | Group join-requests review (`MemberRequestsPage`, Respond flows) | **distinct surface** — requests ≠ invites; stays with its own 2.0 screen when specced |
 | `Route.swift` — no invite-related case exists (verified by grep 2026-09-02) | n/a (new screen) |
 

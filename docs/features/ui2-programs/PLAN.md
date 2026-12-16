@@ -17,9 +17,9 @@
 
 - Read FIRST the recipe skill or REFERENCE section named on your task's `Recipe:` line, then the SPEC section it implements. The spec is the contract, and **SPEC §Contract is frozen** — if the shape you need differs from it, STOP and report it rather than changing either side.
 - **Your task touches ONE app.** Its `App:` line says which. Do not edit another app "while you are in there": a consumer change that is not in your task is a contract violation the spec did not authorize.
-- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `server/src` edit, or your test hits the old code.
+- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `packages/server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `packages/server/src` edit, or your test hits the old code.
 - Client: Vue islands mounted into Blade, not an SPA (except `/admin`); Pinia domain stores for API data and UI stores for view state, never a component-level `fetch`; admin API through the `/admin/api/{path}` proxy; design-token SCSS only — `npm run guard` enforces it and you report your DELTA, not a green exit; 🔴 never `window.confirm`/`alert`/`prompt` — use the confirm-dialog service with a `.btn--danger` confirm.
-- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `iphone/`, never the repo root. 🔴 You stage your commit and STOP — an iPhone commit is the human's to approve.
+- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `packages/iphone/`, never the repo root. 🔴 You stage your commit and STOP — an iPhone commit is the human's to approve.
 - Capture: fixtures are manifest-driven and twins additive-only; register a new twin in the component-capture map and check its BEM root for a collision with a legacy web component before naming it; restart the capture server after editing an adapter, and rebuild the client bundle before any web capture.
 - Tests ship WITH the task: a service's unit test, a route's request test, a component's test or `/compare` diff, a schema change's `schema:validate` in the same commit. TDD: the failing test first.
 - Commits: **exactly one commit for this task** — code and tests together — `<type>(ui2-programs): <subject>` where TICKET is the one in your brief. If review sends you back, each fix round is its own commit. **Never `git commit --amend`.**
@@ -30,11 +30,11 @@
 
 | Phase | App | Tasks | Goal | Gates |
 |---|---|---|---|---|
-| 1 | server | 1–3 | the columns exist; create works without a template; the list is widened, filtered and carries every field | `cd server && npx tsc --noEmit` · `cd server && npx tsc --noEmit -p fixtures` · `cd server && npm run test:run` · `cd server && npm run schema:validate` · `docker restart makeready-server` |
-| 2 | server | 4–7 | detail/PATCH/cover/add-lesson match §Contract, fixtures seed the walk — contract FREEZES | `cd server && npx tsc --noEmit` · `cd server && npx tsc --noEmit -p fixtures` · `cd server && npm run test:run` · `docker restart makeready-server` |
-| 3 | iphone | 8–10 | the phone decodes, patches and saves programs; the shell has the routes | `npm run ios:build-check -- --test` · `cd iphone && swiftlint --baseline .swiftlint-baseline.json` |
-| 4 | iphone | 11–13 | Programs list, create and the program page work on live data | `npm run ios:build-check -- --test` · `cd iphone && swiftlint --baseline .swiftlint-baseline.json` |
-| 5 | iphone | 14–16 | field edits and the cover flow; legacy surfaces proven unreferenced | `npm run ios:build-check -- --test` · `cd iphone && swiftlint --baseline .swiftlint-baseline.json` |
+| 1 | server | 1–3 | the columns exist; create works without a template; the list is widened, filtered and carries every field | `cd packages/server && npx tsc --noEmit` · `cd packages/server && npx tsc --noEmit -p fixtures` · `cd packages/server && npm run test:run` · `cd packages/server && npm run schema:validate` · `docker restart makeready-server` |
+| 2 | server | 4–7 | detail/PATCH/cover/add-lesson match §Contract, fixtures seed the walk — contract FREEZES | `cd packages/server && npx tsc --noEmit` · `cd packages/server && npx tsc --noEmit -p fixtures` · `cd packages/server && npm run test:run` · `docker restart makeready-server` |
+| 3 | iphone | 8–10 | the phone decodes, patches and saves programs; the shell has the routes | `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` |
+| 4 | iphone | 11–13 | Programs list, create and the program page work on live data | `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` |
+| 5 | iphone | 14–16 | field edits and the cover flow; legacy surfaces proven unreferenced | `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` |
 
 ---
 
@@ -44,8 +44,8 @@ Phase: 1
 Recipe: /api · REFERENCE §Schema & API changes (SPEC Data plan)
 
 **Files:**
-- Modify: `server/schema/schema.yaml:1950-2040` (StudyProgram fields, relations, indexes) and `:125-128`, `:181-184` (User back-relation)
-- Create: `server/atlas/migrations/<generated>.sql` (+ `atlas.sum`)
+- Modify: `packages/server/schema/schema.yaml:1950-2040` (StudyProgram fields, relations, indexes) and `:125-128`, `:181-184` (User back-relation)
+- Create: `packages/server/atlas/migrations/<generated>.sql` (+ `atlas.sum`)
 - Regenerate: Prisma client (in the container)
 
 **Interfaces:**
@@ -83,9 +83,9 @@ Recipe: /api · REFERENCE §Schema & API changes (SPEC Data plan)
         nullable: true
 ```
   Relation `leader: {type: many_to_one, target: User, fields: [leaderId], references: [id], name: StudyProgramLeader, onDelete: SetNull, nullable: true}`; index `- fields: [leaderId]`; on User add the `ledStudyPrograms` one_to_many back-relation named `StudyProgramLeader` beside `studyPrograms`. (Match the exact key spelling Group uses for enum/text/json fields.)
-- [ ] **Step 2: Validate** — `cd server && npm run schema:validate` → PASS
+- [ ] **Step 2: Validate** — `cd packages/server && npm run schema:validate` → PASS
 - [ ] **Step 3: Generate the migration** with the atlas `--var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev` form (never `npm run schema:diff` — 1Password `.env`), append `UPDATE "study_programs" SET "leaderId" = "creatorId" WHERE "leaderId" IS NULL;` (precedent `atlas/migrations/20261027064150.sql:8`), `atlas migrate hash`, apply to the dev DB, `docker exec makeready-server npx prisma generate`, `docker restart makeready-server`.
-- [ ] **Step 4: Typecheck** — `cd server && npx tsc --noEmit` → PASS
+- [ ] **Step 4: Typecheck** — `cd packages/server && npx tsc --noEmit` → PASS
 - [ ] **Step 5: Commit** — `feat(ui2-programs): StudyProgram settings, leader and cover-framing columns`
 
 ### Task 2: Template-less create + the program payload mapper
@@ -94,9 +94,9 @@ Phase: 1
 Recipe: /api
 
 **Files:**
-- Create: `server/src/services/study-program.service.ts`
-- Modify: `server/src/routes/programs.ts:215-365` (POST create)
-- Test: `server/src/services/__tests__/study-program.service.test.ts`, `server/src/routes/__tests__/programs-create.request.test.ts`
+- Create: `packages/server/src/services/study-program.service.ts`
+- Modify: `packages/server/src/routes/programs.ts:215-365` (POST create)
+- Test: `packages/server/src/services/__tests__/study-program.service.test.ts`, `packages/server/src/routes/__tests__/programs-create.request.test.ts`
 
 **Interfaces:**
 - Produces: `toProgramPayload<T extends {creator?: {name: string|null}|null, leader?: {name: string|null}|null}>(p: T): Omit<T,'creator'|'leader'> & {creatorName: string|null, leaderName: string|null}`; `createBlankProgram(input: {name: string, description?: string|null, userId: string, organizationId: string|null}): Promise<StudyProgram>`; `PROGRAM_NAME_INCLUDE = { creator: {select:{name:true}}, leader: {select:{name:true}} }`.
@@ -126,7 +126,7 @@ it('still requires an existing template when templateId is sent', async () => {
   expect((await request(app()).post('/api/programs').send({ name: 'X', templateId: '00000000-0000-0000-0000-000000000000' })).status).toBe(404)
 })
 ```
-- [ ] **Step 2: Run and watch them fail** — `cd server && npx vitest run src/services/__tests__/study-program.service.test.ts src/routes/__tests__/programs-create.request.test.ts` → FAIL
+- [ ] **Step 2: Run and watch them fail** — `cd packages/server && npx vitest run src/services/__tests__/study-program.service.test.ts src/routes/__tests__/programs-create.request.test.ts` → FAIL
 - [ ] **Step 3: Implement** — the service (`toProgramPayload`, `createBlankProgram` writing `days: 0, isPublished: false, creatorId, leaderId: userId, updatedById: userId, organizationId` with `include: PROGRAM_NAME_INCLUDE`); in the route zod make `templateId: z.string().uuid().optional()`, `name: z.string().trim().min(1).max(200)`; branch `if (!body.templateId) { const program = await createBlankProgram({...}); return res.status(201).json({ success: true, program: toProgramPayload(program) }) }` before the template lookup; the template path also sets `leaderId: userId` and returns `toProgramPayload` with the include (match the route's existing success status).
 - [ ] **Step 4: Run and watch them pass** — same command → PASS
 - [ ] **Step 5: Commit** — `feat(ui2-programs): create a program without a template`
@@ -137,8 +137,8 @@ Phase: 1
 Recipe: /api
 
 **Files:**
-- Modify: `server/src/services/study-program.service.ts`, `server/src/services/permission.ts` (visibility helper), `server/src/routes/programs.ts:406-499`
-- Test: `server/src/services/__tests__/study-program.service.test.ts`, `server/src/routes/__tests__/programs-list.request.test.ts`
+- Modify: `packages/server/src/services/study-program.service.ts`, `packages/server/src/services/permission.ts` (visibility helper), `packages/server/src/routes/programs.ts:406-499`
+- Test: `packages/server/src/services/__tests__/study-program.service.test.ts`, `packages/server/src/routes/__tests__/programs-list.request.test.ts`
 
 **Interfaces:**
 - Consumes: `getManageableOrgIds(userId)`, `isSuperAdmin(userId)` (permission.ts), `toProgramPayload`.
@@ -161,9 +161,9 @@ it('owner, Admin role-holder and super admin see private programs', async () => 
 it('400s an orgId outside the scope', async () => { expect((await request(app()).get('/api/programs?orgId=zz')).status).toBe(400) })
 it('returns org id/name, names and the D12 fields per program', async () => { /* select includes them; batched organization.findMany */ })
 ```
-- [ ] **Step 2: Run and watch them fail** — `cd server && npx vitest run src/services/__tests__/study-program.service.test.ts src/routes/__tests__/programs-list.request.test.ts` → FAIL
+- [ ] **Step 2: Run and watch them fail** — `cd packages/server && npx vitest run src/services/__tests__/study-program.service.test.ts src/routes/__tests__/programs-list.request.test.ts` → FAIL
 - [ ] **Step 3: Implement** — scope = `getManageableOrgIds(userId)` ∪ `user.organizationId`; privacy helper: orgs the caller owns (`organization.ownerId = userId`) or holds a `UserRole` whose role name is `Admin` in; the route builds `where` through `buildProgramListWhere` (keeps `isActive: true`, `tag`, `isPublished`, `groupId`), validates `orgId` ∈ scope (else 400), adds to the `select` (`:461`): `organizationId, leaderId, isPrivate, ageRangeMin, ageRangeMax, maxMembers, memberDirectoryAccess, coverOriginalUrl, coverFraming, creator:{select:{name}}, leader:{select:{name}}`, batches `organization.findMany({where:{id:{in}}, select:{id,name}})` for `organizationName`, maps through `toProgramPayload`.
-- [ ] **Step 4: Run and watch them pass** — same command → PASS; `cd server && npm run test:run` → PASS
+- [ ] **Step 4: Run and watch them pass** — same command → PASS; `cd packages/server && npm run test:run` → PASS
 - [ ] **Step 5: Commit** — `feat(ui2-programs): program list across managed orgs with the private filter`
 
 ### Task 4: Detail + PATCH — names, settings, org-move check, program manage filter
@@ -172,17 +172,17 @@ Phase: 2
 Recipe: /api
 
 **Files:**
-- Modify: `server/src/services/permission.ts` (`programManageFilter`), `server/src/routes/programs.ts:63-71` (drop the route-local `mutationFilter` for the import), `:684-802` (detail select), `:844-1049` (PATCH)
-- Test: `server/src/routes/__tests__/programs-edit-fields.request.test.ts`
+- Modify: `packages/server/src/services/permission.ts` (`programManageFilter`), `packages/server/src/routes/programs.ts:63-71` (drop the route-local `mutationFilter` for the import), `:684-802` (detail select), `:844-1049` (PATCH)
+- Test: `packages/server/src/routes/__tests__/programs-edit-fields.request.test.ts`
 
 **Interfaces:**
 - Consumes: `isAgeRangeInverted` (`services/group-fields.ts`), `toProgramPayload`.
 - Produces: `programManageFilter(userId): Promise<Prisma.StudyProgramWhereInput>` (same effect as today's `mutationFilter`); PATCH body keys `isPrivate`, `ageRange: {min:number|null, max:number|null} | null`, `maxMembers: number|null`, `memberDirectoryAccess`, `leaderId: string|null`, `description: string|null`.
 
 - [ ] **Step 1: Write the failing tests** — PATCH each key incl. explicit nulls; `ageRange` inverted → 400 (and one bound sent against the stored other bound); `leaderId` not owner/role-holder of `program.organizationId` → 400; `organizationId` into an org the caller neither owns nor holds a role in → 403; `coverImageUrl` sets `coverOriginalUrl: null, coverFraming: Prisma.DbNull`; detail returns `creatorName`, `leaderName` and the D12 fields.
-- [ ] **Step 2: Run and watch them fail** — `cd server && npx vitest run src/routes/__tests__/programs-edit-fields.request.test.ts` → FAIL
+- [ ] **Step 2: Run and watch them fail** — `cd packages/server && npx vitest run src/routes/__tests__/programs-edit-fields.request.test.ts` → FAIL
 - [ ] **Step 3: Implement** — copy groups' PATCH patterns (`groups.ts:945-1040`): zod additions, `ageRange` → `ageRangeMin/Max` with `isAgeRangeInverted` against stored values, org-move check, then the `leaderId` check against the (possibly moved) org; detail `select` adds the D15 fields + names; responses map through `toProgramPayload`.
-- [ ] **Step 4: Run and watch them pass** — same command; then `cd server && npm run test:run` → PASS
+- [ ] **Step 4: Run and watch them pass** — same command; then `cd packages/server && npm run test:run` → PASS
 - [ ] **Step 5: Commit** — `feat(ui2-programs): program detail and PATCH carry settings, leader and names`
 
 ### Task 5: Program cover with original + framing
@@ -191,14 +191,14 @@ Phase: 2
 Recipe: /api
 
 **Files:**
-- Modify: `server/src/services/group-cover.ts:20-114`, `server/src/routes/programs.ts:3780-3870`
-- Test: `server/src/services/__tests__/group-cover.test.ts` (stays green), `server/src/routes/__tests__/programs-cover-image.request.test.ts`
+- Modify: `packages/server/src/services/group-cover.ts:20-114`, `packages/server/src/routes/programs.ts:3780-3870`
+- Test: `packages/server/src/services/__tests__/group-cover.test.ts` (stays green), `packages/server/src/routes/__tests__/programs-cover-image.request.test.ts`
 
 **Interfaces:**
 - Produces: `saveCover(owner: {kind:'group'|'program', id: string, coverOriginalUrl: string|null}, input): Promise<{coverImageUrl, coverOriginalUrl, coverFraming}>`; `saveGroupCover` kept as a wrapper. Route body `{imageData, contentType, originalData?, framing?}`; response adds top-level `coverOriginalUrl`, `coverFraming`.
 
 - [ ] **Step 1: Write the failing tests** — legacy body still works; `originalData` + `framing` stored and returned top-level; `originalData` without `framing` → 400; R2 keys keep the `programs/program-` prefix.
-- [ ] **Step 2: Run and watch them fail** — `cd server && npx vitest run src/routes/__tests__/programs-cover-image.request.test.ts src/services/__tests__/group-cover.test.ts` → FAIL (new file)
+- [ ] **Step 2: Run and watch them fail** — `cd packages/server && npx vitest run src/routes/__tests__/programs-cover-image.request.test.ts src/services/__tests__/group-cover.test.ts` → FAIL (new file)
 - [ ] **Step 3: Implement** — prefix map `{group: 'groups', program: 'programs'}` and base `${kind}-${id}`; owner-typed prisma update; route uses `programManageFilter`, captures to the library under `program.organizationId`.
 - [ ] **Step 4: Run and watch them pass** — same command → PASS
 - [ ] **Step 5: Commit** — `feat(ui2-programs): program cover keeps its original and framing`
@@ -209,24 +209,24 @@ Phase: 2
 Recipe: /api · tiny
 
 **Files:**
-- Test: `server/src/routes/__tests__/programs-add-lesson.request.test.ts`
+- Test: `packages/server/src/routes/__tests__/programs-add-lesson.request.test.ts`
 
 **Interfaces:**
 - Consumes: `POST /api/programs/:id/lessons` as it is (`programs.ts:3910-4031`).
 
 - [ ] **Step 1: Write the test** — a program with no lessons → creates `dayNumber: 1` and updates `days: 1` in the transaction.
-- [ ] **Step 2: Run it** — `cd server && npx vitest run src/routes/__tests__/programs-add-lesson.request.test.ts` → PASS (behaviour verified at audit; a FAIL means fix the route here)
+- [ ] **Step 2: Run it** — `cd packages/server && npx vitest run src/routes/__tests__/programs-add-lesson.request.test.ts` → PASS (behaviour verified at audit; a FAIL means fix the route here)
 - [ ] **Step 3: Commit** — `test(ui2-programs): add-lesson creates day 1 on an empty program`
 
 ### Task 7: Fixture layers for the three screens — and the contract freeze
 App: server
 Phase: 2
-Recipe: server/fixtures/README.md (house rule: fixtures)
+Recipe: packages/server/fixtures/README.md (house rule: fixtures)
 
 **Files:**
-- Create: `server/fixtures/screens/study-programs.ts`, `create-study-program.ts`, `study-program-home.ts`
-- Modify: `server/fixtures/ids.ts` (kinds), the screen registry the README names
-- Test: `server/fixtures/__tests__/` (the layers' DB test, as groups-detail's)
+- Create: `packages/server/fixtures/screens/study-programs.ts`, `create-study-program.ts`, `study-program-home.ts`
+- Modify: `packages/server/fixtures/ids.ts` (kinds), the screen registry the README names
+- Test: `packages/server/fixtures/__tests__/` (the layers' DB test, as groups-detail's)
 
 **Interfaces:**
 - Consumes: `FIXTURE_ORG_ID`, `FIXTURE_LEADER_USER_ID`, `fixtureId('program', n)`, base PROGRAMS.
@@ -234,18 +234,18 @@ Recipe: server/fixtures/README.md (house rule: fixtures)
 - [ ] **Step 1: Write the failing DB test** — after `full`: "Foundations of Faith" has a description, `isPrivate: false`, age 18–35, maxMembers 40, `NAMES_ONLY`, `leaderId = FIXTURE_LEADER_USER_ID`, ≥3 enrollments; program 3 is private, created by Nathan; program 4 "Empty Program" has 0 lessons, 0 enrollments, no cover; base counts under `empty` unchanged.
 - [ ] **Step 2: Run and watch it fail** — the fixtures DB test command from the README → FAIL
 - [ ] **Step 3: Implement** — `study-program-home.ts` updates base program 1 and creates programs 3 and 4 (fixed ids, dates from `ctx.now`); `study-programs.ts` an empty layer registering the screen unless the list needs more; `create-study-program.ts` empty layer.
-- [ ] **Step 4: Run and watch it pass**; `cd server && npx tsc --noEmit -p fixtures` → PASS
+- [ ] **Step 4: Run and watch it pass**; `cd packages/server && npx tsc --noEmit -p fixtures` → PASS
 - [ ] **Step 5: Freeze** — `node <builder>/scripts/advance.mjs docs/features/ui2-programs --set "contract=frozen <YYYY-MM-DD>" --head --commit "chore(ui2-programs): contract frozen"` after the phase gates pass
 - [ ] **Step 6: Commit** — `feat(ui2-programs): fixture layers for the program screens`
 
 ### Task 8: StudyProgram decodes the new fields without risking the cache
 App: iphone
 Phase: 3
-Recipe: iphone/.claude/CLAUDE.md §State Management · /ios-error-surface
+Recipe: packages/iphone/.claude/CLAUDE.md §State Management · /ios-error-surface
 
 **Files:**
-- Modify: `iphone/MakeReady/State/Models/StudyModels.swift:19-127`
-- Test: `iphone/MakeReadyCaptureTests/ProgramDecodingTests.swift` (new), `StatePersistenceRoundTripTests.swift`
+- Modify: `packages/iphone/MakeReady/State/Models/StudyModels.swift:19-127`
+- Test: `packages/iphone/MakeReadyCaptureTests/ProgramDecodingTests.swift` (new), `StatePersistenceRoundTripTests.swift`
 
 **Interfaces:**
 - Produces: `StudyProgram.creatorName, leaderName, leaderId, organizationId, organizationName, coverOriginalUrl: String?`, `isPrivate: Bool?`, `ageRangeMin, ageRangeMax, maxMembers: Int?`, `memberDirectoryAccess: DirectoryAccess?` (Group's enum), `coverFraming: ImageFraming?`.
@@ -253,18 +253,18 @@ Recipe: iphone/.claude/CLAUDE.md §State Management · /ios-error-surface
 - [ ] **Step 1: Write the failing tests** — decode with every key absent (all nil), present (values), and wrong-typed `coverFraming`/`memberDirectoryAccess` (nil, no throw); encode → decode round trip keeps all 12.
 - [ ] **Step 2: Run and watch them fail** — `npm run ios:build-check -- --test` → FAIL
 - [ ] **Step 3: Implement** — CodingKeys + `decodeIfPresent` (the two tolerant ones `(try? c.decodeIfPresent(...)) ?? nil`, as `GroupModels.swift:106`) + `encodeIfPresent` in `encode(to:)`; memberwise defaults nil.
-- [ ] **Step 4: Run and watch them pass** — same → PASS; swiftlint from `iphone/`
+- [ ] **Step 4: Run and watch them pass** — same → PASS; swiftlint from `packages/iphone/`
 - [ ] **Step 5: Commit** — `feat(ui2-programs): StudyProgram decodes settings, leader and cover framing`
 
 ### Task 9: ProgramActions — create, patch, cover, forget, lesson paging
 App: iphone
 Phase: 3
-Recipe: iphone/.claude/CLAUDE.md §State Management · /ios-error-surface
+Recipe: packages/iphone/.claude/CLAUDE.md §State Management · /ios-error-surface
 
 **Files:**
-- Modify: `iphone/MakeReady/State/Actions/ProgramActions.swift:94,116-155,194-275,366-406,565-590`
-- Create: `iphone/MakeReady/State/Models/ProgramPatch.swift`
-- Test: `iphone/MakeReadyCaptureTests/ProgramPatchTests.swift`, `ProgramActionsTests.swift`
+- Modify: `packages/iphone/MakeReady/State/Actions/ProgramActions.swift:94,116-155,194-275,366-406,565-590`
+- Create: `packages/iphone/MakeReady/State/Models/ProgramPatch.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/ProgramPatchTests.swift`, `ProgramActionsTests.swift`
 
 **Interfaces:**
 - Produces: `ProgramActions.createProgram(name: String) async throws -> StudyProgram`; `updateProgram(id: String, patch: ProgramPatch) async throws -> StudyProgram`; `saveCover(programId: String, rendered: UIImage, framing: ImageFraming?, original: UIImage?) async throws -> CoverSaveResult`; `forgetProgram(id: String)`; `getProgram` replaces `programLessonIndex[id]` after the last page. `ProgramPatch` = Group's `GroupPatch` shape with `name`, `description: String??`, `isPrivate`, `ageRange: AgeRangePatch??`, `maxMembers: Int??`, `memberDirectoryAccess`, `leaderId: String??` (explicit null encoded).
@@ -281,8 +281,8 @@ Phase: 3
 Recipe: /push-page · /nav-route
 
 **Files:**
-- Modify: `iphone/MakeReady/UI2/Shell/UI2ShellModel.swift:5-49,77-80`, `UI2Shell.swift:181-213`, `TopNavHost.swift:97-102`
-- Test: `iphone/MakeReadyCaptureTests/UI2ShellModelTests.swift:295-302`
+- Modify: `packages/iphone/MakeReady/UI2/Shell/UI2ShellModel.swift:5-49,77-80`, `UI2Shell.swift:181-213`, `TopNavHost.swift:97-102`
+- Test: `packages/iphone/MakeReadyCaptureTests/UI2ShellModelTests.swift:295-302`
 
 **Interfaces:**
 - Produces: `UI2Destination.studyProgramHome(id: String, name: String)`, `.createStudyProgram`, `.editProgramField(programId: String, field: ProgramField)`, `.editProgramCover(programId: String, source: ImageEditSource)` (full-screen); `refreshableSection` includes `.programs`; `refreshAction .programs → StudyProgramsContainer.refresh(authManager:)`. The shell's section pull-to-refresh goes through `MakeReadyUI/PullToRefresh.swift`'s `.pullToRefresh(_:)` (owner 2026-10-28: one reusable pull-down reload) — swap the shell's bare `.refreshable` for it in this task.
@@ -296,11 +296,11 @@ Recipe: /push-page · /nav-route
 ### Task 11: Programs list container
 App: iphone
 Phase: 4
-Recipe: iphone/.claude/CLAUDE.md §State Management · F1 cleared: both d2m changes done and committed (0d56019)
+Recipe: packages/iphone/.claude/CLAUDE.md §State Management · F1 cleared: both d2m changes done and committed (0d56019)
 
 **Files:**
-- Create: `iphone/MakeReady/UI2/Containers/Programs/StudyProgramsContainer.swift`, `StudyProgramsMapper.swift`
-- Test: `iphone/MakeReadyCaptureTests/StudyProgramsMapperTests.swift`
+- Create: `packages/iphone/MakeReady/UI2/Containers/Programs/StudyProgramsContainer.swift`, `StudyProgramsMapper.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/StudyProgramsMapperTests.swift`
 
 **Interfaces:**
 - Consumes: `AppState.orderedPrograms`, `groupLeaders`, `myOrganizations`; `ProgramActions.loadPrograms(forceRefresh:)`, `loadGroupLeaders`, `GroupActions.loadMyOrganizations`; the screen as landed (0d56019): `State { searchText, orgFilterVisible, orgFilterLabel, leaderFilterLabel, orgOptions, leaderOptions, selectedOrgs, selectedLeaders, loading, failed, programTitles, programDescriptions, programEnrollmentCounts, programCoverURLs }`, `onSearch`, `onSaveOrgs(Set<String>)`, `onSaveLeaders(Set<String>)`, `onOpenProgram(Int)`, `onRetry` (the error state's Retry line). The screen filters search text itself (diacritic-insensitive, min 2) — the mapper does not.
@@ -313,11 +313,11 @@ Recipe: iphone/.claude/CLAUDE.md §State Management · F1 cleared: both d2m chan
 ### Task 12: Program page container
 App: iphone
 Phase: 4
-Recipe: iphone/.claude/CLAUDE.md §State Management · /ios-error-surface · F1 cleared: both d2m changes done and committed (0d56019)
+Recipe: packages/iphone/.claude/CLAUDE.md §State Management · /ios-error-surface · F1 cleared: both d2m changes done and committed (0d56019)
 
 **Files:**
-- Create: `iphone/MakeReady/UI2/Containers/Programs/StudyProgramHomeHost.swift`, `StudyProgramHomeContainer.swift`, `StudyProgramHomeMapper.swift`
-- Test: `iphone/MakeReadyCaptureTests/StudyProgramHomeMapperTests.swift`, `StudyProgramHomeContainerTests.swift`
+- Create: `packages/iphone/MakeReady/UI2/Containers/Programs/StudyProgramHomeHost.swift`, `StudyProgramHomeContainer.swift`, `StudyProgramHomeMapper.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/StudyProgramHomeMapperTests.swift`, `StudyProgramHomeContainerTests.swift`
 
 **Interfaces:**
 - Consumes: `ProgramActions.getProgram`, `getProgramEnrollments(programId:forceRefresh:)`, `addLesson`, `forgetProgram`; `GroupDetailMapper` label helpers; the screen as landed (0d56019): `showsHeader`, `State.loading`/`State.failed` (failed draws the header + "Unable to load program, pull down to refresh"), `onRetry`, `onCoverTap`, `onEditField(label)`, `onSelectDay`, `onAddLesson`, `StudyProgramHomeScreen.lessonScrollID(_:)`; `.pullToRefresh(_:)` from `MakeReadyUI/PullToRefresh.swift`.
@@ -333,8 +333,8 @@ Phase: 4
 Recipe: /push-page · F1 cleared: the d2m change is done and committed (0d56019)
 
 **Files:**
-- Create: `iphone/MakeReady/UI2/Containers/Programs/CreateStudyProgramContainer.swift`
-- Test: `iphone/MakeReadyCaptureTests/CreateProgramSubmitTests.swift`
+- Create: `packages/iphone/MakeReady/UI2/Containers/Programs/CreateStudyProgramContainer.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/CreateProgramSubmitTests.swift`
 
 **Interfaces:**
 - Produces: `CreateProgramSubmit.run(title: String, creating: Bool) async -> Result` (as `CreateGroupSubmit.run`).
@@ -349,9 +349,9 @@ Phase: 5
 Recipe: /push-page · /ios-error-surface
 
 **Files:**
-- Create: `iphone/MakeReady/UI2/Containers/Programs/ProgramFieldEditor.swift`, `ProgramFieldEditContainer.swift`, `iphone/MakeReady/UI2/Containers/Shared/FieldEditRules.swift` (helpers lifted from `GroupFieldEditor`)
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/GroupFieldEditor.swift` (use the lifted helpers)
-- Test: `iphone/MakeReadyCaptureTests/ProgramFieldEditorTests.swift`; `GroupFieldEditorTests` stays green
+- Create: `packages/iphone/MakeReady/UI2/Containers/Programs/ProgramFieldEditor.swift`, `ProgramFieldEditContainer.swift`, `packages/iphone/MakeReady/UI2/Containers/Shared/FieldEditRules.swift` (helpers lifted from `GroupFieldEditor`)
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/GroupFieldEditor.swift` (use the lifted helpers)
+- Test: `packages/iphone/MakeReadyCaptureTests/ProgramFieldEditorTests.swift`; `GroupFieldEditorTests` stays green
 
 **Interfaces:**
 - Produces: `enum ProgramField { name, description, visibility, ageRange, maxMembers, memberDirectoryAccess }`; `ProgramFieldEditModel.page(field:program:saving:errorMessage:)`; `patch(for:value:) -> ProgramPatch`.
@@ -366,8 +366,8 @@ Phase: 5
 Recipe: /present-overlay · /transition-review
 
 **Files:**
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverContainer.swift:10-265`, `CoverViewerOverlay.swift:17-81`, the cover-tap helper in `GroupDetailContainer.swift` (generalise over original/cover/framing)
-- Create: `iphone/MakeReady/UI2/Containers/Programs/EditProgramCoverContainer.swift` (thin, over the generalised container)
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverContainer.swift:10-265`, `CoverViewerOverlay.swift:17-81`, the cover-tap helper in `GroupDetailContainer.swift` (generalise over original/cover/framing)
+- Create: `packages/iphone/MakeReady/UI2/Containers/Programs/EditProgramCoverContainer.swift` (thin, over the generalised container)
 - Modify: `StudyProgramHomeContainer.swift` (cover tap → picker / C-066 menu / viewer)
 - Test: `EditGroupCoverContainerTests`, `GroupDetailCoverTapTests` stay green; `ProgramCoverTapTests.swift` (new)
 

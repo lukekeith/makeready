@@ -7,9 +7,9 @@
 legacy UI out of the `MakeReady` target, and wire Login → Shell (TabBar + TopNav) → Home → Profile
 stopgap on the existing foundations.
 
-**Architecture:** d2m keeps owning the pure, prop-driven views under `iphone/MakeReadyUI/`; those
+**Architecture:** d2m keeps owning the pure, prop-driven views under `packages/iphone/MakeReadyUI/`; those
 files compile into the capture framework AND the app target (SPEC D29). Hand-written wiring lives in
-`iphone/MakeReady/UI2/` — `UI2Root` (auth gate), `Shell/` (tab/section state, TabBar + TopNav host),
+`packages/iphone/MakeReady/UI2/` — `UI2Root` (auth gate), `Shell/` (tab/section state, TabBar + TopNav host),
 `Containers/` (AppState → screen `State`, callbacks → Actions). Data goes through `State/Actions/`
 into `AppState`, never from a view.
 
@@ -23,9 +23,9 @@ capture — Node (`capture/lib/ui2-tokens.mjs`), the capture server + simulator 
 
 - Read FIRST the recipe skill or REFERENCE section named on your task's `Recipe:` line, then the SPEC section it implements. The spec is the contract, and **SPEC §Contract is frozen** — if the shape you need differs from it, STOP and report it rather than changing either side.
 - **Your task touches ONE app.** Its `App:` line says which. Do not edit another app "while you are in there": a consumer change that is not in your task is a contract violation the spec did not authorize.
-- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `server/src` edit, or your test hits the old code.
+- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `packages/server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `packages/server/src` edit, or your test hits the old code.
 - Client: Vue islands mounted into Blade, not an SPA (except `/admin`); Pinia domain stores for API data and UI stores for view state, never a component-level `fetch`; admin API through the `/admin/api/{path}` proxy; design-token SCSS only — `npm run guard` enforces it and you report your DELTA, not a green exit; 🔴 never `window.confirm`/`alert`/`prompt` — use the confirm-dialog service with a `.btn--danger` confirm.
-- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `iphone/`, never the repo root. 🔴 You stage your commit and STOP — an iPhone commit is the human's to approve.
+- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `packages/iphone/`, never the repo root. 🔴 You stage your commit and STOP — an iPhone commit is the human's to approve.
 - Capture: fixtures are manifest-driven and twins additive-only; register a new twin in the component-capture map and check its BEM root for a collision with a legacy web component before naming it; restart the capture server after editing an adapter, and rebuild the client bundle before any web capture.
 - Tests ship WITH the task: a service's unit test, a route's request test, a component's test or `/compare` diff, a schema change's `schema:validate` in the same commit. TDD: the failing test first.
 - Commits: **exactly one commit for this task** — code and tests together — `<type>(ui2-shell): <subject>` where TICKET is the one in your brief. If review sends you back, each fix round is its own commit. **Never `git commit --amend`.**
@@ -36,12 +36,12 @@ capture — Node (`capture/lib/ui2-tokens.mjs`), the capture server + simulator 
 
 | Phase | App | Tasks | Goal | Gates |
 |---|---|---|---|---|
-| 1 | iphone | 1–2 | `UI2Preview` is `MakeReadyUI` at `iphone/MakeReadyUI/` — target, scripts, SwiftLint, capture Swift targets renamed; nothing else changes | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd iphone && swiftlint` |
+| 1 | iphone | 1–2 | `UI2Preview` is `MakeReadyUI` at `packages/iphone/MakeReadyUI/` — target, scripts, SwiftLint, capture Swift targets renamed; nothing else changes | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint` |
 | 2 | capture | 3 | capture tooling + `.claude` tooling follow the rename; a re-capture proves it pixel-neutral (D18) | `curl -s localhost:5950/api/compare/manifest` · `node capture/runners/compare/diff.mjs …` |
-| 3 | iphone | 4–8 | the clean break: 1.0 capture cases retired, models moved, legacy out of the target, 2.0 files in it, `UI2Root` + Login wired with the auth fixes — an archivable login-only 2.0 build | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd iphone && swiftlint` |
-| 4 | iphone | 9–10 | the shell: TabBar always, TopNav (swipe + morph) on Home only, empty pages, initial load (⛔ needs SPEC F2 — `shell-topnav`/`shell-tabs` specced in d2m) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd iphone && swiftlint` |
-| 5 | iphone | 11–13 | Home live: `DashboardActions` → `AppState.dashboard` → mapper → `HomeDashboardContainer` (⛔ needs SPEC F3 — `home-dashboard` rebuilt without app chrome) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd iphone && swiftlint` |
-| 6 | iphone | 14–15 | Profile stopgap: Sign out + DEV-only environment switcher | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd iphone && swiftlint` |
+| 3 | iphone | 4–8 | the clean break: 1.0 capture cases retired, models moved, legacy out of the target, 2.0 files in it, `UI2Root` + Login wired with the auth fixes — an archivable login-only 2.0 build | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint` |
+| 4 | iphone | 9–10 | the shell: TabBar always, TopNav (swipe + morph) on Home only, empty pages, initial load (⛔ needs SPEC F2 — `shell-topnav`/`shell-tabs` specced in d2m) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint` |
+| 5 | iphone | 11–13 | Home live: `DashboardActions` → `AppState.dashboard` → mapper → `HomeDashboardContainer` (⛔ needs SPEC F3 — `home-dashboard` rebuilt without app chrome) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint` |
+| 6 | iphone | 14–15 | Profile stopgap: Sign out + DEV-only environment switcher | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint` |
 
 ---
 
@@ -51,13 +51,13 @@ Phase: 1
 Recipe: SPEC §iphone Phase 1 + D1, D18, D23 (mechanical; no companion skill covers a target rename)
 
 **Files:**
-- Move: `iphone/MakeReady/UI2Preview/` → `iphone/MakeReadyUI/` (`git mv`)
-- Create: `iphone/scripts/rename-ui2-target.rb` (one-shot; deleted in this task's commit)
-- Modify: `iphone/MakeReady.xcodeproj/project.pbxproj` (via the script)
-- Modify: `iphone/MakeReadyCapture/MakeReadyCaptureApp.swift:14,104`
-- Modify: `iphone/MakeReadyCaptureTests/CaptureRunner.swift:13,83,90,113,322`
-- Modify: `iphone/MakeReadyCaptureTests/ViewRegistry.swift` (import at :15, comment :13, every `UI2Preview.` qualifier)
-- Modify: every `iphone/MakeReadyUI/**/*.swift` header comment, `iphone/MakeReadyUI/README.md`, `iphone/MakeReadyUI/Tokens.swift` header line
+- Move: `packages/iphone/MakeReady/UI2Preview/` → `packages/iphone/MakeReadyUI/` (`git mv`)
+- Create: `packages/iphone/scripts/rename-ui2-target.rb` (one-shot; deleted in this task's commit)
+- Modify: `packages/iphone/MakeReady.xcodeproj/project.pbxproj` (via the script)
+- Modify: `packages/iphone/MakeReadyCapture/MakeReadyCaptureApp.swift:14,104`
+- Modify: `packages/iphone/MakeReadyCaptureTests/CaptureRunner.swift:13,83,90,113,322`
+- Modify: `packages/iphone/MakeReadyCaptureTests/ViewRegistry.swift` (import at :15, comment :13, every `UI2Preview.` qualifier)
+- Modify: every `packages/iphone/MakeReadyUI/**/*.swift` header comment, `packages/iphone/MakeReadyUI/README.md`, `packages/iphone/MakeReadyUI/Tokens.swift` header line
 
 **Interfaces:**
 - Consumes: nothing.
@@ -69,10 +69,10 @@ Recipe: SPEC §iphone Phase 1 + D1, D18, D23 (mechanical; no companion skill cov
 
 ```bash
 cd /Users/lukekeith/www/makeready
-git mv iphone/MakeReady/UI2Preview iphone/MakeReadyUI
+git mv packages/iphone/MakeReady/UI2Preview packages/iphone/MakeReadyUI
 ```
 
-- [ ] **Step 3: Write the one-shot project rename script** — `iphone/scripts/rename-ui2-target.rb`
+- [ ] **Step 3: Write the one-shot project rename script** — `packages/iphone/scripts/rename-ui2-target.rb`
 
 ```ruby
 #!/usr/bin/env ruby
@@ -82,7 +82,7 @@ require 'xcodeproj'
 require 'pathname'
 
 root = Pathname.new(__dir__).parent.parent
-project = Xcodeproj::Project.open(root.join('iphone/MakeReady.xcodeproj').to_s)
+project = Xcodeproj::Project.open(root.join('packages/iphone/MakeReady.xcodeproj').to_s)
 
 target = project.targets.find { |t| %w[UI2Preview MakeReadyUI].include?(t.name) } || abort('target not found')
 target.name = 'MakeReadyUI'
@@ -110,12 +110,12 @@ project.save
 puts "renamed: target #{target.name}, group #{group.real_path}"
 ```
 
-- [ ] **Step 4: Run it** — `ruby iphone/scripts/rename-ui2-target.rb` → prints `renamed: target MakeReadyUI, group …/iphone/MakeReadyUI`. Then `grep -c 'UI2Preview' iphone/MakeReady.xcodeproj/project.pbxproj` → only comment strings Xcode regenerates (e.g. `/* Build configuration list for PBXNativeTarget "UI2Preview" */`); fix any remaining by `sed -i '' 's/UI2Preview/MakeReadyUI/g' iphone/MakeReady.xcodeproj/project.pbxproj` and re-check it is 0.
+- [ ] **Step 4: Run it** — `ruby packages/iphone/scripts/rename-ui2-target.rb` → prints `renamed: target MakeReadyUI, group …/packages/iphone/MakeReadyUI`. Then `grep -c 'UI2Preview' packages/iphone/MakeReady.xcodeproj/project.pbxproj` → only comment strings Xcode regenerates (e.g. `/* Build configuration list for PBXNativeTarget "UI2Preview" */`); fix any remaining by `sed -i '' 's/UI2Preview/MakeReadyUI/g' packages/iphone/MakeReady.xcodeproj/project.pbxproj` and re-check it is 0.
 
 - [ ] **Step 5: Rename the Swift module references**
 
 ```bash
-cd /Users/lukekeith/www/makeready/iphone
+cd /Users/lukekeith/www/makeready/packages/iphone
 sed -i '' -e 's/@testable import UI2Preview/@testable import MakeReadyUI/' \
           -e 's/UI2Preview\./MakeReadyUI./g' \
   MakeReadyCapture/MakeReadyCaptureApp.swift MakeReadyCaptureTests/CaptureRunner.swift MakeReadyCaptureTests/ViewRegistry.swift
@@ -124,11 +124,11 @@ find MakeReadyUI -name '*.swift' -exec sed -i '' 's/UI2Preview — the UI 2.0 pr
 grep -rln 'UI2Preview' MakeReadyUI   # inspect each hit (README, GroupFollowCard.swift): rewrite prose to MakeReadyUI
 ```
 
-- [ ] **Step 6: Update the module README** — `iphone/MakeReadyUI/README.md`: title `# MakeReadyUI — the UI 2.0 views`; replace the "Preview only" paragraph with: "These views ship. d2m builds them from contracts; the app wires them from `iphone/MakeReady/UI2/` containers (docs/features/ui2-shell SPEC D2, D29). Never hand-wire a file here — a d2m rebuild overwrites it." Replace every `UI2Preview` with `MakeReadyUI` and every `ui2-preview-sync.rb` with `makereadyui-sync.rb`.
+- [ ] **Step 6: Update the module README** — `packages/iphone/MakeReadyUI/README.md`: title `# MakeReadyUI — the UI 2.0 views`; replace the "Preview only" paragraph with: "These views ship. d2m builds them from contracts; the app wires them from `packages/iphone/MakeReady/UI2/` containers (docs/features/ui2-shell SPEC D2, D29). Never hand-wire a file here — a d2m rebuild overwrites it." Replace every `UI2Preview` with `MakeReadyUI` and every `ui2-preview-sync.rb` with `makereadyui-sync.rb`.
 
 - [ ] **Step 7: Build and test** — `npm run ios:build-check` → BUILD SUCCEEDED; `npm run ios:build-check -- --test` → same passing count as Step 1.
 
-- [ ] **Step 8: Delete the one-shot script and stage** — `git rm -q --cached iphone/scripts/rename-ui2-target.rb 2>/dev/null; rm iphone/scripts/rename-ui2-target.rb`; `git add -A iphone/MakeReadyUI iphone/MakeReady.xcodeproj iphone/MakeReadyCapture iphone/MakeReadyCaptureTests`. Stage `refactor(ui2-shell): rename UI2Preview module to MakeReadyUI` and STOP (iPhone commit is the human's).
+- [ ] **Step 8: Delete the one-shot script and stage** — `git rm -q --cached packages/iphone/scripts/rename-ui2-target.rb 2>/dev/null; rm packages/iphone/scripts/rename-ui2-target.rb`; `git add -A packages/iphone/MakeReadyUI packages/iphone/MakeReady.xcodeproj packages/iphone/MakeReadyCapture packages/iphone/MakeReadyCaptureTests`. Stage `refactor(ui2-shell): rename UI2Preview module to MakeReadyUI` and STOP (iPhone commit is the human's).
 
 ### Task 2: Rename the sync script and SwiftLint paths
 App: iphone
@@ -136,30 +136,30 @@ Phase: 1
 Recipe: SPEC §iphone Phase 1 + D23
 
 **Files:**
-- Move: `iphone/scripts/ui2-preview-sync.rb` → `iphone/scripts/makereadyui-sync.rb`
-- Modify: `iphone/scripts/makereadyui-sync.rb:4-17,24,29-38,80`
-- Modify: `iphone/scripts/capture-targets.rb:35,111-127`
-- Modify: `iphone/.swiftlint.yml:17-18,49,55`
-- Modify: `iphone/.swiftlint-baseline.json` (9 entries)
+- Move: `packages/iphone/scripts/ui2-preview-sync.rb` → `packages/iphone/scripts/makereadyui-sync.rb`
+- Modify: `packages/iphone/scripts/makereadyui-sync.rb:4-17,24,29-38,80`
+- Modify: `packages/iphone/scripts/capture-targets.rb:35,111-127`
+- Modify: `packages/iphone/.swiftlint.yml:17-18,49,55`
+- Modify: `packages/iphone/.swiftlint-baseline.json` (9 entries)
 
 **Interfaces:**
 - Consumes: Task 1's target `MakeReadyUI` and group under the main group.
-- Produces: `ruby iphone/scripts/makereadyui-sync.rb` — idempotent sync of `iphone/MakeReadyUI/**` into the `MakeReadyUI` target (Task 6 extends it to the app target).
+- Produces: `ruby packages/iphone/scripts/makereadyui-sync.rb` — idempotent sync of `packages/iphone/MakeReadyUI/**` into the `MakeReadyUI` target (Task 6 extends it to the app target).
 
-- [ ] **Step 1: Write the failing check** — `ruby iphone/scripts/ui2-preview-sync.rb` → FAIL ("no preview directory" — the folder moved in Task 1). That is the red.
+- [ ] **Step 1: Write the failing check** — `ruby packages/iphone/scripts/ui2-preview-sync.rb` → FAIL ("no preview directory" — the folder moved in Task 1). That is the red.
 
 - [ ] **Step 2: Move and edit the script**
 
 ```bash
-git mv iphone/scripts/ui2-preview-sync.rb iphone/scripts/makereadyui-sync.rb
+git mv packages/iphone/scripts/ui2-preview-sync.rb packages/iphone/scripts/makereadyui-sync.rb
 ```
 
 Replace its body from `repo_root   =` down to `group.set_path('UI2Preview')` with:
 
 ```ruby
 repo_root    = Pathname.new(__dir__).parent.parent
-project_path = repo_root.join('iphone/MakeReady.xcodeproj')
-preview_dir  = repo_root.join('iphone/MakeReadyUI')
+project_path = repo_root.join('packages/iphone/MakeReady.xcodeproj')
+preview_dir  = repo_root.join('packages/iphone/MakeReadyUI')
 
 abort("no MakeReadyUI directory at #{preview_dir}") unless preview_dir.directory?
 
@@ -167,7 +167,7 @@ project = Xcodeproj::Project.open(project_path.to_s)
 target  = project.targets.find { |t| t.name == 'MakeReadyUI' }
 abort('MakeReadyUI target not found') if target.nil?
 
-# The group sits under the MAIN group (iphone/MakeReadyUI beside iphone/MakeReady),
+# The group sits under the MAIN group (packages/iphone/MakeReadyUI beside packages/iphone/MakeReady),
 # recorded with a relative path.
 group = project.main_group.find_subpath('MakeReadyUI', true)
 group.set_source_tree('<group>')
@@ -186,9 +186,9 @@ included:
   - MakeReadyUI
 ```
 
-and line 55's regex `UI2Preview/Tokens\.swift` → `MakeReadyUI/Tokens\.swift` (line 49's comment likewise). Then `sed -i '' 's#MakeReady/UI2Preview/#MakeReadyUI/#g' iphone/.swiftlint-baseline.json`.
+and line 55's regex `UI2Preview/Tokens\.swift` → `MakeReadyUI/Tokens\.swift` (line 49's comment likewise). Then `sed -i '' 's#MakeReady/UI2Preview/#MakeReadyUI/#g' packages/iphone/.swiftlint-baseline.json`.
 
-- [ ] **Step 5: Run the checks** — `ruby iphone/scripts/makereadyui-sync.rb` → `added: (none)`, `removed: (none)`; `git diff --stat iphone/MakeReady.xcodeproj` → no change from this run; `ruby iphone/scripts/capture-targets.rb --check` → exit 0; `cd iphone && swiftlint` → no new violations (the 9 baselined `EnrollCalendar.swift` ones stay baselined).
+- [ ] **Step 5: Run the checks** — `ruby packages/iphone/scripts/makereadyui-sync.rb` → `added: (none)`, `removed: (none)`; `git diff --stat packages/iphone/MakeReady.xcodeproj` → no change from this run; `ruby packages/iphone/scripts/capture-targets.rb --check` → exit 0; `cd packages/iphone && swiftlint` → no new violations (the 9 baselined `EnrollCalendar.swift` ones stay baselined).
 
 - [ ] **Step 6: Stage** — `refactor(ui2-shell): MakeReadyUI sync script and lint paths`; STOP for the human's commit.
 
@@ -204,26 +204,26 @@ Recipe: `/capture-start` · SPEC §capture + D18
 - Modify: `.claude/commands/ui2-component-build.md`, `ui2-component-delete.md`, `ui2-component-merge.md`, `ui2-component-update.md`, `ui2-resolve.md`, `.claude/builder.md:204`
 
 **Interfaces:**
-- Consumes: Task 1's folder `iphone/MakeReadyUI/` and header line `// MakeReadyUI — the UI 2.0 module`; Task 2's `iphone/scripts/makereadyui-sync.rb`.
-- Produces: `node capture/lib/ui2-tokens.mjs` writes `iphone/MakeReadyUI/Tokens.swift` byte-identical to the committed file.
+- Consumes: Task 1's folder `packages/iphone/MakeReadyUI/` and header line `// MakeReadyUI — the UI 2.0 module`; Task 2's `packages/iphone/scripts/makereadyui-sync.rb`.
+- Produces: `node capture/lib/ui2-tokens.mjs` writes `packages/iphone/MakeReadyUI/Tokens.swift` byte-identical to the committed file.
 
-- [ ] **Step 1: Write the failing check** — `node capture/lib/ui2-tokens.mjs && git status --porcelain iphone/MakeReady/UI2Preview` → FAIL: it recreates the old folder (`?? iphone/MakeReady/UI2Preview/`). Delete what it created: `rm -rf iphone/MakeReady/UI2Preview`.
+- [ ] **Step 1: Write the failing check** — `node capture/lib/ui2-tokens.mjs && git status --porcelain packages/iphone/MakeReady/UI2Preview` → FAIL: it recreates the old folder (`?? packages/iphone/MakeReady/UI2Preview/`). Delete what it created: `rm -rf packages/iphone/MakeReady/UI2Preview`.
 
 - [ ] **Step 2: Point the generator at the new path** — in `capture/lib/ui2-tokens.mjs`:
 
 ```js
-const tokensOutPath = path.resolve(makereadyRoot, 'iphone/MakeReadyUI/Tokens.swift')
+const tokensOutPath = path.resolve(makereadyRoot, 'packages/iphone/MakeReadyUI/Tokens.swift')
 ```
 
 and the emitted header at :106 → `// MakeReadyUI — the UI 2.0 module` (match Task 1 exactly); the :2 comment likewise.
 
-- [ ] **Step 3: Run it and watch it pass** — `node capture/lib/ui2-tokens.mjs && git diff --exit-code iphone/MakeReadyUI/Tokens.swift` → exit 0 (byte-identical), and `test ! -e iphone/MakeReady/UI2Preview`.
+- [ ] **Step 3: Run it and watch it pass** — `node capture/lib/ui2-tokens.mjs && git diff --exit-code packages/iphone/MakeReadyUI/Tokens.swift` → exit 0 (byte-identical), and `test ! -e packages/iphone/MakeReady/UI2Preview`.
 
-- [ ] **Step 4: Repoint the tooling strings** — `.claude/scripts/list-ui2-refs.mjs:238` → `previewDir = 'iphone/MakeReadyUI'`; then in the five `.claude/commands/*.md` files and `.claude/builder.md`:
+- [ ] **Step 4: Repoint the tooling strings** — `.claude/scripts/list-ui2-refs.mjs:238` → `previewDir = 'packages/iphone/MakeReadyUI'`; then in the five `.claude/commands/*.md` files and `.claude/builder.md`:
 
 ```bash
 cd /Users/lukekeith/www/makeready
-sed -i '' -e 's#iphone/MakeReady/UI2Preview#iphone/MakeReadyUI#g' \
+sed -i '' -e 's#packages/iphone/MakeReady/UI2Preview#packages/iphone/MakeReadyUI#g' \
           -e 's#ui2-preview-sync\.rb#makereadyui-sync.rb#g' \
           -e 's#UI2Preview\.#MakeReadyUI.#g' \
           -e 's#`UI2Preview`#`MakeReadyUI`#g' \
@@ -233,7 +233,7 @@ sed -i '' -e 's#iphone/MakeReady/UI2Preview#iphone/MakeReadyUI#g' \
 grep -n 'UI2Preview\|preview only\|PREVIEW ONLY' .claude/commands/ui2-component-build.md
 ```
 
-Read every remaining hit. The scope-fence rules at `ui2-component-build.md:118,121` become: files are written under `iphone/MakeReadyUI/`; the "wired into no screen" rule becomes "never hand-wire — the app wires these from `iphone/MakeReady/UI2/` (ui2-shell D2)". Fix the two comment-only hits in `capture/server.mjs:1251` and `capture/src/lib/ui2-sample-call.js:17`. `node .claude/scripts/list-ui2-refs.mjs | head -3` → still prints the registry header.
+Read every remaining hit. The scope-fence rules at `ui2-component-build.md:118,121` become: files are written under `packages/iphone/MakeReadyUI/`; the "wired into no screen" rule becomes "never hand-wire — the app wires these from `packages/iphone/MakeReady/UI2/` (ui2-shell D2)". Fix the two comment-only hits in `capture/server.mjs:1251` and `capture/src/lib/ui2-sample-call.js:17`. `node .claude/scripts/list-ui2-refs.mjs | head -3` → still prints the registry header.
 
 - [ ] **Step 5: Re-capture and diff (D18)** — start capture (`/capture-start`); confirm `curl -s localhost:5950/api/compare/manifest | head -c 200` answers. Copy the current iPhone renders aside: `cp -R capture/fixtures/iphone/ztmp-ui2/screenshots /tmp/ui2-baseline` (use the session scratchpad). Re-capture every built component and screen through the d2m capture lane (`bash capture/runners/iphone/capture.sh ui2 '*'`). Then for each PNG: `node capture/runners/compare/diff.mjs /tmp/ui2-baseline/<device>/<file> capture/fixtures/iphone/ztmp-ui2/screenshots/<device>/<file>` → 0.00%. Any non-zero diff is a failure: report the file, don't fix it here.
 
@@ -245,9 +245,9 @@ Phase: 3
 Recipe: SPEC D30
 
 **Files:**
-- Modify: `iphone/MakeReadyCaptureTests/ViewRegistry.swift`
+- Modify: `packages/iphone/MakeReadyCaptureTests/ViewRegistry.swift`
 - Delete (from disk and target, only if referenced solely by removed cases): 1.0-only capture-test helpers the compiler names after Step 3
-- Test: `iphone/MakeReadyCaptureTests/ViewRegistryKeysTests.swift` (create)
+- Test: `packages/iphone/MakeReadyCaptureTests/ViewRegistryKeysTests.swift` (create)
 
 **Interfaces:**
 - Consumes: `ViewRegistry`'s existing view-key switch (keys like `"component.ui2.C-019"`, 2.0 screen keys).
@@ -283,7 +283,7 @@ extension ViewRegistry {
 }
 ```
 
-Fill the array with the exact remaining case labels (generate it: `grep -o 'case "[^"]*"' iphone/MakeReadyCaptureTests/ViewRegistry.swift | sed 's/case //' | paste -sd, -`). Then delete any capture-test file the compiler reports as now unused only by 1.0 cases, and re-run `ruby iphone/scripts/capture-targets.rb` (the capture app compiles the shared ViewRegistry).
+Fill the array with the exact remaining case labels (generate it: `grep -o 'case "[^"]*"' packages/iphone/MakeReadyCaptureTests/ViewRegistry.swift | sed 's/case //' | paste -sd, -`). Then delete any capture-test file the compiler reports as now unused only by 1.0 cases, and re-run `ruby packages/iphone/scripts/capture-targets.rb` (the capture app compiles the shared ViewRegistry).
 
 - [ ] **Step 4: Run it and watch it pass** — `npm run ios:build-check -- --test` → PASS, including `ViewRegistryKeysTests`.
 
@@ -295,17 +295,17 @@ Phase: 3
 Recipe: SPEC D5 (first half) — no behaviour change
 
 **Files:**
-- Move: `iphone/MakeReady/Pages/Manage/Program/Models/StudyModels.swift` → `iphone/MakeReady/State/Models/StudyModels.swift`
-- Move: `iphone/MakeReady/Pages/Manage/Group/Models/GroupModels.swift` → `iphone/MakeReady/State/Models/GroupModels.swift`
-- Create: `iphone/MakeReady/State/Models/ExtractedModels.swift` — the type declarations cut from `Pages/Manage/Group/GroupInvitePage.swift` (`GroupInviteData`, `GroupInviteResponse`), `Pages/Manage/Group/Enrollment/StudyInvitePage.swift` (`LessonInviteData`, `LessonInviteResponse`), `Pages/Bible/BibleVersionMenu.swift` (`BibleVersion`, `BibleTranslationsResponse`), `Components/Calendar/CalendarModels.swift` (`SplitCalendarEvent`, `CalendarActivityIcon`), `Components/Card/CardActivity.swift` (`ActivityLogResponse`), `Components/Card/CardData.swift` (`LessonActivityStatus`)
+- Move: `packages/iphone/MakeReady/Pages/Manage/Program/Models/StudyModels.swift` → `packages/iphone/MakeReady/State/Models/StudyModels.swift`
+- Move: `packages/iphone/MakeReady/Pages/Manage/Group/Models/GroupModels.swift` → `packages/iphone/MakeReady/State/Models/GroupModels.swift`
+- Create: `packages/iphone/MakeReady/State/Models/ExtractedModels.swift` — the type declarations cut from `Pages/Manage/Group/GroupInvitePage.swift` (`GroupInviteData`, `GroupInviteResponse`), `Pages/Manage/Group/Enrollment/StudyInvitePage.swift` (`LessonInviteData`, `LessonInviteResponse`), `Pages/Bible/BibleVersionMenu.swift` (`BibleVersion`, `BibleTranslationsResponse`), `Components/Calendar/CalendarModels.swift` (`SplitCalendarEvent`, `CalendarActivityIcon`), `Components/Card/CardActivity.swift` (`ActivityLogResponse`), `Components/Card/CardData.swift` (`LessonActivityStatus`)
 - Modify: the six source files above (declarations removed)
-- Modify: `iphone/MakeReady.xcodeproj/project.pbxproj` (file moves)
+- Modify: `packages/iphone/MakeReady.xcodeproj/project.pbxproj` (file moves)
 
 **Interfaces:**
 - Consumes: nothing new.
 - Produces: every type `State/**`, `AuthManager.swift`, `Utilities/**` and `Services/**` reference is declared under `State/Models/` — Task 6 relies on this.
 
-- [ ] **Step 1: Write the failing check** — create `iphone/scripts/check-kept-models.sh`:
+- [ ] **Step 1: Write the failing check** — create `packages/iphone/scripts/check-kept-models.sh`:
 
 ```bash
 #!/usr/bin/env bash
@@ -320,13 +320,13 @@ done
 exit $fail
 ```
 
-Run `bash iphone/scripts/check-kept-models.sh` → FAIL listing all 12.
+Run `bash packages/iphone/scripts/check-kept-models.sh` → FAIL listing all 12.
 
 - [ ] **Step 2: Move the files and cut the declarations** — `git mv` the two model files; cut each listed declaration (with its `CodingKeys`/extensions) into `ExtractedModels.swift` verbatim, with `import Foundation` (and `import SwiftUI` only if a moved type needs `Color`). Update file references with Ruby:
 
 ```ruby
 require 'xcodeproj'
-p = Xcodeproj::Project.open('iphone/MakeReady.xcodeproj')
+p = Xcodeproj::Project.open('packages/iphone/MakeReady.xcodeproj')
 models = p.main_group.find_subpath('MakeReady/State/Models', true)
 %w[StudyModels.swift GroupModels.swift].each do |name|
   ref = p.files.find { |f| f.path&.end_with?(name) && f.real_path.to_s.include?('/Pages/') }
@@ -337,9 +337,9 @@ app.add_file_references([models.new_reference('ExtractedModels.swift')]) unless 
 p.save
 ```
 
-Then `ruby iphone/scripts/capture-targets.rb` (keeps the capture app in sync).
+Then `ruby packages/iphone/scripts/capture-targets.rb` (keeps the capture app in sync).
 
-- [ ] **Step 3: Run it and watch it pass** — `bash iphone/scripts/check-kept-models.sh` → exit 0; `npm run ios:build-check -- --test` → PASS, same count as before (no behaviour change).
+- [ ] **Step 3: Run it and watch it pass** — `bash packages/iphone/scripts/check-kept-models.sh` → exit 0; `npm run ios:build-check -- --test` → PASS, same count as before (no behaviour change).
 
 - [ ] **Step 4: Stage** — `refactor(ui2-shell): move model types into State/Models`; STOP.
 
@@ -349,13 +349,13 @@ Phase: 3
 Recipe: SPEC D3, D5, D6, D29 · `/ios-error-surface` (for anything caught while rewiring)
 
 **Files:**
-- Create: `iphone/scripts/remove-legacy-ui.rb` (kept — idempotent, documents D5)
-- Modify: `iphone/scripts/makereadyui-sync.rb` (second membership in `MakeReady`)
-- Modify: `iphone/MakeReady/MakeReadyApp.swift`
-- Create: `iphone/MakeReady/UI2/UI2Root.swift`
-- Create: `iphone/MakeReady/UI2/Containers/Auth/LoginContainer.swift` (minimal; Task 8 completes it)
-- Modify: `iphone/MakeReady/Utilities/ActivityStyle.swift` (drop `Color` members if they reference `Colors.swift`)
-- Test: `iphone/MakeReadyCaptureTests/AppTargetMembershipTests.swift` (create)
+- Create: `packages/iphone/scripts/remove-legacy-ui.rb` (kept — idempotent, documents D5)
+- Modify: `packages/iphone/scripts/makereadyui-sync.rb` (second membership in `MakeReady`)
+- Modify: `packages/iphone/MakeReady/MakeReadyApp.swift`
+- Create: `packages/iphone/MakeReady/UI2/UI2Root.swift`
+- Create: `packages/iphone/MakeReady/UI2/Containers/Auth/LoginContainer.swift` (minimal; Task 8 completes it)
+- Modify: `packages/iphone/MakeReady/Utilities/ActivityStyle.swift` (drop `Color` members if they reference `Colors.swift`)
+- Test: `packages/iphone/MakeReadyCaptureTests/AppTargetMembershipTests.swift` (create)
 
 **Interfaces:**
 - Consumes: Task 5's `State/Models/**`; `AuthManager` (`isAuthenticated`, `signIn()`), `AppState.shared`; `MakeReadyUI` types `LoginScreen(state:onSignIn:)`, `LoginScreen.State(authenticating:errorMessage:)`.
@@ -392,9 +392,9 @@ require 'xcodeproj'
 require 'pathname'
 
 root = Pathname.new(__dir__).parent.parent
-project = Xcodeproj::Project.open(root.join('iphone/MakeReady.xcodeproj').to_s)
+project = Xcodeproj::Project.open(root.join('packages/iphone/MakeReady.xcodeproj').to_s)
 app = project.targets.find { |t| t.name == 'MakeReady' } || abort('MakeReady target not found')
-base = root.join('iphone/MakeReady')
+base = root.join('packages/iphone/MakeReady')
 
 REMOVE_DIRS  = %w[Pages Components Fixtures].freeze
 REMOVE_FILES = %w[
@@ -415,7 +415,7 @@ project.save
 puts "removed #{removed.size} file(s) from MakeReady target"
 ```
 
-Run `ruby iphone/scripts/remove-legacy-ui.rb` → prints a count in the hundreds.
+Run `ruby packages/iphone/scripts/remove-legacy-ui.rb` → prints a count in the hundreds.
 
 - [ ] **Step 5: Add the second membership** — in `makereadyui-sync.rb`, after `target = …`, add `app = project.targets.find { |t| t.name == 'MakeReady' } || abort('MakeReady target not found')`, and inside the sources loop, after `target.add_file_references([ref])`, also:
 
@@ -423,12 +423,12 @@ Run `ruby iphone/scripts/remove-legacy-ui.rb` → prints a count in the hundreds
   app.add_file_references([ref]) unless app.source_build_phase.files_references.include?(ref)
 ```
 
-(restructure the `next if` so a ref already in `target` still gets added to `app`); add each `.xcassets` to `app.resources_build_phase` the same way. Run `ruby iphone/scripts/makereadyui-sync.rb`, then `ruby iphone/scripts/capture-targets.rb`.
+(restructure the `next if` so a ref already in `target` still gets added to `app`); add each `.xcassets` to `app.resources_build_phase` the same way. Run `ruby packages/iphone/scripts/makereadyui-sync.rb`, then `ruby packages/iphone/scripts/capture-targets.rb`.
 
 - [ ] **Step 6: Write `UI2Root` and a minimal `LoginContainer`**
 
 ```swift
-// iphone/MakeReady/UI2/UI2Root.swift
+// packages/iphone/MakeReady/UI2/UI2Root.swift
 import SwiftUI
 
 /// SPEC D3/D13: the app root. Signed out → Login; signed in → the shell
@@ -449,7 +449,7 @@ struct UI2Root: View {
 ```
 
 ```swift
-// iphone/MakeReady/UI2/Containers/Auth/LoginContainer.swift
+// packages/iphone/MakeReady/UI2/Containers/Auth/LoginContainer.swift
 import SwiftUI
 
 /// SPEC D7 (outcomes completed in Task 8).
@@ -482,7 +482,7 @@ struct LoginContainer: View {
 
 - [ ] **Step 8: Fix what the compiler reports** — `npm run ios:build-check`. For each error in a kept file: move the missing type into `State/Models/ExtractedModels.swift`, or remove the dead UI reference (e.g. `ActivityStyle`'s `Color` members — delete them if no kept file uses them). **Never re-add a file from the D5 remove list.** Where a container or kept file means SwiftUI's button, write `SwiftUI.Button` (C-105 `Button` shadows it). In capture-test files, qualify any now-ambiguous 2.0 name as `MakeReadyUI.X` (F17).
 
-- [ ] **Step 9: Run it and watch it pass** — `npm run ios:build-check -- --test` → PASS incl. `AppTargetMembershipTests`; `cd iphone && swiftlint` clean; `ruby iphone/scripts/capture-targets.rb --check` → exit 0.
+- [ ] **Step 9: Run it and watch it pass** — `npm run ios:build-check -- --test` → PASS incl. `AppTargetMembershipTests`; `cd packages/iphone && swiftlint` clean; `ruby packages/iphone/scripts/capture-targets.rb --check` → exit 0.
 
 - [ ] **Step 10: Stage** — `feat(ui2-shell): legacy UI out of the app target, UI 2.0 root mounted`; STOP.
 
@@ -492,10 +492,10 @@ Phase: 3
 Recipe: `/ios-error-surface` · SPEC D7, D27
 
 **Files:**
-- Modify: `iphone/MakeReady/AuthManager.swift:33-45` (AuthError), `:137-236` (callback), `:323-358` (`fetchCurrentUser`/`checkAuthStatus`), `:406-461` (`devLogin`)
-- Modify: `iphone/MakeReady/State/API/APIClient.swift:15-40` (APIError), `:159-178` (status handling)
-- Create: `iphone/MakeReady/AuthCallbackParser.swift`
-- Test: `iphone/MakeReadyCaptureTests/AuthCallbackParserTests.swift`, `iphone/MakeReadyCaptureTests/AuthStatusPolicyTests.swift`
+- Modify: `packages/iphone/MakeReady/AuthManager.swift:33-45` (AuthError), `:137-236` (callback), `:323-358` (`fetchCurrentUser`/`checkAuthStatus`), `:406-461` (`devLogin`)
+- Modify: `packages/iphone/MakeReady/State/API/APIClient.swift:15-40` (APIError), `:159-178` (status handling)
+- Create: `packages/iphone/MakeReady/AuthCallbackParser.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/AuthCallbackParserTests.swift`, `packages/iphone/MakeReadyCaptureTests/AuthStatusPolicyTests.swift`
 
 **Interfaces:**
 - Consumes: server `makeready://auth/error?message=…` redirect, `GET /auth/leader-access` → `{canAccess: Bool}` (SPEC §Contract).
@@ -545,7 +545,7 @@ final class AuthStatusPolicyTests: XCTestCase {
 - [ ] **Step 3: Implement the parser and policy**
 
 ```swift
-// iphone/MakeReady/AuthCallbackParser.swift
+// packages/iphone/MakeReady/AuthCallbackParser.swift
 import Foundation
 
 /// What the OAuth web session handed back (SPEC D7). The server's iOS leader
@@ -604,9 +604,9 @@ Phase: 3
 Recipe: `/ios-error-surface` · SPEC D7
 
 **Files:**
-- Modify: `iphone/MakeReady/UI2/Containers/Auth/LoginContainer.swift`
-- Create: `iphone/MakeReady/UI2/Containers/Auth/LoginOutcome.swift`
-- Test: `iphone/MakeReadyCaptureTests/LoginOutcomeTests.swift`
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Auth/LoginContainer.swift`
+- Create: `packages/iphone/MakeReady/UI2/Containers/Auth/LoginOutcome.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/LoginOutcomeTests.swift`
 
 **Interfaces:**
 - Consumes: `AuthError.leaderAccessDenied`, `ASWebAuthenticationSessionError.canceledLogin` (Task 7).
@@ -668,8 +668,8 @@ Phase: 4
 Recipe: `/nav-route` · SPEC D10, D12, D13, D19
 
 **Files:**
-- Create: `iphone/MakeReady/UI2/Shell/UI2ShellModel.swift`
-- Test: `iphone/MakeReadyCaptureTests/UI2ShellModelTests.swift`
+- Create: `packages/iphone/MakeReady/UI2/Shell/UI2ShellModel.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/UI2ShellModelTests.swift`
 
 **Interfaces:**
 - Consumes: `TabBar.Tab` (`home, calendar, search, profile`), `TopNav.designedTabs` (8 labels).
@@ -767,11 +767,11 @@ Recipe: `/transition-review` · `/animation-debug` · SPEC D10–D14, D17, D24 �
 Build-time risk: F2 — placement, safe area and the morph choreography come from those specs, not from this block
 
 **Files:**
-- Create: `iphone/MakeReady/UI2/Shell/UI2Shell.swift`
-- Create: `iphone/MakeReady/UI2/Shell/TopNavHost.swift`
-- Create: `iphone/MakeReady/UI2/Shell/EmptyPage.swift`
-- Modify: `iphone/MakeReady/UI2/UI2Root.swift` (signed-in branch → `UI2Shell()`)
-- Test: `iphone/MakeReadyCaptureTests/TopNavDragTests.swift`
+- Create: `packages/iphone/MakeReady/UI2/Shell/UI2Shell.swift`
+- Create: `packages/iphone/MakeReady/UI2/Shell/TopNavHost.swift`
+- Create: `packages/iphone/MakeReady/UI2/Shell/EmptyPage.swift`
+- Modify: `packages/iphone/MakeReady/UI2/UI2Root.swift` (signed-in branch → `UI2Shell()`)
+- Test: `packages/iphone/MakeReadyCaptureTests/TopNavDragTests.swift`
 
 **Interfaces:**
 - Consumes: Task 9's `UI2ShellModel`, `UI2Section`, `UI2Route`; `TabBar(selected:onSelect:onAdd:)`; `TopNav(tabs:selectedTab:expansion:scrollOffset:onSelect:onToggleExpansion:onAdd:)`; `AppState.shared.loadInitialData()`; `PushNotificationManager.shared.pendingDeepLink`.
@@ -888,11 +888,11 @@ Phase: 5
 Recipe: `/ios-error-surface` · SPEC §Contract, D8, D20–D22, D24–D27
 
 **Files:**
-- Create: `iphone/MakeReady/State/Models/DashboardModels.swift`
-- Create: `iphone/MakeReady/State/Actions/DashboardActions.swift`
-- Modify: `iphone/MakeReady/State/AppState.swift` (add `var dashboard = DashboardSnapshot()`; clear it in `clearAllData()` and `reloadForEnvironmentSwitch()`)
-- Modify: `iphone/MakeReady/State/Persistence/PersistedState.swift` (field, `CodingKeys` case, `decodeIfPresent`, `init(from: AppState)`, restore in `AppState`)
-- Test: `iphone/MakeReadyCaptureTests/DashboardActionsTests.swift`
+- Create: `packages/iphone/MakeReady/State/Models/DashboardModels.swift`
+- Create: `packages/iphone/MakeReady/State/Actions/DashboardActions.swift`
+- Modify: `packages/iphone/MakeReady/State/AppState.swift` (add `var dashboard = DashboardSnapshot()`; clear it in `clearAllData()` and `reloadForEnvironmentSwitch()`)
+- Modify: `packages/iphone/MakeReady/State/Persistence/PersistedState.swift` (field, `CodingKeys` case, `decodeIfPresent`, `init(from: AppState)`, restore in `AppState`)
+- Test: `packages/iphone/MakeReadyCaptureTests/DashboardActionsTests.swift`
 
 **Interfaces:**
 - Consumes: `APIClientProtocol.post(_:body:responseType:)`, `.get(_:responseType:)`; `AppState.organizationId`; `AuthStatusPolicy.shouldSignOut(after:)` (Task 7).
@@ -1115,8 +1115,8 @@ Recipe: SPEC D8, D9, D21, D22, D25 · ⛔ read the rebuilt `HomeDashboardScreen.
 Build-time risk: F3 — field names below are the 2026-10-25 build's; adapt to the rebuilt State, keeping the same values. F4 — no loading/error inputs: first load renders the empty values
 
 **Files:**
-- Create: `iphone/MakeReady/UI2/Containers/Home/HomeDashboardMapper.swift`
-- Test: `iphone/MakeReadyCaptureTests/HomeDashboardMapperTests.swift`
+- Create: `packages/iphone/MakeReady/UI2/Containers/Home/HomeDashboardMapper.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/HomeDashboardMapperTests.swift`
 
 **Interfaces:**
 - Consumes: Task 11's `DashboardSnapshot`; `HomeDashboardScreen.State` and its `.empty` preset.
@@ -1264,9 +1264,9 @@ Phase: 5
 Recipe: SPEC D9, D13, D20, D27
 
 **Files:**
-- Create: `iphone/MakeReady/UI2/Containers/Home/HomeDashboardContainer.swift`
-- Modify: `iphone/MakeReady/UI2/Shell/UI2Shell.swift` (`sectionContent` `.home` → `HomeDashboardContainer()`)
-- Test: `iphone/MakeReadyCaptureTests/HomeDashboardContainerTests.swift`
+- Create: `packages/iphone/MakeReady/UI2/Containers/Home/HomeDashboardContainer.swift`
+- Modify: `packages/iphone/MakeReady/UI2/Shell/UI2Shell.swift` (`sectionContent` `.home` → `HomeDashboardContainer()`)
+- Test: `packages/iphone/MakeReadyCaptureTests/HomeDashboardContainerTests.swift`
 
 **Interfaces:**
 - Consumes: `DashboardActions(…).refresh()`, `HomeDashboardMapper.state(from:today:timeZone:sessionRange:)`, `AppState.shared.dashboard`, `AuthManager.signOut()`, `HomeDashboardScreen(state:onPickMetrics:onJumpToToday:onSelectSessionRange:onOpenEngagement:onFollowEnrollment:onProgramMenu:onOpenGroup:)` as rebuilt.
@@ -1331,8 +1331,8 @@ Phase: 6
 Recipe: `/ios-error-surface` · SPEC D16
 
 **Files:**
-- Create: `iphone/MakeReady/State/Actions/EnvironmentActions.swift`
-- Test: `iphone/MakeReadyCaptureTests/EnvironmentActionsTests.swift`
+- Create: `packages/iphone/MakeReady/State/Actions/EnvironmentActions.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/EnvironmentActionsTests.swift`
 
 **Interfaces:**
 - Consumes: `AppConfiguration.SelectedEnvironment` (`local, staging, production`), `AppConfiguration.selectedEnvironment`, `AppConfiguration.baseURL`, `LocalPortHealer.heal()` → outcome `.healthy/.healed/.notFound/.skipped`, `AuthManager.signInToReachableLocal()`, `.checkAuthStatus()`, `.isAuthenticated`, `AppState.persistImmediately()`, `.reloadForEnvironmentSwitch()`, `.loadInitialData()`, `AuthError.localServerUnreachable(host:port:)`.
@@ -1432,9 +1432,9 @@ Phase: 6
 Recipe: `/ios-error-surface` · SPEC D15, D16, D28
 
 **Files:**
-- Create: `iphone/MakeReady/UI2/Containers/Profile/ProfileStopgapContainer.swift`
-- Modify: `iphone/MakeReady/UI2/Shell/UI2Shell.swift` (`case .profile:` → `ProfileStopgapContainer()`)
-- Test: `iphone/MakeReadyCaptureTests/ProfileStopgapTests.swift`
+- Create: `packages/iphone/MakeReady/UI2/Containers/Profile/ProfileStopgapContainer.swift`
+- Modify: `packages/iphone/MakeReady/UI2/Shell/UI2Shell.swift` (`case .profile:` → `ProfileStopgapContainer()`)
+- Test: `packages/iphone/MakeReadyCaptureTests/ProfileStopgapTests.swift`
 
 **Interfaces:**
 - Consumes: `PageActionButton(label:role:…:onTap:)` with `role: .secondary`; `RadioOptionRow(title:description:selected:…:onSelect:)`; `EnvironmentActions`, `EnvironmentHealth` (Task 14); `AuthManager.signOut()`; `AppConfiguration.devMode`.
@@ -1520,6 +1520,6 @@ struct ProfileStopgapContainer: View {
 
 Replace `Token.Type.body` with the real typography token name from `Token.swift`, the `rawValue.capitalized` with a display name if the enum provides one, and match `recordError`'s signature. In `UI2Shell.content`, `case .profile: ProfileStopgapContainer()`.
 
-- [ ] **Step 4: Run it and watch it pass** — `npm run ios:build-check -- --test` → PASS; `cd iphone && swiftlint` clean. Then (ask the human before launching) Profile → Sign out → Login; in a Debug build, switch Local ⇄ Production and see the health labels update.
+- [ ] **Step 4: Run it and watch it pass** — `npm run ios:build-check -- --test` → PASS; `cd packages/iphone && swiftlint` clean. Then (ask the human before launching) Profile → Sign out → Login; in a Debug build, switch Local ⇄ Production and see the health labels update.
 
 - [ ] **Step 5: Stage** — `feat(ui2-shell): Profile stopgap with sign out and dev environment switcher`; STOP.

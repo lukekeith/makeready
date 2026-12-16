@@ -5,7 +5,7 @@ description: Scaffold a new horizontal slide sub-screen (primary → detail push
 
 # iPhone Push-Page Scaffolder
 
-You are adding a horizontal **slide sub-screen** to a page in `/iphone/MakeReady` —
+You are adding a horizontal **slide sub-screen** to a page in `/packages/iphone/MakeReady` —
 the "tap a row, the detail slides in from the right, back-tap slides it out" pattern.
 
 This app has exactly **one** sanctioned mechanism for this:

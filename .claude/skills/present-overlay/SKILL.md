@@ -6,7 +6,7 @@ description: Scaffold a new modal, menu, or overlay surface in the iPhone app (S
 # iPhone Overlay Scaffolder
 
 You are adding an overlay-presented surface (modal / menu / confirmation / push page)
-to `/iphone/MakeReady`. This app has exactly **one** sanctioned mechanism:
+to `/packages/iphone/MakeReady`. This app has exactly **one** sanctioned mechanism:
 `OverlayManager` + the typed `Route` enum (`Services/Route.swift`, Phase 3.6).
 Source of truth: `MakeReady/Components/Layout/MODAL_GUIDE.md`.
 

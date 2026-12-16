@@ -1,5 +1,5 @@
 ---
-description: Build ONE specced UI 2.0 component as a capturable SwiftUI preview — resolve its dependencies, regenerate the tokens, write the view under iphone/MakeReadyUI/, generate its fixture + ViewRegistry case, capture it in the simulator, and diff the render against its frozen Figma snapshot. The build-side sibling of /ui2-component; these views ship — never hand-wired; the app wires them from `iphone/MakeReady/UI2/` containers (ui2-shell D2/D29). Designed to run in a FRESH session.
+description: Build ONE specced UI 2.0 component as a capturable SwiftUI preview — resolve its dependencies, regenerate the tokens, write the view under packages/iphone/MakeReadyUI/, generate its fixture + ViewRegistry case, capture it in the simulator, and diff the render against its frozen Figma snapshot. The build-side sibling of /ui2-component; these views ship — never hand-wired; the app wires them from `packages/iphone/MakeReady/UI2/` containers (ui2-shell D2/D29). Designed to run in a FRESH session.
 argument-hint: [C-### registry id (or component name); omit to be shown the specced-but-unbuilt rows]
 ---
 
@@ -115,19 +115,19 @@ presence (`preview-build.md` §6), so a successful run needs no registry edit at
 ## Hard rules (re-read before EVERY phase)
 
 - **Never hand-wire** (ui2-shell D2, superseding `preview-build.md` §3 rule 1). Files are
-  written under `iphone/MakeReadyUI/`; this command never wires them into a screen, route or
-  tab — the app wires these from `iphone/MakeReady/UI2/`. A step that would need a hand-wire
+  written under `packages/iphone/MakeReadyUI/`; this command never wires them into a screen, route or
+  tab — the app wires these from `packages/iphone/MakeReady/UI2/`. A step that would need a hand-wire
   stops and says so.
 - **Stay inside the module** (rule 2, updated for ui2-shell D5). A d2m build writes only: files
-  under `iphone/MakeReadyUI/`, the fixture under `capture/fixtures/ui2/`,
-  `iphone/MakeReadyCaptureTests/ViewRegistry.swift`, `iphone/MakeReadyCaptureTests/CaptureFixture.swift`
-  (additive, rule 3 as amended 2026-09-06), and `iphone/MakeReady.xcodeproj/project.pbxproj`
+  under `packages/iphone/MakeReadyUI/`, the fixture under `capture/fixtures/ui2/`,
+  `packages/iphone/MakeReadyCaptureTests/ViewRegistry.swift`, `packages/iphone/MakeReadyCaptureTests/CaptureFixture.swift`
+  (additive, rule 3 as amended 2026-09-06), and `packages/iphone/MakeReady.xcodeproj/project.pbxproj`
   (via `makereadyui-sync.rb` only, phase 5 — target membership is what makes the view compile
   at all). Nothing else is edited.
 - **Tokens by name** (rule 4). Every colour, type, spacing and radius value resolves to a
   `Token` member generated from `tokens.md`. A contract's **flagged literal** stays a
   literal with the contract's flag repeated as a Swift comment — never silently promoted to
-  a token. SwiftLint enforces the sharp edges as build errors (`iphone/.swiftlint.yml`):
+  a token. SwiftLint enforces the sharp edges as build errors (`packages/iphone/.swiftlint.yml`):
   no `Color(hex:)`, no raw `.system(size:)`, no `print`/`NSLog`, no `LazyVStack`/`LazyVGrid`.
 - **Value sets have one owner** (rule 5). A prop whose §4 Type cell enumerates values gets
   exactly those in the Data tab. A prop taking another row's set **cites that row** —
@@ -151,7 +151,7 @@ presence (`preview-build.md` §6), so a successful run needs no registry edit at
   geometry to nudge.
 - **Capture without asking** (owner ruling 2026-09-08). The command's invocation is the
   permission: phase 5 syncs, lints, checks the preconditions and then captures, with no
-  question in between. `iphone/.claude/CLAUDE.md` carries a carve-out naming
+  question in between. `packages/iphone/.claude/CLAUDE.md` carries a carve-out naming
   `capture/runners/ui2/capture.mjs` for this; every OTHER build path there still requires an
   explicit yes.
 
@@ -173,7 +173,7 @@ advance with an ✗ — fix it or surface why.
    `docs/ui2/design-system/components/assets/<file>.png` (the `Frozen snapshot:` line in §1).
    No snapshot ⇒ nothing to diff against: stop and say so.
 5. Read `docs/ui2/design-system/tokens.md` (the families the contract cites) and
-   `iphone/MakeReadyUI/Tokens.swift` — the generated file is the
+   `packages/iphone/MakeReadyUI/Tokens.swift` — the generated file is the
    authority on **real member names**. Do not guess them.
 6. **Rebuild check:** does `capture/fixtures/ui2/C-###.json` already exist? If so this is a
    re-build (rule 8) — read it now and diff the contract against it in phase 4, reporting
@@ -244,7 +244,7 @@ node capture/lib/ui2-tokens.mjs
 ```
 
 It reads `docs/ui2/design-system/tokens.md` and rewrites
-`iphone/MakeReadyUI/Tokens.swift`. Read its output: the counts line, and
+`packages/iphone/MakeReadyUI/Tokens.swift`. Read its output: the counts line, and
 any `NOT PARSED (no token emitted): …` line — those rows produced **no** token and cannot be
 used by name.
 
@@ -281,7 +281,7 @@ Every value the view needs is now one of exactly four things:
    or flags it. Do not invent a token, and never hand-edit the generated file (the next run
    overwrites it).
 
-`git diff --stat iphone/MakeReadyUI/Tokens.swift` after the run tells you
+`git diff --stat packages/iphone/MakeReadyUI/Tokens.swift` after the run tells you
 whether `tokens.md` moved since the last build — report it if it did.
 
 **Exit checklist 2:** generator run and its output read ✓ · no `NOT PARSED` row is one this
@@ -302,7 +302,7 @@ contradicting its own contract and "fixes" it back.
 
 **Naming — the registry name, plain** (`preview-build.md` §2). The view type and its file are
 the registry name with nothing added: row `TextInput` → `struct TextInput` in
-`iphone/MakeReadyUI/TextInput.swift`. **Do not check for a 1.0 namesake and do not
+`packages/iphone/MakeReadyUI/TextInput.swift`. **Do not check for a 1.0 namesake and do not
 prefix.** `MakeReadyUI/` is its own Swift module — a folder is not a namespace in Swift, a
 module is — so `MakeReadyUI.PageHeader` and `MakeReady.PageHeader` coexist and the six colliding
 registry rows (`Avatar`, `FieldGroup`, `PageHeader`, `RecordButton`, `SearchField`,
@@ -353,14 +353,14 @@ One SwiftUI view in that file:
 //  MakeReadyUI — the UI 2.0 module
 //
 //  Built from docs/ui2/design-system/components/C-###-<slug>.md (§2 geometry, §3 states,
-//  §4 props). Never hand-wired: the app wires this from iphone/MakeReady/UI2/
+//  §4 props). Never hand-wired: the app wires this from packages/iphone/MakeReady/UI2/
 //  (ui2-shell D2).
 //
 ```
 
-If `iphone/MakeReadyUI/README.md` does not exist, write it now —
+If `packages/iphone/MakeReadyUI/README.md` does not exist, write it now —
 `preview-build.md` §2 makes this folder's README part of the lane: it states that
-these views ship, are never hand-wired, and are wired by the app from `iphone/MakeReady/UI2/`
+these views ship, are never hand-wired, and are wired by the app from `packages/iphone/MakeReady/UI2/`
 (ui2-shell D2/D29), and nothing else. There is no promotion step.
 
 **Exit checklist 3:** one view, parameters == §4 props ✓ · every designed §3 state reachable
@@ -402,7 +402,7 @@ skipped the `undesigned` rows, and its `name`/`slug` per state are exactly the k
   `lines: "single"`, `focused: false`). If the contract does not determine the translation,
   **stop**: that is the spec defect rule 6 describes, and it is fixed by `/ui2-component`.
 - **`devices`** — **confirm**, don't override: the value must be a real `CaptureDevice`
-  **raw value** from `iphone/MakeReadyCaptureTests/CaptureDevices.swift` (`iphone-se`,
+  **raw value** from `packages/iphone/MakeReadyCaptureTests/CaptureDevices.swift` (`iphone-se`,
   `iphone-15-pro`, `iphone-16-pro-max`), never a compare viewport key. `fixtureFromContract`
   emitted the viewport key `"pro-max"` until commit `2e22b74` fixed it at source; it now
   derives `iphone-16-pro-max` from `COMPARE_VIEWPORTS`, so the draft should already be right
@@ -448,7 +448,7 @@ console.log(f.view, f.devices, f.variants.map((v) => `${v.name} → ${v.slug}`))
 '
 ```
 
-**d. The registry case.** Append one case to `iphone/MakeReadyCaptureTests/ViewRegistry.swift`,
+**d. The registry case.** Append one case to `packages/iphone/MakeReadyCaptureTests/ViewRegistry.swift`,
 immediately before the final `default:` (~line 2509), decoding `fixture.state?.component`
 exactly as the neighbouring `component.*` cases do (`component.card-study`, line 104).
 **Module-qualify every 2.0 name** — the file imports both `MakeReady` and `MakeReadyUI`, and
@@ -478,7 +478,7 @@ chrome, so the frame/padding/background live here, not in the view (phase 3) —
 ruling on OQ-PB-1/2 then changes this call site alone.
 
 **e. `CaptureComponent` fields.** Props reach Swift through `CaptureComponent`
-(`iphone/MakeReadyCaptureTests/CaptureFixture.swift:150`) — a fixed `Codable` struct. **A
+(`packages/iphone/MakeReadyCaptureTests/CaptureFixture.swift:150`) — a fixed `Codable` struct. **A
 JSON key with no matching field decodes to nothing, silently**, and the render comes out
 default-valued with no error. So check every prop name in the fixture against the struct, and
 add the missing ones as purely additive optionals in a UI 2.0 block at the end of it
@@ -509,7 +509,7 @@ additions reported ✓
 **1. Sync.**
 
 ```bash
-ruby iphone/scripts/makereadyui-sync.rb
+ruby packages/iphone/scripts/makereadyui-sync.rb
 ```
 
 Files under `MakeReadyUI/` are **not** auto-included by folder — the project has no
@@ -526,7 +526,7 @@ your new view (and that `Tokens.swift` is in the count).
 the capture build *after* `xcodebuild` has already spent minutes:
 
 ```bash
-cd iphone && swiftlint lint --quiet --baseline .swiftlint-baseline.json
+cd packages/iphone && swiftlint lint --quiet --baseline .swiftlint-baseline.json
 ```
 
 That is the build phase's exact invocation (see the `SwiftLint - audit conventions` script
@@ -550,7 +550,7 @@ xcrun simctl list devices available | grep 'iPhone 17 Pro Max'
 nothing anyone can look at, which is the entire point of the lane. Do not ask, do not offer,
 do not wait — go straight to step 5 as soon as steps 1–3 are green.
 
-The blanket prohibition in `iphone/.claude/CLAUDE.md` ("NEVER build without explicit
+The blanket prohibition in `packages/iphone/.claude/CLAUDE.md` ("NEVER build without explicit
 permission") carries a **named carve-out for this runner** so the two documents agree; if
 that carve-out is ever removed, this step reverts to asking. The carve-out is narrow on
 purpose — it covers `capture/runners/ui2/capture.mjs` and nothing else. `/rebuild-iphone`,

@@ -11,7 +11,7 @@ You are a specialized agent that generates Postman collection files for API test
 ## Your Responsibilities
 
 1. **Scan server API routes**:
-   - Read all route files in `server/src/routes/`
+   - Read all route files in `packages/server/src/routes/`
    - Identify all Express routes (GET, POST, PUT, DELETE, PATCH)
    - Extract route paths, methods, and any middleware
 

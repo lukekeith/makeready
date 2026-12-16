@@ -6,15 +6,16 @@ A monorepo for the MakeReady API and iPhone app.
 
 ```
 makeready/
-├── server/      # API — Express + Prisma + PostgreSQL (the single source of truth)
-├── iphone/      # iPhone app — Swift / SwiftUI, talks to the API directly
+├── packages/
+│   ├── server/  # packages/server — API: Express + Prisma + PostgreSQL (the single source of truth)
+│   └── iphone/  # packages/iphone — iPhone app: Swift / SwiftUI, talks to the API directly
 ├── docs/        # Feature specs (docs/features), UI 2.0 design specs (docs/ui2), tickets
 └── scripts/     # Repo-level scripts (verifier hooks, iOS build check, layout guard)
 ```
 
 The legacy Laravel + Vue web app (`app.makeready.org`) has left this repo. It stays deployed on
 its last image, and a reference copy lives at `~/www/makeready-legacy/`. The new web app will be
-built as `packages/web`.
+built as `packages/web`, beside the other two.
 
 ## Getting started
 
@@ -23,8 +24,8 @@ npm install                 # installs the API workspace
 docker compose up -d        # postgres :5434, API :3010, local image stores
 ```
 
-`server/.env` is a 1Password-mounted file; see `server/.claude/CLAUDE.md` for the local setup and
-`iphone/.claude/CLAUDE.md` for building the app.
+See `packages/server/.claude/CLAUDE.md` for the API's local setup (its `.env` lives in
+`packages/server/`) and `packages/iphone/.claude/CLAUDE.md` for building the app.
 
 ## Scripts
 

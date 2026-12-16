@@ -22,7 +22,7 @@ REFERENCE.md §3 rule 7 / §3d).
   the component's full contract — the registry row is the index, not the contract.
 - **"Consumed by"** grows as later screen specs reuse the row (`/ui2-screen` phase 2 appends).
 - Check the **legacy candidate pool** before minting `new`:
-  `iphone/MakeReady/Components/` (123 components; `CARD_ARCHITECTURE.md` for the card
+  `packages/iphone/MakeReady/Components/` (123 components; `CARD_ARCHITECTURE.md` for the card
   system) and `docs/ui/COMPONENT_INVENTORY.md` (web catalog derived from iOS). Those docs
   are reference, **not normative** for 2.0 — Figma is (DECISIONS.md D5).
 - **The Figma component sheet** (node `3632:4502` in the design file) is where the owner

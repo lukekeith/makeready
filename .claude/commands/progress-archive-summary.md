@@ -25,7 +25,7 @@ Run from the monorepo root (`/Users/lukekeith/www/makeready`).
 
 2. **Gather changes since `$SINCE`:**
    - `git log --since="$SINCE" --pretty=format:"%h %s"` — all commits
-   - `git log --since="$SINCE" --name-only --pretty=format: -- iphone/MakeReady/` — iPhone app files touched
+   - `git log --since="$SINCE" --name-only --pretty=format: -- iphone/MakeReady/ packages/iphone/MakeReady/` — iPhone app files touched (both paths: the app moved from `iphone/` to `packages/iphone/` on 2026-12-15, and a window that starts before the move finds its earlier commits under the old path)
    - `git status --short` — current uncommitted/untracked work (include it)
 
 3. **Write the summary.** Structure and rules:
@@ -41,7 +41,7 @@ Run from the monorepo root (`/Users/lukekeith/www/makeready`).
    - **No commit hashes, no version numbers, no internal ticket IDs** — tester-facing prose only.
    - First content is always the **user-facing iPhone app** changes; skip pure
      infra/CI/build/test/monorepo plumbing.
-   - **Explicitly exclude web-only (client/Laravel/Vue) work** — if it didn't change the
+   - **Explicitly exclude work that is not in the iPhone app** — if it didn't change the
      iPhone app, don't mention it at all.
    - **End with a "Please focus testing on …"** line naming the 2–4 highest-risk
      screens/flows in this build.

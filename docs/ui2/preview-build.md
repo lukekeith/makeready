@@ -45,19 +45,19 @@ browser: Figma snapshot ⇄ built render, per state, with the existing diff + co
 
 | Artifact | Path | Owner |
 |---|---|---|
-| The view | `iphone/MakeReady/UI2Preview/<RegistryName>.swift` | this lane |
-| Generated tokens | `iphone/MakeReady/UI2Preview/Tokens.swift` | generated from `tokens.md` — never hand-edited |
-| Folder README | `iphone/MakeReady/UI2Preview/README.md` | states the preview-only rule + promotion path |
-| Xcode target | `UI2Preview` (framework) in `iphone/MakeReady.xcodeproj` | membership synced by `iphone/scripts/ui2-preview-sync.rb` |
+| The view | `packages/iphone/MakeReady/UI2Preview/<RegistryName>.swift` | this lane |
+| Generated tokens | `packages/iphone/MakeReady/UI2Preview/Tokens.swift` | generated from `tokens.md` — never hand-edited |
+| Folder README | `packages/iphone/MakeReady/UI2Preview/README.md` | states the preview-only rule + promotion path |
+| Xcode target | `UI2Preview` (framework) in `packages/iphone/MakeReady.xcodeproj` | membership synced by `packages/iphone/scripts/ui2-preview-sync.rb` |
 | Fixture | `capture/fixtures/ui2/C-###.json` | generated from the contract |
-| Registry case | `iphone/MakeReadyCaptureTests/ViewRegistry.swift` | one `case "component.ui2.C-###"` appended |
+| Registry case | `packages/iphone/MakeReadyCaptureTests/ViewRegistry.swift` | one `case "component.ui2.C-###"` appended |
 | Command | `.claude/commands/ui2-component-build.md` | beside `/ui2-component`, `/ui2-screen` |
 
 ### The module (decided 2026-09-06 by the owner; binding from here)
 
 **Preview views compile into their own Swift module, `UI2Preview`, and their types carry no
 prefix.** Registry row `TextInput` → `struct TextInput` in
-`iphone/MakeReady/UI2Preview/TextInput.swift`. The registry name **is** the type name, with
+`packages/iphone/MakeReady/UI2Preview/TextInput.swift`. The registry name **is** the type name, with
 nothing bolted on.
 
 **Why a module and not a folder.** A folder is not a namespace in Swift. Every file in a
@@ -74,7 +74,7 @@ A uniform `UI2` type prefix was tried first (2026-09-06, C-045) and **rejected b
 it made 69 types carry a marker for a collision that only 6 of them had, and it deferred the
 whole rename to cutover — see §7.
 
-**The sources stay on disk at `iphone/MakeReady/UI2Preview/`** even though they are not in the
+**The sources stay on disk at `packages/iphone/MakeReady/UI2Preview/`** even though they are not in the
 `MakeReady` target. The path is stable across the whole lane's docs and commands, and
 SwiftLint's `included: MakeReady` keeps covering them. The pbxproj is the authority on
 membership, not the directory: **a file in that folder is in the `UI2Preview` target and

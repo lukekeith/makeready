@@ -44,7 +44,7 @@ spelling. Rejected: working the category out from the text at read time (only co
 recognisable from text, and nothing is stored); assigning tags by hand on an admin screen (adds an
 admin UI); categories managed by leaders per org (an editor, permissions and org scoping; the biggest build).
 
-[^1]: server/prisma/schema.prisma:527, :937 · [^2]: iphone/MakeReady/UI2/Containers/Media/MediaHomeMapper.swift:69 · [^3]: iphone/MakeReady/UI2/Containers/Media/MediaHomeContainer.swift (`case .tags`) · [^4]: server/src/utils/bible-reference-parser.ts:24
+[^1]: packages/server/prisma/schema.prisma:527, :937 · [^2]: packages/iphone/MakeReady/UI2/Containers/Media/MediaHomeMapper.swift:69 · [^3]: packages/iphone/MakeReady/UI2/Containers/Media/MediaHomeContainer.swift (`case .tags`) · [^4]: packages/server/src/utils/bible-reference-parser.ts:24
 
 ## Apps
 
@@ -94,7 +94,7 @@ unchanged.
 | D8 | Order | Category sections in `tag_categories.position` order, CONTENT last. Inside a category: member `position` ascending (book order). Inside CONTENT: display label A→Z, case-insensitive. | (assumed at brainstorm) |
 | D9 | Web unchanged | `client` Library tag filters (`library-view.vue`) stay alphabetical; no client change. Rejected: ordering web tags too (the frozen parity screens). | Luke 2026-11-01 |
 | D10 | Spelling match = normalized text | `normalize(s)` = lowercase, trim, remove all whitespace ("1 Samuel" → "1samuel"). `tag_category_tags.tag` stores the normalized form. The iPhone compares `normalize(photoTag)` to it. | (assumed at spec) 2026-11-01 |
-| D11 | Seed lives in the migration | The category row and its member rows are INSERTs appended to the generated Atlas migration, before commit, so every environment gets them on deploy (seeds run by hand, `npm run db:seed`, aren't run on deploy). Rejected: a versioned seed under `server/seeds/`, which prod would miss. | (assumed at spec) 2026-11-01 |
+| D11 | Seed lives in the migration | The category row and its member rows are INSERTs appended to the generated Atlas migration, before commit, so every environment gets them on deploy (seeds run by hand, `npm run db:seed`, aren't run on deploy). Rejected: a versioned seed under `packages/server/seeds/`, which prod would miss. | (assumed at spec) 2026-11-01 |
 | D12 | One chip per book | Every spelling of a book forms ONE option: id `cat:<categoryKey>:<position>` (e.g. `cat:bible-books:19`), label the member `label`. Picking it matches photos with any tag whose normalized text is one of that book's spellings. Uncategorized options keep the tag text as id. Rejected: one chip per spelling, because two chips would both read "Psalms". | Luke 2026-11-01 |
 | D13 | Display labels | Book options show the member `label` ("1 Samuel"). Uncategorized options show the tag in Title Case: the lowercased tag text (tags are stored lowercase, and the mapper lowercases them) with the first letter of each space-separated word uppercased ("dogs" → "Dogs", "new life" → "New Life"). Stored tag text never changes. The Tags chip's own label (C-035 "first +n") uses these labels. Rejected: showing the stored lowercase text, because the Figma shows proper names. | Luke 2026-11-01 |
 | D14 | Categories are cached in AppState | `AppState.tagCategories` (plain `@Observable` reference data, cleared in `clearInMemory()`), loaded by `MediaActions.loadTagCategories()` when Media's container loads its sources. A failed load is console-only, and the overlay falls back to D7's no-header flow. | (assumed at spec) 2026-11-01 |
@@ -121,7 +121,7 @@ spelling belongs to at most one category. Rollback: drop the two tables; nothing
 
 ## server
 
-- **Schema:** S1/S2 in `server/schema/schema.yaml` (copy `MediaTag`'s block). `npm run schema:diff` reads `server/.env` (the 1Password pipe), so run its pieces by hand: `cd server && npm run schema:generate`, then `cd server/atlas && ../scripts/atlas.sh migrate diff --env local --var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev`. Append the seed INSERTs (explicit `gen_random_uuid()` ids, `ON CONFLICT DO NOTHING`, as `20260411200000.sql`) to that new migration before it is committed (D11), then re-hash: `../scripts/atlas.sh migrate hash`. Then `docker exec makeready-server npx prisma generate`.
+- **Schema:** S1/S2 in `packages/server/schema/schema.yaml` (copy `MediaTag`'s block). `npm run schema:diff` reads `packages/server/.env` (the 1Password pipe), so run its pieces by hand: `cd packages/server && npm run schema:generate`, then `cd packages/server/atlas && ../scripts/atlas.sh migrate diff --env local --var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev`. Append the seed INSERTs (explicit `gen_random_uuid()` ids, `ON CONFLICT DO NOTHING`, as `20260411200000.sql`) to that new migration before it is committed (D11), then re-hash: `../scripts/atlas.sh migrate hash`. Then `docker exec makeready-server npx prisma generate`.
 - **Seed (closed list):** one member per book: `tag` = the book name with whitespace removed, lowercase;
   `label` = the name; `position` = the book number, for all 66 names in `BOOK_MAP` (the full-name keys only,
   never abbreviations such as `gen`, `ex`, `ne`, `ss`, which would file ordinary words). Plus these

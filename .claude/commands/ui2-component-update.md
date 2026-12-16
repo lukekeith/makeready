@@ -42,7 +42,7 @@ Four more of its own:
   difference. A render that a note deliberately changed SHOULD differ from the snapshot.
 - **`docs/ui2` is read-only.** A spec the notes have overtaken is *reported*, never
   rewritten — the owner decides whether Figma or the doc moves (D3).
-- **Ask before capturing.** `iphone/.claude/CLAUDE.md`'s carve-out permits
+- **Ask before capturing.** `packages/iphone/.claude/CLAUDE.md`'s carve-out permits
   `capture/runners/ui2/capture.mjs` without asking on the strength of "running
   `/ui2-component-build` IS the permission"; that reasoning does not transfer to this
   command, so phase 4 asks first. (If the owner extends the carve-out to name this command,
@@ -58,7 +58,7 @@ Four more of its own:
    `docs/ui2/design-system/components/C-###-<slug>.md`, or — for a row anchored only in a
    screen spec — that spec's §4 subsection. Read it in full.
 3. The frozen snapshot named in §1, and `capture/fixtures/ui2/C-###.json` if it exists.
-4. The built view at `iphone/MakeReadyUI/<Name>.swift`, and its `ViewRegistry` case.
+4. The built view at `packages/iphone/MakeReadyUI/<Name>.swift`, and its `ViewRegistry` case.
 5. **The notes**, always through the parser, never by eye:
 
    ```
@@ -119,7 +119,7 @@ such, none guessed ✓
 
 ## 3. FIX
 
-Edit **only** `iphone/MakeReadyUI/` and `capture/fixtures/ui2/`.
+Edit **only** `packages/iphone/MakeReadyUI/` and `capture/fixtures/ui2/`.
 
 - One edit per FAIL, each citing the requirement and — when its source is a note — that note's
   id in a code comment, exactly as `/ui2-component-build` phase 3 does.

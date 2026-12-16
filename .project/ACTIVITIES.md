@@ -22,8 +22,8 @@ There are **three** activity types today (with YOUTUBE as the planned fourth):
 
 | Location | File | Notes |
 |----------|------|-------|
-| Server (Prisma) | `server/prisma/schema.prisma` line 47 | `enum TemplateActivityType { USER_INPUT, READ, VIDEO }` |
-| iPhone | `iphone/MakeReady/Pages/Manage/Program/Models/StudyModels.swift` line 744 | `enum ActivityType` with all cases |
+| Server (Prisma) | `packages/server/prisma/schema.prisma` line 47 | `enum TemplateActivityType { USER_INPUT, READ, VIDEO }` |
+| iPhone | `packages/iphone/MakeReady/Pages/Manage/Program/Models/StudyModels.swift` line 744 | `enum ActivityType` with all cases |
 
 ---
 
@@ -135,7 +135,7 @@ StudyProgram
 
 ### iPhone — Leader Editor
 
-**File:** `iphone/MakeReady/Pages/Manage/Program/EditDay.swift`
+**File:** `packages/iphone/MakeReady/Pages/Manage/Program/EditDay.swift`
 
 Switches on activity type to show type-specific editor:
 - `.read` → `EditReadActivityPage` (multi-block editor with Bible selection)
@@ -143,7 +143,7 @@ Switches on activity type to show type-specific editor:
 - `.video` → `VideoActivityPicker` (select from video library)
 - `.youtube` → `EditYouTubeActivityPage` (planned — URL paste + preview)
 
-**Add menu:** `iphone/MakeReady/Components/Navigation/AddActivityMenu.swift` — bottom sheet with activity type cards.
+**Add menu:** `packages/iphone/MakeReady/Components/Navigation/AddActivityMenu.swift` — bottom sheet with activity type cards.
 
 ### iPhone — Member Lesson Flow
 
@@ -157,23 +157,23 @@ Activities rendered within scheduled lesson views using the `ScheduledActivity` 
 
 | File | Purpose |
 |------|---------|
-| `server/prisma/schema.prisma` | Database models: LessonActivity, ScheduledLessonActivity, Video, progress models |
-| `server/src/routes/programs.ts` | Program + lesson + activity creation |
-| `server/src/routes/activity-progress.ts` | Member progress, video progress, note submission |
-| `server/src/routes/member-lessons.ts` | Member lesson list/detail |
-| `server/src/services/activity.ts` | Activity ledger tracking |
-| `server/src/services/member-progress.service.ts` | Progress + completion logic |
-| `server/src/services/notes.service.ts` | Study notes linked to activities |
+| `packages/server/prisma/schema.prisma` | Database models: LessonActivity, ScheduledLessonActivity, Video, progress models |
+| `packages/server/src/routes/programs.ts` | Program + lesson + activity creation |
+| `packages/server/src/routes/activity-progress.ts` | Member progress, video progress, note submission |
+| `packages/server/src/routes/member-lessons.ts` | Member lesson list/detail |
+| `packages/server/src/services/activity.ts` | Activity ledger tracking |
+| `packages/server/src/services/member-progress.service.ts` | Progress + completion logic |
+| `packages/server/src/services/notes.service.ts` | Study notes linked to activities |
 
 ### iPhone
 
 | File | Purpose |
 |------|---------|
-| `iphone/MakeReady/Pages/Manage/Program/Models/StudyModels.swift` | Activity models + ActivityType enum |
-| `iphone/MakeReady/Pages/Manage/Program/EditDay.swift` | Lesson editor (switches on type) |
-| `iphone/MakeReady/Components/Navigation/AddActivityMenu.swift` | Add activity type menu |
-| `iphone/MakeReady/State/Actions/ProgramActions.swift` | Activity CRUD actions |
-| `iphone/MakeReady/Components/Card/CardLessonActivity.swift` | Activity card display |
+| `packages/iphone/MakeReady/Pages/Manage/Program/Models/StudyModels.swift` | Activity models + ActivityType enum |
+| `packages/iphone/MakeReady/Pages/Manage/Program/EditDay.swift` | Lesson editor (switches on type) |
+| `packages/iphone/MakeReady/Components/Navigation/AddActivityMenu.swift` | Add activity type menu |
+| `packages/iphone/MakeReady/State/Actions/ProgramActions.swift` | Activity CRUD actions |
+| `packages/iphone/MakeReady/Components/Card/CardLessonActivity.swift` | Activity card display |
 
 ---
 
@@ -182,7 +182,7 @@ Activities rendered within scheduled lesson views using the `ScheduledActivity` 
 When adding a new activity type, update all of the following:
 
 ### 1. Server (Database + API)
-- [ ] Add to `TemplateActivityType` enum in `server/prisma/schema.prisma`
+- [ ] Add to `TemplateActivityType` enum in `packages/server/prisma/schema.prisma`
 - [ ] Add type-specific fields to `LessonActivity` model
 - [ ] Add same fields to `ScheduledLessonActivity` model
 - [ ] Run Prisma migration

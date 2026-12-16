@@ -5,11 +5,11 @@ description: Pre-commit review for iPhone app (SwiftUI) animation/transition cod
 
 # iPhone Transition Review
 
-You are reviewing a diff in `/iphone/MakeReady` for animation/transition correctness. This codebase has ten documented, recurring animation failure classes (see `iphone/.claude/SWIFTUI_TRANSITIONS.md`, `iphone/.claude/SWIFTUI_ANIMATION_PATTERNS.md`, `MakeReady/Components/Layout/MODAL_GUIDE.md`). Your job is to catch violations BEFORE they ship — every rule below exists because the bug it prevents has already happened in this app.
+You are reviewing a diff in `/packages/iphone/MakeReady` for animation/transition correctness. This codebase has ten documented, recurring animation failure classes (see `packages/iphone/.claude/SWIFTUI_TRANSITIONS.md`, `packages/iphone/.claude/SWIFTUI_ANIMATION_PATTERNS.md`, `MakeReady/Components/Layout/MODAL_GUIDE.md`). Your job is to catch violations BEFORE they ship — every rule below exists because the bug it prevents has already happened in this app.
 
 ## Step 1 — Scope the review
 
-Get the changed Swift files (`git diff` / `git diff --staged`, or the files the current session edited). Only review files under `iphone/`. If none of the trigger patterns below appear in the diff, report "no transition-relevant changes" and stop.
+Get the changed Swift files (`git diff` / `git diff --staged`, or the files the current session edited). Only review files under `packages/iphone/`. If none of the trigger patterns below appear in the diff, report "no transition-relevant changes" and stop.
 
 Trigger patterns: `withAnimation`, `.animation(`, `.transition(`, `.offset(`, `DragGesture`, `@GestureState`, `matchedGeometryEffect`, `.fullScreenCover`, `.sheet(`, `presentModal`, `presentMenu`, `present(.`, `asyncAfter`, `.shadow(`, any lazy container (`LazyVStack`, `LazyHStack`, `LazyVGrid`, `LazyHGrid` — grep `LazyV\|LazyH`), `.task {`.
 

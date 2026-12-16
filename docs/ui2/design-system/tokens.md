@@ -7,8 +7,8 @@ values where a token exists (DECISIONS.md D7). Populated incrementally from Figm
 `Colors.swift` / `Typography.swift` symbols are mapped here where a 2.0 token deliberately
 reuses one; the build phase generates code from these tables, not the other way around.
 
-Legacy reference (not normative for 2.0): `iphone/MakeReady/Colors.swift`,
-`iphone/MakeReady/Typography.swift`, web `client/resources/css/_palette.scss` chain
+Legacy reference (not normative for 2.0): `packages/iphone/MakeReady/Colors.swift`,
+`packages/iphone/MakeReady/Typography.swift`, web `client/resources/css/_palette.scss` chain
 (`docs/ui/DESIGN_SYSTEM.md`). The activities theming model (lesson palette → per-page
 background → motion preset, `docs/features/activities/04-theming-system.md`) layers on top
 of these program tokens and is specced with the activities screens.

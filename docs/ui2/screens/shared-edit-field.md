@@ -200,7 +200,7 @@ Each instantiation PATCHes its **one field** on the owning entity:
 
 | Field family | Endpoint | Status |
 |---|---|---|
-| Group fields (name, description, visibility, age range) | `PATCH /api/groups/...` — group update route (verified family: `POST /api/groups` etc.; exact PATCH shape audited by the build suite). Model mapping verified 2026-09-02 (`server/prisma/schema.prisma` Group): `name`, `description`, `isPrivate`, `ageRangeMin`/`ageRangeMax` all exist | ✅ exists |
+| Group fields (name, description, visibility, age range) | `PATCH /api/groups/...` — group update route (verified family: `POST /api/groups` etc.; exact PATCH shape audited by the build suite). Model mapping verified 2026-09-02 (`packages/server/prisma/schema.prisma` Group): `name`, `description`, `isPrivate`, `ageRangeMin`/`ageRangeMax` all exist | ✅ exists |
 | Member directory access (tri-state: Allowed / Names only / Not allowed) | — | **API-GAP:** `Group.memberDirectoryEnabled` is a **Boolean**; the designed field has three options — schema migration to an enum + PATCH support required. Also the known zod bug stripping `memberDirectory` on PATCH (`parity-edit-group` memory) must die in the same suite |
 | Program fields (title, description) | `PATCH /api/programs/{id}` family (verified) | ✅ exists |
 | Member fields (phone, email, birthday, gender, …) | `PATCH /api/members/{memberId}` (verified) + phone verification via Twilio (`/api/verification/*`, verified) | ✅ exists for simple fields; **verification-step UX for phone/email is undesigned** (OQ-2) and email verification is an API-GAP (members-profile OQ-3) |

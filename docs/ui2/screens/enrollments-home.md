@@ -118,7 +118,7 @@ completed treatments remain undesigned (local OQ-6 → contract OQ-C-059-7).
 
 ## 5. Data & API
 
-Read-only screen. Verified against the makeready-api MCP + `server/prisma/schema.prisma`
+Read-only screen. Verified against the makeready-api MCP + `packages/server/prisma/schema.prisma`
 2026-09-02:
 
 | Need | Endpoint | Status |

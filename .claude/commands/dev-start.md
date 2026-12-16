@@ -1,7 +1,8 @@
 # Start Local Development Environment
 
-Start the full MakeReady stack via Docker Compose (PostgreSQL, API server, web client),
-then bring up the Capture Comparison System on top.
+Start the local MakeReady stack via Docker Compose: PostgreSQL, the API server and the two local
+image stores. (The legacy web app left the repo on 2026-12-15, and the old capture tool was
+removed on 2026-10-30; d2m captures UI 2.0 previews itself.)
 
 ## Instructions
 
@@ -29,57 +30,38 @@ Wait for postgres to be healthy, then verify all containers are running:
 cd /Users/lukekeith/www/makeready && docker compose ps
 ```
 
-All three services should show as running:
+These should show as running:
 - `makeready-postgres` (port 5434)
-- `makeready-server` (port 3010)
-- `makeready-client` (port 8000)
+- `makeready-server` (port 3010, built from `packages/server`)
+- `makeready-dev-images` (port 9011) — the local server's image store
+- `makeready-s3mock` (port 9010) — the agent walk's image store
 
-### 4. Verify Services
-
-Check that the API server is responding:
-
-```bash
-sleep 5 && curl -s http://localhost:3010/status | head -20
-```
-
-Check that the web client is responding:
+### 4. Verify the API
 
 ```bash
-curl -s -o /dev/null -w "%{http_code}" http://localhost:8000
+sleep 5 && curl -s -A 'Mozilla/5.0' http://localhost:3010/health
 ```
 
-### 5. Start the Capture Comparison System
-
-Now run the **`/capture-start`** command (invoke the `capture-start` skill). It brings up the
-capture database (`makeready_capture` + migrations), the capture UI + API (`:5950`/`:5951`),
-and the web-capture dependencies (Laravel `/_capture` on `:8001` + the client Vite dev
-server). It's idempotent and reuses the Postgres container this command already started.
-
-### 6. Report Status
+### 5. Report Status
 
 Show the user the running services:
 
 | Service | URL | Purpose |
 |---------|-----|---------|
-| Web Client | http://localhost:8000 | Laravel frontend |
 | API Server | http://localhost:3010 | Express backend |
-| PostgreSQL | localhost:5434 | Database (main + `makeready_capture`) |
-| Vite Dev | http://localhost:5174 | Hot-reload assets |
-| Compare UI | http://localhost:5950/compare | Capture comparison tool |
-| Capture API | http://localhost:5951 | Capture comments/versions/screenshots |
-| Laravel `/_capture` | http://localhost:8001 | Renders web fixtures for capture |
+| PostgreSQL | localhost:5434 | Database |
+| Dev images | http://localhost:9011 | Local image bucket (`makeready-dev`) |
 
 **Notes:**
 - If the database is empty, tell the user to run `/dev-sync` to pull production data.
-- The **`makeready-capture` MCP** (for `/compare-process`) loads on **Claude restart /
-  `/mcp` reconnect**, not by this command.
+- The server container does not hot-reload host edits: `docker restart makeready-server` after
+  editing `packages/server/src`.
 
 ## Troubleshooting
 
 ### Port Already in Use
 
 ```bash
-lsof -ti:8000 | xargs kill -9 2>/dev/null
 lsof -ti:3010 | xargs kill -9 2>/dev/null
 ```
 

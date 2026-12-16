@@ -48,12 +48,12 @@ web avatar uploads fail today[^4]. Four other paths write `profilePicture` — P
 future image — study covers, events — reuses it). Rejected: a second `edit-avatar` d2m screen (two
 copies to keep in step, a copy per future image).
 
-[^1]: `iphone/MakeReady/UI2/Containers/Groups/CoverFramingMath.swift:14`, `CoverImageRendering.swift:8`, `iphone/MakeReadyUI/Screens/Groups/EditCoverScreen.swift:91`
+[^1]: `packages/iphone/MakeReady/UI2/Containers/Groups/CoverFramingMath.swift:14`, `CoverImageRendering.swift:8`, `packages/iphone/MakeReadyUI/Screens/Groups/EditCoverScreen.swift:91`
 [^2]: archived group-cover-image D11/D21
-[^3]: `server/src/routes/members.ts:1487-1580`, `server/src/services/storage.ts:148-210`
+[^3]: `packages/server/src/routes/members.ts:1487-1580`, `packages/server/src/services/storage.ts:148-210`
 [^4]: `client/app/Http/Controllers/ProfileController.php:89`, `client/resources/js/islands/admin-island/stores/ui/profile.ui.ts:91`
-[^5]: `server/src/routes/members.ts:1314` (PATCH zod), `:1626-1680` (`avatar/sync-google`), `:2015` + `services/member-google.ts:194` (`sync-google-profile`), `services/account-linking.ts:44-70` (`syncProfilePictureFromUrl` — OAuth link, user link, sync script)
-[^6]: `iphone/MakeReady/UI2/Containers/Members/MemberProfileMapper.swift:32`, `iphone/MakeReadyUI/Screens/Members/MembersProfileScreen.swift:276`
+[^5]: `packages/server/src/routes/members.ts:1314` (PATCH zod), `:1626-1680` (`avatar/sync-google`), `:2015` + `services/member-google.ts:194` (`sync-google-profile`), `services/account-linking.ts:44-70` (`syncProfilePictureFromUrl` — OAuth link, user link, sync script)
+[^6]: `packages/iphone/MakeReady/UI2/Containers/Members/MemberProfileMapper.swift:32`, `packages/iphone/MakeReadyUI/Screens/Members/MembersProfileScreen.swift:276`
 
 ## Apps
 
@@ -127,7 +127,7 @@ avatars and the web; none of them change. Group cover storage and endpoints are 
 | SC3 | EDIT | avatar upload body + response | D8 | framing + original in the same request; D8 | landed 6d11cfb (no migration) |
 | SC4 | EDIT | the four non-upload `profilePicture` writers (D11) | — | clear SC1/SC2 on a legacy avatar write; D11 | landed 8291c3f (no migration) |
 
-**Data plan:** SC1–SC2 are nullable adds through `server/schema/schema.yaml` (Member, `profilePicture` at :591) →
+**Data plan:** SC1–SC2 are nullable adds through `packages/server/schema/schema.yaml` (Member, `profilePicture` at :591) →
 `schema:diff` → one Atlas migration; no backfill — every member reads null and uses D5's fallback.
 Undo = drop both columns.
 
@@ -157,7 +157,7 @@ Undo = drop both columns.
   (`typealias CoverFraming = ImageFraming` stays); `CoverEditSource` → `ImageEditSource` (both routes).
   The model's save closure returns the new rendered URL (`String`); `opening(group:)` moves to the group
   side; the model gains `outputSize`. `CoverViewerOverlay` takes an accessibility label. Renamed files
-  are renamed in `project.pbxproj` (app + test targets), then `ruby iphone/scripts/capture-targets.rb`.
+  are renamed in `project.pbxproj` (app + test targets), then `ruby packages/iphone/scripts/capture-targets.rb`.
   `EditGroupCoverContainer` keeps its route and behaviour. Every existing test passes after mechanical
   renames; `CoverFramingMathTests.swift:37,154` (`frameAspect`) move to the group's 16:9 constant.
 - **Wiring the generalised screen (D9):** both containers pass `aspect`, `mask` and `title` — group
@@ -178,7 +178,7 @@ Undo = drop both columns.
 
 ## Testing
 
-- **server:** `server/src/routes/__tests__/members-avatar.request.test.ts` + a `member-avatar.ts`
+- **server:** `packages/server/src/routes/__tests__/members-avatar.request.test.ts` + a `member-avatar.ts`
   service unit test: upload with framing + original stores both (original ≤ 2400px under its key);
   framing alone keeps the original; `file` alone clears both (D8, the web path); `original` without
   framing 400; bad / unknown-key framing 400; undecodable image 400; non-manager 403; R2 failure leaves
@@ -189,7 +189,7 @@ Undo = drop both columns.
   group cover's existing tests unchanged after the rename; menu rows per photo state (none · uploaded ·
   Google-only — D4); has-photo read from AppState; decode of the new member fields, a bad framing, an
   old cache; save outcomes (401, 403/404, failure banner); `ios:build-check --test`; swiftlint baseline.
-- **Fixtures:** `server/fixtures/screens/members-profile.ts` `full` gives one non-avatar member a
+- **Fixtures:** `packages/server/fixtures/screens/members-profile.ts` `full` gives one non-avatar member a
   Google link (`googleId`, `googleEmail`, `googlePicture` = a placed fixture image URL) for D4's
   Google-only state; `edit-cover` needs no layer (it reads `AppState` only).
 - **Cross-app E2E (Fixtures):** on a fixture member with no avatar: pick a photo

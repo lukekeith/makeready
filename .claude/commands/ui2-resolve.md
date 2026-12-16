@@ -11,7 +11,7 @@ Resolve the unresolved comments on **$ARGUMENTS** in the 2.0 component browser
 **This is not `/component-resolve`.** That command's reference is the iPhone render and its
 subject is a shipping 1.0 component under `MakeReady/Components/`. Here the reference is the
 component's **frozen Figma snapshot**, and the subject is its **preview** — a view under
-`iphone/MakeReadyUI/` that is never hand-wired (the app wires these from `iphone/MakeReady/UI2/`, ui2-shell D2). Everything in
+`packages/iphone/MakeReadyUI/` that is never hand-wired (the app wires these from `packages/iphone/MakeReady/UI2/`, ui2-shell D2). Everything in
 `docs/ui2/preview-build.md` §3 still binds; this command may not break a rule that command
 never had to think about.
 
@@ -147,7 +147,7 @@ it anyway, so a violation would otherwise fail the capture *after* `xcodebuild` 
 spent minutes. Never regenerate the baseline to silence one.
 
 ```bash
-cd iphone && swiftlint lint --quiet --baseline .swiftlint-baseline.json
+cd packages/iphone && swiftlint lint --quiet --baseline .swiftlint-baseline.json
 ```
 
 **Then recapture the states in scope — ALWAYS, before you reply to anything.** Not only the
@@ -179,7 +179,7 @@ stop without burning a capture.
 
 Run the runner **directly** — not `POST /api/ui2/capture`, which returns immediately and
 streams over SSE for the browser, and would race you to the PNGs. It is covered by
-`iphone/.claude/CLAUDE.md`'s named carve-out, so it needs no permission; **any other** build
+`packages/iphone/.claude/CLAUDE.md`'s named carve-out, so it needs no permission; **any other** build
 command still does. Each state is minutes; budget for it.
 
 Expected collateral: the run re-renders ~20 unrelated 1.0 baselines under
@@ -215,10 +215,10 @@ list at the end — they are the work this command deliberately did not do.
   command is the last resort, not the first.
 - The contract is where a ruling lands, and the build follows the contract — so an owner-ruled
   state is visible to every later run instead of living as an unexplained special case in Swift.
-- Only ever touch `iphone/MakeReadyUI/`, `capture/fixtures/ui2/`, the target's own
+- Only ever touch `packages/iphone/MakeReadyUI/`, `capture/fixtures/ui2/`, the target's own
   contract under `docs/ui2/design-system/components/` (§1a only), and — when a
   comment genuinely lands on the capture plumbing — the two test-target files
   `preview-build.md` §3 rule 3 permits (`ViewRegistry.swift`, `CaptureFixture.swift`, additive
   optional fields only, named in the report).
-- Never touch `client/`, never run a web capture, never resolve a comment you did not act on.
+- Never run a web capture, never resolve a comment you did not act on.
 - Commits stay the user's call — leave the working tree for review unless told otherwise.

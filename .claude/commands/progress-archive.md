@@ -24,14 +24,14 @@ Run from the monorepo root (`/Users/lukekeith/www/makeready`).
 
 2. **Gather changes since `$SINCE`:**
    - `git log --since="$SINCE" --pretty=format:"%h | %ad | %s" --date=format:"%Y-%m-%d"` — all commits
-   - `git log --since="$SINCE" --name-only --pretty=format: -- iphone/MakeReady/` — iPhone app files touched (Pages/Components/State/Services)
+   - `git log --since="$SINCE" --name-only --pretty=format: -- iphone/MakeReady/ packages/iphone/MakeReady/` — iPhone app files touched (Pages/Components/State/Services) (both paths: the app moved from `iphone/` to `packages/iphone/` on 2026-12-15, and a window that starts before the move finds its earlier commits under the old path)
    - `git status --short` and `git diff` — current uncommitted/untracked work (include it)
    - Next build number: `git rev-list HEAD --count`
 
 3. **Summarize, grouped for QA** (focus on what an iPhone tester can see/verify):
-   - **📱 iPhone app — user-facing** — group by area; each item gets a short **QA:** test hint. Derive areas from the changed `iphone/MakeReady/Pages|Components|State` files, not just commit subjects.
+   - **📱 iPhone app — user-facing** — group by area; each item gets a short **QA:** test hint. Derive areas from the changed `packages/iphone/MakeReady/Pages|Components|State` files, not just commit subjects.
    - **🔌 Backend / API — affects in-app behavior** — server changes the app consumes (SMS, completion, preview, endpoints).
-   - **🛠️ Infrastructure / dev only (no QA impact)** — CI, monorepo, build config, and **web-only (client/Laravel/Vue) work — explicitly note it is NOT in the iPhone app.**
+   - **🛠️ Infrastructure / dev only (no QA impact)** — CI, monorepo, build config, and **work that is not in the iPhone app (server-only, tooling) — explicitly note it is NOT in the iPhone app.**
    - **🔖 Version** — current marketing version + next build number.
 
 4. **Write** to `docs/progress/<TODAY>.md` (today's date, `date +%Y-%m-%d`). Include: last-archive version/build + date, next build number, the date window, and commit count. If the last archive predates the monorepo consolidation (`fc69ddb`), note that pre-consolidation changes are folded into that migration commit.

@@ -27,7 +27,7 @@ program table is filled (suite decomposition per README).
 
 ## Sweep 1 — Routes (~50 cases) `[ ] not started`
 
-Enumerate every case of `iphone/MakeReady/Services/Route.swift` (menus, editors, pages,
+Enumerate every case of `packages/iphone/MakeReady/Services/Route.swift` (menus, editors, pages,
 group/org, member, confirmations — associated values included).
 
 | Route case | Disposition | Notes |
@@ -35,7 +35,7 @@ group/org, member, confirmations — associated values included).
 
 ## Sweep 2 — Pages (74 files) `[ ] not started`
 
-Every file under `iphone/MakeReady/Pages/` (Manage/ 38 is the bulk risk — work it by
+Every file under `packages/iphone/MakeReady/Pages/` (Manage/ 38 is the bulk risk — work it by
 subdomain: Group, Member, Org, Program). Include the tab roots even though trivially carried.
 
 | Page file | Disposition | Notes |

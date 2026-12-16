@@ -17,7 +17,7 @@ ticket ("Newly added tags don't show up on the tag filter"). Full overview: [REA
 |---|---|---|---|
 | server  | ⬜ | Nothing. This feature changes where the client holds data it already fetches — no schema, endpoint, service or permission change | §Server |
 | client  | ⬜ | Nothing. Audited 2026-08-01 and conformant — 14 Pinia domain stores, zero of 31 LeaderApp components make their own API calls. A second working exemplar, not a target | §Client |
-| iphone  | ✅ | `AppState` gains `allProgramTags` + `groupLeaders` (+ `allMediaTags`); tag/leader Actions write instead of return; four pages read through to existing stores instead of forking; SwiftLint custom rule + baseline; the rule documented in `iphone/.claude/CLAUDE.md` | §iPhone |
+| iphone  | ✅ | `AppState` gains `allProgramTags` + `groupLeaders` (+ `allMediaTags`); tag/leader Actions write instead of return; four pages read through to existing stores instead of forking; SwiftLint custom rule + baseline; the rule documented in `packages/iphone/.claude/CLAUDE.md` | §iPhone |
 | capture | ✅ | Added by `X1` (DECIDED 2026-08-01; originally claimed out of scope, audit pass 1 disproved it). `CaptureEnvironment` seeds the stores + posts cursor the read-throughs now read; the affected `ViewRegistry` cases re-captured and diffed | §Capture |
 
 Detail: [02-app-impact.md](02-app-impact.md).

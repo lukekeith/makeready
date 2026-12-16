@@ -32,7 +32,7 @@ nature: none
 - **Platform:** <iphone | web-member | web-leader | server | multiple>
 - **Screen:** <name — `verified/path/to/file`>
 - **Component(s):** <specific components/functions, with line refs>
-- **Endpoints:** <method + path — `server/src/routes/...` | none (UI-only)>
+- **Endpoints:** <method + path — `packages/server/src/routes/...` | none (UI-only)>
 
 ### Explicitly out of scope
 - <sibling surfaces someone could confuse with the target: other editors in the family, web/iPhone twins, member vs. leader variants — with paths>

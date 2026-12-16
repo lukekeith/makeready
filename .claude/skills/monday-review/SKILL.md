@@ -5,7 +5,7 @@ description: Review open monday.com tickets against the MakeReady codebase to de
 
 # Monday.com Ticket Review
 
-You are reviewing open monday.com tickets for the MakeReady project (web client + iPhone app) and determining, with evidence, which are already fixed in the codebase. The bar for "fixed" is high: a verdict of VERIFIED FIXED requires identifying the concrete commit(s) that address the ticket AND confirming the change is present on current `main`. Never close a ticket on vibes.
+You are reviewing open monday.com tickets for the MakeReady project (iPhone app + API; the legacy web app left the repo on 2026-12-15) and determining, with evidence, which are already fixed in the codebase. The bar for "fixed" is high: a verdict of VERIFIED FIXED requires identifying the concrete commit(s) that address the ticket AND confirming the change is present on current `main`. Never close a ticket on vibes.
 
 This is stage 1 of the pipeline in `docs/monday/PIPELINE.md` (review → `/monday-ticket` deep dive → `/monday-resolve`). Read that contract, and read the per-ticket dossiers in `docs/monday/tickets/` before investigating — prior verdicts, root causes, and affected-area mappings are already recorded there; refresh them rather than rediscovering from scratch.
 
@@ -35,7 +35,7 @@ Collect for each ticket: id, name, created_at, current status, priority, and all
 
 ## 3 — Investigate each ticket against the codebase
 
-For each open ticket, gather evidence from BOTH apps (tickets rarely say which platform — check `client/` (Laravel+Vue web) and `iphone/` (SwiftUI) unless the ticket clearly indicates one):
+For each open ticket, gather evidence from BOTH apps (tickets rarely say which platform — check `packages/iphone/` (SwiftUI) and `packages/server/` unless the ticket clearly indicates one; a ticket about the legacy web app (`app.makeready.org`) has no code in this repo — its frozen copy is at `~/www/makeready-legacy/` — so report it as web-only, never fixed here):
 
 1. **Git history**: `git log --oneline --since=<ticket created_at minus 30 days>` plus keyword searches (`git log --all -i --grep="<keywords>"`, `git log -S"<symbol>"`). A fix commit may predate the ticket slightly (user reported a stale build) — use dates as signal, not proof.
 2. **Release notes**: check `docs/progress/` (the progress-archive skill writes per-archive release notes there) for mentions of the reported issue.

@@ -5,7 +5,7 @@ description: Diagnose iPhone app (SwiftUI) transition/animation bugs — element
 
 # iPhone Animation Debugger
 
-You are diagnosing a SwiftUI transition/animation bug in `/iphone/MakeReady`. This app uses a **custom navigation system** (OverlayManager modals/menus + hand-rolled HStack-offset page sliders), and nearly every transition bug here is a *known, named* failure class with a proven fix. Do NOT invent a novel fix until you have ruled out all ten classes below.
+You are diagnosing a SwiftUI transition/animation bug in `/packages/iphone/MakeReady`. This app uses a **custom navigation system** (OverlayManager modals/menus + hand-rolled HStack-offset page sliders), and nearly every transition bug here is a *known, named* failure class with a proven fix. Do NOT invent a novel fix until you have ruled out all ten classes below.
 
 ## Step 1 — Identify the failure class from the symptom
 
@@ -33,7 +33,7 @@ Ask (or determine from the report/code) these questions in order:
 - **Cause:** implicit `.animation()` + the button's own pressed-state transaction.
 - **Fix:** drive the transition with explicit `withAnimation { ... }` (remove the implicit `.animation()` for this state), and add `.buttonStyle(.plain)` to the triggering button.
 - **Exception:** HStack sliders using the two-step pattern (Class 4) *require* the implicit `.animation(value:)` — there, keep it and just add `.buttonStyle(.plain)`.
-- Doc: `iphone/.claude/SWIFTUI_TRANSITIONS.md` § Button Animation Conflicts.
+- Doc: `packages/iphone/.claude/SWIFTUI_TRANSITIONS.md` § Button Animation Conflicts.
 
 ### Class 2 — Lazy-container children don't ride the modal/menu slide
 - **Applies to all four lazy containers:** `LazyVStack`, `LazyHStack`, `LazyVGrid`, `LazyHGrid`. (The block-style color picker shipped this bug as a `LazyVGrid` because guidance/greps only named the stacks — search `LazyV\|LazyH`.)
@@ -111,10 +111,10 @@ Ask (or determine from the report/code) these questions in order:
 - **matchedGeometryEffect stutter:** never wrap its state change in `withAnimation` (use a container-level `.animation(value:)`); never put `.shadow` inside the matched view — hoist it to the static container.
 - **Expensive shadows on animated views:** use `.optimizedShadow(...)` (`Utilities/OptimizedShadow.swift`) instead of `.shadow`.
 - **Cards inside `SwipeableCard`:** no `.animation()`/`.transition()` modifiers on card content — they animate independently during swipe.
-- **Preview won't type-check while debugging:** see `iphone/.claude/SWIFTUI_PREVIEW_ERRORS.md`.
+- **Preview won't type-check while debugging:** see `packages/iphone/.claude/SWIFTUI_PREVIEW_ERRORS.md`.
 
 ## Step 3 — Verify and record
 
 1. State which class you diagnosed and why, citing the matching doc section.
 2. Apply the fix; run the `/transition-review` skill on your diff before committing.
-3. **If you discovered a genuinely new failure pattern** (none of the 10 classes + additional patterns matched): after fixing it, append it to `iphone/.claude/SWIFTUI_TRANSITIONS.md` or `SWIFTUI_ANIMATION_PATTERNS.md` (whichever fits) AND add it to this skill — the docs and this skill must stay in sync.
+3. **If you discovered a genuinely new failure pattern** (none of the 10 classes + additional patterns matched): after fixing it, append it to `packages/iphone/.claude/SWIFTUI_TRANSITIONS.md` or `SWIFTUI_ANIMATION_PATTERNS.md` (whichever fits) AND add it to this skill — the docs and this skill must stay in sync.

@@ -73,7 +73,7 @@ over.
 
 ## 3. Mapping to MakeReady
 
-- **The cover viewer today** (`iphone/MakeReady/UI2/Containers/Groups/CoverViewerOverlay.swift`,
+- **The cover viewer today** (`packages/iphone/MakeReady/UI2/Containers/Groups/CoverViewerOverlay.swift`,
   group-cover-image D8) crossfades in, and closes on any tap or a straight downward drag past
   80 pt, with no zoom and no flight back to the cover. This pattern replaces it.
 - **Source frames:** the cover viewer's source is the C-087 cover on the group or program page. A

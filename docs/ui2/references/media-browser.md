@@ -152,7 +152,7 @@ These are suggestions, not observations.
   and each section's count early (so the scroll height and pills are right), then pages items in by
   range as they come into view.
 - **What exists today:** the old UI's Media tab uses `MediaLibraryGrid`
-  (`iphone/MakeReady/Pages/Media/MediaLibraryGrid.swift`), a 3-column `UICollectionView`
+  (`packages/iphone/MakeReady/Pages/Media/MediaLibraryGrid.swift`), a 3-column `UICollectionView`
   representable with paging through `mediaGridBridge` (`docs/capture/media-library.md`). It has no
   zoom levels or sections. Its paging bridge may be reusable; its layout is not.
 
@@ -160,7 +160,7 @@ These are suggestions, not observations.
 
 Tapping a tile (single tap, any level where the tile is big enough to hit — at least the 5- and
 8-column levels) opens **`ImageViewer`**
-(`iphone/MakeReady/UI2/Containers/Shared/ImageViewer.swift`), the viewer built for the cover
+(`packages/iphone/MakeReady/UI2/Containers/Shared/ImageViewer.swift`), the viewer built for the cover
 image menu's "View image" (presented there through `coverViewerPresentation` in
 `CoverViewerOverlay.swift`). Its header comment already names "the media library later" as a user.
 `ImageViewer` is only the viewer. How it is shown is up to the host: the group page presents it as

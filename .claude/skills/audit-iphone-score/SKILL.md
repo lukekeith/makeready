@@ -5,7 +5,7 @@ description: Re-score the iPhone app against the 2026-06-10 architecture audit's
 
 # iPhone Audit Re-Score
 
-You are re-scoring `/iphone/MakeReady` against the baseline audit. Produce a
+You are re-scoring `/packages/iphone/MakeReady` against the baseline audit. Produce a
 new scorecard with evidence, comparing baseline → target → current.
 
 ## Inputs (read these first, in order)
@@ -32,7 +32,7 @@ spot-checks) — examples of evidence that distinguishes scores:
   `NavigationCoordinator` routes deep links (exhaustive `handle(deepLink:)`).
 - State: pages read `AppState.shared` / mutate via Actions; cache-first
   detail-page contract adoption; error channel + `ErrorBanner` exist.
-- Code quality: `.swiftlint.yml` + baseline count (`cd iphone && swiftlint
+- Code quality: `.swiftlint.yml` + baseline count (`cd packages/iphone && swiftlint
   lint --quiet | wc -l` — was 2,449 at gate creation, ~1,118 after
   migrations); tokens (`Color(hex:` outside Colors.swift, `.system(size:`
   outside Typography.swift — compare against the audit's counts); dead code

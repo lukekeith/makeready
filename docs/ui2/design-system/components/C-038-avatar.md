@@ -152,7 +152,7 @@ None of the following is designed; none of it is fact.
 
 **State derivation (proposed default, not designed).** No source states how a consumer picks the
 state, and every consumer passes content rather than a state. The proposed rule is the legacy
-chain, which `iphone/MakeReady/Components/Display/Avatar.swift` already implements and which the
+chain, which `packages/iphone/MakeReady/Components/Display/Avatar.swift` already implements and which the
 three designed states line up with one-for-one:
 
 ```

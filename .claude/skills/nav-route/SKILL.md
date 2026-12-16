@@ -5,7 +5,7 @@ description: Add a typed navigation destination in the iPhone app (SwiftUI) — 
 
 # iPhone Navigation Destination Scaffolder
 
-You are adding a navigation destination to `/iphone/MakeReady` — "when the user taps
+You are adding a navigation destination to `/packages/iphone/MakeReady` — "when the user taps
 X (push notification / notification feed row / KPI / link), the app goes to Y."
 The single mechanism is `NavigationCoordinator` (`Services/NavigationCoordinator.swift`,
 Phase 3.8). **Never** set tabs/sub-tabs or present destination overlays directly from

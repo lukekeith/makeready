@@ -224,8 +224,8 @@ and it named one unbound colour where the set has three.
 ## 5. Data & API
 
 The screen is read-mostly: the seven C-042 rows are *entry points* to `shared-edit-field`,
-which owns the writes. Verified against `server/prisma/schema.prisma` +
-`server/src/routes/` 2026-09-10:
+which owns the writes. Verified against `packages/server/prisma/schema.prisma` +
+`packages/server/src/routes/` 2026-09-10:
 
 | Need | Endpoint | Status |
 |---|---|---|
@@ -235,7 +235,7 @@ which owns the writes. Verified against `server/prisma/schema.prisma` +
 | Study name, Description (settings rows) | `GET /api/programs/{id}` (verified: `name`, `description`) | ✅ exists |
 | **Visibility, Age, Maximum members, Member directory access** (settings rows) | — | **API-GAP (new fields):** all four exist on `Group` (`isPrivate`, `ageRangeMin`/`ageRangeMax`, `maxMembers`, `memberDirectoryEnabled`) and **none on `StudyProgram`**. Owner ruling 2026-09-10: they become **additive StudyProgram columns**, mirroring the Group semantics. Migration + read/write are the build suite's `03` |
 | Single-field writes from `shared-edit-field` | `PATCH /api/programs/{id}` (verified: accepts `name`, `description`, cover, tags) | **API-GAP (additive):** the zod body must accept the four new settings fields + `leaderId`; the pattern writes one field per visit |
-| Active enrollments (group cover, name, leader name, member count) | `GET /api/programs/{programId}/enrollments` (verified at `server/src/routes/enrollments.ts:1418` — returns `group.{name,coverImageUrl,creator.name,_count.members}`) | ✅ exists — and this **closes** the superseded spec's "bundle per-enrollment completion" gap for this screen: the new frame renders no percentages |
+| Active enrollments (group cover, name, leader name, member count) | `GET /api/programs/{programId}/enrollments` (verified at `packages/server/src/routes/enrollments.ts:1418` — returns `group.{name,coverImageUrl,creator.name,_count.members}`) | ✅ exists — and this **closes** the superseded spec's "bundle per-enrollment completion" gap for this screen: the new frame renders no percentages |
 | Enrollment count for the header MetaPair ("3 groups") | same endpoint (array length) or `GET /api/programs/{id}`'s `_count.enrollments` (verified) | ✅ exists |
 | Day rail (N = program day count) | `GET /api/programs/{id}` (verified: `days`) | ✅ exists |
 | Lesson cards (dayNumber, title, duration, activity list) | `GET /api/programs/{id}` paginated `lessons` (verified: `dayNumber`, `title`, `estimatedMinutes`, activities with `video.thumbnailUrl` / `youtubeThumbnailUrl`) | ✅ exists; a long program spans lesson pages (`lessonLimit` max 60) — the rail hydrates from `days`, lesson bodies page in |
@@ -271,8 +271,8 @@ All edges mirrored into `screen-map.md`.
 
 ## 7. Legacy mapping
 
-Replaces **`iphone/MakeReady/Pages/Manage/Program/ProgramHomePage.swift`** —
-`Route.swift` case `.programHome` (`iphone/MakeReady/Services/Route.swift:51`), the
+Replaces **`packages/iphone/MakeReady/Pages/Manage/Program/ProgramHomePage.swift`** —
+`Route.swift` case `.programHome` (`packages/iphone/MakeReady/Services/Route.swift:51`), the
 legacy `.programHome` modal. (`Pages/Main/StudyProgramHome.swift` is `MainPrograms` — the
 programs *list*, which `programs-home` replaces.)
 

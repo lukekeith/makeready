@@ -30,7 +30,7 @@ docker ps --filter "name=makeready-postgres" --format "{{.Names}}" | grep -q mak
 Try to get it from Railway:
 
 ```bash
-cd /Users/lukekeith/www/makeready/server && railway variables get DATABASE_URL 2>/dev/null
+cd /Users/lukekeith/www/makeready/packages/server && railway variables get DATABASE_URL 2>/dev/null
 ```
 
 If this fails (not linked or not logged in), tell the user to:
@@ -77,4 +77,4 @@ docker exec makeready-postgres psql -U postgres -d makeready_dev -c "SELECT coun
 docker exec makeready-postgres psql -U postgres -d makeready_dev -c "SELECT count(*) as lessons FROM \"lessons\";"
 ```
 
-Tell the user the sync is complete and show the row counts. The local environment at http://localhost:8000 now has production data.
+Tell the user the sync is complete and show the row counts. The local API at http://localhost:3010 now serves production data.

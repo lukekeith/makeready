@@ -35,7 +35,7 @@ designation in the contract.
 - **Registry discipline** (D6): exactly one row per component — mint the next `C-###`
   only after proving no existing row covers it (check names AND anatomy — a geometry
   variant of an existing row is an amendment or a consolidation OQ, never a duplicate).
-  Check the legacy candidate pool (`iphone/MakeReady/Components/`,
+  Check the legacy candidate pool (`packages/iphone/MakeReady/Components/`,
   `docs/ui/COMPONENT_INVENTORY.md`) before minting `new`.
 - **Naming & scoping rules** (registry rules header) apply in full — role-based name,
   family suffix, no collisions; renames propagate via grep the same run.

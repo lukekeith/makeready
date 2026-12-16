@@ -17,9 +17,9 @@
 
 - Read FIRST the recipe skill or REFERENCE section named on your task's `Recipe:` line, then the SPEC section it implements. The spec is the contract, and **SPEC §Contract is frozen** — if the shape you need differs from it, STOP and report it rather than changing either side.
 - **Your task touches ONE app.** Its `App:` line says which. Do not edit another app "while you are in there": a consumer change that is not in your task is a contract violation the spec did not authorize.
-- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `server/src` edit, or your test hits the old code.
+- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `packages/server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `packages/server/src` edit, or your test hits the old code.
 - Client: Vue islands mounted into Blade, not an SPA (except `/admin`); Pinia domain stores for API data and UI stores for view state, never a component-level `fetch`; admin API through the `/admin/api/{path}` proxy; design-token SCSS only — `npm run guard` enforces it and you report your DELTA, not a green exit; 🔴 never `window.confirm`/`alert`/`prompt` — use the confirm-dialog service with a `.btn--danger` confirm.
-- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `iphone/`, never the repo root. 🔴 You stage your commit and STOP — an iPhone commit is the human's to approve.
+- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `packages/iphone/`, never the repo root. 🔴 You stage your commit and STOP — an iPhone commit is the human's to approve.
 - Capture: fixtures are manifest-driven and twins additive-only; register a new twin in the component-capture map and check its BEM root for a collision with a legacy web component before naming it; restart the capture server after editing an adapter, and rebuild the client bundle before any web capture.
 - Tests ship WITH the task: a service's unit test, a route's request test, a component's test or `/compare` diff, a schema change's `schema:validate` in the same commit. TDD: the failing test first.
 - Commits: **exactly one commit for this task** — code and tests together — `<type>(image-framing-editor): <subject>` where TICKET is the one in your brief. If review sends you back, each fix round is its own commit. **Never `git commit --amend`.**
@@ -30,10 +30,10 @@
 
 | Phase | App | Tasks | Goal | Gates |
 |---|---|---|---|---|
-| 1 | server | 1–4 | Member stores the avatar original + framing; the avatar upload takes them (D8, D14, D16); the other writers clear them (D11); the Google-only fixture member exists; the contract freezes | `cd server && npx tsc --noEmit` · `cd server && npx tsc --noEmit -p fixtures` · `cd server && npm run test:run` · `cd server && npm run schema:validate` |
-| 2 | iphone | 5 | the group cover editor runs on shared, aspect-parameterised pieces with unchanged behaviour (D1) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd iphone && swiftlint --baseline .swiftlint-baseline.json` |
-| 3 | iphone | 6 | `MemberDetail` carries the two fields, a status-returning multipart call exists, `MemberActions.saveAvatar` saves and patches AppState (D8, D12) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd iphone && swiftlint --baseline .swiftlint-baseline.json` |
-| 4 | iphone | 7–8 | Edit photo wired to the generalised d2m screen for both images (D9, D12), then the profile avatar tap, menu, picker and viewer (D4, D10, D13) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd iphone && swiftlint --baseline .swiftlint-baseline.json` |
+| 1 | server | 1–4 | Member stores the avatar original + framing; the avatar upload takes them (D8, D14, D16); the other writers clear them (D11); the Google-only fixture member exists; the contract freezes | `cd packages/server && npx tsc --noEmit` · `cd packages/server && npx tsc --noEmit -p fixtures` · `cd packages/server && npm run test:run` · `cd packages/server && npm run schema:validate` |
+| 2 | iphone | 5 | the group cover editor runs on shared, aspect-parameterised pieces with unchanged behaviour (D1) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` |
+| 3 | iphone | 6 | `MemberDetail` carries the two fields, a status-returning multipart call exists, `MemberActions.saveAvatar` saves and patches AppState (D8, D12) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` |
+| 4 | iphone | 7–8 | Edit photo wired to the generalised d2m screen for both images (D9, D12), then the profile avatar tap, menu, picker and viewer (D4, D10, D13) | `npm run ios:build-check` · `npm run ios:build-check -- --test` · `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` |
 
 ---
 ### Task 1: Member avatar columns — schema YAML, Atlas migration, Prisma client, GET payload
@@ -42,20 +42,20 @@ Phase: 1
 Recipe: `/api` (server conventions) · SPEC §Schema & API changes SC1–SC2 + Data plan · §Contract row 2 · §server bullet 1
 
 **Files:**
-- Modify: `server/schema/schema.yaml:591-593` (Member, directly after the `profilePicture:` block)
-- Generated (commit them): `server/atlas/migrations/<timestamp>.sql`, `server/atlas/migrations/atlas.sum`, `server/prisma/schema.prisma`
-- Modify: `server/src/services/member.ts:1-4` (imports), `:46-50` (`ScopedMemberResult`), `:464-479` (`getScopedMember` return)
-- Modify: `server/src/docs/openapi-definition.ts:237` (the `Member` schema — two properties after `profilePicture`)
-- Test: `server/test/member-avatar-columns-migration.test.ts`, `server/src/routes/__tests__/members-avatar-payload.request.test.ts`
+- Modify: `packages/server/schema/schema.yaml:591-593` (Member, directly after the `profilePicture:` block)
+- Generated (commit them): `packages/server/atlas/migrations/<timestamp>.sql`, `packages/server/atlas/migrations/atlas.sum`, `packages/server/prisma/schema.prisma`
+- Modify: `packages/server/src/services/member.ts:1-4` (imports), `:46-50` (`ScopedMemberResult`), `:464-479` (`getScopedMember` return)
+- Modify: `packages/server/src/docs/openapi-definition.ts:237` (the `Member` schema — two properties after `profilePicture`)
+- Test: `packages/server/test/member-avatar-columns-migration.test.ts`, `packages/server/src/routes/__tests__/members-avatar-payload.request.test.ts`
 
 **Interfaces:**
-- Consumes: `parseStoredFraming(value: unknown): CoverFraming | null` and `type CoverFraming` from `server/src/services/group-cover.ts:27-33` (shipped; `CoverFraming = { scale; rotation; offsetX; offsetY; flipped: boolean; quarterTurns: number }`)
+- Consumes: `parseStoredFraming(value: unknown): CoverFraming | null` and `type CoverFraming` from `packages/server/src/services/group-cover.ts:27-33` (shipped; `CoverFraming = { scale; rotation; offsetX; offsetY; flipped: boolean; quarterTurns: number }`)
 - Produces:
   - Prisma `Member.profilePictureOriginalUrl: string | null`, `Member.profilePictureFraming: Prisma.JsonValue | null`; DB columns `members."profilePictureOriginalUrl" text NULL`, `members."profilePictureFraming" jsonb NULL`
   - `services/member.ts`: `export type ScopedMember = Omit<MemberWithOrganizations, 'profilePictureFraming'> & { profilePictureFraming: CoverFraming | null; isGroupLeader: boolean }`; `ScopedMemberResult.data?: ScopedMember`
   - `GET /api/members/:memberId` → `data.profilePictureOriginalUrl: string | null`, `data.profilePictureFraming: CoverFraming | null`
 
-- [ ] **Step 1: Write the failing migration test** — `server/test/member-avatar-columns-migration.test.ts`
+- [ ] **Step 1: Write the failing migration test** — `packages/server/test/member-avatar-columns-migration.test.ts`
 
 ```ts
 /**
@@ -106,9 +106,9 @@ describe('SC1–SC2 migration', () => {
 })
 ```
 
-- [ ] **Step 2: Run it and watch it fail** — `cd server && npx vitest run test/member-avatar-columns-migration.test.ts` → FAIL, `expected [] to have a length of 1`
+- [ ] **Step 2: Run it and watch it fail** — `cd packages/server && npx vitest run test/member-avatar-columns-migration.test.ts` → FAIL, `expected [] to have a length of 1`
 
-- [ ] **Step 3: Add the two fields to the YAML** — in `server/schema/schema.yaml`, Member model, directly after the `profilePicture:` block (lines 591-593: `profilePicture:` / `type: string` / `nullable: true`). Keep descriptions free of apostrophes (they become SQL comments):
+- [ ] **Step 3: Add the two fields to the YAML** — in `packages/server/schema/schema.yaml`, Member model, directly after the `profilePicture:` block (lines 591-593: `profilePicture:` / `type: string` / `nullable: true`). Keep descriptions free of apostrophes (they become SQL comments):
 
 ```yaml
       profilePictureOriginalUrl:
@@ -121,21 +121,21 @@ describe('SC1–SC2 migration', () => {
         description: "image-framing-editor SC2 (D8): {scale, rotation, offsetX, offsetY, flipped, quarterTurns} the avatar was rendered with"
 ```
 
-- [ ] **Step 4: Validate, generate, diff, apply** — `server/.env` is a plain file pointing at `localhost:5434/makeready_dev`, so the npm scripts work on the host. The shared postgres container must be up (`docker start makeready-postgres` if `docker ps` does not list it).
+- [ ] **Step 4: Validate, generate, diff, apply** — `packages/server/.env` is a plain file pointing at `localhost:5434/makeready_dev`, so the npm scripts work on the host. The shared postgres container must be up (`docker start makeready-postgres` if `docker ps` does not list it).
 
 ```bash
-cd server && npm run schema:validate
-cd server && npm run schema:generate
-cd server && npm run schema:diff
-cd server && npm run migrate:apply
-cd server && npx prisma generate
+cd packages/server && npm run schema:validate
+cd packages/server && npm run schema:generate
+cd packages/server && npm run schema:diff
+cd packages/server && npm run migrate:apply
+cd packages/server && npx prisma generate
 ```
 
-Open the new `server/atlas/migrations/<timestamp>.sql` and confirm it holds only `ALTER TABLE "members" ADD COLUMN "profilePictureOriginalUrl" text NULL, ADD COLUMN "profilePictureFraming" jsonb NULL;` and the two `COMMENT ON COLUMN` lines. If Atlas emitted anything else, the YAML is out of sync with an earlier migration — STOP and report it; never hand-edit the migration.
+Open the new `packages/server/atlas/migrations/<timestamp>.sql` and confirm it holds only `ALTER TABLE "members" ADD COLUMN "profilePictureOriginalUrl" text NULL, ADD COLUMN "profilePictureFraming" jsonb NULL;` and the two `COMMENT ON COLUMN` lines. If Atlas emitted anything else, the YAML is out of sync with an earlier migration — STOP and report it; never hand-edit the migration.
 
-- [ ] **Step 5: Run it and watch it pass** — `cd server && npx vitest run test/member-avatar-columns-migration.test.ts` → PASS (4 tests)
+- [ ] **Step 5: Run it and watch it pass** — `cd packages/server && npx vitest run test/member-avatar-columns-migration.test.ts` → PASS (4 tests)
 
-- [ ] **Step 6: Write the failing GET payload request test** — `server/src/routes/__tests__/members-avatar-payload.request.test.ts`
+- [ ] **Step 6: Write the failing GET payload request test** — `packages/server/src/routes/__tests__/members-avatar-payload.request.test.ts`
 
 ```ts
 /**
@@ -230,9 +230,9 @@ describe('GET /api/members/:memberId — avatar original + framing (§Contract r
 })
 ```
 
-- [ ] **Step 7: Run it and watch it fail** — `cd server && npx vitest run src/routes/__tests__/members-avatar-payload.request.test.ts` → FAIL: the defaults case returns the raw object, and the three malformed cases return the stored value instead of `null`
+- [ ] **Step 7: Run it and watch it fail** — `cd packages/server && npx vitest run src/routes/__tests__/members-avatar-payload.request.test.ts` → FAIL: the defaults case returns the raw object, and the three malformed cases return the stored value instead of `null`
 
-- [ ] **Step 8: Emit the framing through `parseStoredFraming`** — in `server/src/services/member.ts`:
+- [ ] **Step 8: Emit the framing through `parseStoredFraming`** — in `packages/server/src/services/member.ts`:
 
   At the top (after line 4) add:
 
@@ -271,7 +271,7 @@ export interface ScopedMemberResult {
     }
 ```
 
-- [ ] **Step 9: OpenAPI** — in `server/src/docs/openapi-definition.ts`, `Member` schema, directly after the `profilePicture:` line (237) add:
+- [ ] **Step 9: OpenAPI** — in `packages/server/src/docs/openapi-definition.ts`, `Member` schema, directly after the `profilePicture:` line (237) add:
 
 ```ts
           profilePictureOriginalUrl: { type: 'string', format: 'uri', nullable: true, description: 'image-framing-editor D8: the full original avatar photo; null means Edit opens profilePicture (D5)' },
@@ -290,9 +290,9 @@ export interface ScopedMemberResult {
           },
 ```
 
-- [ ] **Step 10: Run everything and watch it pass** — `cd server && npx tsc --noEmit && npx vitest run test/member-avatar-columns-migration.test.ts src/routes/__tests__/members-avatar-payload.request.test.ts src/routes/__tests__/members-scope.request.test.ts src/services/__tests__/member-scope.test.ts` → PASS, no type errors
+- [ ] **Step 10: Run everything and watch it pass** — `cd packages/server && npx tsc --noEmit && npx vitest run test/member-avatar-columns-migration.test.ts src/routes/__tests__/members-avatar-payload.request.test.ts src/routes/__tests__/members-scope.request.test.ts src/services/__tests__/member-scope.test.ts` → PASS, no type errors
 
-- [ ] **Step 11: Commit** — `git add server/schema/schema.yaml server/atlas/migrations server/prisma/schema.prisma server/src/services/member.ts server/src/docs/openapi-definition.ts server/test/member-avatar-columns-migration.test.ts server/src/routes/__tests__/members-avatar-payload.request.test.ts` → `feat(image-framing-editor): Member.profilePictureOriginalUrl + profilePictureFraming, on GET /api/members/:id`
+- [ ] **Step 11: Commit** — `git add packages/server/schema/schema.yaml packages/server/atlas/migrations packages/server/prisma/schema.prisma packages/server/src/services/member.ts packages/server/src/docs/openapi-definition.ts packages/server/test/member-avatar-columns-migration.test.ts packages/server/src/routes/__tests__/members-avatar-payload.request.test.ts` → `feat(image-framing-editor): Member.profilePictureOriginalUrl + profilePictureFraming, on GET /api/members/:id`
 
 ### Task 2: Avatar upload takes framing + original — `member-avatar.ts` service, thin route, JSON multer errors, visibility gate
 App: server
@@ -300,11 +300,11 @@ Phase: 1
 Recipe: `/api` · SPEC D8, D14, D16, F4 · §Contract row 1 · §server bullet 2 · §Testing (server)
 
 **Files:**
-- Create: `server/src/services/image-original.ts` (hoisted from `group-cover.ts` — the decode check, the original's re-encode, the best-effort original delete)
-- Modify: `server/src/services/group-cover.ts:5-9` (imports), `:35-41` (moved out), `:67-75` (moved out), `:86` (error class name), `:101-107` (re-encode call), `:123-133` (delete call)
-- Create: `server/src/services/member-avatar.ts`
-- Modify: `server/src/routes/members.ts:1-4,42` (imports), `:48-61` (the `upload` multer → the avatar multer + JSON error mapping), after `:75` (`requireVisibleMember`), `:1429-1580` (the avatar route's `@openapi` block and handler)
-- Test: `server/src/services/__tests__/member-avatar.test.ts`, `server/src/routes/__tests__/members-avatar.request.test.ts`
+- Create: `packages/server/src/services/image-original.ts` (hoisted from `group-cover.ts` — the decode check, the original's re-encode, the best-effort original delete)
+- Modify: `packages/server/src/services/group-cover.ts:5-9` (imports), `:35-41` (moved out), `:67-75` (moved out), `:86` (error class name), `:101-107` (re-encode call), `:123-133` (delete call)
+- Create: `packages/server/src/services/member-avatar.ts`
+- Modify: `packages/server/src/routes/members.ts:1-4,42` (imports), `:48-61` (the `upload` multer → the avatar multer + JSON error mapping), after `:75` (`requireVisibleMember`), `:1429-1580` (the avatar route's `@openapi` block and handler)
+- Test: `packages/server/src/services/__tests__/member-avatar.test.ts`, `packages/server/src/routes/__tests__/members-avatar.request.test.ts`
 
 **Interfaces:**
 - Consumes: Task 1's Prisma fields; `coverFramingSchema`, `type CoverFraming` from `services/group-cover.ts`; `uploadMemberAvatar(memberId, buffer, mimeType): Promise<{ success: boolean; url?: string; error?: string }>`, `deleteMemberAvatar(url): Promise<void>`, `uploadToR2(key, buffer, contentType): Promise<string>`, `deleteFromR2(key)`, `extractKeyFromUrl(url): string | null` from `services/storage.ts`; `canViewMember(userId, memberId): Promise<boolean>` from `services/member-access.ts`
@@ -314,7 +314,7 @@ Recipe: `/api` · SPEC D8, D14, D16, F4 · §Contract row 1 · §server bullet 2
   - `services/member-avatar.ts`: `export class MemberAvatarNotFoundError extends Error { readonly status: 404 }`; `export interface SaveMemberAvatarInput { memberId: string; rendered: Buffer; framingJson?: string; original?: Buffer }`; `export interface SaveMemberAvatarResult { url: string; originalUrl: string | null; framing: CoverFraming | null }`; `export function parseFramingField(raw: string): CoverFraming`; `export async function saveMemberAvatar(input: SaveMemberAvatarInput): Promise<SaveMemberAvatarResult>`
   - `POST /api/members/:memberId/avatar` (multipart: `file` | `avatar`, `framing?` JSON string, `original?`) → `200 {success: true, data: {url, originalUrl, framing}}`; `400 {success: false, error}`; `401`/`403` (middleware); `404` (D16 gate or no member); `413 {success: false, error}` over 10MB per file; `500`
 
-- [ ] **Step 1: Write the failing service test** — `server/src/services/__tests__/member-avatar.test.ts`
+- [ ] **Step 1: Write the failing service test** — `packages/server/src/services/__tests__/member-avatar.test.ts`
 
 ```ts
 /**
@@ -524,9 +524,9 @@ describe('saveMemberAvatar (D8)', () => {
 })
 ```
 
-- [ ] **Step 2: Run it and watch it fail** — `cd server && npx vitest run src/services/__tests__/member-avatar.test.ts` → FAIL, `Failed to resolve import "../image-original.js"`
+- [ ] **Step 2: Run it and watch it fail** — `cd packages/server && npx vitest run src/services/__tests__/member-avatar.test.ts` → FAIL, `Failed to resolve import "../image-original.js"`
 
-- [ ] **Step 3: Hoist the shared pieces into `server/src/services/image-original.ts`**
+- [ ] **Step 3: Hoist the shared pieces into `packages/server/src/services/image-original.ts`**
 
 ```ts
 /**
@@ -576,7 +576,7 @@ export async function deleteOriginalBestEffort(url: string, context: string): Pr
 }
 ```
 
-- [ ] **Step 4: Point `group-cover.ts` at the hoisted pieces** — in `server/src/services/group-cover.ts`:
+- [ ] **Step 4: Point `group-cover.ts` at the hoisted pieces** — in `packages/server/src/services/group-cover.ts`:
   - Imports (lines 5-9) become:
 
 ```ts
@@ -601,9 +601,9 @@ export { ImageUploadError as CoverUploadError, ORIGINAL_MAX_PX } from './image-o
   if (previous && previous !== coverOriginalUrl) await deleteOriginalBestEffort(previous, 'saveGroupCover')
 ```
 
-  Then `cd server && npx vitest run src/services/__tests__/group-cover.test.ts src/routes/__tests__/groups-cover-image.request.test.ts` → PASS (behaviour unchanged).
+  Then `cd packages/server && npx vitest run src/services/__tests__/group-cover.test.ts src/routes/__tests__/groups-cover-image.request.test.ts` → PASS (behaviour unchanged).
 
-- [ ] **Step 5: Write `server/src/services/member-avatar.ts`**
+- [ ] **Step 5: Write `packages/server/src/services/member-avatar.ts`**
 
 ```ts
 /**
@@ -711,9 +711,9 @@ export async function saveMemberAvatar(input: SaveMemberAvatarInput): Promise<Sa
 }
 ```
 
-- [ ] **Step 6: Run it and watch it pass** — `cd server && npx vitest run src/services/__tests__/member-avatar.test.ts src/services/__tests__/group-cover.test.ts` → PASS
+- [ ] **Step 6: Run it and watch it pass** — `cd packages/server && npx vitest run src/services/__tests__/member-avatar.test.ts src/services/__tests__/group-cover.test.ts` → PASS
 
-- [ ] **Step 7: Write the failing request test** — `server/src/routes/__tests__/members-avatar.request.test.ts`
+- [ ] **Step 7: Write the failing request test** — `packages/server/src/routes/__tests__/members-avatar.request.test.ts`
 
 ```ts
 /**
@@ -961,9 +961,9 @@ describe('500 — R2 failures leave the row unchanged', () => {
 })
 ```
 
-- [ ] **Step 8: Run it and watch it fail** — `cd server && npx vitest run src/routes/__tests__/members-avatar.request.test.ts` → FAIL: the response has no `originalUrl`/`framing`, `avatar` and `original` are rejected as unexpected multer fields (HTML 500), the D16 case answers 200, the 6MB original answers 500
+- [ ] **Step 8: Run it and watch it fail** — `cd packages/server && npx vitest run src/routes/__tests__/members-avatar.request.test.ts` → FAIL: the response has no `originalUrl`/`framing`, `avatar` and `original` are rejected as unexpected multer fields (HTML 500), the D16 case answers 200, the 6MB original answers 500
 
-- [ ] **Step 9: The avatar multer, JSON error mapping and the D16 gate** — in `server/src/routes/members.ts`:
+- [ ] **Step 9: The avatar multer, JSON error mapping and the D16 gate** — in `packages/server/src/routes/members.ts`:
   - Line 1: `import { Router, type Request } from 'express'` → `import { Router, type Request, type RequestHandler } from 'express'`
   - Delete line 4 (`import sharp from 'sharp'`) and line 42 (`import { uploadMemberAvatar, deleteMemberAvatar } from '../services/storage.js'`) — both become unused, and `noUnusedLocals` is on.
   - Add beside the other service imports:
@@ -1162,7 +1162,7 @@ router.post(
 
   `getMember` stays imported (other routes use it at lines 309, 783, 1634, 1885).
 
-- [ ] **Step 11: Run everything and watch it pass** — `cd server && npx tsc --noEmit && npx vitest run src/routes/__tests__/members-avatar.request.test.ts src/services/__tests__/member-avatar.test.ts src/services/__tests__/group-cover.test.ts src/routes/__tests__/` → PASS (the new tests, every existing members and groups request test)
+- [ ] **Step 11: Run everything and watch it pass** — `cd packages/server && npx tsc --noEmit && npx vitest run src/routes/__tests__/members-avatar.request.test.ts src/services/__tests__/member-avatar.test.ts src/services/__tests__/group-cover.test.ts src/routes/__tests__/` → PASS (the new tests, every existing members and groups request test)
 
 - [ ] **Step 12: Commit** — `feat(image-framing-editor): avatar upload takes framing + original — member-avatar service, JSON multer errors, visibility gate`
 
@@ -1172,11 +1172,11 @@ Phase: 1
 Recipe: `/api` · SPEC D11 · §server bullet 3 · §Schema & API changes SC4
 
 **Files:**
-- Modify: `server/src/services/member-avatar.ts` (append `clearedAvatarOriginal`)
-- Modify: `server/src/services/member.ts:65-80` (`UpdateMemberData`), `:274-306` (`updateMember`) — covers `PATCH /api/members/:memberId` (`members.ts:1348`) and `POST /:memberId/avatar/sync-google` (`members.ts:1675`), both of which write through `updateMember`
-- Modify: `server/src/services/member-google.ts:194-200` (`syncGoogleProfile` — `POST /:memberId/sync-google-profile`)
-- Modify: `server/src/services/account-linking.ts:44-70` (`syncProfilePictureFromUrl` — OAuth link `:175`, user link `:335`, `scripts/sync-linked-member-avatars.ts:53`)
-- Test: `server/src/routes/__tests__/members-avatar-clear.request.test.ts`, `server/src/services/__tests__/account-linking-avatar.test.ts`
+- Modify: `packages/server/src/services/member-avatar.ts` (append `clearedAvatarOriginal`)
+- Modify: `packages/server/src/services/member.ts:65-80` (`UpdateMemberData`), `:274-306` (`updateMember`) — covers `PATCH /api/members/:memberId` (`members.ts:1348`) and `POST /:memberId/avatar/sync-google` (`members.ts:1675`), both of which write through `updateMember`
+- Modify: `packages/server/src/services/member-google.ts:194-200` (`syncGoogleProfile` — `POST /:memberId/sync-google-profile`)
+- Modify: `packages/server/src/services/account-linking.ts:44-70` (`syncProfilePictureFromUrl` — OAuth link `:175`, user link `:335`, `scripts/sync-linked-member-avatars.ts:53`)
+- Test: `packages/server/src/routes/__tests__/members-avatar-clear.request.test.ts`, `packages/server/src/services/__tests__/account-linking-avatar.test.ts`
 
 **Interfaces:**
 - Consumes: Task 2's `deleteOriginalBestEffort(url: string, context: string): Promise<void>` (`services/image-original.ts`); Task 1's Prisma fields
@@ -1184,7 +1184,7 @@ Recipe: `/api` · SPEC D11 · §server bullet 3 · §Schema & API changes SC4
   - `services/member-avatar.ts`: `export function clearedAvatarOriginal(): { profilePictureOriginalUrl: null; profilePictureFraming: typeof Prisma.DbNull }`
   - `UpdateMemberData` gains `profilePictureOriginalUrl?: null` and `profilePictureFraming?: typeof Prisma.DbNull` (set by `updateMember` itself; the PATCH zod stays `.strict()` and does NOT accept them)
 
-- [ ] **Step 1: Write the failing request test for the three route writers** — `server/src/routes/__tests__/members-avatar-clear.request.test.ts`
+- [ ] **Step 1: Write the failing request test for the three route writers** — `packages/server/src/routes/__tests__/members-avatar-clear.request.test.ts`
 
 ```ts
 /**
@@ -1330,7 +1330,7 @@ describe('POST /api/members/:memberId/sync-google-profile (D11)', () => {
 })
 ```
 
-- [ ] **Step 2: Write the failing unit test for the link-time copy** — `server/src/services/__tests__/account-linking-avatar.test.ts`
+- [ ] **Step 2: Write the failing unit test for the link-time copy** — `packages/server/src/services/__tests__/account-linking-avatar.test.ts`
 
 ```ts
 /**
@@ -1403,9 +1403,9 @@ describe('syncProfilePictureFromUrl (D11)', () => {
 })
 ```
 
-- [ ] **Step 3: Run them and watch them fail** — `cd server && npx vitest run src/routes/__tests__/members-avatar-clear.request.test.ts src/services/__tests__/account-linking-avatar.test.ts` → FAIL: the writes carry no `profilePictureOriginalUrl` / `profilePictureFraming`, and `deleteFromR2` is never called
+- [ ] **Step 3: Run them and watch them fail** — `cd packages/server && npx vitest run src/routes/__tests__/members-avatar-clear.request.test.ts src/services/__tests__/account-linking-avatar.test.ts` → FAIL: the writes carry no `profilePictureOriginalUrl` / `profilePictureFraming`, and `deleteFromR2` is never called
 
-- [ ] **Step 4: The clearing fields** — append to `server/src/services/member-avatar.ts`:
+- [ ] **Step 4: The clearing fields** — append to `packages/server/src/services/member-avatar.ts`:
 
 ```ts
 /**
@@ -1417,7 +1417,7 @@ export function clearedAvatarOriginal(): { profilePictureOriginalUrl: null; prof
 }
 ```
 
-- [ ] **Step 5: `updateMember` clears whenever it writes `profilePicture`** — in `server/src/services/member.ts`:
+- [ ] **Step 5: `updateMember` clears whenever it writes `profilePicture`** — in `packages/server/src/services/member.ts`:
   - Add after the existing imports:
 
 ```ts
@@ -1455,7 +1455,7 @@ import { deleteOriginalBestEffort } from './image-original.js'
     if (replacedOriginal) await deleteOriginalBestEffort(replacedOriginal, 'updateMember')
 ```
 
-- [ ] **Step 6: `syncGoogleProfile`** — in `server/src/services/member-google.ts` add the imports
+- [ ] **Step 6: `syncGoogleProfile`** — in `packages/server/src/services/member-google.ts` add the imports
 
 ```ts
 import { clearedAvatarOriginal } from './member-avatar.js'
@@ -1479,7 +1479,7 @@ import { deleteOriginalBestEffort } from './image-original.js'
     }
 ```
 
-- [ ] **Step 7: `syncProfilePictureFromUrl`** — in `server/src/services/account-linking.ts` add the imports
+- [ ] **Step 7: `syncProfilePictureFromUrl`** — in `packages/server/src/services/account-linking.ts` add the imports
 
 ```ts
 import { clearedAvatarOriginal } from './member-avatar.js'
@@ -1504,26 +1504,26 @@ import { deleteOriginalBestEffort } from './image-original.js'
     }
 ```
 
-- [ ] **Step 8: Run everything and watch it pass** — `cd server && npx tsc --noEmit && npx vitest run src/routes/__tests__/members-avatar-clear.request.test.ts src/services/__tests__/account-linking-avatar.test.ts src/services/__tests__/member-update.test.ts src/routes/__tests__/members-edit.request.test.ts src/routes/__tests__/members-avatar.request.test.ts` → PASS; then `cd server && npm run test:run` → all green
+- [ ] **Step 8: Run everything and watch it pass** — `cd packages/server && npx tsc --noEmit && npx vitest run src/routes/__tests__/members-avatar-clear.request.test.ts src/services/__tests__/account-linking-avatar.test.ts src/services/__tests__/member-update.test.ts src/routes/__tests__/members-edit.request.test.ts src/routes/__tests__/members-avatar.request.test.ts` → PASS; then `cd packages/server && npm run test:run` → all green
 
 - [ ] **Step 9: Commit** — `feat(image-framing-editor): legacy profilePicture writers clear the avatar original + framing`
 
 ### Task 4: Google-only fixture member — and the contract freeze
 App: server
 Phase: 1
-Recipe: SPEC §Testing (Fixtures) · D4 · `server/fixtures/README.md` (layer conventions)
+Recipe: SPEC §Testing (Fixtures) · D4 · `packages/server/fixtures/README.md` (layer conventions)
 
 **Files:**
-- Modify: `server/fixtures/screens/members-profile.ts:1-18`
-- Modify: `server/fixtures/__tests__/members.test.ts:1-6` (imports), append after `:85`
-- Modify: `server/fixtures/README.md:69-75` (the "What `full` makes non-empty on Members" paragraph)
+- Modify: `packages/server/fixtures/screens/members-profile.ts:1-18`
+- Modify: `packages/server/fixtures/__tests__/members.test.ts:1-6` (imports), append after `:85`
+- Modify: `packages/server/fixtures/README.md:69-75` (the "What `full` makes non-empty on Members" paragraph)
 - Modify (freeze): `docs/features/image-framing-editor/MANIFEST.md` (via `advance.mjs`, last step)
 
 **Interfaces:**
 - Consumes: `AVATAR_MEMBER_INDICES` (`fixtures/images.ts:45` — `[0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 15, 18, 21]`), `FIXTURE_MEMBER_IDS` (`fixtures/ids.ts`), `memberProfile(i, today)` (`fixtures/base.ts`), `FixtureContext` (`fixtures/context.ts`); images are placed by `seedImages` inside the base layer (`base.ts:327`), before any screen layer runs
 - Produces: `fixtures/screens/members-profile.ts` exports `GOOGLE_ONLY_MEMBER_INDEX = 10` (Hannah Jenkins), `GOOGLE_ONLY_GOOGLE_ID = 'fixture-google-member-10'`, `GOOGLE_ONLY_GOOGLE_EMAIL = 'hannah.jenkins@example.org'`, `GOOGLE_PICTURE_SOURCE_INDEX` (= `AVATAR_MEMBER_INDICES[0]`, member 0); after `full`, member 10 has `googleId`, `googleEmail`, `googleLinkedAt`, `googlePicture` = member 0's placed avatar URL (null when images are off) and no `profilePicture`. MANIFEST `contract: frozen <date>`.
 
-- [ ] **Step 1: Write the failing fixture test** — in `server/fixtures/__tests__/members.test.ts` change the first line to `import { describe, expect, it, vi } from 'vitest'`, add the imports
+- [ ] **Step 1: Write the failing fixture test** — in `packages/server/fixtures/__tests__/members.test.ts` change the first line to `import { describe, expect, it, vi } from 'vitest'`, add the imports
 
 ```ts
 import type { FixtureContext } from '../context.js'
@@ -1602,9 +1602,9 @@ describe('members-profile layer — the Google-only member (image-framing-editor
 })
 ```
 
-- [ ] **Step 2: Run it and watch it fail** — `cd server && npx vitest run fixtures/__tests__/members.test.ts` → FAIL, `GOOGLE_ONLY_MEMBER_INDEX` is not exported by `../screens/members-profile.js`
+- [ ] **Step 2: Run it and watch it fail** — `cd packages/server && npx vitest run fixtures/__tests__/members.test.ts` → FAIL, `GOOGLE_ONLY_MEMBER_INDEX` is not exported by `../screens/members-profile.js`
 
-- [ ] **Step 3: Extend the layer** — replace `server/fixtures/screens/members-profile.ts` with:
+- [ ] **Step 3: Extend the layer** — replace `packages/server/fixtures/screens/members-profile.ts` with:
 
 ```ts
 /**
@@ -1652,9 +1652,9 @@ export async function full(ctx: FixtureContext): Promise<void> {
 }
 ```
 
-- [ ] **Step 4: README** — in `server/fixtures/README.md`, at the end of the "What `full` makes non-empty on Members" paragraph (after "…so his Role reads "Group leader"." on line 75) add the sentence: `Hannah Jenkins (member 10, no fixture avatar) is linked to a Google account whose picture is James Carter's placed avatar URL, so her avatar tap shows the Google-only menu (image-framing-editor D4); with images off her googlePicture is null.`
+- [ ] **Step 4: README** — in `packages/server/fixtures/README.md`, at the end of the "What `full` makes non-empty on Members" paragraph (after "…so his Role reads "Group leader"." on line 75) add the sentence: `Hannah Jenkins (member 10, no fixture avatar) is linked to a Google account whose picture is James Carter's placed avatar URL, so her avatar tap shows the Google-only menu (image-framing-editor D4); with images off her googlePicture is null.`
 
-- [ ] **Step 5: Run it and watch it pass** — `cd server && npx vitest run fixtures/__tests__/members.test.ts fixtures/__tests__/shared-edit-field.test.ts` → PASS; `cd server && npx tsc --noEmit -p fixtures` → no errors; `cd server && npm run test:run` → all green
+- [ ] **Step 5: Run it and watch it pass** — `cd packages/server && npx vitest run fixtures/__tests__/members.test.ts fixtures/__tests__/shared-edit-field.test.ts` → PASS; `cd packages/server && npx tsc --noEmit -p fixtures` → no errors; `cd packages/server && npm run test:run` → all green
 
 - [ ] **Step 6: Check it against the running stack** — this step hits the container, so restart it first (it does not pick up host edits, nor Tasks 1–3's server code, without a restart):
 
@@ -1667,7 +1667,7 @@ docker exec makeready-postgres psql -U postgres -d makeready_dev -tAc \
 
   Expect `fixture-google-member-10|t|t` (the middle column reads `f` only when the container has no R2 settings and skipped images — the reset log then prints `skipping fixture images`; report that rather than changing the layer).
 
-- [ ] **Step 7: Commit** — `git add server/fixtures/screens/members-profile.ts server/fixtures/__tests__/members.test.ts server/fixtures/README.md` → `feat(image-framing-editor): Google-only fixture member for the avatar menu`
+- [ ] **Step 7: Commit** — `git add packages/server/fixtures/screens/members-profile.ts packages/server/fixtures/__tests__/members.test.ts packages/server/fixtures/README.md` → `feat(image-framing-editor): Google-only fixture member for the avatar menu`
 
 - [ ] **Step 8: Record the contract freeze** — after the phase-1 gates pass (the build loop runs them at the phase close), the producer phase closes the contract. Run from the repo root:
 
@@ -1680,28 +1680,28 @@ node /Users/lukekeith/.claude-home/plugins/cache/claude-builder/builder/5.4.1/sc
 ### Task 5: Shared, aspect-parameterised framing editor — the group cover moved onto it, behaviour unchanged
 App: iphone
 Phase: 2
-Recipe: SPEC §iphone "Shared editor (D1)" · D1, D12 · iphone/.claude/CLAUDE.md · ⚠ build-time risk F2
+Recipe: SPEC §iphone "Shared editor (D1)" · D1, D12 · packages/iphone/.claude/CLAUDE.md · ⚠ build-time risk F2
 
 > **Commits:** the config now marks iphone `commit: auto` (owner 2026-10-26) — commit this task like any other; the Global Constraints' "stage and STOP" line predates that ruling.
 
 > **⚠ build-time risk (F2):** these pieces shipped hours ago with agent sign-off only. The gate for this task is **behaviour unchanged**: the group cover's whole existing test set — `CoverFramingMathTests` (17), `CoverImageRenderingTests` (11), `EditGroupCoverModelTests` (28), `EditGroupCoverContainerTests` (10), `CoverViewerOverlayTests` (5), `GroupCoverDecodingTests` (9), `GroupDetailCoverTapTests` (4), `GroupSaveCoverTests` (5) = **89 test methods** — passes BEFORE you start and AFTER, every one of the 89 still present by name (some move class, below). Only mechanical edits touch them: renamed types, the init's new arguments, the save closure returning a `String`, the 16:9 constant read from the group side.
 
-> **Do not touch `iphone/MakeReadyUI/`** in this task. `EditCoverScreen.swift` may carry an uncommitted owner hand edit (F3) — never stage it. Its doc comment mentions `CoverFramingCanvas`; leave it (d2m owns that file).
+> **Do not touch `packages/iphone/MakeReadyUI/`** in this task. `EditCoverScreen.swift` may carry an uncommitted owner hand edit (F3) — never stage it. Its doc comment mentions `CoverFramingCanvas`; leave it (d2m owns that file).
 
 **Files:**
-- Rename: `iphone/MakeReady/UI2/Containers/Groups/CoverFramingMath.swift` → `iphone/MakeReady/UI2/Containers/Groups/ImageFramingMath.swift` (`:12-14` lose `frameAspect`)
-- Rename: `iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverModel.swift` → `iphone/MakeReady/UI2/Containers/Groups/ImageFramingModel.swift` (`:1-56` header/init, `:146-167` save, `:169-178` `opening(group:)` removed)
-- Create: `iphone/MakeReady/UI2/Containers/Groups/ImageFramingCanvas.swift` (the canvas, moved out of `EditGroupCoverContainer.swift:225-277`)
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/CoverImageRendering.swift:4-34` (`renderSize` removed, `render(_:framing:size:)`)
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverContainer.swift:10-12, 39-68, 104-108, 144-150, 160-222, 225-277`
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/CoverViewerOverlay.swift:6-8, 32, 58-81` (accessibility label input)
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/GroupDetailContainer.swift:104` (viewer label)
-- Modify: `iphone/MakeReady/State/Models/GroupModels.swift:15-55` (`CoverFraming` → `ImageFraming` + typealias)
-- Modify: `iphone/MakeReady/UI2/Shell/UI2ShellModel.swift:35-37` (`ImageEditSource`)
-- Modify: `iphone/MakeReady.xcodeproj/project.pbxproj` (the renames, the new file — app + test targets; then `ruby iphone/scripts/capture-targets.rb`)
-- Rename/Test: `iphone/MakeReadyCaptureTests/CoverFramingMathTests.swift` → `iphone/MakeReadyCaptureTests/ImageFramingMathTests.swift`
-- Rename/Test: `iphone/MakeReadyCaptureTests/EditGroupCoverModelTests.swift` → `iphone/MakeReadyCaptureTests/ImageFramingModelTests.swift`
-- Test: `iphone/MakeReadyCaptureTests/CoverImageRenderingTests.swift`, `iphone/MakeReadyCaptureTests/EditGroupCoverContainerTests.swift`, `iphone/MakeReadyCaptureTests/CoverViewerOverlayTests.swift:52,61`
+- Rename: `packages/iphone/MakeReady/UI2/Containers/Groups/CoverFramingMath.swift` → `packages/iphone/MakeReady/UI2/Containers/Groups/ImageFramingMath.swift` (`:12-14` lose `frameAspect`)
+- Rename: `packages/iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverModel.swift` → `packages/iphone/MakeReady/UI2/Containers/Groups/ImageFramingModel.swift` (`:1-56` header/init, `:146-167` save, `:169-178` `opening(group:)` removed)
+- Create: `packages/iphone/MakeReady/UI2/Containers/Groups/ImageFramingCanvas.swift` (the canvas, moved out of `EditGroupCoverContainer.swift:225-277`)
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/CoverImageRendering.swift:4-34` (`renderSize` removed, `render(_:framing:size:)`)
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverContainer.swift:10-12, 39-68, 104-108, 144-150, 160-222, 225-277`
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/CoverViewerOverlay.swift:6-8, 32, 58-81` (accessibility label input)
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/GroupDetailContainer.swift:104` (viewer label)
+- Modify: `packages/iphone/MakeReady/State/Models/GroupModels.swift:15-55` (`CoverFraming` → `ImageFraming` + typealias)
+- Modify: `packages/iphone/MakeReady/UI2/Shell/UI2ShellModel.swift:35-37` (`ImageEditSource`)
+- Modify: `packages/iphone/MakeReady.xcodeproj/project.pbxproj` (the renames, the new file — app + test targets; then `ruby packages/iphone/scripts/capture-targets.rb`)
+- Rename/Test: `packages/iphone/MakeReadyCaptureTests/CoverFramingMathTests.swift` → `packages/iphone/MakeReadyCaptureTests/ImageFramingMathTests.swift`
+- Rename/Test: `packages/iphone/MakeReadyCaptureTests/EditGroupCoverModelTests.swift` → `packages/iphone/MakeReadyCaptureTests/ImageFramingModelTests.swift`
+- Test: `packages/iphone/MakeReadyCaptureTests/CoverImageRenderingTests.swift`, `packages/iphone/MakeReadyCaptureTests/EditGroupCoverContainerTests.swift`, `packages/iphone/MakeReadyCaptureTests/CoverViewerOverlayTests.swift:52,61`
 
 **Interfaces:**
 - Consumes: the shipped group-cover editor (no earlier task in this plan).
@@ -1718,10 +1718,10 @@ Recipe: SPEC §iphone "Shared editor (D1)" · D1, D12 · iphone/.claude/CLAUDE.m
 
 All commands run from the repo root `/Users/lukekeith/www/makeready` unless they `cd`.
 
-- [ ] **Step 1: Preflight and the F2 baseline** — `git status --porcelain iphone/MakeReady.xcodeproj/project.pbxproj` must print nothing; if it shows a modification you did not make, STOP and report it (this task rewrites the pbxproj and must not commit someone else's edit). Then run `npm run ios:build-check -- --test` → PASS. Write down the pass count and confirm the 89 group-cover methods ran:
+- [ ] **Step 1: Preflight and the F2 baseline** — `git status --porcelain packages/iphone/MakeReady.xcodeproj/project.pbxproj` must print nothing; if it shows a modification you did not make, STOP and report it (this task rewrites the pbxproj and must not commit someone else's edit). Then run `npm run ios:build-check -- --test` → PASS. Write down the pass count and confirm the 89 group-cover methods ran:
 
 ```bash
-grep -c "func test" iphone/MakeReadyCaptureTests/{CoverFramingMathTests,CoverImageRenderingTests,EditGroupCoverModelTests,EditGroupCoverContainerTests,CoverViewerOverlayTests,GroupCoverDecodingTests,GroupDetailCoverTapTests,GroupSaveCoverTests}.swift
+grep -c "func test" packages/iphone/MakeReadyCaptureTests/{CoverFramingMathTests,CoverImageRenderingTests,EditGroupCoverModelTests,EditGroupCoverContainerTests,CoverViewerOverlayTests,GroupCoverDecodingTests,GroupDetailCoverTapTests,GroupSaveCoverTests}.swift
 ```
 
 → 17 · 11 · 28 · 10 · 5 · 9 · 4 · 5.
@@ -1730,20 +1730,20 @@ grep -c "func test" iphone/MakeReadyCaptureTests/{CoverFramingMathTests,CoverIma
 
 ```bash
 cd /Users/lukekeith/www/makeready
-rename_ref() { ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("iphone/MakeReady.xcodeproj"); o=File.expand_path(ARGV[0]); n=File.expand_path(ARGV[1]); r=p.files.find{|f| f.real_path.to_s==o} or abort("not in project: #{ARGV[0]}"); r.path=r.path.sub(/[^\/]+\z/, File.basename(n)); r.name=File.basename(n) if r.name; p.save' "$1" "$2" && git mv "$1" "$2"; }
-rename_ref iphone/MakeReadyCaptureTests/CoverFramingMathTests.swift iphone/MakeReadyCaptureTests/ImageFramingMathTests.swift
-rename_ref iphone/MakeReadyCaptureTests/EditGroupCoverModelTests.swift iphone/MakeReadyCaptureTests/ImageFramingModelTests.swift
+rename_ref() { ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("packages/iphone/MakeReady.xcodeproj"); o=File.expand_path(ARGV[0]); n=File.expand_path(ARGV[1]); r=p.files.find{|f| f.real_path.to_s==o} or abort("not in project: #{ARGV[0]}"); r.path=r.path.sub(/[^\/]+\z/, File.basename(n)); r.name=File.basename(n) if r.name; p.save' "$1" "$2" && git mv "$1" "$2"; }
+rename_ref packages/iphone/MakeReadyCaptureTests/CoverFramingMathTests.swift packages/iphone/MakeReadyCaptureTests/ImageFramingMathTests.swift
+rename_ref packages/iphone/MakeReadyCaptureTests/EditGroupCoverModelTests.swift packages/iphone/MakeReadyCaptureTests/ImageFramingModelTests.swift
 ```
 
 Then the mechanical renames in the four editor test files:
 
 ```bash
 perl -pi -e 's/\bCoverFramingMathTests\b/ImageFramingMathTests/g; s/\bEditGroupCoverModelTests\b/ImageFramingModelTests/g; s/\bCoverFramingMath\b/ImageFramingMath/g; s/\bEditGroupCoverModel\b/ImageFramingModel/g; s/\bCoverEditSource\b/ImageEditSource/g' \
-  iphone/MakeReadyCaptureTests/ImageFramingMathTests.swift iphone/MakeReadyCaptureTests/ImageFramingModelTests.swift \
-  iphone/MakeReadyCaptureTests/CoverImageRenderingTests.swift iphone/MakeReadyCaptureTests/EditGroupCoverContainerTests.swift
-perl -pi -e 's/async throws -> CoverSaveResult/async throws -> String/g' iphone/MakeReadyCaptureTests/ImageFramingModelTests.swift
-perl -pi -e 's/coverViewerPresentation\(url: nil, onClose:/coverViewerPresentation(url: nil, accessibilityLabel: "Group cover", onClose:/g' iphone/MakeReadyCaptureTests/CoverViewerOverlayTests.swift
-perl -pi -e 's/CoverImageRendering\.render\(/renderCover(/g; s/CoverImageRendering\.renderSize/EditGroupCoverContainer.renderSize/g' iphone/MakeReadyCaptureTests/CoverImageRenderingTests.swift
+  packages/iphone/MakeReadyCaptureTests/ImageFramingMathTests.swift packages/iphone/MakeReadyCaptureTests/ImageFramingModelTests.swift \
+  packages/iphone/MakeReadyCaptureTests/CoverImageRenderingTests.swift packages/iphone/MakeReadyCaptureTests/EditGroupCoverContainerTests.swift
+perl -pi -e 's/async throws -> CoverSaveResult/async throws -> String/g' packages/iphone/MakeReadyCaptureTests/ImageFramingModelTests.swift
+perl -pi -e 's/coverViewerPresentation\(url: nil, onClose:/coverViewerPresentation(url: nil, accessibilityLabel: "Group cover", onClose:/g' packages/iphone/MakeReadyCaptureTests/CoverViewerOverlayTests.swift
+perl -pi -e 's/CoverImageRendering\.render\(/renderCover(/g; s/CoverImageRendering\.renderSize/EditGroupCoverContainer.renderSize/g' packages/iphone/MakeReadyCaptureTests/CoverImageRenderingTests.swift
 ```
 
 (`CoverFraming` stays in the tests — the typealias keeps it; the tests are left as close to unchanged as the API allows.)
@@ -1913,13 +1913,13 @@ and append, before the class's closing brace:
 
 ```bash
 cd /Users/lukekeith/www/makeready
-rename_ref() { ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("iphone/MakeReady.xcodeproj"); o=File.expand_path(ARGV[0]); n=File.expand_path(ARGV[1]); r=p.files.find{|f| f.real_path.to_s==o} or abort("not in project: #{ARGV[0]}"); r.path=r.path.sub(/[^\/]+\z/, File.basename(n)); r.name=File.basename(n) if r.name; p.save' "$1" "$2" && git mv "$1" "$2"; }
-G=iphone/MakeReady/UI2/Containers/Groups
+rename_ref() { ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("packages/iphone/MakeReady.xcodeproj"); o=File.expand_path(ARGV[0]); n=File.expand_path(ARGV[1]); r=p.files.find{|f| f.real_path.to_s==o} or abort("not in project: #{ARGV[0]}"); r.path=r.path.sub(/[^\/]+\z/, File.basename(n)); r.name=File.basename(n) if r.name; p.save' "$1" "$2" && git mv "$1" "$2"; }
+G=packages/iphone/MakeReady/UI2/Containers/Groups
 rename_ref $G/CoverFramingMath.swift $G/ImageFramingMath.swift
 rename_ref $G/EditGroupCoverModel.swift $G/ImageFramingModel.swift
 perl -pi -e 's/\bCoverFramingMath\b/ImageFramingMath/g; s/\bEditGroupCoverModel\b/ImageFramingModel/g; s/\bCoverEditSource\b/ImageEditSource/g; s/\bCoverFramingCanvas\b/ImageFramingCanvas/g; s/\bCoverFraming\b/ImageFraming/g' \
   $G/ImageFramingMath.swift $G/ImageFramingModel.swift $G/CoverImageRendering.swift $G/EditGroupCoverContainer.swift \
-  iphone/MakeReady/UI2/Shell/UI2ShellModel.swift
+  packages/iphone/MakeReady/UI2/Shell/UI2ShellModel.swift
 ```
 
 In `ImageFramingMath.swift` delete lines 13-14 (`/// D20: the cover's aspect, 16:9.` and `static let frameAspect …`) and change the doc comment's first line to `/// image-framing-editor D1 (group-cover-image D5/D11/D20/D21/D25): the framing geometry for any frame aspect, pure. Frame and image sizes are in`.
@@ -2103,7 +2103,7 @@ extension View {
 
 `GroupDetailContainer.swift:104` becomes `.coverViewerPresentation(url: viewerURL, accessibilityLabel: "Group cover", onClose: { viewerURL = nil })`.
 
-- [ ] **Step 8: The canvas moves to its own file with a label input** — cut `CoverFramingCanvas` (now `ImageFramingCanvas` after the perl, `EditGroupCoverContainer.swift` lines 225-277) out of that file and create `iphone/MakeReady/UI2/Containers/Groups/ImageFramingCanvas.swift`:
+- [ ] **Step 8: The canvas moves to its own file with a label input** — cut `CoverFramingCanvas` (now `ImageFramingCanvas` after the perl, `EditGroupCoverContainer.swift` lines 225-277) out of that file and create `packages/iphone/MakeReady/UI2/Containers/Groups/ImageFramingCanvas.swift`:
 
 ```swift
 import SwiftUI
@@ -2169,10 +2169,10 @@ Register it (sibling = a file already in the project's same group; target `MakeR
 
 ```bash
 cd /Users/lukekeith/www/makeready
-ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
-  iphone/MakeReady/UI2/Containers/Groups/ImageFramingCanvas.swift iphone/MakeReady/UI2/Containers/Groups/GroupDetailContainer.swift MakeReady
-ruby iphone/scripts/capture-targets.rb
-ruby iphone/scripts/capture-targets.rb --check
+ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("packages/iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
+  packages/iphone/MakeReady/UI2/Containers/Groups/ImageFramingCanvas.swift packages/iphone/MakeReady/UI2/Containers/Groups/GroupDetailContainer.swift MakeReady
+ruby packages/iphone/scripts/capture-targets.rb
+ruby packages/iphone/scripts/capture-targets.rb --check
 ```
 
 → the `--check` run exits 0 (nothing out of sync).
@@ -2230,29 +2230,29 @@ In `immediateOpening` and `prepare()` replace `ImageFramingModel.opening(group: 
                                         retry: { Task { await save() } })
 ```
 
-Finally make sure the file no longer contains the canvas struct (moved in Step 8) and `grep -rn "CoverFramingMath\|EditGroupCoverModel\|CoverEditSource\|CoverFramingCanvas\|renderSize\b" iphone/MakeReady` prints only `EditGroupCoverContainer.renderSize` uses.
+Finally make sure the file no longer contains the canvas struct (moved in Step 8) and `grep -rn "CoverFramingMath\|EditGroupCoverModel\|CoverEditSource\|CoverFramingCanvas\|renderSize\b" packages/iphone/MakeReady` prints only `EditGroupCoverContainer.renderSize` uses.
 
 - [ ] **Step 10: Run the tests and watch them pass** — `npm run ios:build-check -- --test` → PASS. The pass count is Step 1's plus 7 new tests (3 math, 1 render, 2 model, 1 container); `testFrameIs16By9` and `testOpening` moved class, they were not added. Re-run the Step 1 grep against the new names and confirm the 89 group methods are all present:
 
 ```bash
-grep -c "func test" iphone/MakeReadyCaptureTests/{ImageFramingMathTests,CoverImageRenderingTests,ImageFramingModelTests,EditGroupCoverContainerTests,CoverViewerOverlayTests,GroupCoverDecodingTests,GroupDetailCoverTapTests,GroupSaveCoverTests}.swift
+grep -c "func test" packages/iphone/MakeReadyCaptureTests/{ImageFramingMathTests,CoverImageRenderingTests,ImageFramingModelTests,EditGroupCoverContainerTests,CoverViewerOverlayTests,GroupCoverDecodingTests,GroupDetailCoverTapTests,GroupSaveCoverTests}.swift
 ```
 
-→ 19 · 12 · 29 · 13 · 5 · 9 · 4 · 5. Then `npm run ios:build-check` → PASS, and `cd iphone && swiftlint --baseline .swiftlint-baseline.json` → no new violations.
+→ 19 · 12 · 29 · 13 · 5 · 9 · 4 · 5. Then `npm run ios:build-check` → PASS, and `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` → no new violations.
 
-- [ ] **Step 11: Commit** — stage only this task's files (`git add iphone/MakeReady.xcodeproj/project.pbxproj iphone/MakeReady/UI2 iphone/MakeReady/State/Models/GroupModels.swift iphone/MakeReadyCaptureTests`; never `iphone/MakeReadyUI/` or `iphone/MakeReady/Info.plist`) → `refactor(image-framing-editor): one aspect-parameterised framing editor, the group cover moved onto it`
+- [ ] **Step 11: Commit** — stage only this task's files (`git add packages/iphone/MakeReady.xcodeproj/project.pbxproj packages/iphone/MakeReady/UI2 packages/iphone/MakeReady/State/Models/GroupModels.swift packages/iphone/MakeReadyCaptureTests`; never `packages/iphone/MakeReadyUI/` or `packages/iphone/MakeReady/Info.plist`) → `refactor(image-framing-editor): one aspect-parameterised framing editor, the group cover moved onto it`
 
 ### Task 6: Member avatar state — the two new fields, a status-keeping multipart call, `MemberActions.saveAvatar`
 App: iphone
 Phase: 3
-Recipe: SPEC §iphone "State" · D5, D7, D8, D12 · SPEC §Contract rows 1–2 · iphone/.claude/CLAUDE.md (Actions)
+Recipe: SPEC §iphone "State" · D5, D7, D8, D12 · SPEC §Contract rows 1–2 · packages/iphone/.claude/CLAUDE.md (Actions)
 
 **Files:**
-- Modify: `iphone/MakeReady/State/Models/MemberModels.swift:109-151` (`MemberDetail` + its decoder)
-- Modify: `iphone/MakeReady/State/API/APIClient.swift:275-324` (new `uploadWithStatus` after `upload`), `:449-460` (protocol requirement)
-- Modify: `iphone/MakeReadyCaptureTests/StubAPIClient.swift:37-42, 101-103` (record + answer the upload)
-- Modify: `iphone/MakeReady/State/Actions/MemberActions.swift:1` (`import UIKit`), new `// MARK: - Avatar` section before `// MARK: - Helpers` (`:162`)
-- Test: `iphone/MakeReadyCaptureTests/MemberModelsTests.swift` (append), `iphone/MakeReadyCaptureTests/MemberSaveAvatarTests.swift` (new — register in `MakeReadyCaptureTests`, sibling `iphone/MakeReadyCaptureTests/MemberActionsTests.swift`)
+- Modify: `packages/iphone/MakeReady/State/Models/MemberModels.swift:109-151` (`MemberDetail` + its decoder)
+- Modify: `packages/iphone/MakeReady/State/API/APIClient.swift:275-324` (new `uploadWithStatus` after `upload`), `:449-460` (protocol requirement)
+- Modify: `packages/iphone/MakeReadyCaptureTests/StubAPIClient.swift:37-42, 101-103` (record + answer the upload)
+- Modify: `packages/iphone/MakeReady/State/Actions/MemberActions.swift:1` (`import UIKit`), new `// MARK: - Avatar` section before `// MARK: - Helpers` (`:162`)
+- Test: `packages/iphone/MakeReadyCaptureTests/MemberModelsTests.swift` (append), `packages/iphone/MakeReadyCaptureTests/MemberSaveAvatarTests.swift` (new — register in `MakeReadyCaptureTests`, sibling `packages/iphone/MakeReadyCaptureTests/MemberActionsTests.swift`)
 
 **Interfaces:**
 - Consumes: Task 5's `ImageFraming` (`requestBody`, `Codable`); §Contract row 1 (`POST /api/members/:memberId/avatar`, multipart `file` · `framing` (JSON string) · `original`; response `{success, data: {url, originalUrl, framing}}`; errors 400/401/403/404/413/500) and row 2 (`GET /api/members/:memberId` adds `profilePictureOriginalUrl: string|null`, `profilePictureFraming: framing|null`)
@@ -2302,7 +2302,7 @@ Recipe: SPEC §iphone "State" · D5, D7, D8, D12 · SPEC §Contract rows 1–2 �
     }
 ```
 
-- [ ] **Step 2: Write the failing Action tests** — create `iphone/MakeReadyCaptureTests/MemberSaveAvatarTests.swift`:
+- [ ] **Step 2: Write the failing Action tests** — create `packages/iphone/MakeReadyCaptureTests/MemberSaveAvatarTests.swift`:
 
 ```swift
 import XCTest
@@ -2464,8 +2464,8 @@ final class MemberSaveAvatarTests: XCTestCase {
 Register it (repo root):
 
 ```bash
-ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
-  iphone/MakeReadyCaptureTests/MemberSaveAvatarTests.swift iphone/MakeReadyCaptureTests/MemberActionsTests.swift MakeReadyCaptureTests
+ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("packages/iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
+  packages/iphone/MakeReadyCaptureTests/MemberSaveAvatarTests.swift packages/iphone/MakeReadyCaptureTests/MemberActionsTests.swift MakeReadyCaptureTests
 ```
 
 - [ ] **Step 3: Run them and watch them fail** — `npm run ios:build-check -- --test` → FAIL to compile, `value of type 'MemberDetail' has no member 'profilePictureOriginalUrl'` / `value of type 'MemberActions' has no member 'saveAvatar'`
@@ -2632,7 +2632,7 @@ and after `upload(...)` (line 103):
 
 ```
 
-- [ ] **Step 7: Run the tests and watch them pass** — `npm run ios:build-check -- --test` → PASS (the 4 new `MemberModelsTests`, the 7 `MemberSaveAvatarTests`, and every existing test); `npm run ios:build-check` → PASS; `cd iphone && swiftlint --baseline .swiftlint-baseline.json` → no new violations
+- [ ] **Step 7: Run the tests and watch them pass** — `npm run ios:build-check -- --test` → PASS (the 4 new `MemberModelsTests`, the 7 `MemberSaveAvatarTests`, and every existing test); `npm run ios:build-check` → PASS; `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` → no new violations
 
 - [ ] **Step 8: Commit** — `feat(image-framing-editor): MemberDetail avatar fields, uploadWithStatus, MemberActions.saveAvatar`
 
@@ -2646,20 +2646,20 @@ Recipe: `/push-page` · `/ios-error-surface` · SPEC D3, D5, D9, D12 · ⚠ buil
 > **⚠ build-time risk (F1) — FIRST STEP, before anything else:** the d2m screen `edit-cover` must already be generalised by the owner (D9: inputs `aspect`, `mask` `.rectangle | .circle`, `title`). Check its initializer:
 >
 > ```bash
-> sed -n '/^    init(/,/^    ) {/p' iphone/MakeReadyUI/Screens/Groups/EditCoverScreen.swift | grep -nE "aspect|mask|title"
+> sed -n '/^    init(/,/^    ) {/p' packages/iphone/MakeReadyUI/Screens/Groups/EditCoverScreen.swift | grep -nE "aspect|mask|title"
 > ```
 >
 > Three hits (one each) → proceed, writing the screen call below against the REAL parameter names and mask case names in that file. **No hits (or fewer than three) → STOP and report BLOCKED citing F1** — never write or edit the d2m screen yourself (D9: the build only wires it). Under agent mode the run parks as a human step: "the owner runs the d2m update of screen `edit-cover` (D9: `aspect`, `mask`, `title`, states recaptured at 1:1 circle), then /builder:agent". Tasks 5–6 stay committed.
 >
-> **F3:** also run `git status --porcelain iphone/MakeReadyUI/Screens/Groups/EditCoverScreen.swift`. If it shows a modification, the owner's hand edit is still uncommitted — do not stage that file, and say so in your report.
+> **F3:** also run `git status --porcelain packages/iphone/MakeReadyUI/Screens/Groups/EditCoverScreen.swift`. If it shows a modification, the owner's hand edit is still uncommitted — do not stage that file, and say so in your report.
 
 **Files:**
-- Read first: `iphone/MakeReadyUI/Screens/Groups/EditCoverScreen.swift` (its `init`, the mask type and its cases)
-- Create: `iphone/MakeReady/UI2/Containers/Members/EditMemberAvatarContainer.swift` (register in `MakeReady`, sibling `iphone/MakeReady/UI2/Containers/Members/MemberProfileContainer.swift`, then `ruby iphone/scripts/capture-targets.rb`)
-- Modify: `iphone/MakeReady/UI2/Shell/UI2ShellModel.swift:35-38` (new case)
-- Modify: `iphone/MakeReady/UI2/Shell/UI2Shell.swift:158-159` (the destination switch)
-- Modify: `iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverContainer.swift` (the `EditCoverScreen(` call at old `:111-127`; a `title` constant)
-- Test: `iphone/MakeReadyCaptureTests/EditMemberAvatarContainerTests.swift` (register in `MakeReadyCaptureTests`, sibling `iphone/MakeReadyCaptureTests/EditGroupCoverContainerTests.swift`)
+- Read first: `packages/iphone/MakeReadyUI/Screens/Groups/EditCoverScreen.swift` (its `init`, the mask type and its cases)
+- Create: `packages/iphone/MakeReady/UI2/Containers/Members/EditMemberAvatarContainer.swift` (register in `MakeReady`, sibling `packages/iphone/MakeReady/UI2/Containers/Members/MemberProfileContainer.swift`, then `ruby packages/iphone/scripts/capture-targets.rb`)
+- Modify: `packages/iphone/MakeReady/UI2/Shell/UI2ShellModel.swift:35-38` (new case)
+- Modify: `packages/iphone/MakeReady/UI2/Shell/UI2Shell.swift:158-159` (the destination switch)
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Groups/EditGroupCoverContainer.swift` (the `EditCoverScreen(` call at old `:111-127`; a `title` constant)
+- Test: `packages/iphone/MakeReadyCaptureTests/EditMemberAvatarContainerTests.swift` (register in `MakeReadyCaptureTests`, sibling `packages/iphone/MakeReadyCaptureTests/EditGroupCoverContainerTests.swift`)
 
 **Interfaces:**
 - Consumes: Task 5 `ImageFramingModel` (init with `outputSize:`/`saveFailedMessage:`, `SaveOutcome` incl. `.forbidden`), `ImageEditSource`, `ImageFraming`, `ImageFramingCanvas(model:frame:accessibilityLabel:)`, `EditGroupCoverContainer.screenState(_:)`, `.cancelAction(hasChanges:isSaving:)`, `.blocksBackSwipe(hasChanges:isSaving:)`, `.discardPops(isSaving:)`, `.discardAction`, `.frameAspect`; Task 6 `MemberActions().saveAvatar(memberId:rendered:framing:original:) -> String`, `MemberDetail.profilePictureOriginalUrl/profilePictureFraming`; `MemberProfileContainer.seedCovers(_:)`
@@ -2673,7 +2673,7 @@ Recipe: `/push-page` · `/ios-error-surface` · SPEC D3, D5, D9, D12 · ⚠ buil
 
 - [ ] **Step 1: The F1 + F3 checks above** — run both commands; continue only on three hits.
 
-- [ ] **Step 2: Write the failing test** — `iphone/MakeReadyCaptureTests/EditMemberAvatarContainerTests.swift`:
+- [ ] **Step 2: Write the failing test** — `packages/iphone/MakeReadyCaptureTests/EditMemberAvatarContainerTests.swift`:
 
 ```swift
 import XCTest
@@ -2740,8 +2740,8 @@ final class EditMemberAvatarContainerTests: XCTestCase {
 Register it:
 
 ```bash
-ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
-  iphone/MakeReadyCaptureTests/EditMemberAvatarContainerTests.swift iphone/MakeReadyCaptureTests/EditGroupCoverContainerTests.swift MakeReadyCaptureTests
+ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("packages/iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
+  packages/iphone/MakeReadyCaptureTests/EditMemberAvatarContainerTests.swift packages/iphone/MakeReadyCaptureTests/EditGroupCoverContainerTests.swift MakeReadyCaptureTests
 ```
 
 - [ ] **Step 3: Run it and watch it fail** — `npm run ios:build-check -- --test` → FAIL to compile, `type 'UI2Destination' has no member 'editMemberAvatar'`
@@ -2975,10 +2975,10 @@ struct EditMemberAvatarContainer: View {
 Register it and mirror it into the capture target:
 
 ```bash
-ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
-  iphone/MakeReady/UI2/Containers/Members/EditMemberAvatarContainer.swift iphone/MakeReady/UI2/Containers/Members/MemberProfileContainer.swift MakeReady
-ruby iphone/scripts/capture-targets.rb
-ruby iphone/scripts/capture-targets.rb --check
+ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("packages/iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
+  packages/iphone/MakeReady/UI2/Containers/Members/EditMemberAvatarContainer.swift packages/iphone/MakeReady/UI2/Containers/Members/MemberProfileContainer.swift MakeReady
+ruby packages/iphone/scripts/capture-targets.rb
+ruby packages/iphone/scripts/capture-targets.rb --check
 ```
 
 - [ ] **Step 6: The group cover passes its own geometry (D9)** — in `EditGroupCoverContainer.swift` add next to `frameAspect`:
@@ -2998,9 +2998,9 @@ and in `body` add the three inputs to the `EditCoverScreen(` call, right after `
 
 Behaviour of the group cover is unchanged: 16:9, today's rectangular dim, "Edit cover".
 
-- [ ] **Step 7: Run the tests and watch them pass** — `npm run ios:build-check -- --test` → PASS (the 4 new tests and every existing one, incl. `EditGroupCoverContainerTests`); `npm run ios:build-check` → PASS; `cd iphone && swiftlint --baseline .swiftlint-baseline.json` → no new violations
+- [ ] **Step 7: Run the tests and watch them pass** — `npm run ios:build-check -- --test` → PASS (the 4 new tests and every existing one, incl. `EditGroupCoverContainerTests`); `npm run ios:build-check` → PASS; `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` → no new violations
 
-- [ ] **Step 8: Commit** — never stage `iphone/MakeReadyUI/` → `feat(image-framing-editor): Edit photo route on the generalised edit-cover screen`
+- [ ] **Step 8: Commit** — never stage `packages/iphone/MakeReadyUI/` → `feat(image-framing-editor): Edit photo route on the generalised edit-cover screen`
 
 ### Task 8: The avatar tap on the member page — picker, C-066 menu, viewer (D4, D10, D13)
 App: iphone
@@ -3010,9 +3010,9 @@ Recipe: `/present-overlay` · SPEC §iphone "Member profile (D4, D10)" · D4, D1
 > **D10 is a mechanical build edit to d2m-owned `MembersProfileScreen`** (the `onCoverTap` precedent, `GroupsDetailScreen.swift:124, 291-297`): one defaulted closure and a button around the avatar — nothing else in that file. List it in your report so it is routed to `/ui2-resolve` after the build. The C-066 glyphs `upload` / `edit` / `eye` already exist (`GlyphName`); if a design shows different ones, do not draw one — note it for `/ui2-component-update C-066`.
 
 **Files:**
-- Modify: `iphone/MakeReadyUI/Screens/Members/MembersProfileScreen.swift:101-128` (`onAvatarTap` + init param, defaulted, last), `:276-281` (the tappable avatar)
-- Modify: `iphone/MakeReady/UI2/Containers/Members/MemberProfileContainer.swift:1-65` (tap routing, menu, picker, viewer) and new statics after `:97`
-- Test: `iphone/MakeReadyCaptureTests/MemberProfileAvatarTapTests.swift` (register in `MakeReadyCaptureTests`, sibling `iphone/MakeReadyCaptureTests/MemberProfileMapperTests.swift`)
+- Modify: `packages/iphone/MakeReadyUI/Screens/Members/MembersProfileScreen.swift:101-128` (`onAvatarTap` + init param, defaulted, last), `:276-281` (the tappable avatar)
+- Modify: `packages/iphone/MakeReady/UI2/Containers/Members/MemberProfileContainer.swift:1-65` (tap routing, menu, picker, viewer) and new statics after `:97`
+- Test: `packages/iphone/MakeReadyCaptureTests/MemberProfileAvatarTapTests.swift` (register in `MakeReadyCaptureTests`, sibling `packages/iphone/MakeReadyCaptureTests/MemberProfileMapperTests.swift`)
 
 **Interfaces:**
 - Consumes: Task 7 `UI2Destination.editMemberAvatar(memberId:source:)`; Task 6 `MemberDetail.profilePictureOriginalUrl`; Task 5 `ImageEditSource`, `coverViewerPresentation(url:accessibilityLabel:onClose:)`; `CoverImageRendering.uprightDownsampled(_:)`; `.actionMenuPresentation(isPresented:onDismiss:onHidden:menu:)`; `ActionMenuOverlay.ActionItem`; `GroupActions.isCancellation(_:)`
@@ -3022,7 +3022,7 @@ Recipe: `/present-overlay` · SPEC §iphone "Member profile (D4, D10)" · D4, D1
   - `enum MemberProfileContainer.AvatarChoice: String { case change = "Change image", edit = "Edit image", view = "View image" }` with `init?(label:)`; `static func avatarActions(_ tap: AvatarTap) -> [ActionMenuOverlay.ActionItem]`
   - `static func MemberProfileContainer.avatarViewerURL(detail: MemberDetail?) -> String?`; `static let viewerLabel = "Profile photo"`
 
-- [ ] **Step 1: Write the failing test** — `iphone/MakeReadyCaptureTests/MemberProfileAvatarTapTests.swift`:
+- [ ] **Step 1: Write the failing test** — `packages/iphone/MakeReadyCaptureTests/MemberProfileAvatarTapTests.swift`:
 
 ```swift
 import XCTest
@@ -3102,8 +3102,8 @@ final class MemberProfileAvatarTapTests: XCTestCase {
 Register it:
 
 ```bash
-ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
-  iphone/MakeReadyCaptureTests/MemberProfileAvatarTapTests.swift iphone/MakeReadyCaptureTests/MemberProfileMapperTests.swift MakeReadyCaptureTests
+ruby -rxcodeproj -e 'p=Xcodeproj::Project.open("packages/iphone/MakeReady.xcodeproj"); n=File.expand_path(ARGV[0]); s=p.files.find{|f| f.real_path.to_s==File.expand_path(ARGV[1])} or abort("sibling not in project"); abort("already added") if p.files.any?{|f| f.real_path.to_s==n}; r=s.parent.new_reference(n); p.targets.find{|t| t.name==ARGV[2]}.add_file_references([r]); p.save' \
+  packages/iphone/MakeReadyCaptureTests/MemberProfileAvatarTapTests.swift packages/iphone/MakeReadyCaptureTests/MemberProfileMapperTests.swift MakeReadyCaptureTests
 ```
 
 - [ ] **Step 2: Run it and watch it fail** — `npm run ios:build-check -- --test` → FAIL to compile, `type 'MemberProfileContainer' has no member 'avatarTap'`
@@ -3132,7 +3132,7 @@ add the init parameter `onAvatarTap: @escaping () -> Void = {}` after `onEnroll:
             .ui2Element("C-038 Avatar")
 ```
 
-Then `ruby iphone/scripts/makereadyui-sync.rb` (no new file, it must report nothing to change).
+Then `ruby packages/iphone/scripts/makereadyui-sync.rb` (no new file, it must report nothing to change).
 
 - [ ] **Step 4: The routing statics** — in `MemberProfileContainer.swift`, after `groupDestination(_:row:)` (ends line 97), add:
 
@@ -3285,6 +3285,6 @@ and the handlers (inside the struct, after `body`):
     }
 ```
 
-- [ ] **Step 6: Run the tests and watch them pass** — `npm run ios:build-check -- --test` → PASS (the 7 new tests, `UI2MembersComponentTests` and every existing test); `npm run ios:build-check` → PASS; `cd iphone && swiftlint --baseline .swiftlint-baseline.json` → no new violations. Run `/transition-review` on the diff (it adds overlay presentations) and fix any FAIL.
+- [ ] **Step 6: Run the tests and watch them pass** — `npm run ios:build-check -- --test` → PASS (the 7 new tests, `UI2MembersComponentTests` and every existing test); `npm run ios:build-check` → PASS; `cd packages/iphone && swiftlint --baseline .swiftlint-baseline.json` → no new violations. Run `/transition-review` on the diff (it adds overlay presentations) and fix any FAIL.
 
-- [ ] **Step 7: Commit** — stage `iphone/MakeReadyUI/Screens/Members/MembersProfileScreen.swift`, `iphone/MakeReady/UI2/Containers/Members/MemberProfileContainer.swift`, `iphone/MakeReadyCaptureTests/MemberProfileAvatarTapTests.swift`, `iphone/MakeReady.xcodeproj/project.pbxproj` → `feat(image-framing-editor): avatar tap on the member page — picker, photo menu, viewer`
+- [ ] **Step 7: Commit** — stage `packages/iphone/MakeReadyUI/Screens/Members/MembersProfileScreen.swift`, `packages/iphone/MakeReady/UI2/Containers/Members/MemberProfileContainer.swift`, `packages/iphone/MakeReadyCaptureTests/MemberProfileAvatarTapTests.swift`, `packages/iphone/MakeReady.xcodeproj/project.pbxproj` → `feat(image-framing-editor): avatar tap on the member page — picker, photo menu, viewer`

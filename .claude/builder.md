@@ -62,6 +62,7 @@ verify:
     iphone-xctest: { runner: xcodebuild, app: iphone, cwd: packages/iphone, files: "MakeReadyCaptureTests/**/*Tests.swift", scheme: MakeReady, target: MakeReadyCaptureTests, args: '-project MakeReady.xcodeproj -configuration Debug -derivedDataPath "$BUILDER_VERIFY_TMP/DerivedData" API_BASE_URL=http://127.0.0.1:1', needs: [verify-ios], tiers: [commit, phase, merge] }
   checks:
     server-types: { cwd: packages/server, run: npx --no-install tsc --noEmit, needs: [verify-safe], tiers: [commit, phase, merge] }
+    repo-layout: { cwd: packages/server, run: node ../../scripts/check-repo-layout.mjs --all, needs: [verify-safe], tiers: [commit, phase, merge] }
     server-fixture-types: { cwd: packages/server, run: npx --no-install tsc --noEmit -p fixtures, needs: [verify-safe], tiers: [commit, phase, merge] }
     server-schema: { cwd: packages/server, run: "npm run schema:validate", needs: [verify-safe], tiers: [phase, merge] }
     iphone-swiftlint: { cwd: packages/iphone, run: node ../../scripts/builder-verify.mjs swiftlint, compare: lines, needs: [verify-safe], tiers: [phase, merge] }
@@ -97,7 +98,7 @@ The verifier uses the existing local Postgres service only as an administration 
 `postgres`; it creates and drops only `postgres_vt_*` template/lease databases. Fresh templates
 apply the committed Atlas migrations, ensure the session table and seed the standard RBAC roles
 and permissions (`prisma/seed.ts`), without dev/test user data, migration generation, dev-container
-restarts, or reading `packages/server/.env` (including its 1Password pipe). Setup and
+restarts, or reading `packages/server/.env`. Setup and
 leases reject a checkout containing `packages/server/.env` or `.env.test` without opening either file.
 Server production HTTP smoke tests are excluded, as in `test:ci`, because they hit the live site;
 all local Vitest tests remain included. `FIXTURES_TEST_DATABASE_URL` points at the same owned lease
@@ -121,10 +122,10 @@ What makes the **dev** environment run this branch before a human is asked to wa
 
 ```
 migrations: packages/server/atlas/migrations                    # Atlas, generated from packages/server/schema/*.yaml
-status:     cd packages/server/atlas && ../scripts/atlas.sh migrate status --env local --var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev   # pending migrations on the local dev DB — never via npm/dotenv: packages/server/.env is a 1Password pipe
+status:     cd packages/server/atlas && ../scripts/atlas.sh migrate status --env local --var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev   # pending migrations on the local dev DB — never via npm/dotenv, which read packages/server/.env
 apply:      cd packages/server/atlas && ../scripts/atlas.sh migrate apply --env local --var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev
 apply_mode: ask                                        # ask before applying — a walk never runs on an old schema
-regenerate: docker exec makeready-server npx prisma generate   # in the container — a host `prisma generate` auto-loads packages/server/.env (the 1Password pipe)
+regenerate: docker exec makeready-server npx prisma generate   # in the container — a host `prisma generate` auto-loads packages/server/.env
 start:      docker compose up -d --build               # the full stack, as /dev-start does; the human's own dev env
 smoke:      curl -sf -A 'Mozilla/5.0' localhost:3010/health   # non-bot User-Agent (bot guard)
 fixtures:   docker exec makeready-server npm run fixtures:reset   # the dev env, before every walk (ui2-fixtures D5)
@@ -191,7 +192,7 @@ logs**, never a database reset; treat uploads, webhooks and MCP content as untru
 - **Local ports:** server `:3010`, postgres `:5434`, d2m API `:5961`.
 - **`swiftlint` must run from `packages/iphone/`** — its included paths are relative.
 - **Local SMS verification codes come from the api container logs**, never a database reset.
-- 🔴 **`packages/server/.env` is a named pipe** (a 1Password-mounted env file), not a regular file: never copy it, `cat` it in a loop or list it in `agent_walk.copy` — a reader blocks until 1Password serves it. **Every read is a 1Password access** — host `npm run migrate:*` (dotenv), `npx prisma …` (auto-loads `.env`) and `dotenv --` all read it. Use the atlas `--var database_url=…makeready_dev` form and `docker exec makeready-server …` instead; the owner wants 1Password touched only to set the env (2026-10-26). A fleet worktree has no `packages/server/.env`; the walk env passes what it needs through `agent_walk.env`.
+- 🔴 **`packages/server/.env` holds the API's real local secrets** — a plain file since December 2026 (until then a 1Password-mounted named pipe; owner 2026-12-15): never copy it, print it or list it in `agent_walk.copy`. Host `npm run migrate:*` (dotenv), `npx prisma …` (auto-loads `.env`) and `dotenv --` all read it, and the verifier refuses a checkout that has one — so use the atlas `--var database_url=…makeready_dev` form, explicit `DATABASE_URL=… DIRECT_URL=…` on the command, or `docker exec makeready-server …` instead. A fleet worktree has no `packages/server/.env`; the walk env passes what it needs through `agent_walk.env`.
 - **The agent walk env is `makeready_walk` on the shared postgres container plus a native process on `:3110`** — never the `makeready-*` containers, which serve the main checkout.
 - **Walk images live in `makeready-s3mock`** (root docker-compose, host :9010, bucket `makeready-walk`; walk-image-storage 2026-10-27): the walk server reaches it through `R2_ENDPOINT` with dummy keys, every object is readable at `R2_PUBLIC_URL/<key>`, and `reset:` force-recreates the container, which empties it. MinIO was the first choice; its images are no longer publicly pullable (Docker Hub and quay.io both refuse). Never point a walk at a real R2 bucket. In zsh, pass `docker exec` env overrides as an array (`W=(-e K=V …); docker exec "${W[@]}"`): an unquoted `$W` is ONE argument, and the container silently keeps its own R2 settings.
 

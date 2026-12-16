@@ -83,7 +83,7 @@ flowchart LR
 - **Rejected: two tables unified only at the read layer.** The owner asked for a shared schema, and
   the invite and request for the same person and group would stay two rows.
 
-¹ `iphone/MakeReady/UI2/Shell/UI2Shell.swift:215-225` · ² `server/src/routes/invites.ts:669` · ³ `invites.ts:65` · ⁴ `server/src/routes/group-join-requests.ts:699,868,1095` · ⁵ `group-join-requests.ts:270-316`
+¹ `packages/iphone/MakeReady/UI2/Shell/UI2Shell.swift:215-225` · ² `packages/server/src/routes/invites.ts:669` · ³ `invites.ts:65` · ⁴ `packages/server/src/routes/group-join-requests.ts:699,868,1095` · ⁵ `group-join-requests.ts:270-316`
 
 ## Apps
 
@@ -117,7 +117,7 @@ flowchart LR
 - `ActivityLog.inviteId` (`schema.yaml:4291`) is a nullable scalar, not an FK. Preserve its values, including historical orphan references; no new FK is added.
 - `MembershipEvent` writes (INVITED, REQUESTED, APPROVED, REJECTED) stay exactly where they are today.
 - `groups.ts` reads requests; `members.ts` reads and writes requests during phone confirmation. Both are repointed with explicit legacy serializers. `verification.ts` token reads and acceptance also move to the new service.
-- The `/api/admin/join-requests` route (`server/src/index.ts:373`) is repointed.
+- The `/api/admin/join-requests` route (`packages/server/src/index.ts:373`) is repointed.
 - Fixtures `groups-detail.ts`, `invite-member.ts`, their DB tests and `prisma/seed-dev.ts` cleanup are repointed. The audit code map inventories all direct Prisma accesses and existing test mocks.
 
 ## Decisions
@@ -244,7 +244,7 @@ C1 query remains orgId/groupId/leaderId/status/limit only; each ID filter valida
 | SC3 | PRESERVE | `ActivityLog.inviteId` nullable scalar values; no FK exists or is added | — | ids/references preserved (D3,D24) | planned |
 | SC4 | REMOVE | `Invite` (table `invites`) | C7 unchanged | moved into SC1 (D3) | planned |
 | SC5 | REMOVE | `GroupJoinRequest` (table `group_join_requests`) | C5/C7 unchanged | moved into SC1 (D3) | planned |
-| SC6 | ADD | routes C1–C4 (`server/src/routes/invitations.ts`, service `services/invitation.ts`) | C1–C4 | the Invites tab | planned |
+| SC6 | ADD | routes C1–C4 (`packages/server/src/routes/invitations.ts`, service `services/invitation.ts`) | C1–C4 | the Invites tab | planned |
 
 **Data plan:**
 1. The migration is one transaction.
@@ -264,13 +264,13 @@ are not reconstructed.
 
 **Recovery:** a future deployment requires a pre-cutover backup. After D14 creates multiple historical requests, the old unique key cannot represent all rows; no automatic lossy reverse migration, truncation or deduplication is authorized. This build validates scratch databases only.
 
-The migration is generated from `server/schema/*.yaml` through the Atlas workflow using an explicit owned scratch dev URL; do not use the shared default `atlas_dev_template` or application DB for diffing. The data
+The migration is generated from `packages/server/schema/*.yaml` through the Atlas workflow using an explicit owned scratch dev URL; do not use the shared default `atlas_dev_template` or application DB for diffing. The data
 statements are added by hand in the same new migration before it is committed, and no committed
 migration is ever edited.
 
 ## server
 
-- **Schema:** SC1–SC5 in `server/schema/schema.yaml`, plus the D3 migration.
+- **Schema:** SC1–SC5 in `packages/server/schema/schema.yaml`, plus the D3 migration.
 - **Service `services/invitation.ts`:** owns all reads and writes. It has:
   - the status mapping (D7) and the date rule (D10);
   - feed, detail, resend and withdraw (D15, D16);
@@ -290,7 +290,7 @@ migration is ever edited.
 - **Unchanged:** every `MembershipEvent` write stays as it is, and so does the push notification sent
   when a request arrives.
 - **Fixtures:**
-  - `server/fixtures/screens/invites-home.ts`: the `full` scenario has rows in all five display
+  - `packages/server/fixtures/screens/invites-home.ts`: the `full` scenario has rows in all five display
     statuses across 2 groups and 2 leaders.
   - `invite-home.ts`: one phone with a Sent and an Accepted invitation, a linked member, and ≥5
     events.
@@ -328,7 +328,7 @@ migration is ever edited.
 - **d2m views:** the views in `MakeReadyUI/` are not edited. Containers feed their existing props and
   callbacks: `onOpenInvite`, `onOpenRequest`, `onResendInvitation`, `onWithdrawInvitation`,
   `onApprove`, `onReject`, plus d2m-delivered integration inputs (D23). Check missing props/layout through `check_project_change` and follow its handover; request changes where directed. Both row callbacks dispatch by data kind, including reviewed requests.
-- `swiftlint` runs from `iphone/`.
+- `swiftlint` runs from `packages/iphone/`.
 
 ## Testing
 
@@ -439,11 +439,11 @@ migration is ever edited.
 
 | # | Surface (file:line) | Relation | Fingerprint | App |
 |---|---|---|---|---|
-| R1 | `iphone/MakeReady/UI2/Shell/UI2Shell.swift:215-225` Invites → `EmptyPage` | REPLACES | 2226978d | iphone |
-| R2 | `iphone/MakeReady/Pages/Manage/Member/MemberRequestsPage.swift` (legacy, all-groups pending requests + respond modal) | ABSORBS — UI2 lists and answers requests; the legacy page stays until the UI2 hard cutover | 7b7dbead | iphone |
-| R3 | `server/src/routes/invites.ts` | REUSES — paths kept, reimplemented (D2) | 86b24fbe | server |
-| R4 | `server/src/routes/group-join-requests.ts` | REUSES — paths kept, reimplemented (D2) | 3afaa008 | server |
-| R5 | `server/src/routes/join.ts` | REUSES — adds `link_clicked` and the withdrawn response | fc69ddb6 | server |
+| R1 | `packages/iphone/MakeReady/UI2/Shell/UI2Shell.swift:215-225` Invites → `EmptyPage` | REPLACES | 2226978d | iphone |
+| R2 | `packages/iphone/MakeReady/Pages/Manage/Member/MemberRequestsPage.swift` (legacy, all-groups pending requests + respond modal) | ABSORBS — UI2 lists and answers requests; the legacy page stays until the UI2 hard cutover | 7b7dbead | iphone |
+| R3 | `packages/server/src/routes/invites.ts` | REUSES — paths kept, reimplemented (D2) | 86b24fbe | server |
+| R4 | `packages/server/src/routes/group-join-requests.ts` | REUSES — paths kept, reimplemented (D2) | 3afaa008 | server |
+| R5 | `packages/server/src/routes/join.ts` | REUSES — adds `link_clicked` and the withdrawn response | fc69ddb6 | server |
 
 | # | Gap / add | Disposition | App |
 |---|---|---|---|

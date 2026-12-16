@@ -21,7 +21,7 @@ Full overview: [README.md](README.md) and [01-architecture.md](01-architecture.m
 |---|---|---|---|
 | server  | ⬜ | The production Express server is untouched. This feature lives entirely in the capture dev tool, which runs its own Express against its own Postgres | §Server |
 | client  | ⬜ | No web-app change. Nothing in `client/` reads `docs/ui2`, and the 2.0 browser renders Figma PNGs, not web twins | §Client |
-| iphone  | ⬜ | No app or harness change. `iphone/MakeReady/UI2Preview/` is read and edited **at command runtime** by `/ui2-component-build` and `/ui2-component-update`, which is those commands doing their job on the owner's notes, not part of building this feature | §iPhone |
+| iphone  | ⬜ | No app or harness change. `packages/iphone/MakeReady/UI2Preview/` is read and edited **at command runtime** by `/ui2-component-build` and `/ui2-component-update`, which is those commands doing their job on the owner's notes, not part of building this feature | §iPhone |
 | capture | ✅ | Backend: note read/append routes, a mention index route, element-map serving for screens, `buildUi2Screens`/index extensions, one migration script. Frontend: the Component tab, the hover/click targeting layer, the note card list, the notepad composer with `@` typeahead, and the chip-click behaviour change. No Prisma schema change — notes are files (D1) | §Capture |
 
 Also in scope, outside the four apps: **one new command** (`.claude/commands/ui2-component-update.md`)

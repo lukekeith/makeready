@@ -24,7 +24,7 @@ it. See `docs/features/component-browser/14-phase-5-ui2-era.md`.
 ## Hard rules
 
 - **Spec only — no app code.** The spec phase writes docs (`docs/ui2/`), never touches
-  `client/`, `server/`, `iphone/`, or `capture/`. Building happens later via `/builder:brainstorm --ui2 <ref>`
+  `client/`, `packages/server/`, `packages/iphone/`, or `capture/`. Building happens later via `/builder:brainstorm --ui2 <ref>`
   suites (see **Build program** below).
 - **Figma is normative where it exists.** A screen spec cites its Figma node + a frozen
   snapshot under `screens/assets/`; deviations are a closed enumerated list ending "anything

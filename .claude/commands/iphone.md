@@ -13,7 +13,7 @@ You are an expert at building, running, and testing the MakeReady iPhone app in 
 ## Important Context
 
 ### Project Structure
-- **Project location**: `/Users/lukekeith/www/makeready/iphone/`
+- **Project location**: `/Users/lukekeith/www/makeready/packages/iphone/`
 - **Xcode project**: `MakeReady.xcodeproj`
 - **Scheme**: `MakeReady`
 - **Build output**: `./build/Build/Products/Debug-iphonesimulator/MakeReady.app`
@@ -21,7 +21,7 @@ You are an expert at building, running, and testing the MakeReady iPhone app in 
 
 ### File Organization Philosophy
 
-**Current Approach**: Flat structure (all Swift files in `/iphone/MakeReady/`)
+**Current Approach**: Flat structure (all Swift files in `/packages/iphone/MakeReady/`)
 
 **Rationale**:
 - Project is still in early stages
@@ -62,7 +62,7 @@ The custom Info.plist at `MakeReady/Info.plist` MUST include:
 
 **Issue: Xcode project corrupted**
 - Cause: Manual edits to project.pbxproj went wrong
-- Fix: Restore from git: `git checkout iphone/MakeReady.xcodeproj/project.pbxproj`
+- Fix: Restore from git: `git checkout packages/iphone/MakeReady.xcodeproj/project.pbxproj`
 
 **Issue: Files not in Xcode project**
 - Cause: Files created outside Xcode
@@ -96,7 +96,7 @@ sleep 3
 
 ### 3. Build the App
 ```bash
-cd /Users/lukekeith/www/makeready/iphone
+cd /Users/lukekeith/www/makeready/packages/iphone
 
 xcodebuild \
   -scheme MakeReady \
@@ -117,7 +117,7 @@ xcodebuild \
 xcrun simctl uninstall booted com.makeready.app 2>/dev/null
 
 # Install new version
-xcrun simctl install booted /Users/lukekeith/www/makeready/iphone/build/Build/Products/Debug-iphonesimulator/MakeReady.app
+xcrun simctl install booted /Users/lukekeith/www/makeready/packages/iphone/build/Build/Products/Debug-iphonesimulator/MakeReady.app
 ```
 
 ### 5. Launch the App
@@ -135,7 +135,7 @@ xcrun simctl spawn booted log stream --process MakeReady --level debug
 
 ### Full Build and Run
 ```bash
-cd /Users/lukekeith/www/makeready/iphone && \
+cd /Users/lukekeith/www/makeready/packages/iphone && \
 xcrun simctl shutdown all 2>/dev/null && \
 xcrun simctl boot 6290067E-E327-4F0C-A0A9-F559577963EF 2>/dev/null && \
 open -a Simulator && \
@@ -154,7 +154,7 @@ xcrun simctl launch booted com.makeready.app
 
 ### Clean Rebuild
 ```bash
-cd /Users/lukekeith/www/makeready/iphone
+cd /Users/lukekeith/www/makeready/packages/iphone
 rm -rf build
 # Then run full build
 ```
@@ -248,7 +248,7 @@ The MakeReady iPhone app uses **OAuth2 Authorization Code Flow** for authenticat
 **Solution**: The `/auth/exchange` endpoint MUST sign the session cookie:
 
 ```typescript
-// server/src/routes/auth.ts
+// packages/server/src/routes/auth.ts
 import signature from 'cookie-signature'
 
 // In /auth/exchange endpoint:
@@ -270,7 +270,7 @@ res.json({
 #### 2. **iOS App Cookie Management**
 
 ```swift
-// iphone/MakeReady/AuthManager.swift
+// packages/iphone/MakeReady/AuthManager.swift
 
 // Store the SIGNED session cookie (not just session ID!)
 private func storeSessionCookie(_ signedCookie: String) {
@@ -295,7 +295,7 @@ func fetchCurrentUser() async throws {
 #### 3. **Server Configuration**
 
 ```typescript
-// server/src/index.ts
+// packages/server/src/index.ts
 app.use(session({
   secret: process.env.SESSION_SECRET || 'your-secret-key',  // MUST match signing secret!
   resave: false,
@@ -415,7 +415,7 @@ const signedSessionId = 's:' + signature.sign(sessionId, sessionSecret)
 
 ```bash
 # Start server
-cd /Users/lukekeith/www/makeready && npm run dev --prefix server
+cd /Users/lukekeith/www/makeready && npm run dev --prefix packages/server
 
 # In another terminal, monitor logs
 tail -f /path/to/server/logs
@@ -475,10 +475,10 @@ UserDefaults.standard.removeObject(forKey: "makeready_current_user")
 
 ### Files to Review
 
-- **Server**: `/Users/lukekeith/www/makeready/server/src/routes/auth.ts`
-- **iOS**: `/Users/lukekeith/www/makeready/iphone/MakeReady/AuthManager.swift`
-- **Config**: `/Users/lukekeith/www/makeready/server/src/index.ts`
-- **Info.plist**: `/Users/lukekeith/www/makeready/iphone/MakeReady/Info.plist`
+- **Server**: `/Users/lukekeith/www/makeready/packages/server/src/routes/auth.ts`
+- **iOS**: `/Users/lukekeith/www/makeready/packages/iphone/MakeReady/AuthManager.swift`
+- **Config**: `/Users/lukekeith/www/makeready/packages/server/src/index.ts`
+- **Info.plist**: `/Users/lukekeith/www/makeready/packages/iphone/MakeReady/Info.plist`
 
 ---
 

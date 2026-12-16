@@ -7,7 +7,7 @@ copy per page.
 
 ## The standard (normative)
 
-The behaviour is `EnrollmentsHomeScreen.chipRow` (`iphone/MakeReadyUI/Screens/Enrollments/EnrollmentsHomeScreen.swift`)
+The behaviour is `EnrollmentsHomeScreen.chipRow` (`packages/iphone/MakeReadyUI/Screens/Enrollments/EnrollmentsHomeScreen.swift`)
 and `InvitesHomeScreen.chipRow`, which match each other:
 
 1. **One horizontal row of C-035 FilterChip**, gap `space-element-gap` (8), chips at their intrinsic

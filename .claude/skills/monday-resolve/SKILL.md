@@ -33,7 +33,7 @@ Before writing any code, produce a short **scope check**:
 3. Flag anything that falls outside:
    - a file in the **Explicitly out of scope** list (e.g. the resolution says "and do the same on web" but the web twin is out of scope),
    - a **shared component** (`MarkdownEditor.swift`, shared SCSS/tokens, common Vue components) — touching it affects screens beyond this ticket,
-   - a **cross-app impact** the dossier says doesn't exist (e.g. the fix needs a server/schema change but the dossier says UI-only).
+   - a **cross-app impact** the dossier says doesn't exist (e.g. the fix needs a packages/server/schema change but the dossier says UI-only).
 
 If anything is flagged: STOP and present the conflict to the user — either they approve the scope expansion (record it in the Resolution log, and consider whether `/monday-ticket` should re-run to re-scope), or the resolution is narrowed to fit. **Never silently expand scope.** Multi-sub-issue tickets: the user's resolution usually targets one sub-issue; state which one and leave the others' status untouched.
 
@@ -46,7 +46,7 @@ If anything is flagged: STOP and present the conflict to the user — either the
 ## 4 — Verify
 
 Run the dossier's **Verification** section, strongest available form:
-- Build/typecheck the touched app (iPhone: `rebuild-iphone` skill / xcodebuild; client: its build; server: tests).
+- Build/typecheck the touched app (iPhone: `rebuild-iphone` skill / xcodebuild; server: tests).
 - Execute the manual repro or capture-fixture check where feasible (`/verify` behavior: drive the affected flow, not just the compiler). For iPhone-simulator or on-device checks you can't perform, say exactly what remains for the user to check.
 - **Scope audit:** `git diff --name-only` — every changed file must be on the approved list from step 2. Any stray file: revert it or stop and explain.
 

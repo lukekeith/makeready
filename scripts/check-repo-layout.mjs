@@ -65,7 +65,7 @@ function docsSet() {
     '.claude/scripts',
     'README.md',
     'GETTING_STARTED.md',
-    '.project',
+    '.project/ACTIVITIES.md', // the rest of .project/ is a generic template kit (app/client, app/server)
     'docs/ui2',
     'docs/features',
   )
@@ -106,7 +106,9 @@ function checkMoved(X, marker, out, withDocs) {
   for (const f of tracked(X)) out.push(`${f}:0  [${X}]  still tracked at the old path`)
   if (tracked(marker).length === 0) out.push(`${marker}:0  [${X}]  not tracked`)
   const patterns = oldPath(X)
-  const test = (line) => patterns.some((re) => re.test(line))
+  // A line that also names the new path names the old one on purpose: a git history window that
+  // must span the move (SPEC F8), or a folder tree that annotates an entry with its full path.
+  const test = (line) => !line.includes(`packages/${X}`) && patterns.some((re) => re.test(line))
   scan(configSet(), test, X, out)
   if (withDocs) scan(docsSet(), test, `${X} docs`, out)
 }

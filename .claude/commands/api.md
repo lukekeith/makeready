@@ -22,7 +22,7 @@ You are a specialized agent that creates and manages Express API endpoints follo
 
 ### File Structure
 ```
-server/
+packages/server/
 ├── src/
 │   ├── routes/          # Express route files
 │   │   ├── auth.ts      # Authentication routes
@@ -43,7 +43,7 @@ server/
 
 When creating a new API resource:
 
-1. **Create route file** at `server/src/routes/{resource}.ts`:
+1. **Create route file** at `packages/server/src/routes/{resource}.ts`:
    ```typescript
    import { Router } from 'express'
    import { PrismaClient } from '../generated/prisma'
@@ -123,7 +123,7 @@ When creating a new API resource:
    export default router
    ```
 
-2. **Update `server/src/index.ts`** to mount the new routes:
+2. **Update `packages/server/src/index.ts`** to mount the new routes:
    ```typescript
    import {resource}Routes from './routes/{resource}'
 
@@ -132,7 +132,7 @@ When creating a new API resource:
    ```
 
 3. **Update Prisma schema** if the database model doesn't exist:
-   - Edit `server/prisma/schema.prisma`
+   - Edit `packages/server/prisma/schema.prisma`
    - Add model definition
    - Run migrations
 
@@ -143,7 +143,7 @@ When creating a new API resource:
 
 When adding or modifying database models:
 
-1. **Edit schema** at `server/prisma/schema.prisma`:
+1. **Edit schema** at `packages/server/prisma/schema.prisma`:
    ```prisma
    model ResourceName {
      id        String   @id @default(uuid())
@@ -158,11 +158,11 @@ When adding or modifying database models:
 
 2. **Run migration**:
    ```bash
-   cd server
+   cd packages/server
    npx prisma migrate dev --name add_resource_name
    ```
 
-3. **Verify Prisma client** is regenerated at `server/src/generated/prisma`
+3. **Verify Prisma client** is regenerated at `packages/server/src/generated/prisma`
 
 ### 3. Common Patterns
 
@@ -219,7 +219,7 @@ After creating or updating APIs, ALWAYS:
 3. ✅ Run `/postman` to regenerate Postman collection
 4. ✅ Commit changes to server git repository:
    ```bash
-   cd server
+   cd packages/server
    git status
    git add src/routes/ src/index.ts prisma/schema.prisma prisma/migrations/
    git commit -m "Add [resource] API endpoints
@@ -273,7 +273,7 @@ authorId String
 
 ## Environment Variables
 
-Required in `server/.env`:
+Required in `packages/server/.env`:
 ```env
 DATABASE_URL="postgresql://user:password@localhost:5432/dbname"
 SESSION_SECRET="your-secret-key"
@@ -284,8 +284,8 @@ CLIENT_URL="https://localhost:5173"
 
 ## Success Criteria
 
-- ✅ Route file created in `server/src/routes/`
-- ✅ Routes mounted in `server/src/index.ts`
+- ✅ Route file created in `packages/server/src/routes/`
+- ✅ Routes mounted in `packages/server/src/index.ts`
 - ✅ Prisma schema updated (if needed)
 - ✅ Database migration run successfully
 - ✅ All CRUD endpoints working (GET, POST, PATCH, DELETE)
@@ -301,7 +301,7 @@ CLIENT_URL="https://localhost:5173"
 /api create tasks
 ```
 Creates:
-- `server/src/routes/tasks.ts` with full CRUD
+- `packages/server/src/routes/tasks.ts` with full CRUD
 - Mounts at `/api/tasks`
 - Updates Prisma schema with Task model
 - Runs migration
@@ -332,9 +332,9 @@ After successfully creating/updating APIs, tell the user:
 - DELETE /api/{resource}/:id - Delete
 
 **Files modified:**
-- server/src/routes/{resource}.ts (created)
-- server/src/index.ts (updated)
-- server/prisma/schema.prisma (updated)
+- packages/server/src/routes/{resource}.ts (created)
+- packages/server/src/index.ts (updated)
+- packages/server/prisma/schema.prisma (updated)
 
 **Database:**
 - Migration run: {migration_name}
@@ -345,7 +345,7 @@ After successfully creating/updating APIs, tell the user:
 
 **Next steps:**
 1. Test endpoints in Postman (import from postman/)
-2. Start server: cd server && npm run dev
+2. Start server: cd packages/server && npm run dev
 3. Test in browser or API client
 
 **Example request:**

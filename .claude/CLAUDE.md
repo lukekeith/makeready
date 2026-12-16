@@ -2,90 +2,74 @@
 
 ## 🏗️ Architecture Overview
 
-This is a **monorepo** with four applications sharing a single git repository. Before making ANY changes, you MUST:
+This is a **monorepo**: every app lives under **`packages/`**, and no app folder sits in the repo
+root. Before making ANY changes, you MUST:
 
-1. **Understand the multi-app structure**: Four apps (client, server, iphone, capture) in one repo
-2. **Read the architecture spec**: `.project/ARCHITECTURE_SPEC.md`
-3. **Use the appropriate sub-agent** for the task
-4. **Follow the component patterns** exactly as specified
-5. **Never violate separation of concerns**
+1. **Understand the multi-app structure**: the apps under `packages/` share one git repository
+2. **Read the app's own instructions**: `packages/<app>/.claude/CLAUDE.md`
+3. **Use the appropriate skill or command** for the task
+4. **Never violate separation of concerns** — the server owns all business logic
 
 ## 🗂️ Project Structure
 
-This monorepo contains **four applications**:
+- **`packages/server`** - Backend API (Express + Prisma + PostgreSQL)
+- **`packages/iphone`** - iOS app (Swift/SwiftUI)
+- **`packages/web`** - reserved for the new web app (React), starting with the member lesson
+  experience (`docs/features/member-experience/PROGRAM.md`). It does not exist yet; shared code
+  (the viewer engine, the document schema) will be further folders under `packages/`.
 
-- **`/client`** - Web app (Laravel 11 + Vue 3 + Pinia + PrimeVue)
-- **`/server`** - Backend API (Express + Prisma + PostgreSQL)
-- **`/iphone`** - iOS app (Swift/SwiftUI)
-- **`/capture`** - Screenshot & visual regression tool (React + Vite + Playwright)
+Each app has its own `.claude/CLAUDE.md` with app-specific instructions. This root file covers
+cross-app concerns only.
 
-Each app has its own `.claude/CLAUDE.md` with app-specific instructions. The root `.claude/CLAUDE.md` (this file) covers cross-app concerns only.
+**The legacy web app has left the repo.** The Laravel + Vue app that served `app.makeready.org`
+(member and admin) was moved out on 2026-12-15 (`docs/features/repo-reorg/`). A reference copy is
+at `~/www/makeready-legacy/`; the deployed site stays up on its last image, frozen. Nothing in it
+survives into the new web app: no links, hand-offs or sign-in bridges to it.
 
 ## 🔗 App Responsibilities & How They Connect
 
 ### Data Flow
 
 ```
-Browser → Client (Laravel :8000) → Server (Express :3010) → PostgreSQL / Cloudflare / Twilio / etc.
-iPhone App ──────────────────────→ Server (Express :3010) → PostgreSQL / Cloudflare / Twilio / etc.
-Capture Tool → Client (Playwright) & iPhone Simulator (screenshots)
+iPhone App ──→ Server (Express :3010) → PostgreSQL / Cloudflare / Twilio / etc.
+(new web app, later) ─┘
+app.makeready.org (legacy, frozen, outside this repo) ──→ the same Server API
 ```
 
-### Server (`/server`) — Single Source of Truth
+### Server (`packages/server`) — Single Source of Truth
 
-All business logic, data, and external integrations live here. Client and iPhone are consumers only.
+All business logic, data, and external integrations live here. The apps are consumers only.
 
-- **Stack:** Express + Prisma + PostgreSQL (55 models, 43 route modules, 28 services)
+- **Stack:** Express + Prisma + PostgreSQL
 - **Auth:** Google OAuth (admins/leaders), phone SMS verification (members via Twilio)
 - **External integrations:** Twilio (SMS/verify), Cloudflare R2 (media storage) + Stream (video), API.Bible, Claude AI (tagging/alt text), APNs (push notifications)
 - **RBAC:** Org-scoped roles and permissions (Super Admin, Owner, Admin, Group Leader, Member)
 - **Key domains:** Groups, study programs, lessons, activities, enrollments, members, events, posts, Bible content, media library, notes
+- **Deploys:** GitHub Actions builds the API image from `packages/server` on every push to `main`
+  that touches it, deploys it to staging, and `promote.yml` promotes the same image to production
 
-### Client (`/client`) — Web Frontend + API Proxy
+### iPhone (`packages/iphone`) — Native iOS App
 
-Laravel serves Blade templates with Vue 3 "islands" mounted into server-rendered pages.
-
-- **Stack:** Laravel 11 + Vue 3 + Pinia + PrimeVue + SCSS + ApexCharts
-- **Architecture:** Vue "islands" — interactive Vue components mounted into server-rendered Blade pages (not a full SPA except admin)
-- **Admin SPA:** Vue Router at `/admin/*` with Pinia stores (domain stores for API data, UI stores for view state)
-- **API proxy:** Proxies admin API calls via `/admin/api/{path}` → server at `:3010`
-- **Session management:** Client has its OWN Laravel sessions, separate from server sessions — forwards `connect.sid` cookies to the server
-- **Member-facing:** Phone login, group join, lesson playback (video, reading, SOAP input)
-- **Admin-facing:** Group/program/member management, analytics dashboard, content creation/editor
-
-### iPhone (`/iphone`) — Native iOS App
-
-Mirrors admin/leader functionality from client, connects directly to server API (no client proxy).
+The primary app for admins and leaders; connects directly to the server API.
 
 - **Stack:** Swift 5 + SwiftUI (iOS 17.0+), @Observable + Actions pattern
 - **State:** Centralized `AppState.shared` singleton with normalized entity stores, disk-cached for offline support
 - **Auth:** Google OAuth via ASWebAuthenticationSession → exchanges code with server directly
 - **Unique features:** Custom video recorder with teleprompter, full Bible reader with search/highlighting, push notifications (APNs) with deep linking
-- **Components:** 122 custom SwiftUI components, 68 page files
-
-### Capture (`/capture`) — Internal Dev Tool
-
-Visual regression testing and screenshot capture. Not a production app.
-
-- **Stack:** React + Vite (frontend on :5950) + Express (backend on :5951) + Playwright
-- **Purpose:** Manifest-driven screenshot capture for both client (via Playwright) and iPhone (via simulator)
-- **Structure:** JSON fixtures define screens, viewports, and expected output per platform
-- **No separate deployment** — lives in workspace for dev use only
+- **UI 2.0:** views under `packages/iphone/MakeReadyUI/` are built by d2m; previews are captured
+  through its render lane at `packages/iphone/capture/`
 
 ### Cross-App Impact Guide
 
-Use this table when making changes to understand which apps may be affected:
-
 | Change type | Apps affected | What to check |
 |---|---|---|
-| Database schema change | server → client, iphone | Both consumers use the same API responses |
-| New API endpoint | server + whichever consumer uses it | Client proxy config if admin route |
-| Auth flow change | server + client + iphone | Client proxies sessions; iPhone uses direct OAuth |
-| UI component (Vue) | client only | Histoire/Storybook stories |
-| Study/lesson content model | server → client (lesson player) + iphone (lesson views) | Both render the same content differently |
+| Database schema change | server → iphone | The iPhone app reads the same API responses; a released build can't be hot-fixed |
+| New API endpoint | server + whichever consumer uses it | |
+| Auth flow change | server + iphone | iPhone uses direct OAuth; the frozen web app still signs in against the same API |
+| Study/lesson content model | server → iphone (lesson views), later packages/web (the member viewer) | Both render the same content differently |
 | Push notifications | server + iphone | Server sends via APNs; iPhone handles deep links |
-| Media/video upload | server (R2/Stream) → client + iphone | Both consume Cloudflare URLs |
-| Screenshot fixtures | capture only | Update manifest and re-run captures |
+| Media/video upload | server (R2/Stream) → iphone | Consumes Cloudflare URLs |
+| UI 2.0 component or screen | iphone (`MakeReadyUI/`, through d2m) | `docs/ui2/` contracts; d2m owns the views |
 
 ---
 
@@ -94,13 +78,10 @@ Use this table when making changes to understand which apps may be affected:
 ```
 Task: Create something
 
-1. Is it a UI component?        → Use `/component` (client)
-2. Is it a page?                → Use `/page` (client)
-3. Is it a store?               → Use `/store` (client)
-4. Is it an API endpoint?       → Use `/api` (server)
-5. Is it a complete feature?    → Use `/builder:brainstorm` (see below)
-6. Need to review/refactor?     → Use `/architect`
-7. Need Postman collection?     → Use `/postman`
+1. Is it an API endpoint?       → Use `/api` (server)
+2. Is it a complete feature?    → Use `/builder:brainstorm` (see below)
+3. Need Postman collection?     → Use `/postman`
+4. A UI 2.0 component or screen → Use `/ui2-component` / `/ui2-screen`
 ```
 
 ### Building anything — the `/builder:*` pipeline
@@ -123,18 +104,18 @@ The order for md and lg: **design → (align) → audit → [decisions] → plan
 🔒 your walk + sign-off → verify → ship**, driven end to end by `/builder:resume` off a ~12-line
 `MANIFEST.md` that commits at every transition.
 
-**It exists because a single feature here usually spans server + client + iphone.** The four rules
-it enforces, and that nothing else in this repo does:
+**It exists because a single feature here usually spans more than one app** (server + iphone today,
+and the new web app as it arrives). The four rules it enforces, and that nothing else in this repo
+does:
 
 1. **SPEC §Apps gives EVERY app a row**, including the ones it doesn't touch — a ⬜ row states why
    not in one line, and the audit checks that claim. An omission you can read is a decision; a
    missing row is an oversight.
-2. **SPEC §Contract is the one endpoint table both consumers code against**, every row naming its
+2. **SPEC §Contract is the one endpoint table every consumer codes against**, every row naming its
    consumers, and it **FREEZES when the server phase verifies**. Re-opening it is a deliberate
    `/builder:revise` call that names every consumer to re-check.
 3. **One app per phase, server before its consumers** — each app's gates are different commands, so
-   a two-app phase cannot be gated, and client ∥ iphone parallelize because they never import each
-   other.
+   a two-app phase cannot be gated, and consumers parallelize because they never import each other.
 4. **The walk comes before the deep verify pass**, and the iPhone half of the PR lock is stricter:
    committing iPhone code, launching the simulator and archiving are explicit user calls at every
    size and under every flag. **One carve-out:** an agent walk (`/builder:agent-walk`, run by
@@ -143,7 +124,7 @@ it enforces, and that nothing else in this repo does:
    `agent_walk.driver` says — never the user's simulator, never Simulator.app, never a commit.
 
 **It is self-contained and project-agnostic.** The plugin names no app, language or command: it
-reads every fact about this repo from **`.claude/builder.md`** — the four apps and their roles, the
+reads every fact about this repo from **`.claude/builder.md`** — the apps and their roles, the
 literal gate commands, the global constraints pasted into every implementer brief, the house rules
 the audit enforces, the environment landmines, the recipe skills, and the UI 2.0 design hook. Edit
 that file when the project changes; the plugin stays as it is. What the pipeline *does* (sizes,
@@ -158,7 +139,7 @@ block pointing at `docs/ui2/` and its resolver. The pipeline **reads** that desi
 back to the `/ui2-*` or `/d2m-*` command that owns it; it never writes a contract, registry row,
 token or note.
 
-**d2m-built views (`iphone/MakeReadyUI`):** before editing a d2m-built view, call `check_project_change` (the `d2m-channel` MCP server); after committing a fast change, call `report_project_change`; never edit a handover change in place — call `request_project_change`.
+**d2m-built views (`packages/iphone/MakeReadyUI`):** before editing a d2m-built view, call `check_project_change` (the `d2m-channel` MCP server); after committing a fast change, call `report_project_change`; never edit a handover change in place — call `request_project_change`.
 
 **Replaces `/build-spec*` (2026-09-24).** A folder still in the old numbered-suite layout
 (`01-architecture.md` … `09-gaps-and-decisions.md`) is converted, not rewritten:
@@ -171,46 +152,37 @@ on disk.
 
 ```
 makeready/                   # Monorepo root (.git here)
-├── .claude/                # Root-level Claude config (this file)
-├── .project/               # Architecture documentation
-├── client/                 # Web app - Laravel + Vue 3
-│   ├── .claude/           # Client-specific Claude instructions
-│   ├── app/               # Laravel controllers, services, middleware
-│   ├── routes/            # Laravel route definitions (web.php)
-│   ├── resources/
-│   │   ├── js/            # Vue components, islands, stores
-│   │   ├── css/           # SCSS styles
-│   │   └── views/         # Blade templates
-│   ├── ui/                # UI components (primitive/domain/layout)
-│   ├── util/              # Client utilities (cva, classnames, when)
-│   └── src/               # Pages, MobX stores, API client
-├── server/                # Backend API
-│   ├── .claude/           # Server-specific Claude instructions
-│   ├── src/
-│   │   ├── routes/        # Express routes (43 modules)
-│   │   ├── services/      # Business logic (28 modules)
-│   │   └── middleware/    # Auth, API key, bot guard, logging
-│   ├── prisma/            # Database schema (55 models)
-│   └── schema/            # YAML source of truth for DB schema
-├── iphone/               # iOS app
-│   ├── .claude/          # iPhone-specific Claude instructions
-│   └── MakeReady/        # Swift project
-│       ├── State/        # AppState, Actions, EntityStore, Models
-│       ├── Pages/        # SwiftUI pages (68 files)
-│       ├── Components/   # SwiftUI components (122 files)
-│       └── Services/     # Bible, search, push notifications
-└── capture/             # Screenshot tool
-    ├── fixtures/        # Screenshot specs & output
-    ├── runners/         # Platform-specific capture scripts
-    ├── src/             # React frontend
-    └── server.mjs       # Express backend
+├── .claude/                 # Root-level Claude config (this file, builder.md, commands, skills)
+├── packages/
+│   ├── server/              # packages/server — Backend API
+│   │   ├── .claude/         # Server-specific Claude instructions
+│   │   ├── src/
+│   │   │   ├── routes/      # Express routes
+│   │   │   ├── services/    # Business logic
+│   │   │   └── middleware/  # Auth, API key, bot guard, logging
+│   │   ├── schema/          # YAML source of truth for the DB schema
+│   │   ├── atlas/           # Migrations (generated from schema/)
+│   │   └── prisma/          # Prisma schema (generated from schema/)
+│   └── iphone/              # packages/iphone — iOS app
+│       ├── .claude/         # iPhone-specific Claude instructions
+│       ├── MakeReady/       # Swift app (State/, UI2/, …)
+│       ├── MakeReadyUI/     # UI 2.0 views, built by d2m
+│       └── capture/         # d2m's render lane
+├── docs/
+│   ├── features/            # builder specs (SPEC.md, PLAN.md, MANIFEST.md, PROGRAM.md)
+│   ├── ui2/                 # UI 2.0 screen specs, component registry and contracts
+│   └── monday/tickets/      # ticket dossiers
+└── scripts/                 # Repo-level scripts (verifier hooks, iOS build check, layout guard)
 ```
+
+`node scripts/check-repo-layout.mjs --all` fails if any config or live doc names an app by its old
+root path; builder's verifier runs it as the `repo-layout` check.
 
 ---
 
 ## 📖 Documentation Files
 
-- `.project/ARCHITECTURE_SPEC.md` - Complete architecture specification
-- `.project/MONOREPO_GUIDE.md` - Monorepo patterns and setup
-- `client/DESIGN_SYSTEM.md` - Design system guidelines
-- `client/ICONS.md` - Icon usage guide
+- `packages/server/.claude/CLAUDE.md` - API conventions, schema workflow, Railway CLI
+- `packages/iphone/.claude/CLAUDE.md` - iPhone architecture, state management, component library
+- `.project/ACTIVITIES.md` - How lesson activities work across the server and the iPhone app
+- `docs/features/activity-viewer/` - Reference design for the new member lesson viewer

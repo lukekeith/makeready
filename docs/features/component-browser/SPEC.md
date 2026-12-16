@@ -7,7 +7,7 @@
 ## Overview
 
 A four-column component browser at `/components` in the capture SPA: a filesystem tree of
-`iphone/MakeReady/Components/` → variant list → pan/zoom render with full version history →
+`packages/iphone/MakeReady/Components/` → variant list → pan/zoom render with full version history →
 Comments/Data side panel. A **UI 1.0 ⇄ 2.0 switch** at the top of the tree column swaps the source:
 1.0 = built Swift components, 2.0 = the specced components of `docs/ui2/` rendered from their frozen
 Figma snapshots (phase 5). Comments feed a scoped `/component-resolve <scope>` command that edits the
@@ -22,7 +22,7 @@ Full overview: [README.md](README.md) and [01-architecture.md](01-architecture.m
 |---|---|---|---|
 | server  | ⬜ | The production Express server is untouched — this feature lives entirely in the capture dev tool, which has its own Express (`capture/server.mjs`) | §Server |
 | client  | ⬜ | No web-app change — the browser shows iPhone renders only; the `/compare` web-twin iframe flow is not part of this feature | §Client |
-| iphone  | ⬜ | No app or test-harness code change. `iphone/MakeReady/Components/` is READ as the tree/scope source and `ViewRegistry.swift` is PARSED for wiring status — both read-only | §iPhone |
+| iphone  | ⬜ | No app or test-harness code change. `packages/iphone/MakeReady/Components/` is READ as the tree/scope source and `ViewRegistry.swift` is PARSED for wiring status — both read-only | §iPhone |
 | capture | ✅ | Backend: fs index, ~6 new `/api/components/*` routes, fixture write route, version-pruning removal, MCP `resolve_scope` tool. Frontend: the `/components` route and its four-column UI. No Prisma schema change | §Capture |
 
 Also in scope, outside the four apps: **one new command file**,

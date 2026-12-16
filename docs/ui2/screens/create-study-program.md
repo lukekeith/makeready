@@ -71,7 +71,7 @@ outside the pattern spec itself; all contracts bind as defined in
 
 | Need | Endpoint | Status |
 |---|---|---|
-| Create the program from a title | `POST /api/programs` (verified — `server/src/routes/programs.ts:215`) | **API-GAP/contract clash:** the route requires `templateId` (uuid) and accepts `days` (default 30), but this design collects ONLY a title. Either undesigned later steps supply template/days (OQ-2), or the suite makes `templateId` optional — note the activities model (`docs/features/activities/`) is expected to retire the template concept, which the backend suite must reconcile here |
+| Create the program from a title | `POST /api/programs` (verified — `packages/server/src/routes/programs.ts:215`) | **API-GAP/contract clash:** the route requires `templateId` (uuid) and accepts `days` (default 30), but this design collects ONLY a title. Either undesigned later steps supply template/days (OQ-2), or the suite makes `templateId` optional — note the activities model (`docs/features/activities/`) is expected to retire the template concept, which the backend suite must reconcile here |
 | Post-create data for the destination screen | `GET /api/programs/{id}` (verified) | ✅ exists |
 
 Writes: one `POST /api/programs` on Create; nothing before it.

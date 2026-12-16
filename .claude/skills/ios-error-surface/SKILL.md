@@ -5,7 +5,7 @@ description: Route a caught error in the iPhone app (SwiftUI) to the error chann
 
 # iPhone Error Surface
 
-You are handling a failure in `/iphone/MakeReady`. The app has exactly **one**
+You are handling a failure in `/packages/iphone/MakeReady`. The app has exactly **one**
 error channel: `AppState.recordError(_:context:surface:friendlyMessage:retry:)`,
 rendered by `ErrorBannerHost` (top banner, mounted once in MainView, above all
 overlays). Decision Point A resolved 2026-06-11: **top banner; user-initiated

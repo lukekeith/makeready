@@ -271,7 +271,7 @@ policy from the analytics spec applies to everything above.
 
 ## 7. Legacy mapping
 
-Replaces `iphone/MakeReady/Pages/Main/MainHome.swift` (the `MainTab.home` root):
+Replaces `packages/iphone/MakeReady/Pages/Main/MainHome.swift` (the `MainTab.home` root):
 
 | Legacy element | Disposition |
 |---|---|

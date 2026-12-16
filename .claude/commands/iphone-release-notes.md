@@ -30,7 +30,7 @@ format. Read that file first to match its voice, density, and structure.
 
 2. **Gather changes since `$SINCE`:**
    - `git log --since="$SINCE" --pretty=format:"%h | %ad | %s" --date=format:"%Y-%m-%d"` — all commits (count them)
-   - `git log --since="$SINCE" --name-only --pretty=format: -- iphone/MakeReady/` — iPhone app files touched (derive the affected areas from Pages/Components/State/Services, not just commit subjects)
+   - `git log --since="$SINCE" --name-only --pretty=format: -- iphone/MakeReady/ packages/iphone/MakeReady/` — iPhone app files touched (derive the affected areas from Pages/Components/State/Services, not just commit subjects) (both paths: the app moved from `iphone/` to `packages/iphone/` on 2026-12-15, and a window that starts before the move finds its earlier commits under the old path)
    - `git status --short` and `git diff` — current uncommitted/untracked work (**include it**)
    - For anything ambiguous, read the actual diff/files to describe the *user-visible* effect, not the implementation.
 
@@ -38,7 +38,7 @@ format. Read that file first to match its voice, density, and structure.
    - **Title:** `# Release Notes — <TODAY>`
    - **Window blockquote:** `> Window: since the <SINCE_DATE> archive — <N> commits. (Sized for TestFlight's 4,000-char field.)`
    - **Body: prose paragraphs, no bullet lists, no commit hashes.** Lead with the biggest user-facing change and work down. Group by app area (e.g. Bible search, media library, navigation, error handling, stability/security). Each paragraph describes what a tester can now *see or do*, in plain language.
-   - **Exclude / clearly demote infra:** CI, build config, monorepo plumbing, and **web-only (client/Laravel/Vue) work that does not change the iPhone app** — either omit or fold into a single short closing line marked as not iPhone-facing.
+   - **Exclude / clearly demote infra:** CI, build config, monorepo plumbing, and **work outside the iPhone app (server-only, docs, tooling) that does not change it** — either omit or fold into a single short closing line marked as not iPhone-facing.
    - **Backend/API changes** the app consumes (SMS, completion, endpoints, push) belong in the notes — describe them by their in-app effect.
    - **Final paragraph — required:** a single `Please focus testing on:` sentence naming the specific screens and flows most affected, with concrete things to try (e.g. "try a save in airplane mode and confirm Retry works"). This is the most important part — make the QA targets specific and actionable.
    - Keep the whole body comfortably under ~4,000 characters so it can paste into TestFlight's "What to Test."

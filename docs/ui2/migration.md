@@ -15,7 +15,7 @@ implementation details are settled in that suite's draft.
 1. **The flag.** One boolean gate (build-time or remote — decided in the `ui2-shell` suite
    draft) selects which shell mounts at app root. Default stays legacy until cutover.
 2. **Distinct namespaces.** UI 2.0 screens live in their own directory tree (e.g.
-   `iphone/MakeReady/UI2/…` — final path decided in `ui2-shell`), with their own route
+   `packages/iphone/MakeReady/UI2/…` — final path decided in `ui2-shell`), with their own route
    namespace and their own navigation shell/coordinator. Legacy `Services/Route.swift`,
    `NavigationCoordinator`, and `Pages/` are **never edited** by a UI 2.0 suite.
 3. **Shared foundations stay shared.** `AppState`, Actions, services, and the server API are

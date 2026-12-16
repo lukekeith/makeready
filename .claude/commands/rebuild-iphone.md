@@ -12,7 +12,7 @@ Rebuild the MakeReady iPhone app and launch it in the iPhone 17 Pro Max simulato
 5. Report the process ID
 
 **Important:**
-- Change to the `/Users/lukekeith/www/makeready/iphone` directory first
+- Change to the `/Users/lukekeith/www/makeready/packages/iphone` directory first
 - Use the iPhone 17 Pro Max simulator
 - Build to `./build` directory
 - Report any build errors clearly
