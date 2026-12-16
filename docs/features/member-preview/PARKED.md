@@ -1,75 +1,62 @@
 # member-preview — parked
-parked: 2026-12-16 9998d03f · by build phase 5 (Task 15)
+parked: 2026-12-16 51e71542 · by build phase 6 (Task 17 start)
 kind: human-step
-blocked: "d2m accepted the request to make its six catalogue views read the served catalogue but has not built anything in 80 min: its worker isn't running (Task 15, F11) — next: restart d2m so change cmxqax3jo0005v0v2ac09ktrj runs, then /builder:agent"
+blocked: "the web preview app can't start: its design tokens file (packages/web/src/styles/tokens.css) isn't on the target branch, and d2m doesn't produce it yet (D13, D14, F12) — next: have d2m write and commit tokens.css on feature/member-experience, then /builder:agent"
 
 ## What is stuck
-Task 15 needs d2m to change six d2m-built iPhone views (TextTheme C-175, CoverPage C-173,
-ActivityCanvas C-091, CoverEditorScreen, ActivitiesEditorScreen, FlowThemeStyle) so they read the
-served design catalogue instead of id-keyed switches (D11). Builder agents may not edit those files.
-d2m took the request, asked one question (answered), then reported "Building (1/8 steps done)" and
-stopped. Its `updatedAt` has not moved since the request was filed at 15:44Z. No d2m build process
-(claude, xcodebuild, simctl) exists on the machine, and the d2m server's CPU time is flat.
-Task 16 builds on Task 15's view inputs, so phase 5 can't go on without it.
+Phase 6 builds the new web app (`packages/web`). Its chrome styles read only CSS custom properties from
+`packages/web/src/styles/tokens.css`, a file the owner decided d2m generates from its token register, in the
+same step that writes `Tokens.swift` (D13). D14 says it is built in the d2m project, by the owner or a d2m
+session, **before** this phase, with "No interim tokens file" and "doing it inside this build" rejected.
+Task 17's block says: "absent → stop and park as a `human-step` naming F12". The file is absent on every
+branch, and d2m has no code that writes it.
 
-Phases 6–7 (the web app) can't run in its place either: phase 6 needs d2m's
-`packages/web/src/styles/tokens.css` on the target (C9, D13/D14, F12), and it is still missing.
-So everything left in the build waits on d2m.
-
-The previous park's cause (the web verifier gates, F10) is cleared. The owner's 5803cf9 added
-guarded web-* and viewer-core-types checks. Phase 3's verdict shows `check::web-vitest` running
-viewer-core's tests.
+Everything before it is done. Phases 1–5 (server, viewer-core, iPhone) are built, reviewed and closed green.
+The contract froze on 2026-12-16. Phases 6–7 (Tasks 17–23, all web) remain, and all of them sit on tokens.css.
 
 ## What was tried
-- Phases 3 (web/viewer-core, Tasks 7–9) and 4 (iPhone, Tasks 10–13) built, reviewed and closed on
-  green phase-tier verdicts (mxq8kfoj-3b9932 at c035722, mxqaha78-1d12d5 at ef90de9). Task 14 is complete (fbb30d2f).
-- Task 10's bounce needed a d2m-view input (ActivitiesPlayerScreen `State.overshoot`). d2m cleared
-  it as a fast-lane change cmxq9dpvf0001v0v27lugbozv. It was committed in 184e58ae and reported to d2m.
-- Task 15: the reference doc was committed (9998d03f, `docs/features/member-preview/d2m-catalogue-request.md`).
-  The request was filed as cmxqax3jo0005v0v2ac09ktrj (subject C-175, lane handover, branch
-  builder/member-preview).
-- d2m asked OQ-C-175-1: MakeReadyUI is a separate framework and can't import the app's
-  `DesignCatalogue`. Answered: option 1. d2m defines a public `DesignCatalogue` in MakeReadyUI shaped
-  exactly like `packages/iphone/MakeReady/State/Models/DesignCatalogue.swift`, and the app's own copy is
-  deleted by the next app task (Task 16). d2m's question also claimed the contract was open and the
-  app type missing. Both were stale: C5 froze on 2026-12-16 and the type is on this branch.
-- Waited about 80 minutes across six `wait_project_change` calls. The change stayed at 1/8 every time.
-- `retry_project_change` → CONFLICT `not_retryable` ("no stopped, failed or refused step").
-- `list_project_changes open:true` shows several older changes stuck at `escalated` ("d2m's chat is
-  turning the reported diff into a change card") since 2026-12-14/15, so d2m's background
-  processing looks stopped across the project, not only for this change.
-- Not tried: restarting d2m. It is outside this repo, and its processes weren't started by this run.
+- This run: the previous park's cause (d2m's worker not running, Task 15) had cleared. d2m was restarted at
+  11:30, finished change cmxqax3jo0005v0v2ac09ktrj after the owner answered OQ-C-175-2, and Task 15 completed.
+- d2m wrote that change into the **main checkout** (`~/www/makeready`, branch feature/member-experience),
+  uncommitted, not onto builder/member-preview. It was carried here as 051ede1e. The pbxproj was merged by
+  union, and d2m's build-number bump was left out. The main checkout was restored to clean, with a backup
+  patch in the workspace.
+- Review fixes went through d2m's fast lane and were reported: cmxqfwvgv0001v0w38ksxdnes (CoverDesign.resolve
+  keeps a known design whose only unknown value is its line art) and cmxqgx8770005v0w3onsw6jcd
+  (ActivitiesPlayerScreen passes the catalogue to its canvases).
+- One regression was fixed. A server fixtures test read BibleThemeCatalog.swift by its old path, and it now
+  reads the moved file (1ba412b6).
+- Task 16 completed, and phase 5 closed with verify phase GREEN mxqi160u-0fe019 at 51e7154.
+- tokens.css was checked on feature/member-experience, main, origin/main, origin/feature/member-experience,
+  this branch and the main checkout's working tree. It is missing in every one.
+- d2m's source (`~/www/d2m`) was searched for a tokens.css writer. The only tokens.css files are d2m's own UI
+  styles (`apps/web/src/styles/_tokens.css`), and nothing writes a project's web tokens file.
+  `apps/server/src/services/colorToken.ts` is where it writes `Tokens.swift`.
 
 ## Evidence
-- `ps`: d2m processes are the API (`tsx watch apps/server/src/server.ts`, pid 65197/65239, up since
-  Friday, CPU 75:24 unchanged over 20 s) and two MCP servers. There is no build worker.
-- `get_project_change cmxqax3jo0005v0v2ac09ktrj`: `"status":"applying"`, `"next":"Building (1/8 steps
-  done) — now: C-175: TextTheme: Decodable; textCase, lineHeight, default lineArt held per tie…"`,
-  `"updatedAt":"2026-12-16T15:44:48.369Z"`.
-- `git show feature/member-experience:packages/web/src/styles/tokens.css` → does not exist (F12).
+- `git show feature/member-experience:packages/web/src/styles/tokens.css` → "fatal: path … does not exist".
+- SPEC D14: "In the d2m project, by the owner or a d2m session, before the web viewer-page phase starts …
+  No interim tokens file. Rejected: … doing it inside this build (two repos, one walk)".
+- SPEC F12: "build-time risk — the web viewer-page phase starts only when `packages/web/src/styles/tokens.css`
+  is committed on the target branch (D14); absent → the build parks as a human step there".
 
 ## Where to dig
-- The d2m server (`~/www/d2m`, `apps/server/src/services/update-turn.ts`, `projectChanges.ts`) is
-  where the change should be picked up and built. Check why the turn `cmxqax3oq0014v0v2eopsv744` isn't
-  running.
-- Task 15's remaining steps after d2m lands: pull d2m's commits onto builder/member-preview. Add the
-  two tests parked at `.builder/member-preview/task-15-tests.swift`
-  (`testTextThemeDecodesWithBehaviourAsData`, `testCoverPageUnknownDesignDrawsMiddle`) to
-  `MakeReadyCaptureTests/DesignCatalogueD2MTests.swift`. Run the iPhone suite through the verifier.
-  Commit `test(member-preview): d2m views read the served catalogue`. Task 16 then deletes the app's
-  `DesignCatalogue.swift` in favour of MakeReadyUI's.
-- Not yet ruled out: d2m committed to a different checkout or branch. No new commit appears on
-  builder/member-preview or in `~/www/makeready`.
+- `~/www/d2m/apps/server/src/services/colorToken.ts`: the step that writes `Tokens.swift`. D13 has it
+  write `packages/web/src/styles/tokens.css` too, with the property names in the "Web mapping" column of
+  `docs/ui2/design-system/tokens.md`.
+- Once the file is committed on feature/member-experience, the next run merges the target into this branch
+  and starts Task 17.
+- Not yet ruled out: whether d2m writes the file into the main checkout uncommitted, as it did for the
+  Task 15 change. If it does, someone must commit it on feature/member-experience.
 
 ## Recommended next step
-Restart d2m's server and worker so change cmxqax3jo0005v0v2ac09ktrj (and the stuck escalated ones)
-run. Then `/builder:agent --path docs/features/member-preview`, which resumes at Task 15 by waiting on
-that change. Commit d2m's `packages/web/src/styles/tokens.css` on feature/member-experience too, or
-the build parks again at phase 6 (F12).
+Add tokens.css output to d2m (D13), run it for makeready, and commit
+`packages/web/src/styles/tokens.css` on feature/member-experience. Then run `/builder:agent --path
+docs/features/member-preview`, which resumes at Task 17.
 
 Alternatives:
-- Skipping Task 15 leaves the d2m-drawn editor and viewer on the built-in catalogue, which breaks D11.
-- Jumping to the web phases fails for want of tokens.css.
+- An interim hand-written tokens file was rejected by D14, because it opens a drift window.
+- Building the web phases without tokens would fail D41's chrome-token check and leave the chrome unstyled.
 
 ## History
 - 2026-12-16 parked — the web phase's verifier gates (F10) are absent from the config
@@ -79,3 +66,4 @@ Alternatives:
 - 2026-12-16 unparked by a person — owner added the F10 gates (5803cf9)
 - 2026-12-16 parked — phases 3–4 closed green; d2m's handover for Task 15 stalled with no worker running, and tokens.css (F12) is still missing
 - 2026-12-16 unparked by a person — named to /builder:agent or /builder:fleet
+- 2026-12-16 parked — d2m restarted and Task 15–16 landed; phase 5 closed green; phase 6 waits on tokens.css, which d2m doesn't produce yet (F12)
