@@ -41,7 +41,7 @@ describe('line art library file', () => {
   })
 
   it('the design proof carries the same 146', () => {
-    const html = readFileSync(resolve(__dirname, '../../../../docs/features/lesson-themes/design-proof.html'), 'utf8')
+    const html = readFileSync(resolve(__dirname, '../../../../../docs/features/lesson-themes/design-proof.html'), 'utf8')
     expect(html).toContain('Line art (146)')
     expect(html).toContain('All (146)')
     for (const key of ['ring', 'rings', 'horizon', 'quote', 'plaincross']) expect(html).toContain(`"id":"${key}"`)
@@ -55,6 +55,6 @@ describe('line art library file', () => {
 
   it('the production image and the dev container carry data/', () => {
     expect(readFileSync(resolve(__dirname, '../../../Dockerfile'), 'utf8')).toMatch(/COPY --from=builder \/app\/data \.\/data/)
-    expect(readFileSync(resolve(__dirname, '../../../../docker-compose.yml'), 'utf8')).toMatch(/\.\/server\/data:\/app\/data/)
+    expect(readFileSync(resolve(__dirname, '../../../../../docker-compose.yml'), 'utf8')).toMatch(/\.\/packages\/server\/data:\/app\/data/)
   })
 })
