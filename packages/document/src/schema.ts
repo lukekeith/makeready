@@ -304,6 +304,7 @@ const bibleContentByType = z.unknown().superRefine((content, ctx) => {
   if (!result.success) for (const issue of result.error.issues) ctx.addIssue(issue)
 })
 
+/** Internal: the server wrapper needs it for convert-on-write; not part of the C7 surface. */
 export const CONTENT_BY_KIND: Record<ActivityKind, z.ZodTypeAny> = {
   text: canvasContent.extend({ lineArt }),
   bible: bibleContentByType,
@@ -437,6 +438,7 @@ const envelope = z
   })
   .passthrough()
 
+/** Internal: the server wrapper needs it for convert-on-write; not part of the C7 surface. */
 export function describeIssue(issue: z.ZodIssue): string {
   if (issue.message === PINNED_ERROR) return PINNED_ERROR
   const path = issue.path.join('.')

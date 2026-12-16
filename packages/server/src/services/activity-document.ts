@@ -44,7 +44,6 @@ function convertOnWrite(document: any): ParseResult {
   return { ok: true, document: converted }
 }
 
-
 /** The `content.passages` list of a bible document; empty when absent. */
 export function documentPassages(doc: any): any[] {
   return Array.isArray(doc?.content?.passages) ? doc.content.passages : []

@@ -46,6 +46,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // The document package's current source, so a missing or stale dist never matters to a test run.
+      '@makeready/document': path.resolve(__dirname, '../document/src/index.ts'),
     },
   },
 });
