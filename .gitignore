@@ -24,18 +24,6 @@ Thumbs.db
 *.log
 
 # ============================================
-# Client
-# ============================================
-client/.histoire/
-client/public/build
-client/public/hot
-client/public/storage
-client/storage/*.key
-client/storage/pail
-client/vendor/
-
-
-# ============================================
 # Server
 # ============================================
 server/src/generated/prisma

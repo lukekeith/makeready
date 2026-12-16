@@ -1,6 +1,7 @@
 # Lesson Activities Architecture
 
-Cross-app reference for how lesson activities work across server, client, and iPhone.
+Cross-app reference for how lesson activities work across the server and the iPhone app. (The
+legacy web app's activity files left the repo with it; a copy is at `~/www/makeready-legacy/`.)
 
 ---
 
@@ -22,7 +23,6 @@ There are **three** activity types today (with YOUTUBE as the planned fourth):
 | Location | File | Notes |
 |----------|------|-------|
 | Server (Prisma) | `server/prisma/schema.prisma` line 47 | `enum TemplateActivityType { USER_INPUT, READ, VIDEO }` |
-| Client (Admin UI) | `client/resources/js/components/admin/admin-activity-list/admin-activity-list.vue` line 35 | activityTypes array (includes SOAP/OIA/DBS/HEAR as UI labels for USER_INPUT) |
 | iPhone | `iphone/MakeReady/Pages/Manage/Program/Models/StudyModels.swift` line 744 | `enum ActivityType` with all cases |
 
 ---
@@ -133,31 +133,6 @@ StudyProgram
 
 ## Rendering by App
 
-### Client — Member Lesson Flow
-
-**File:** `client/resources/js/components/domain/lesson-island/lesson-island.vue`
-
-Builds a step array from lesson activities, then renders type-specific components:
-
-| Activity Type | Step Component | Behavior |
-|---------------|---------------|----------|
-| `VIDEO` | `video-step.vue` | HLS video player, emits progress at 90%, emits `next` on end |
-| `READ` | `read-step.vue` | ActivityPreviewPlayer with themed blocks, scripture fetch |
-| `USER_INPUT` | `input-step.vue` | Textarea prompt with help panel, submits notes |
-| `YOUTUBE` | `youtube-step.vue` (planned) | YouTube iframe embed with progress tracking |
-| (final) | `complete-step` | Lesson completion screen |
-
-### Client — Admin Editor
-
-**File:** `client/resources/js/components/admin/admin-activity-list/admin-activity-list.vue`
-
-Accordion-based list with:
-- Drag-to-reorder (VueDraggable)
-- Type selector dropdown
-- Title input
-- Type-specific fields (video URL, read blocks, passage reference, etc.)
-- Help panel toggle (title, description, icon)
-
 ### iPhone — Leader Editor
 
 **File:** `iphone/MakeReady/Pages/Manage/Program/EditDay.swift`
@@ -190,18 +165,6 @@ Activities rendered within scheduled lesson views using the `ScheduledActivity` 
 | `server/src/services/member-progress.service.ts` | Progress + completion logic |
 | `server/src/services/notes.service.ts` | Study notes linked to activities |
 
-### Client
-
-| File | Purpose |
-|------|---------|
-| `client/resources/js/components/admin/admin-activity-list/admin-activity-list.vue` | Admin activity CRUD UI |
-| `client/resources/js/islands/admin-island/stores/domain/programs.domain.ts` | Activity CRUD store + API calls |
-| `client/resources/js/islands/admin-island/stores/ui/activity-detail.ui.ts` | Editor UI state |
-| `client/resources/js/components/domain/lesson-island/lesson-island.vue` | Member lesson step builder |
-| `client/resources/js/components/domain/lesson-island/steps/video-step.vue` | VIDEO player |
-| `client/resources/js/components/domain/lesson-island/steps/read-step.vue` | READ renderer |
-| `client/resources/js/components/domain/lesson-island/steps/input-step.vue` | USER_INPUT prompt |
-
 ### iPhone
 
 | File | Purpose |
@@ -227,15 +190,7 @@ When adding a new activity type, update all of the following:
 - [ ] Add any new service logic (e.g., metadata fetching)
 - [ ] Ensure scheduled activity copy includes new fields
 
-### 2. Client (Admin + Member)
-- [ ] Add to `activityTypes` array in `admin-activity-list.vue`
-- [ ] Add type-specific editor fields in admin UI
-- [ ] Add `isNewType` computed in `activity-detail.ui.ts`
-- [ ] Create step component in `lesson-island/steps/`
-- [ ] Add case to step builder in `lesson-island.vue`
-- [ ] Handle save payload for new type fields in `handleSaveActivity()`
-
-### 3. iPhone (Leader + Member)
+### 2. iPhone (Leader + Member)
 - [ ] Add case to `ActivityType` enum in `StudyModels.swift`
 - [ ] Add option to `AddActivityMenu.swift`
 - [ ] Create editor page (e.g., `EditNewTypeActivityPage.swift`)
@@ -243,7 +198,7 @@ When adding a new activity type, update all of the following:
 - [ ] Handle in member lesson flow rendering
 - [ ] Add to `ProgramActions.swift` if new API calls needed
 
-### 4. Progress Tracking
+### 3. Progress Tracking
 - [ ] Determine completion criteria (e.g., 90% video watched, block finished)
 - [ ] Ensure `MemberActivityProgress` or `MemberVideoProgress` handles it
 - [ ] Update `checkAndUpdateLessonCompletion()` if needed

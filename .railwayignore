@@ -1,6 +1,5 @@
 .git/
 iphone/
-client/
 node_modules/
 **/node_modules/
 server/.hf-cache/

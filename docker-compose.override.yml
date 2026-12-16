@@ -1,23 +1,7 @@
-# Local override: finpro-api occupies host port 8000, so the MakeReady
-# client is published on 8001 instead. Container port stays 8000.
+# Local override. The legacy web app (once published on :8001 here) has left the
+# repo (repo-reorg); CLIENT_URL stays as it was so the server's CORS and preview
+# URL templates behave as before (repo-reorg D9).
 services:
   server:
     environment:
-      # Keep CORS + preview URL templates pointed at the remapped client port.
       CLIENT_URL: http://localhost:8001
-  client:
-    ports: !override
-      - "8001:8000"
-      - "5174:5174"
-    volumes:
-      # vite.config.js isn't in the base compose mounts — mount it so config
-      # changes (e.g. VITE_ORIGIN support) apply without an image rebuild.
-      - ./client/vite.config.js:/var/www/html/vite.config.js
-    environment:
-      APP_URL: http://localhost:8001
-      # Advertise the Vite dev server on the Mac's LAN IP so physical devices
-      # (iPhone preview WebViews) can load dev assets — 0.0.0.0 is unroutable
-      # from the phone. Works from the Mac too. Matches Configuration.swift's
-      # defaultLocalIP.
-      VITE_ORIGIN: http://192.168.1.65:5174
-      VITE_HMR_HOST: 192.168.1.65

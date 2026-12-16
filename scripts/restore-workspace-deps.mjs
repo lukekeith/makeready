@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Root `postinstall`: re-installs workspace deps that a single-workspace `npm ci` pruned.
 //
-// `cd client && npm ci` implicitly runs as `npm ci --workspace=client`: it empties the SHARED
-// root node_modules and reinstalls only the client's tree, so every server-only package
-// (dotenv-cli, @prisma/client, express-session, ...) disappears and `cd server && npm run ...`
-// breaks. npm still runs the ROOT package's lifecycle scripts for that `ci`, so this hook
+// `npm ci` run inside one workspace implicitly runs as `npm ci --workspace=<it>`: it empties the
+// SHARED root node_modules and reinstalls only that workspace's tree, so every package only
+// another workspace needs (dotenv-cli, @prisma/client, express-session, ...) disappears and that
+// workspace's `npm run ...` breaks. npm still runs the ROOT package's lifecycle scripts for that `ci`, so this hook
 // checks every workspace's direct deps and, if any are gone, runs one plain root
 // `npm install` (lockfile-driven, no package.json or lockfile writes) to put them back.
 import { execSync } from 'node:child_process'

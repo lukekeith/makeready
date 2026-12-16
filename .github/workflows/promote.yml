@@ -1,13 +1,14 @@
 name: Promote to Production
 
-# Promotion model: build-once / image promotion (Web AND API).
-#   build-web-image.yml / build-api-image.yml build each service's image, push it
-#   to GHCR, and deploy it to STAGING. This workflow then promotes the EXACT
-#   image staging is running to PRODUCTION — no rebuild, identical bits.
+# Promotion model: build-once / image promotion (API only).
+#   build-api-image.yml builds the API image, pushes it to GHCR, and deploys it
+#   to STAGING. This workflow then promotes the EXACT image staging is running to
+#   PRODUCTION — no rebuild, identical bits.
 #   Production has no GitHub source; it only ever runs a published GHCR image.
 #   The API image applies pending Atlas migrations on boot, so promoting the API
 #   also migrates the production database.
-# (Capture is intentionally excluded from this workflow.)
+# The legacy web app (app.makeready.org) is frozen on its last image and is never
+# promoted again (repo-reorg D3); its code now lives outside this repo.
 #
 # Required secrets:
 #   - RAILWAY_API_TOKEN  Railway project token
@@ -21,9 +22,7 @@ on:
         required: true
         type: choice
         options:
-          - Web (app.makeready.org)
           - API (api.makeready.org)
-          - All
       confirm:
         description: 'Type "promote" to confirm production deployment'
         required: true
@@ -35,7 +34,6 @@ concurrency:
 env:
   PROD_ENV_ID: "47a94190-6ea6-48fd-b9db-9973f4f5912a"
   STG_ENV_ID: "2175d60b-5e6e-49e1-bee1-5a4903ae1920"
-  WEB_SERVICE_ID: "6cb4987b-0344-4e4c-85bd-7490eb0e22d1"
   API_SERVICE_ID: "f5dc2315-9c49-4c85-b32d-99418eeba49d"
 
 jobs:
@@ -45,58 +43,13 @@ jobs:
     if: github.event.inputs.confirm == 'promote'
 
     steps:
-      # Promote the image staging is running to production. We read staging's
-      # current source.image (set by build-web-image.yml), point production at
-      # the same image (+ pull credentials), and deploy. Identical artifact.
-      - name: Promote Web (staging image → production)
-        if: contains(github.event.inputs.service, 'Web') || github.event.inputs.service == 'All'
-        env:
-          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
-          GHCR_USER: ${{ github.repository_owner }}
-          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
-        run: |
-          set -euo pipefail
-          rw() {
-            curl -sf -X POST "https://backboard.railway.com/graphql/v2" \
-              -H "Authorization: Bearer ${RAILWAY_API_TOKEN}" \
-              -H "Content-Type: application/json" --data-binary @- > /tmp/rw-resp.json
-            if grep -q '"errors"' /tmp/rw-resp.json; then
-              echo "::error::Railway mutation failed"; cat /tmp/rw-resp.json; exit 1
-            fi
-            cat /tmp/rw-resp.json
-          }
-
-          echo "Reading the image staging is currently running..."
-          IMG=$(jq -n --arg e "$STG_ENV_ID" --arg s "$WEB_SERVICE_ID" \
-            '{query:"query($e:String!,$s:String!){serviceInstance(serviceId:$s,environmentId:$e){source{image}}}",variables:{e:$e,s:$s}}' \
-            | rw | jq -r '.data.serviceInstance.source.image // empty')
-
-          if [ -z "$IMG" ]; then
-            echo "::error::Staging Web has no image source. Run 'Build Web Image' first so staging is on a GHCR image."
-            exit 1
-          fi
-          echo "Promoting image to production: $IMG"
-
-          # 1. Point production at the staging image (+ pull credentials).
-          jq -n --arg e "$PROD_ENV_ID" --arg s "$WEB_SERVICE_ID" \
-                --arg i "$IMG" --arg u "$GHCR_USER" --arg p "$GHCR_PULL_TOKEN" \
-            '{query:"mutation($e:String!,$s:String!,$i:String!,$u:String!,$p:String!){serviceInstanceUpdate(environmentId:$e,serviceId:$s,input:{source:{image:$i},registryCredentials:{username:$u,password:$p}})}",variables:{e:$e,s:$s,i:$i,u:$u,p:$p}}' \
-            | rw > /dev/null
-
-          # 2. Deploy it to production.
-          jq -n --arg e "$PROD_ENV_ID" --arg s "$WEB_SERVICE_ID" \
-            '{query:"mutation($e:String!,$s:String!){serviceInstanceDeployV2(environmentId:$e,serviceId:$s)}",variables:{e:$e,s:$s}}' \
-            | rw > /dev/null
-
-          echo "Production Web promotion triggered for $IMG."
-
-      # Promote the EXACT image staging is running to production — identical to
-      # Web. build-api-image.yml builds the server image, pushes it to GHCR, and
+      # Promote the EXACT image staging is running to production.
+      # build-api-image.yml builds the server image, pushes it to GHCR, and
       # deploys it to staging; here we read staging's source.image, point prod at
       # the same image (+ pull credentials), and deploy. The image's CMD applies
       # pending Atlas migrations on boot, so promotion also migrates the prod DB.
       - name: Promote API (staging image → production)
-        if: contains(github.event.inputs.service, 'API') || github.event.inputs.service == 'All'
+        if: contains(github.event.inputs.service, 'API')
         env:
           RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
           GHCR_USER: ${{ github.repository_owner }}

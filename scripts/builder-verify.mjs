@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { tmpdir, homedir } from 'node:os'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
-// The system Node 20.16 is too old for client Vite; prefer an installed modern nvm Node.
+// The system Node 20.16 is too old for the toolchain; prefer an installed modern nvm Node.
 const nvmVersions = join(homedir(), '.nvm/versions/node')
 const modern = existsSync(nvmVersions) ? readdirSync(nvmVersions).filter(v => /^v\d+\.\d+\.\d+$/.test(v) && Number(v.slice(1).split('.')[0]) >= 22).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))[0] : null
 if (modern) process.env.PATH = `${join(nvmVersions, modern, 'bin')}:${process.env.PATH}`
@@ -37,7 +37,6 @@ if (mode === 'setup') {
   const env = { ...process.env, ...safeEnv, NODE_ENV: 'development', DATABASE_URL: 'postgresql://postgres:postgres@localhost:5434/postgres', DIRECT_URL: 'postgresql://postgres:postgres@localhost:5434/postgres' }
   run('npm', ['ci'], root, env)
   run('npx', ['--no-install', 'prisma', 'generate'], join(root, 'server'), env)
-  run('composer', ['install', '--no-interaction', '--prefer-dist'], join(root, 'client'), env)
 } else if (mode === 'db-prepare') {
   noServerEnv()
   const url = new URL(process.env.DATABASE_URL)
