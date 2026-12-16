@@ -139,6 +139,13 @@ final class LessonPreviewHostModel {
     /// D5: a page that would not load shows the same message as a mint failure.
     func pageLoadFailed() { state = .failed }
 
+    /// D5: the member app's origin answered the page request with an HTTP error (a 403 host check, a 404, a 502); that is a
+    /// failed load, not content to draw. A response that is not HTTP (a local file, a data URL) never is.
+    static func isFailedPageResponse(_ response: URLResponse) -> Bool {
+        guard let http = response as? HTTPURLResponse else { return false }
+        return http.statusCode >= 400
+    }
+
     private func reload() {
         reloadTask = Task { await load() }
     }

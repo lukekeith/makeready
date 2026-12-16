@@ -28,6 +28,27 @@ final class LessonPreviewHostTests: XCTestCase {
         LessonPreviewHostModel(source: source, mint: { await mint.mint($0) }, close: { [unowned self] in popped += 1 })
     }
 
+    func testHTTPErrorPageResponsesAreLoadFailures() {
+        let url = URL(string: "http://lukes-macbook-pro:5180/preview/t1")!
+        func response(_ status: Int) -> URLResponse {
+            HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+        }
+        for status in [400, 403, 404, 500, 502] {
+            XCTAssertTrue(LessonPreviewHostModel.isFailedPageResponse(response(status)), "\(status)")
+        }
+        for status in [200, 204, 304, 399] {
+            XCTAssertFalse(LessonPreviewHostModel.isFailedPageResponse(response(status)), "\(status)")
+        }
+        XCTAssertFalse(LessonPreviewHostModel.isFailedPageResponse(URLResponse(url: url, mimeType: nil, expectedContentLength: 0, textEncodingName: nil)))
+    }
+
+    func testPageLoadFailedShowsTheFailureState() async {
+        let m = model(Mint([.success(token(1))]))
+        await m.start()
+        m.pageLoadFailed()
+        XCTAssertEqual(m.state, .failed)
+    }
+
     func testCloseMessagePops() {
         let m = model(Mint([.success(token(1))]))
         m.handle(message: ["type": "close"])

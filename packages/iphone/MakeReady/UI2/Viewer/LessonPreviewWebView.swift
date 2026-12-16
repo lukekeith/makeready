@@ -66,6 +66,20 @@ struct LessonPreviewWebView: UIViewRepresentable {
             loadFailed(error)
         }
 
+        /// D5, D33: an HTTP error from the member app's origin must show Retry and Close, not draw as a page.
+        func webView(_ webView: WKWebView,
+                     decidePolicyFor navigationResponse: WKNavigationResponse,
+                     decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            guard navigationResponse.isForMainFrame,
+                  LessonPreviewHostModel.isFailedPageResponse(navigationResponse.response) else {
+                decisionHandler(.allow)
+                return
+            }
+            decisionHandler(.cancel)
+            Log.ui.debug("lesson preview page answered with an HTTP error")
+            parent.onLoadFailed()
+        }
+
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             parent.onProcessTerminated()
         }
