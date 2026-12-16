@@ -481,7 +481,7 @@ final class ActivityNewContainerTests: XCTestCase {
 
     /// The picker's state names the unavailable tiles and the pending one.
     func testTheMapperCarriesUnavailableAndPendingTypes() {
-        let s = ActivityNewMapper.state(lesson: nil, pendingType: "text")
+        let s = ActivityNewMapper.state(lesson: nil, catalogue: .builtIn, pendingType: "text")
         XCTAssertEqual(s.pendingType, "text")
         XCTAssertEqual(Set(s.unavailableTypes), Set(ActivityNewContainer.unavailableTypes))
     }

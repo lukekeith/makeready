@@ -55,14 +55,14 @@ final class LineArtModelTests: XCTestCase {
     @MainActor func testCodeThatDoesNotKnowTheFieldKeepsItByteForByte() throws {
         var entry = placement().json; entry[path: ["future"]] = .object(["a": .number(1)])
         var coverRaw = ActivityDocument.cover().raw; coverRaw[path: ["content", "lineArt"]] = .array([entry])
-        let model = CoverEditModel(document: ActivityDocument(raw: coverRaw), lessonTitle: "G")
+        let model = CoverEditModel(document: ActivityDocument(raw: coverRaw), lessonTitle: "G", catalogue: .builtIn)
         model.applyDesign(.band, starterMediaId: "m1"); model.setSubtitle("Grace")
         XCTAssertEqual(model.document.raw[path: ["content", "lineArt"]], .array([entry]))
 
         var textRaw = textDocument(objectText: "Hi").raw; textRaw[path: ["content", "lineArt"]] = .array([entry])
-        var text = ActivitiesEditorMapper.apply(.init(index: 0, text: "Hello"), to: ActivityDocument(raw: textRaw))
-        text = TextThemeDocument.apply(try XCTUnwrap(TextTheme.catalogue.first), to: text, stock: [])
-        text = TextThemeDocument.blankSlate(text)
+        var text = ActivitiesEditorMapper.apply(.init(index: 0, text: "Hello"), to: ActivityDocument(raw: textRaw), in: .builtIn)
+        text = TextThemeDocument.apply(try XCTUnwrap(TextTheme.catalogue.first), to: text, stock: [], in: .builtIn)
+        text = TextThemeDocument.blankSlate(text, in: .builtIn)
         let decoded = try JSONDecoder().decode(ActivityDocument.self, from: JSONEncoder().encode(text))
         XCTAssertEqual(decoded.raw[path: ["content", "lineArt"]], .array([entry]))
     }

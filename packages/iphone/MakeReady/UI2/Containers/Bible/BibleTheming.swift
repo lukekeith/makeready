@@ -11,7 +11,7 @@ import Foundation
 
 enum BibleTheming {
     /// nil when the page is unthemed or its id is not in this build's catalogue (D7). Blank slate is never stored.
-    static func theme(of document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> BibleTheme? {
+    static func theme(of document: ActivityDocument, in catalogue: DesignCatalogue) -> BibleTheme? {
         guard let id = document.themeId, let theme = BibleTheme.named(id, in: catalogue), !theme.isBlank else { return nil }
         return theme
     }
@@ -19,7 +19,7 @@ enum BibleTheming {
     /// D5, D9: the theme's id, background, block styles, padding, vertical alignment and citation order. Blank slate
     /// removes the theme instead. A page that is not a flow page comes back untouched.
     static func apply(_ theme: BibleTheme, to document: ActivityDocument, stock: [StockPhoto] = [],
-                      in catalogue: DesignCatalogue = .builtIn) -> ActivityDocument {
+                      in catalogue: DesignCatalogue) -> ActivityDocument {
         guard let flow = document.flow else { return document }
         let resolved = BibleTier.resolve(theme, tier: BibleTier.of(verseCount: BibleTier.verseCount(in: flow)))
         let blocks = ordered(rawBlocks(document), citation: theme.cite).map { block in
@@ -42,7 +42,7 @@ enum BibleTheming {
     /// stored verse numbers. A block whose size is not what `previous` resolved for its role is a leader's override and
     /// keeps its size. Unthemed pages and ids this build doesn't know come back unchanged (D7).
     static func retier(_ document: ActivityDocument, from previous: ActivityDocument,
-                       in catalogue: DesignCatalogue = .builtIn) -> ActivityDocument {
+                       in catalogue: DesignCatalogue) -> ActivityDocument {
         guard let theme = theme(of: document, in: catalogue), let flow = document.flow else { return document }
         let before = BibleTier.resolve(theme, tier: BibleTier.of(verseCount: previous.flow.map(BibleTier.verseCount(in:)) ?? 1))
         let now = BibleTier.resolve(theme, tier: BibleTier.of(verseCount: BibleTier.verseCount(in: flow)))

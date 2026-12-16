@@ -88,7 +88,7 @@ enum TextThemeEngine {
     /// size of the first object without a size override — the tier an overflow step-down (D17) chose. No such object
     /// or no match → the characters' tier. nil for an unthemed page, an id this build doesn't know (D10), a flow page
     /// or another kind.
-    static func drawTier(_ doc: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> TextTheme.Tier? {
+    static func drawTier(_ doc: ActivityDocument, in catalogue: DesignCatalogue) -> TextTheme.Tier? {
         guard let id = doc.themeId, let theme = TextTheme.named(id, in: catalogue), TextThemeDocument.isTextCanvas(doc),
               case .canvas(let canvas) = doc.renderable else { return nil }
         if canvas.verticalAnchor == "top" { return .long }
@@ -104,7 +104,7 @@ enum TextThemeEngine {
 
     /// D13: the line height a themed canvas `text` page's objects are drawn (and so measured) at — the drawn tier's;
     /// nil wherever `drawTier` is nil.
-    static func drawLineHeight(_ doc: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> CGFloat? {
+    static func drawLineHeight(_ doc: ActivityDocument, in catalogue: DesignCatalogue) -> CGFloat? {
         guard let tier = drawTier(doc, in: catalogue),
               let theme = doc.themeId.flatMap({ TextTheme.named($0, in: catalogue) }) else { return nil }
         return theme.lineHeight(tier)

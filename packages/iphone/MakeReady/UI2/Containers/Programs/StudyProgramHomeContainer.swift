@@ -75,7 +75,8 @@ struct StudyProgramHomeContainer: View {
         let app = AppState.shared
         let mapped = StudyProgramHomeMapper.state(
             .init(name: name, program: app.programs[programId], lessons: app.lessonsFor(programId: programId),
-                  enrollments: app.programEnrollmentsFor(programId: programId), failed: failed, activeDay: activeDay, media: app.mediaMap),
+                  enrollments: app.programEnrollmentsFor(programId: programId), failed: failed, activeDay: activeDay, media: app.mediaMap,
+                  catalogue: app.designCatalogue),
             timeZone: .current
         )
         let _ = imagesSeeded

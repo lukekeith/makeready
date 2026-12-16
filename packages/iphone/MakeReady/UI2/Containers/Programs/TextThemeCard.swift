@@ -23,7 +23,7 @@ struct TextThemeCard: View {
         /// theme-artwork D14: the theme's default drawing — the card's copy carries none of the page's own drawings.
         var lineArt: [LineArtLayer.Item] = []
         /// member-preview D11: the catalogue `themeId` is read from — the one the card was built from.
-        var catalogue: DesignCatalogue = .builtIn
+        var catalogue: DesignCatalogue
     }
 
     let state: State?
@@ -77,7 +77,7 @@ struct TextThemeCard: View {
         // nil = the served catalogue, resolved here on the main actor (a default argument is evaluated nonisolated).
         let catalogue = catalogue ?? AppState.shared.designCatalogue
         let copy = cardPage(page)
-        let document = theme.map { TextThemeDocument.apply($0, to: copy, stock: stock, in: catalogue) } ?? TextThemeDocument.blankSlate(copy)
+        let document = theme.map { TextThemeDocument.apply($0, to: copy, stock: stock, in: catalogue) } ?? TextThemeDocument.blankSlate(copy, in: catalogue)
         let tier = theme.map {
             TextThemeEngine.resolve(theme: $0, texts: document.textObjects.map(\.text), overrides: [], current: []).tier
         } ?? .short

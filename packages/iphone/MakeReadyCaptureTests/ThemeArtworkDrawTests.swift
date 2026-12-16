@@ -8,7 +8,7 @@ final class ThemeArtworkDrawTests: XCTestCase {
     private func bible(themeId: String) -> ActivityDocument {
         let page = ThemeArtworkFixture.bible(verses: 3)
         guard let theme = BibleThemeCatalog.theme(id: themeId) else { return page }
-        return BibleTheming.apply(theme, to: page)
+        return BibleTheming.apply(theme, to: page, in: .builtIn)
     }
 
     private func cover(_ theme: String) -> ActivityDocument {
@@ -24,20 +24,20 @@ final class ThemeArtworkDrawTests: XCTestCase {
     func testEveryThemeWithArtworkDrawsItsDefaultWhenAbsentAndNoneWhenEmpty() {
         for (id, key) in ["coral": "ring", "deepteal": "ring", "forest": "plaincross", "blush": "quote", "wine": "quote"] {
             let page = ActivityDocumentFixture.text(objectText: "Hi", themeId: id)
-            XCTAssertEqual(LineArtMapper.placements(for: page).map(\.artKey), [key], id)
-            XCTAssertEqual(LineArtMapper.placements(for: page).first?.id, "design", id)
+            XCTAssertEqual(LineArtMapper.placements(for: page, in: .builtIn).map(\.artKey), [key], id)
+            XCTAssertEqual(LineArtMapper.placements(for: page, in: .builtIn).first?.id, "design", id)
             var none = page
             none.lineArt = []
-            XCTAssertTrue(LineArtMapper.items(for: none).isEmpty, id)
+            XCTAssertTrue(LineArtMapper.items(for: none, in: .builtIn).isEmpty, id)
         }
-        XCTAssertTrue(LineArtMapper.items(for: ActivityDocumentFixture.text(objectText: "Hi", themeId: "paper")).isEmpty)
-        XCTAssertTrue(LineArtMapper.items(for: ActivityDocumentFixture.text(objectText: "Hi")).isEmpty)
+        XCTAssertTrue(LineArtMapper.items(for: ActivityDocumentFixture.text(objectText: "Hi", themeId: "paper"), in: .builtIn).isEmpty)
+        XCTAssertTrue(LineArtMapper.items(for: ActivityDocumentFixture.text(objectText: "Hi"), in: .builtIn).isEmpty)
         for (id, key) in ["tintteal": "ring", "tintforest": "plaincross", "lamp": "quote"] {
-            XCTAssertEqual(LineArtMapper.placements(for: bible(themeId: id)).map(\.artKey), [key], id)
+            XCTAssertEqual(LineArtMapper.placements(for: bible(themeId: id), in: .builtIn).map(\.artKey), [key], id)
         }
-        XCTAssertTrue(LineArtMapper.items(for: bible(themeId: "tintwine")).isEmpty)
+        XCTAssertTrue(LineArtMapper.items(for: bible(themeId: "tintwine"), in: .builtIn).isEmpty)
         for (theme, key) in [("horizon", "horizon"), ("halo", "rings"), ("evergreen", "plaincross"), ("summit", "mountain")] {
-            XCTAssertEqual(LineArtMapper.placements(for: cover(theme)).map(\.artKey), [key], theme)
+            XCTAssertEqual(LineArtMapper.placements(for: cover(theme), in: .builtIn).map(\.artKey), [key], theme)
         }
     }
 
@@ -67,28 +67,28 @@ final class ThemeArtworkDrawTests: XCTestCase {
         var page = bible(themeId: "psalter")
         let height = try XCTUnwrap(BibleScripture.stack(of: page)).height
         page.lineArt = [own("dove", "a1", x: 220, y: 300, width: 200), own("dove", "a2", x: 220, y: max(height, 956) + 400, width: 200)]
-        XCTAssertEqual(LineArtMapper.items(for: page).map(\.id), ["a1"])
+        XCTAssertEqual(LineArtMapper.items(for: page, in: .builtIn).map(\.id), ["a1"])
         XCTAssertEqual(page.lineArt?.count, 2)                          // kept in the document, still counted
         XCTAssertEqual(BibleScripture.stack(of: page)?.height, height)  // a drawing never makes the page taller
         var stale = bible(themeId: "tintforest")
         stale.lineArt = [ThemeArtworkFixture.marked(own("ring", "a1", x: 428.8, y: 235.11, width: 353.66), "a1", by: "tintteal"),
                          own("dove", "a2", x: 220, y: 300, width: 200)]
-        XCTAssertEqual(LineArtMapper.placements(for: stale).map(\.artKey), ["dove", "plaincross"])
+        XCTAssertEqual(LineArtMapper.placements(for: stale, in: .builtIn).map(\.artKey), ["dove", "plaincross"])
     }
 
     func testABiblePagesFirstColoursAndTheThumbnailVersion() throws {
         let teal = try XCTUnwrap(BibleThemeCatalog.theme(id: "tintteal"))
-        let page = try XCTUnwrap(LineArtPalette.biblePage(themeId: "tintteal"))
+        let page = try XCTUnwrap(LineArtPalette.biblePage(themeId: "tintteal", in: .builtIn))
         XCTAssertEqual(Array(page.prefix(2)), [teal.ink.uppercased(), teal.accent.uppercased()])
         XCTAssertTrue(page.contains("#0A4654"))                         // the tint's wash, 10,70,84
         XCTAssertLessThanOrEqual(page.count, 9)
         XCTAssertEqual(Set(page).count, page.count)
         XCTAssertTrue(page.allSatisfy { $0.count == 7 && $0.hasPrefix("#") })
         let glass = try XCTUnwrap(BibleThemeCatalog.all.first { $0.panel?.count == 9 })   // a panel with alpha, #RRGGBBAA
-        XCTAssertTrue(try XCTUnwrap(LineArtPalette.biblePage(themeId: glass.id)).allSatisfy { $0.count == 7 })
-        XCTAssertNil(LineArtPalette.biblePage(themeId: nil))
-        XCTAssertNil(LineArtPalette.biblePage(themeId: "nope"))
-        XCTAssertEqual(LineArtPalette.defaultColor(for: bible(themeId: "tintteal")), page.first)
+        XCTAssertTrue(try XCTUnwrap(LineArtPalette.biblePage(themeId: glass.id, in: .builtIn)).allSatisfy { $0.count == 7 })
+        XCTAssertNil(LineArtPalette.biblePage(themeId: nil, in: .builtIn))
+        XCTAssertNil(LineArtPalette.biblePage(themeId: "nope", in: .builtIn))
+        XCTAssertEqual(LineArtPalette.defaultColor(for: bible(themeId: "tintteal"), in: .builtIn), page.first)
         XCTAssertEqual(ActivityThumbnail.renderVersion, 12)
     }
 
@@ -96,7 +96,7 @@ final class ThemeArtworkDrawTests: XCTestCase {
     func testACardDrawsItsThemesDefaultAndNotThePagesDrawings() {
         var text = ActivityDocumentFixture.text(objectText: "Hi", themeId: "paper")
         text.lineArt = [own("dove", "a1", x: 220, y: 300, width: 200)]
-        XCTAssertEqual(LineArtMapper.placements(for: TextThemeCard.cardPage(text)).map(\.artKey), [])
+        XCTAssertEqual(LineArtMapper.placements(for: TextThemeCard.cardPage(text), in: .builtIn).map(\.artKey), [])
         XCTAssertNil(TextThemeCard.cardPage(text).raw[path: ["content", "lineArt"]])
         var bible = bible(themeId: "psalter")
         bible.lineArt = [own("dove", "a1", x: 220, y: 300, width: 200)]

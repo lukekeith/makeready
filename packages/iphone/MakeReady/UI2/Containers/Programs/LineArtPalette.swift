@@ -10,7 +10,7 @@ enum LineArtPalette {
     private static let pageSize = 9
 
     /// D10: a cover design's colours — line colour, title, subtitle, date line, solid or base colour, wash.
-    static func coverPage(_ theme: CoverTheme, in catalogue: DesignCatalogue = .builtIn) -> [String] {
+    static func coverPage(_ theme: CoverTheme, in catalogue: DesignCatalogue) -> [String] {
         let design = CoverDesign.resolve(id: theme.rawValue, in: catalogue)
         let colors: [String?] = [design.lineColor, design.slot(.title).color, design.slot(.subtitle).color,
                                  design.slot(.eyebrow).color, design.solidColor ?? design.baseColor, design.wash?.color]
@@ -18,7 +18,7 @@ enum LineArtPalette {
     }
 
     /// D10: a text theme's colours — ink, accent, each decoration's colour, the background's; nil when unthemed or unknown.
-    static func textPage(themeId: String?, in catalogue: DesignCatalogue = .builtIn) -> [String]? {
+    static func textPage(themeId: String?, in catalogue: DesignCatalogue) -> [String]? {
         guard let themeId, let theme = TextTheme.named(themeId, in: catalogue) else { return nil }
         var colors = [theme.ink, theme.accent]
         for decoration in theme.decorations {
@@ -40,7 +40,7 @@ enum LineArtPalette {
     /// theme-artwork D13: a Bible theme's colours — ink, accent, panel, split and band colours, then its background's
     /// (a solid colour, a tint's wash, a gradient's stops); each as `#RRGGBB`, an alpha suffix dropped. Nil when unthemed,
     /// unknown or Blank slate.
-    static func biblePage(themeId: String?, in catalogue: DesignCatalogue = .builtIn) -> [String]? {
+    static func biblePage(themeId: String?, in catalogue: DesignCatalogue) -> [String]? {
         guard let themeId, let theme = BibleTheme.named(themeId, in: catalogue), !theme.isBlank else { return nil }
         var colors = [theme.ink, theme.accent] + [theme.panel, theme.split, theme.band].compactMap { $0 }
         switch theme.background {
@@ -53,7 +53,7 @@ enum LineArtPalette {
     }
 
     /// D12: the first colour of the document's own swatch page, else white.
-    static func defaultColor(for document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> String {
+    static func defaultColor(for document: ActivityDocument, in catalogue: DesignCatalogue) -> String {
         let first: String?
         switch document.renderable {
         case .cover(let content): first = coverPage(content.theme, in: catalogue).first

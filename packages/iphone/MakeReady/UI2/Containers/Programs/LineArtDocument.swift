@@ -74,17 +74,11 @@ enum LineArtDocument {
         return next
     }
 
-    /// D14, theme-artwork D11: the document ready for a line-art write — `prepared(_:)`. Kept under its old name for the
-    /// cover's callers.
-    static func materialized(_ document: ActivityDocument) -> ActivityDocument {
-        prepared(document)
-    }
-
     /// theme-artwork D5, D11, D12: the document ready for a line-art write, on any page kind: the reading rule written in
     /// (`normalized`), then the page's implicit default written out (`materialized(_:default:themeId:)`) — marked, under
     /// a new id — so an edit, or a drawing placed beside it, has an entry to act on. A page with no default and no stale
     /// entry comes back as it was.
-    static func prepared(_ document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> ActivityDocument {
+    static func prepared(_ document: ActivityDocument, in catalogue: DesignCatalogue) -> ActivityDocument {
         let themeId = themeId(of: document)
         let placement = LineArtMapper.defaultPlacement(for: document, in: catalogue)
         return materialized(normalized(document, themeId: themeId, default: placement), default: placement, themeId: themeId)
@@ -93,7 +87,7 @@ enum LineArtDocument {
     /// `prepared(_:)` for a write to the entry `id`, and the id that entry has in the prepared document: the implicit
     /// default (`design`, never stored) lands under the new id it was written out with; any other id is its own.
     static func prepared(_ document: ActivityDocument, editing id: String,
-                         in catalogue: DesignCatalogue = .builtIn) -> (document: ActivityDocument, id: String) {
+                         in catalogue: DesignCatalogue) -> (document: ActivityDocument, id: String) {
         let ready = prepared(document, in: catalogue)
         let before = Set((document.lineArt ?? []).map(\.id))
         guard id == LineArtMapper.defaultID, !before.contains(id),
@@ -143,7 +137,7 @@ enum LineArtDocument {
     /// with its new design or theme, with the switch rule run on its line art — only when the id really changed;
     /// re-applying the page's own theme leaves its line art alone (Select on the same theme is D20's `restoringTheme`).
     static func switched(_ after: ActivityDocument, from before: ActivityDocument,
-                         in catalogue: DesignCatalogue = .builtIn) -> ActivityDocument {
+                         in catalogue: DesignCatalogue) -> ActivityDocument {
         let newID = themeId(of: after)
         guard themeId(of: before) != newID else { return after }
         return switchingTheme(after, toThemeId: newID, default: LineArtMapper.defaultPlacement(for: after, in: catalogue))

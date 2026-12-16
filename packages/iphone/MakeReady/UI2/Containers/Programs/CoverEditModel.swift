@@ -19,7 +19,7 @@ final class CoverEditModel {
     /// member-preview D11: the catalogue the cover's designs are read from — the served one, else the built-in.
     var catalogue: DesignCatalogue
 
-    init(document: ActivityDocument, lessonTitle: String, catalogue: DesignCatalogue = .builtIn) {
+    init(document: ActivityDocument, lessonTitle: String, catalogue: DesignCatalogue) {
         self.document = document
         self.lessonTitle = lessonTitle
         self.catalogue = catalogue

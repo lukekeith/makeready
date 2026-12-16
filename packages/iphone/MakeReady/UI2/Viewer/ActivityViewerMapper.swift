@@ -64,7 +64,7 @@ enum ActivityViewerMapper {
     /// The screen's state for one frame. `viewport` is the viewport's width in points (the source of
     /// `u`); the container sets the safe-area insets and the sheet on top.
     static func state(payload: LessonVersionPayload, engine: ViewerEngine, viewport: Double,
-                      playback: Playback, catalogue: DesignCatalogue = .builtIn) -> ActivitiesPlayerScreen.State {
+                      playback: Playback, catalogue: DesignCatalogue) -> ActivitiesPlayerScreen.State {
         let unit = max(viewport, 1) / referenceWidth
         let pages = pages(payload)
         let last = pages.count - 1
@@ -184,7 +184,7 @@ enum ActivityViewerMapper {
     /// subtitle is the cover's; C-173 hides it in `player` while empty.
     static func coverState(_ content: CoverContent, lessonTitle: String?, day: Int?, date: Date = Date(), mode: CoverPage.Mode,
                            background: ActivityCanvas<AnyView>.Background = .init(color: Token.layoutBackground),
-                           catalogue: DesignCatalogue = .builtIn)
+                           catalogue: DesignCatalogue)
         -> CoverPage.State {
         func style(_ style: CoverContent.Style) -> CoverPage.TextStyle {
             .init(font: style.font, color: style.color, size: style.size.map { CGFloat($0) })
@@ -250,7 +250,7 @@ enum ActivityViewerMapper {
 
     /// Each page's height in points on a `size` viewport: a canvas page by its content's
     /// box (`ActivityCanvas.placement`, the screen's own function), every other page the viewport.
-    static func pageHeights(_ payload: LessonVersionPayload, size: CGSize, catalogue: DesignCatalogue = .builtIn) -> [Double] {
+    static func pageHeights(_ payload: LessonVersionPayload, size: CGSize, catalogue: DesignCatalogue) -> [Double] {
         let unit = max(size.width, 1) / referenceWidth
         return pages(payload).map { page in
             guard case .activity(let activity) = page else { return Double(size.height) }
@@ -290,7 +290,7 @@ enum ActivityViewerMapper {
     /// D29: a canvas document's content extent in wu — its objects' rotated, scaled boxes, without the action
     /// rows — or nil when it has no canvas objects. The player's `pageHeights` and the editor's Preview both start here.
     /// text-themes D13: a themed text page is measured at the drawn tier's style, the one its objects are drawn at.
-    static func objectExtent(of document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> ClosedRange<CGFloat>? {
+    static func objectExtent(of document: ActivityDocument, in catalogue: DesignCatalogue) -> ClosedRange<CGFloat>? {
         guard case .canvas(let canvas) = document.renderable else { return nil }
         return contentExtent(objects: objects(canvas: canvas, raw: document.raw), inlineRows: 0, unit: 1,
                              theme: themeMeasure(document, in: catalogue))
@@ -305,7 +305,7 @@ enum ActivityViewerMapper {
     }
 
     /// The page's drawn-tier theme measure; nil for an unthemed page, whose objects' `lineHeight` is ignored (D12).
-    static func themeMeasure(_ document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> ThemeMeasure? {
+    static func themeMeasure(_ document: ActivityDocument, in catalogue: DesignCatalogue) -> ThemeMeasure? {
         guard let tier = TextThemeEngine.drawTier(document, in: catalogue),
               let theme = document.themeId.flatMap({ TextTheme.named($0, in: catalogue) }) else { return nil }
         return ThemeMeasure(lineHeight: theme.lineHeight(tier), italic: theme.italic, textCase: theme.textCase(tier))
@@ -350,7 +350,7 @@ enum ActivityViewerMapper {
     /// `width` — the objects' rotated, scaled boxes from the topmost edge to the bottommost, no inline rows. What
     /// `render-fixtures.json` pins for both renderers.
     static func measure(document: ActivityDocument, width: CGFloat,
-                        catalogue: DesignCatalogue = .builtIn) -> (lines: Int, height: Double) {
+                        catalogue: DesignCatalogue) -> (lines: Int, height: Double) {
         guard case .canvas(let canvas) = document.renderable else { return (0, 0) }
         let unit = Double(max(width, 1) / referenceWidth)
         let measured = objects(canvas: canvas, raw: document.raw)

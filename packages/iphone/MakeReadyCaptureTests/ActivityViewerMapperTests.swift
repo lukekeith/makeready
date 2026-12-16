@@ -10,7 +10,7 @@ final class ActivityViewerMapperTests: XCTestCase {
     /// D23: the page list is the activities, in lesson order, plus the completion page; an unknown
     /// kind takes a page and shows `fallback` (D11).
     func testPagesAreActivitiesPlusTheEndPage() {
-        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["text", "video", "quiz"]), engine: .fixture(pages: 4), viewport: 440, playback: .idle)
+        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["text", "video", "quiz"]), engine: .fixture(pages: 4), viewport: 440, playback: .idle, catalogue: .builtIn)
         XCTAssertEqual(s.pageKinds, ["canvas", "video", "fallback", "end"])
     }
 
@@ -19,19 +19,19 @@ final class ActivityViewerMapperTests: XCTestCase {
     func testBounceOvershootPassesThroughAndLeavesDragAlone() {
         var engine = ViewerEngine.fixture(pages: 3)
         engine.overshoot = 20
-        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["text", "text"]), engine: engine, viewport: 440, playback: .idle)
+        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["text", "text"]), engine: engine, viewport: 440, playback: .idle, catalogue: .builtIn)
         XCTAssertEqual(s.overshoot, 20)
         XCTAssertEqual(s.drag, 0)
         engine.anchor = 2
         engine.drag = 30
-        let last = ActivityViewerMapper.state(payload: .fixture(kinds: ["text", "text"]), engine: engine, viewport: 440, playback: .idle)
+        let last = ActivityViewerMapper.state(payload: .fixture(kinds: ["text", "text"]), engine: engine, viewport: 440, playback: .idle, catalogue: .builtIn)
         XCTAssertEqual(last.drag, 0)
         XCTAssertEqual(last.overshoot, 20)
     }
 
     /// poll-activity D19e: a poll is its own page kind, not the fallback an unknown kind takes.
     func testViewerRendersPoll() {
-        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["poll"]), engine: .fixture(pages: 2), viewport: 440, playback: .idle)
+        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["poll"]), engine: .fixture(pages: 2), viewport: 440, playback: .idle, catalogue: .builtIn)
         XCTAssertEqual(s.pageKinds, ["poll", "end"])
     }
 
@@ -43,7 +43,7 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(ActivityViewerMapper.poll(at: 1, in: payload).map(PollActivityMapper.state)?.answers, ["A", "B"])
         XCTAssertNil(ActivityViewerMapper.poll(at: 0, in: payload))
         XCTAssertNil(ActivityViewerMapper.poll(at: 2, in: payload))
-        XCTAssertEqual(ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 3), viewport: 440, playback: .idle).pageTitles[1], "")
+        XCTAssertEqual(ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 3), viewport: 440, playback: .idle, catalogue: .builtIn).pageTitles[1], "")
     }
 
     /// write-activity D16: the container hosts the write page at its own index only; an index that is
@@ -67,21 +67,21 @@ final class ActivityViewerMapperTests: XCTestCase {
 
     func testTheCoverStateResolvesDayAndTitle() {
         let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "")
-        let s = ActivityViewerMapper.coverState(c, lessonTitle: "DAY 2", day: 2, mode: .player)
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "DAY 2", day: 2, mode: .player, catalogue: .builtIn)
         XCTAssertEqual(s.eyebrow, "DAY 2"); XCTAssertEqual(s.title, ""); XCTAssertEqual(s.theme, .center)
-        XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player).title, "Grace")
+        XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player, catalogue: .builtIn).title, "Grace")
     }
 
     func testTheCoverStateHidesALineWhoseSwitchIsOff() {
         let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "Begin here", eyebrowVisible: false, subtitleVisible: false)
-        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player)
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 2, mode: .player, catalogue: .builtIn)
         XCTAssertEqual(s.eyebrow, ""); XCTAssertEqual(s.subtitle, "")
     }
 
     func testTheCoverStateFormatsTheDateLineFromItsDate() {
         let date = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 3, day: 1).date!
         let c = CoverContent(theme: .center, eyebrowText: nil, subtitleText: "", eyebrowFormat: .monthDay)
-        XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "G", day: 2, date: date, mode: .player).eyebrow, "MAR 1")
+        XCTAssertEqual(ActivityViewerMapper.coverState(c, lessonTitle: "G", day: 2, date: date, mode: .player, catalogue: .builtIn).eyebrow, "MAR 1")
     }
 
     private func decodeCover(_ content: String) throws -> CoverContent {
@@ -95,7 +95,7 @@ final class ActivityViewerMapperTests: XCTestCase {
     func testCoverStateResolvesScheduledDate() throws {
         let content = try decodeCover(#"{"type":"cover","theme":"middle","eyebrow":{"format":"monthDay"},"title":{},"subtitle":{"text":""}}"#)
         let june5 = DateComponents(calendar: .init(identifier: .gregorian), year: 2026, month: 6, day: 5).date!
-        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: june5, mode: .player)
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: june5, mode: .player, catalogue: .builtIn)
         XCTAssertEqual(state.eyebrow.uppercased(), "JUN 5")
         XCTAssertTrue(state.eyebrowVisible)
         XCTAssertEqual(state.day, 2)
@@ -105,14 +105,14 @@ final class ActivityViewerMapperTests: XCTestCase {
     /// D7: a switched-off text is hidden by its flag.
     func testCoverStateHidesSwitchedOffTexts() throws {
         let content = try decodeCover(#"{"type":"cover","theme":"middle","eyebrow":{"visible":false},"title":{},"subtitle":{"text":"s","visible":false}}"#)
-        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: Date(), mode: .player)
+        let state = ActivityViewerMapper.coverState(content, lessonTitle: "Grace", day: 2, date: Date(), mode: .player, catalogue: .builtIn)
         XCTAssertFalse(state.eyebrowVisible); XCTAssertFalse(state.subtitleVisible)
     }
 
     func testTheCoverStateCarriesTypedTextStylesAndMode() {
         let c = CoverContent(theme: .numeral, eyebrowText: "WEEK ONE", subtitleText: "Begin here",
                              eyebrowStyle: .init(font: "serif", color: "#FF0000"), titleStyle: .init(color: "#00FF00"))
-        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 4, mode: .thumbnail)
+        let s = ActivityViewerMapper.coverState(c, lessonTitle: "Grace", day: 4, mode: .thumbnail, catalogue: .builtIn)
         XCTAssertEqual(s.eyebrow, "DAY 4"); XCTAssertEqual(s.subtitle, "Begin here")
         XCTAssertEqual(s.eyebrowStyle.font, "serif"); XCTAssertEqual(s.eyebrowStyle.color, "#FF0000")
         XCTAssertEqual(s.titleStyle.color, "#00FF00"); XCTAssertNil(s.subtitleStyle.font)
@@ -191,7 +191,7 @@ final class ActivityViewerMapperTests: XCTestCase {
 
     /// §Contract: with no `presenter` in the document, the presenter row is the video's uploader.
     func testPresenterFallsBackToUploader() {
-        let s = ActivityViewerMapper.state(payload: .fixtureVideo(presenter: nil, uploaderName: "Ana Ruiz"), engine: .fixture(pages: 2), viewport: 440, playback: .idle)
+        let s = ActivityViewerMapper.state(payload: .fixtureVideo(presenter: nil, uploaderName: "Ana Ruiz"), engine: .fixture(pages: 2), viewport: 440, playback: .idle, catalogue: .builtIn)
         XCTAssertEqual(s.pagePresenterNames.first, "Ana Ruiz")
     }
 
@@ -199,14 +199,14 @@ final class ActivityViewerMapperTests: XCTestCase {
     /// container hosts the content in the write slot; the page is the viewport tall, as a poll page is.
     func testViewerWritePageIsHosted() {
         let payload = LessonVersionPayload.fixture(kinds: ["write"])
-        let s = ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 2), viewport: 440, playback: .idle)
+        let s = ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 2), viewport: 440, playback: .idle, catalogue: .builtIn)
         XCTAssertEqual(s.pageKinds.first, "write")
         XCTAssertEqual(s.objectPages, [])
         XCTAssertEqual(s.pagePlaceholders.first, "")
         XCTAssertEqual(s.sheetKind, "")
         XCTAssertEqual(ActivityViewerMapper.write(at: 0, in: payload)?.title, "What stood out?")
         XCTAssertNil(ActivityViewerMapper.write(at: 1, in: payload))
-        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956)).first, 956)
+        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956), catalogue: .builtIn).first, 956)
     }
 
     /// write-activity D16: a legacy `textObject` write is hosted as the write page too, its prompt text as the title.
@@ -215,7 +215,7 @@ final class ActivityViewerMapperTests: XCTestCase {
         let activity = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "write",
                                        title: "Write", document: legacy, estimatedSeconds: nil)
         let payload = LessonVersionPayload.payload([activity], media: [:])
-        XCTAssertEqual(ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 2), viewport: 440, playback: .idle).pageKinds, ["write", "end"])
+        XCTAssertEqual(ActivityViewerMapper.state(payload: payload, engine: .fixture(pages: 2), viewport: 440, playback: .idle, catalogue: .builtIn).pageKinds, ["write", "end"])
         XCTAssertEqual(ActivityViewerMapper.write(at: 0, in: payload)?.title, "Title\nHelp")
     }
 
@@ -243,7 +243,7 @@ final class ActivityViewerMapperTests: XCTestCase {
         let a = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "bible",
                                 title: "T", document: Self.bibleDoc, estimatedSeconds: nil)
         let s = ActivityViewerMapper.state(payload: .payload([a], media: [:]), engine: .fixture(pages: 2),
-                                           viewport: 440, playback: .idle)
+                                           viewport: 440, playback: .idle, catalogue: .builtIn)
         XCTAssertEqual(s.objectListStyles, ["bibleVerse"])
         XCTAssertEqual(s.objectStartNumbers, [16])
         XCTAssertEqual(s.highlightObjects, [0])
@@ -262,7 +262,7 @@ final class ActivityViewerMapperTests: XCTestCase {
         let a = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "bible",
                                 title: "T", document: BibleEditorTests.john3AllDoc, estimatedSeconds: nil)
         let s = ActivityViewerMapper.state(payload: .payload([a], media: [:]), engine: .fixture(pages: 2),
-                                           viewport: 440, playback: .idle)
+                                           viewport: 440, playback: .idle, catalogue: .builtIn)
         XCTAssertEqual(s.pageKinds, ["bible", "end"])
         XCTAssertGreaterThan(s.pageHeights[0], 956)
         XCTAssertEqual(s.pageHeights[1], 956)
@@ -276,12 +276,12 @@ final class ActivityViewerMapperTests: XCTestCase {
     /// activity-preview-edit D29: the objects' own extent, without the action rows; nil for a page with no canvas objects.
     func testObjectExtentIsTheCanvasObjectsBoxWithoutActionRows() {
         let empty = ActivityNewContainer.textDocument(title: "Text")
-        XCTAssertNil(ActivityViewerMapper.objectExtent(of: empty))
-        let one = ActivitiesEditorMapper.appendObject(to: empty, centerY: 400).document
-        let extent = ActivityViewerMapper.objectExtent(of: one)
+        XCTAssertNil(ActivityViewerMapper.objectExtent(of: empty, in: .builtIn))
+        let one = ActivitiesEditorMapper.appendObject(to: empty, centerY: 400, in: .builtIn).document
+        let extent = ActivityViewerMapper.objectExtent(of: one, in: .builtIn)
         XCTAssertNotNil(extent)
         XCTAssertEqual(extent.map { ($0.lowerBound + $0.upperBound) / 2 }, 400)
-        XCTAssertNil(ActivityViewerMapper.objectExtent(of: Self.flowDoc))
+        XCTAssertNil(ActivityViewerMapper.objectExtent(of: Self.flowDoc, in: .builtIn))
     }
 
     // MARK: Flow pages (D5, D30, D35)
@@ -325,7 +325,7 @@ final class ActivityViewerMapperTests: XCTestCase {
     }
 
     private func state(for document: ActivityDocument) -> ActivitiesPlayerScreen.State {
-        ActivityViewerMapper.state(payload: payload(document), engine: .fixture(pages: 2), viewport: 440, playback: .idle)
+        ActivityViewerMapper.state(payload: payload(document), engine: .fixture(pages: 2), viewport: 440, playback: .idle, catalogue: .builtIn)
     }
 
     /// D5, D30, D35: a flow page is a `bible` page whose blocks are drawn where the stack puts them.
@@ -399,18 +399,18 @@ final class ActivityViewerMapperTests: XCTestCase {
         let rowBottom = bottom + 58 + (44 - 10) / unit
         let height = (107 + rowBottom - stack.frames[0].y + 85) * unit
         XCTAssertGreaterThan(height, 667)
-        let heights = ActivityViewerMapper.pageHeights(payload(document), size: CGSize(width: 375, height: 667))
+        let heights = ActivityViewerMapper.pageHeights(payload(document), size: CGSize(width: 375, height: 667), catalogue: .builtIn)
         XCTAssertEqual(heights[0], height, accuracy: 0.01)
     }
 
     func testALongFlowPageIsAsTallAsItsStack() {   // tallFlowDoc's stack is over 956
         let height = BibleScripture.stack(of: Self.tallFlowDoc)!.height
         XCTAssertGreaterThan(height, 956)
-        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload(Self.tallFlowDoc), size: CGSize(width: 440, height: 956))[0], height, accuracy: 0.01)
+        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload(Self.tallFlowDoc), size: CGSize(width: 440, height: 956), catalogue: .builtIn)[0], height, accuracy: 0.01)
     }
 
     func testAShortFlowPageIsPlacedAsACanvasPage() {
-        let heights = ActivityViewerMapper.pageHeights(payload(Self.flowDoc), size: CGSize(width: 440, height: 956))
+        let heights = ActivityViewerMapper.pageHeights(payload(Self.flowDoc), size: CGSize(width: 440, height: 956), catalogue: .builtIn)
         XCTAssertEqual(heights[0], 956, accuracy: 0.01)
     }
 
@@ -432,7 +432,7 @@ final class ActivityViewerMapperTests: XCTestCase {
         let a = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "bible",
                                 title: "T", document: BibleEditorTests.bibleDoc, estimatedSeconds: nil)
         let s = ActivityViewerMapper.state(payload: .payload([a], media: [:]), engine: .fixture(pages: 2),
-                                           viewport: 440, playback: .idle)
+                                           viewport: 440, playback: .idle, catalogue: .builtIn)
         XCTAssertEqual(s.objectVerseNumbers.last, .gutter)
         XCTAssertEqual(s.objectLineHeights, [1.4, 1.4])
         XCTAssertEqual(s.objectWidths, [376, 376], "the page's padding is in the block's width (D10)")
@@ -444,7 +444,7 @@ final class ActivityViewerMapperTests: XCTestCase {
     func testTheEngineSeesATallPageAsTall() {
         let a = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "bible",
                                 title: "T", document: BibleEditorTests.john3AllDoc, estimatedSeconds: nil)
-        let heights = ActivityViewerMapper.pageHeights(.payload([a], media: [:]), size: CGSize(width: 440, height: 956))
+        let heights = ActivityViewerMapper.pageHeights(.payload([a], media: [:]), size: CGSize(width: 440, height: 956), catalogue: .builtIn)
         XCTAssertEqual(heights[0], BibleScripture.stack(of: BibleEditorTests.john3AllDoc)?.height ?? 0, accuracy: 0.5)
         XCTAssertEqual(heights[1], 956)
     }
@@ -453,7 +453,7 @@ final class ActivityViewerMapperTests: XCTestCase {
     func testAShortBiblePageIsTheViewportTall() {
         let a = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "bible",
                                 title: "T", document: BibleEditorTests.bibleDoc, estimatedSeconds: nil)
-        let heights = ActivityViewerMapper.pageHeights(.payload([a], media: [:]), size: CGSize(width: 393, height: 852))
+        let heights = ActivityViewerMapper.pageHeights(.payload([a], media: [:]), size: CGSize(width: 393, height: 852), catalogue: .builtIn)
         XCTAssertEqual(heights[0], 852, accuracy: 0.5)
     }
 
@@ -465,7 +465,7 @@ final class ActivityViewerMapperTests: XCTestCase {
             let a = ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "text",
                                     title: "T", document: document, estimatedSeconds: nil)
             return ActivityViewerMapper.state(payload: .payload([a], media: [:]), engine: .fixture(pages: 2),
-                                              viewport: 440, playback: .idle).pageGradients
+                                              viewport: 440, playback: .idle, catalogue: .builtIn).pageGradients
         }
         XCTAssertEqual(gradients(doc).first??.blobs.count, 4)
         XCTAssertNil(gradients(ActivitiesEditorMapper.choosingColour("#123456", in: doc)).first ?? nil)
@@ -490,7 +490,7 @@ final class ActivityViewerMapperTests: XCTestCase {
             let doc = Self.aligned(BibleEditorTests.bibleDoc, value)
             let centres = BibleScripture.stack(of: doc)!.frames.map { $0.y + $0.height / 2 }
             XCTAssertEqual(state(for: doc).objectYs.map { Double($0) }, centres, value)
-            XCTAssertEqual(ActivityThumbnail.objects(for: doc).map { Double($0.transform.position.y) }, centres, value)
+            XCTAssertEqual(ActivityThumbnail.objects(for: doc, in: .builtIn).map { Double($0.transform.position.y) }, centres, value)
         }
         let last = BibleScripture.stack(of: Self.aligned(BibleEditorTests.bibleDoc, "bottom"))!.frames.last!
         XCTAssertEqual(last.y + last.height, 956 - 85 - 32, accuracy: 0.5)
@@ -525,8 +525,8 @@ final class ActivityViewerMapperTests: XCTestCase {
         let plain = Self.longPage(themeId: nil, font: "sans")
         XCTAssertGreaterThan(Self.span(themed), Self.span(plain))
         let size = CGSize(width: 440, height: 300)
-        XCTAssertGreaterThan(ActivityViewerMapper.pageHeights(Self.payload(themed), size: size)[0],
-                             ActivityViewerMapper.pageHeights(Self.payload(plain), size: size)[0])
+        XCTAssertGreaterThan(ActivityViewerMapper.pageHeights(Self.payload(themed), size: size, catalogue: .builtIn)[0],
+                             ActivityViewerMapper.pageHeights(Self.payload(plain), size: size, catalogue: .builtIn)[0])
     }
 
     /// D13: Paper's face (Source Serif 4) has a natural line taller than 1.35 × size, so C-092's gap is zero and the
@@ -541,7 +541,7 @@ final class ActivityViewerMapperTests: XCTestCase {
     }
 
     private static func span(_ doc: ActivityDocument) -> CGFloat {
-        ActivityViewerMapper.objectExtent(of: doc).map { $0.upperBound - $0.lowerBound } ?? 0
+        ActivityViewerMapper.objectExtent(of: doc, in: .builtIn).map { $0.upperBound - $0.lowerBound } ?? 0
     }
 
     private static func payload(_ doc: ActivityDocument) -> LessonVersionPayload {
@@ -585,7 +585,7 @@ extension ActivityViewerMapper {
                                    title: "Day 1", estimatedSeconds: nil, publishedAt: nil),
             activities: [activity], media: [:])
         return state(payload: payload, engine: ViewerEngine(viewportHeight: 956, pageHeights: [956, 956]),
-                     viewport: 440, playback: .idle)
+                     viewport: 440, playback: .idle, catalogue: .builtIn)
     }
 
     static func page(_ doc: ActivityDocument) -> TestPage {

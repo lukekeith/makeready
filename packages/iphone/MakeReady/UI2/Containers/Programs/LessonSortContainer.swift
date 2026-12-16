@@ -47,13 +47,14 @@ struct LessonSortContainer: View {
 
     /// D1-D4, D21: the cards in working order. A picture is used only once cached.
     @MainActor
-    static func screenState(_ model: LessonSortModel, media: [String: MediaMapEntry],
+    static func screenState(_ model: LessonSortModel, media: [String: MediaMapEntry], catalogue: DesignCatalogue,
                             isCached: (String) -> Bool) -> ActivitySortScreen.State {
         let first = model.lessons.map(firstPage)
         let images = first.enumerated().map { place, page -> String in
             guard let page else { return "" }
             // D20: a cover is the lesson's first card, drawn with its title and its day in the working order.
-            let image = StudyProgramHomeMapper.slideImage(page, media: media, lessonTitle: model.lessons[place].title, day: place + 1)
+            let image = StudyProgramHomeMapper.slideImage(page, media: media, lessonTitle: model.lessons[place].title, day: place + 1,
+                                                         in: catalogue)
             return !image.isEmpty && isCached(image) ? image : ""
         }
         return .init(itemIDs: model.lessons.map(\.id),
@@ -72,16 +73,17 @@ struct LessonSortContainer: View {
     /// D7-D9: the overlay's state, nil when closed. A page shows its 220 pt render when cached, else the rail's
     /// image when cached, else nothing; an empty lesson passes empty lists.
     @MainActor
-    static func previewState(_ model: LessonSortModel, media: [String: MediaMapEntry],
+    static func previewState(_ model: LessonSortModel, media: [String: MediaMapEntry], catalogue: DesignCatalogue,
                              isCached: (String) -> Bool) -> LessonPreviewScreen.State? {
         guard let index = model.previewIndex else { return nil }
         let lesson = model.lessons[index]
         let pages = LessonSortModel.pages(of: lesson)
         let images = pages.map { page -> String in
-            let wide = ActivityThumbnail.key(for: page, width: ActivityThumbnail.pageWidth,
+            let wide = ActivityThumbnail.key(in: catalogue, for: page, width: ActivityThumbnail.pageWidth,
                                              lessonTitle: lesson.title, day: index + 1)
             if !wide.isEmpty, isCached(wide) { return wide }
-            let rail = StudyProgramHomeMapper.slideImage(page, media: media, lessonTitle: lesson.title, day: index + 1)
+            let rail = StudyProgramHomeMapper.slideImage(page, media: media, lessonTitle: lesson.title, day: index + 1,
+                                                        in: catalogue)
             return !rail.isEmpty && isCached(rail) ? rail : ""
         }
         return .init(title: lesson.title ?? "",
@@ -114,20 +116,22 @@ struct LessonSortContainer: View {
 
     /// Every rail image the grid may draw.
     @MainActor
-    private static func gridImageKeys(_ model: LessonSortModel, media: [String: MediaMapEntry]) -> [String] {
+    private static func gridImageKeys(_ model: LessonSortModel, media: [String: MediaMapEntry],
+                                      catalogue: DesignCatalogue) -> [String] {
         model.lessons.enumerated().compactMap { place, lesson in
-            firstPage(lesson).map { StudyProgramHomeMapper.slideImage($0, media: media, lessonTitle: lesson.title, day: place + 1) }
+            firstPage(lesson).map { StudyProgramHomeMapper.slideImage($0, media: media, lessonTitle: lesson.title, day: place + 1, in: catalogue) }
         }.filter { !$0.isEmpty }
     }
 
     /// What the overlay's pages draw from: each page's 220 pt render key (it changes with the document) and its poster
     /// URL. A load that lands under an open preview with an edited document changes it, so the pages draw again.
     @MainActor
-    private static func previewImageKeys(_ model: LessonSortModel, media: [String: MediaMapEntry]) -> [String] {
+    private static func previewImageKeys(_ model: LessonSortModel, media: [String: MediaMapEntry],
+                                         catalogue: DesignCatalogue) -> [String] {
         windowPages(model).flatMap { entry -> [String] in
             let page = entry.page
-            let poster = StudyProgramHomeMapper.slideImage(page, media: media, lessonTitle: entry.lessonTitle, day: entry.day)
-            let wide = ActivityThumbnail.key(for: page, width: ActivityThumbnail.pageWidth,
+            let poster = StudyProgramHomeMapper.slideImage(page, media: media, lessonTitle: entry.lessonTitle, day: entry.day, in: catalogue)
+            let wide = ActivityThumbnail.key(in: catalogue, for: page, width: ActivityThumbnail.pageWidth,
                                              lessonTitle: entry.lessonTitle, day: entry.day)
             return [page.id, wide] + (poster.hasPrefix("http") ? [poster] : [])
         }
@@ -155,9 +159,10 @@ struct LessonSortContainer: View {
     var body: some View {
         let _ = imagesSeeded
         let media = AppState.shared.mediaMap
-        let preview = Self.previewState(model, media: media, isCached: Self.isCached)
+        let catalogue = AppState.shared.designCatalogue
+        let preview = Self.previewState(model, media: media, catalogue: catalogue, isCached: Self.isCached)
         return ActivitySortScreen(
-            state: Self.screenState(model, media: media, isCached: Self.isCached),
+            state: Self.screenState(model, media: media, catalogue: catalogue, isCached: Self.isCached),
             onMove: { from, to in
                 if model.move(from: from, to: to) { WatchLog.note(LessonSortModel.moveNote(from: from, to: to)) }
             },
@@ -195,19 +200,19 @@ struct LessonSortContainer: View {
         }
         .task { await load() }
         // D2: the grid's images, seeded as the program page does it; the page redraws when one lands.
-        .task(id: Self.gridImageKeys(model, media: media)) {
+        .task(id: Self.gridImageKeys(model, media: media, catalogue: catalogue)) {
             let app = AppState.shared
             var seeded = false
             for (place, lesson) in model.lessons.enumerated() {
                 guard let first = Self.firstPage(lesson) else { continue }
                 if await ActivityThumbnail.seed([first], media: app.mediaMap, lessonTitle: lesson.title, day: place + 1) { seeded = true }
             }
-            let remote = Self.gridImageKeys(model, media: app.mediaMap).filter { $0.hasPrefix("http") }
+            let remote = Self.gridImageKeys(model, media: app.mediaMap, catalogue: app.designCatalogue).filter { $0.hasPrefix("http") }
             if await UI2ImageLoader.seed(remote, context: "LessonSortContainer") { seeded = true }
             if seeded { imagesSeeded += 1 }
         }
         // D9, D20: the overlay's pages for the showing lesson and its neighbours; again when the window moves.
-        .task(id: Self.previewImageKeys(model, media: media)) {
+        .task(id: Self.previewImageKeys(model, media: media, catalogue: catalogue)) {
             await showPreviewImages()
         }
     }
@@ -247,9 +252,9 @@ struct LessonSortContainer: View {
         let context = Dictionary(window.map { ($0.page.id, (title: $0.lessonTitle, day: Optional($0.day))) },
                                  uniquingKeysWith: { first, _ in first })
         // A page's URL string changes when its 220 pt render lands (rail stand-in, then the render), so the swap shows.
-        await pageImages.show(pages, media: app.mediaMap, context: { context[$0.id] ?? (nil, nil) },
+        await pageImages.show(pages, media: app.mediaMap, catalogue: app.designCatalogue, context: { context[$0.id] ?? (nil, nil) },
                               onLanded: { imagesSeeded += 1 })
-        let posters = window.map { StudyProgramHomeMapper.slideImage($0.page, media: app.mediaMap, lessonTitle: $0.lessonTitle, day: $0.day) }
+        let posters = window.map { StudyProgramHomeMapper.slideImage($0.page, media: app.mediaMap, lessonTitle: $0.lessonTitle, day: $0.day, in: app.designCatalogue) }
             .filter { $0.hasPrefix("http") }
         if await UI2ImageLoader.seed(posters, context: "LessonSortContainer.preview") { imagesSeeded += 1 }
     }

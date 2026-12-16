@@ -75,7 +75,9 @@ enum ActivityThumbnail {
     /// rail's), so the overlay's 220 pt render never replaces a rail image (lesson-sort D20).
     /// A cover's key also carries `lessonTitle` (`t`), `day` (`d`) and its resolved date line (`l`), so a rename, a re-sort
     /// or a new scheduled date renders it again (D20). A nil `dateLine` is today's, resolved here from the cover itself.
-    static func key(for activity: ActivitySummary, width: CGFloat = railWidth,
+    /// The key also carries `catalogue`'s version (`c`), so a served catalogue that changes how a theme draws renders
+    /// every slide again (member-preview D11).
+    static func key(in catalogue: DesignCatalogue, for activity: ActivitySummary, width: CGFloat = railWidth,
                     lessonTitle: String? = nil, day: Int? = nil, dateLine: String? = nil) -> String {
         switch kind(for: activity) {
         case .canvas, .poll, .write, .youtube, .cover: break
@@ -86,7 +88,8 @@ enum ActivityThumbnail {
         components.host = "slide"
         components.path = "/" + activity.id
         var items = [URLQueryItem(name: "v", value: String(UInt(bitPattern: activity.document.hashValue))),
-                     URLQueryItem(name: "r", value: String(renderVersion))]
+                     URLQueryItem(name: "r", value: String(renderVersion)),
+                     URLQueryItem(name: "c", value: catalogue.version)]
         // D19: the page draws the summary, so a row healed by fill on load (a cover, a title) re-renders.
         if case .youtube = kind(for: activity) {
             items.append(URLQueryItem(name: "cover", value: activity.youtube?.coverUrl ?? ""))
@@ -95,7 +98,7 @@ enum ActivityThumbnail {
         if case .cover = kind(for: activity) {
             items.append(URLQueryItem(name: "t", value: lessonTitle ?? ""))
             items.append(URLQueryItem(name: "d", value: day.map(String.init) ?? ""))
-            items.append(URLQueryItem(name: "l", value: dateLine ?? coverDateLine(activity, day: day, date: Date()) ?? ""))
+            items.append(URLQueryItem(name: "l", value: dateLine ?? coverDateLine(activity, day: day, date: Date(), in: catalogue) ?? ""))
         }
         // text-themes D20: the slide draws the theme, so the key names it.
         if let themeId = activity.document.themeId { items.append(URLQueryItem(name: "theme", value: themeId)) }
@@ -106,9 +109,10 @@ enum ActivityThumbnail {
 
     /// The date line a cover draws for `day` and `date` — the one resolver (`ActivityViewerMapper.coverState`) — or nil for a
     /// page that is not a cover or whose date line is off.
-    static func coverDateLine(_ activity: ActivitySummary, day: Int?, date: Date) -> String? {
+    static func coverDateLine(_ activity: ActivitySummary, day: Int?, date: Date, in catalogue: DesignCatalogue) -> String? {
         guard case .cover(let content) = activity.document.renderable else { return nil }
-        return ActivityViewerMapper.coverState(content, lessonTitle: nil, day: day, date: date, mode: .thumbnail).eyebrow
+        return ActivityViewerMapper.coverState(content, lessonTitle: nil, day: day, date: date, mode: .thumbnail,
+                                               catalogue: catalogue).eyebrow
     }
 
     /// Renders and caches each canvas-kind activity's thumbnail that is not cached yet, loading its background
@@ -118,13 +122,16 @@ enum ActivityThumbnail {
     @MainActor
     static func seed(_ activities: [ActivitySummary], media: [String: MediaMapEntry], width: CGFloat = railWidth,
                      lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil,
-                     fetch: UI2ImageLoader.Fetch = UI2ImageLoader.live, cache: Ui2ImageCache? = nil) async -> Bool {
-        // nil = the shared cache, resolved here on the main actor (a default argument is evaluated nonisolated).
+                     fetch: UI2ImageLoader.Fetch = UI2ImageLoader.live, cache: Ui2ImageCache? = nil,
+                     catalogue: DesignCatalogue? = nil) async -> Bool {
+        // nil = the shared cache and the served catalogue, resolved here on the main actor (a default argument is
+        // evaluated nonisolated).
         let cache = cache ?? .shared
+        let catalogue = catalogue ?? AppState.shared.designCatalogue
         var seeded = false
         for activity in activities {
-            let dateLine = coverDateLine(activity, day: day, date: date ?? Date())
-            guard let url = URL(string: key(for: activity, width: width, lessonTitle: lessonTitle, day: day, dateLine: dateLine)),
+            let dateLine = coverDateLine(activity, day: day, date: date ?? Date(), in: catalogue)
+            guard let url = URL(string: key(in: catalogue, for: activity, width: width, lessonTitle: lessonTitle, day: day, dateLine: dateLine)),
                   cache.image(for: url) == nil else { continue }
             if case .cover(let content) = activity.document.renderable {
                 let background = ActivityViewerMapper.coverBackground(activity.document.background, media: media)
@@ -139,7 +146,7 @@ enum ActivityThumbnail {
                     }
                 }
                 guard let image = renderCover(content, background: background, lessonTitle: lessonTitle, day: day,
-                                              date: date ?? Date(), width: width) else { continue }
+                                              date: date ?? Date(), width: width, catalogue: catalogue) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -186,7 +193,7 @@ enum ActivityThumbnail {
                     continue
                 }
             }
-            guard let image = render(activity.document, backgroundImage: backdrop, width: width) else { continue }
+            guard let image = render(activity.document, backgroundImage: backdrop, width: width, catalogue: catalogue) else { continue }
             cache.seed(image, for: url)
             seeded = true
         }
@@ -308,7 +315,7 @@ enum ActivityThumbnail {
     /// F13: the page's text objects as C-092 draws them in viewer mode — `listStyle`, `startNumber` and highlights kept,
     /// exactly as the player maps them. `reference` is never passed (D10: the citation object is the scripture's only
     /// citation line), and the reference text object is drawn from its own transform (D34). Empty for any document that is not a canvas.
-    static func objects(for document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> [CanvasTextObject] {
+    static func objects(for document: ActivityDocument, in catalogue: DesignCatalogue) -> [CanvasTextObject] {
         // D5/D30: a flow page's blocks sit where the stack puts them, each at its own leading.
         if document.flow != nil {
             return BibleScripture.stackObjects(of: document).map { Page.canvasObject($0.object, pageLaidOut: true, block: $0.block) }
@@ -330,7 +337,7 @@ enum ActivityThumbnail {
 
     /// bible-themes F7: the Bible theme a flow page's slide is drawn with, at its verse count's tier — the editor's and the
     /// player's one resolver; nil for an unthemed page, an id this build doesn't know (drawn as stored) or a non-flow document.
-    static func flowThemeStyle(of document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> FlowThemeStyle? {
+    static func flowThemeStyle(of document: ActivityDocument, in catalogue: DesignCatalogue) -> FlowThemeStyle? {
         document.flow == nil ? nil : ActivitiesEditorMapper.flowTheme(for: document, in: catalogue)
     }
 

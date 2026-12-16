@@ -9,7 +9,7 @@ final class RenderFixturesTests: XCTestCase {
         XCTAssertGreaterThan(fixtures.count, 30)
         for f in fixtures {
             for width in [375, 393, 440] {
-                let m = ActivityViewerMapper.measure(document: f.document, width: CGFloat(width))
+                let m = ActivityViewerMapper.measure(document: f.document, width: CGFloat(width), catalogue: .builtIn)
                 let want = try XCTUnwrap(f.expect["\(width)"], "\(f.name) @\(width)")
                 XCTAssertEqual(m.lines, want.lines, "\(f.name) @\(width)")
                 XCTAssertEqual(m.height, want.height, accuracy: 1, "\(f.name) @\(width)")

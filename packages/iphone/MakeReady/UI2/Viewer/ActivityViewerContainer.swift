@@ -39,6 +39,7 @@ struct ActivityViewerContainer: View {
             let insets = Self.viewerInsets(proxy: proxy.safeAreaInsets, window: Self.windowSafeAreaInsets)
             ActivitiesPlayerScreen(
                 state: model.screenState(width: Double(size.width), insets: insets),
+                catalogue: AppState.shared.designCatalogue,
                 videoSlot: { index in model.videoSlot(index) },
                 youtubeSlot: { index in model.youtubeSlot(index) },
                 onClose: { close() },

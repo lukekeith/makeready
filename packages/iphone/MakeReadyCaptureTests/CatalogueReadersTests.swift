@@ -111,9 +111,9 @@ final class CatalogueReadersTests: XCTestCase {
         var c = DesignCatalogue.builtIn
         c.textThemes.append(try textEntry("t-new"))
         let page = ActivityDocumentFixture.text(objectText: "Hi", themeId: "t-new")
-        XCTAssertNil(LineArtPalette.textPage(themeId: "t-new"), "this build's built-in catalogue knows no t-new")
+        XCTAssertNil(LineArtPalette.textPage(themeId: "t-new", in: .builtIn), "this build's built-in catalogue knows no t-new")
         XCTAssertNotNil(LineArtPalette.textPage(themeId: "t-new", in: c))
-        XCTAssertNil(TextThemeEngine.drawTier(page))
+        XCTAssertNil(TextThemeEngine.drawTier(page, in: .builtIn))
         XCTAssertNotNil(TextThemeEngine.drawTier(page, in: c))
         XCTAssertNotNil(ActivityViewerMapper.themeMeasure(page, in: c))
         XCTAssertEqual(ActivitiesEditorContainer.textThemeSampleText(c), TextTheme.named("paper", in: c)?.placeholder)
@@ -146,5 +146,33 @@ final class CatalogueReadersTests: XCTestCase {
         XCTAssertNil(BibleTheme.named("b-new", in: .builtIn))
         XCTAssertEqual(BibleTheme.named("blank", in: c)?.isBlank, true)
         XCTAssertNotNil(LineArtPalette.biblePage(themeId: "b-new", in: c))
+    }
+
+    // MARK: Thumbnails and the native viewer (D11)
+
+    func testThumbnailKeyChangesWhenTheCatalogueVersionDoes() throws {
+        let activity = ActivitySummary(id: "t1", activityKey: "k", position: 0, kind: "text", title: "T",
+                                       document: ActivityDocumentFixture.text(objectText: "Hi", themeId: "paper"))
+        var c = DesignCatalogue.builtIn
+        c.version = "served-2"
+        XCTAssertNotEqual(ActivityThumbnail.key(in: .builtIn, for: activity), ActivityThumbnail.key(in: c, for: activity),
+                          "a refreshed catalogue draws the slide again")
+        XCTAssertEqual(ActivityThumbnail.key(in: c, for: activity), ActivityThumbnail.key(in: c, for: activity))
+        XCTAssertEqual(StudyProgramHomeMapper.slideImage(activity, media: [:], in: c), ActivityThumbnail.key(in: c, for: activity))
+    }
+
+    func testThumbnailDrawsAServedOnlyTheme() throws {
+        var c = DesignCatalogue.builtIn
+        c.textThemes.append(try textEntry("t-new"))
+        let page = ActivityDocumentFixture.text(objectText: "Hi", themeId: "t-new")
+        XCTAssertNil(TextThemeEngine.drawTier(page, in: .builtIn))
+        XCTAssertNotNil(ActivityThumbnail.render(page, backgroundImage: nil, catalogue: c))
+    }
+
+    func testThePlayerScreenCarriesTheServedCatalogue() {
+        var c = DesignCatalogue.builtIn
+        c.version = "served-3"
+        XCTAssertEqual(ActivitiesPlayerScreen(state: .canvasShort, catalogue: c).catalogue.version, "served-3")
+        XCTAssertEqual(ActivitiesPlayerScreen(state: .canvasShort).catalogue, .builtIn, "MakeReadyUI's default stays built-in")
     }
 }

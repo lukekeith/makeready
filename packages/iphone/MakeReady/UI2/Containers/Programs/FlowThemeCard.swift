@@ -21,7 +21,7 @@ struct FlowThemeCard: View {
         /// theme-artwork D14: the theme's default drawing — the card's copy carries none of the page's own drawings.
         var lineArt: [LineArtLayer.Item] = []
         /// member-preview D11: the catalogue the card was built from.
-        var catalogue: DesignCatalogue = .builtIn
+        var catalogue: DesignCatalogue
     }
 
     let state: State?

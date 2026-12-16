@@ -24,26 +24,26 @@ final class LessonSortContainerTests: XCTestCase {
     func testTheGridShowsTheWorkingOrder() async {
         let m = makeModel(); _ = await m.load()
         m.move(from: 2, to: 0)                                  // l3, l1, l2 (empty, untitled)
-        let s = LessonSortContainer.screenState(m, media: [:], isCached: { _ in true })
+        let s = LessonSortContainer.screenState(m, media: [:], catalogue: .builtIn, isCached: { _ in true })
         XCTAssertEqual(s.title, "Sort lessons")
         XCTAssertEqual(s.itemIDs, ["l3", "l1", "l2"])
         XCTAssertEqual([s.slotCaptions, s.itemCaptions], [[], []])
         XCTAssertEqual(s.itemLabels, ["T-l3", "T-l1", "Day 3"])
         let first = m.lessons.map { LessonSortModel.pages(of: $0).first }
-        XCTAssertEqual(s.itemImages, first.map { $0.map { StudyProgramHomeMapper.slideImage($0, media: [:]) } ?? "" })
+        XCTAssertEqual(s.itemImages, first.map { $0.map { StudyProgramHomeMapper.slideImage($0, media: [:], in: .builtIn) } ?? "" })
         XCTAssertEqual(s.itemGlyphs, first.map { $0.map { ActivityEntry.slideGlyph(for: $0.kind) } ?? "" })
         XCTAssertEqual([s.saving, s.saveEnabled, s.dragEnabled], [false, true, true])
-        XCTAssertEqual(LessonSortContainer.screenState(m, media: [:], isCached: { _ in false }).itemImages, ["", "", ""])
+        XCTAssertEqual(LessonSortContainer.screenState(m, media: [:], catalogue: .builtIn, isCached: { _ in false }).itemImages, ["", "", ""])
     }
 
     func testTheOverlayShowsTheLessonAndItsBestImages() async throws {
         let m = makeModel(); _ = await m.load()
-        let preview = { (m: LessonSortModel, cached: @escaping (String) -> Bool) in LessonSortContainer.previewState(m, media: [:], isCached: cached) }
+        let preview = { (m: LessonSortModel, cached: @escaping (String) -> Bool) in LessonSortContainer.previewState(m, media: [:], catalogue: .builtIn, isCached: cached) }
         XCTAssertNil(preview(m, { _ in true }))
         m.openPreview(at: 0); m.showPage(1)
         let pages = LessonSortModel.pages(of: m.lessons[0])
-        let rail = pages.map { ActivityThumbnail.key(for: $0) }
-        let wide = pages.map { ActivityThumbnail.key(for: $0, width: ActivityThumbnail.pageWidth) }
+        let rail = pages.map { ActivityThumbnail.key(in: .builtIn, for: $0) }
+        let wide = pages.map { ActivityThumbnail.key(in: .builtIn, for: $0, width: ActivityThumbnail.pageWidth) }
         let s = try XCTUnwrap(preview(m, { _ in true }))
         XCTAssertEqual([s.title, s.dayLabel], ["T-l1", "DAY 1"])
         XCTAssertEqual([s.pageImages, s.pageLabels], [wide, pages.map(\.title)])

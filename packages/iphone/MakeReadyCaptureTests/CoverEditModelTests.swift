@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class CoverEditModelTests: XCTestCase {
     private func model(_ document: ActivityDocument) -> CoverEditModel {
-        CoverEditModel(document: document, lessonTitle: "G")
+        CoverEditModel(document: document, lessonTitle: "G", catalogue: .builtIn)
     }
 
     private func coverWithImage(_ mediaId: String) -> ActivityDocument {
@@ -111,7 +111,7 @@ final class CoverEditModelTests: XCTestCase {
     }
 
     func testTheTitleIsALessonRenameNotADocumentEdit() {
-        let m = CoverEditModel(document: .cover(), lessonTitle: "Old")
+        let m = CoverEditModel(document: .cover(), lessonTitle: "Old", catalogue: .builtIn)
         let before = m.document
         m.setTitle("New")
         XCTAssertEqual(m.titleChange, "New"); XCTAssertEqual(m.document, before)
@@ -120,17 +120,17 @@ final class CoverEditModelTests: XCTestCase {
     // MARK: cover-editor-polish
 
     func testSetSizeClampsAndWritesByPath() {
-        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
+        let m = CoverEditModel(document: .cover(), lessonTitle: "G", catalogue: .builtIn)
         m.setSize(5, slot: .subtitle); XCTAssertEqual(m.document.raw[path: ["content", "subtitle", "size"]], .number(12))
         m.setSize(20, slot: .eyebrow); XCTAssertNil(m.document.raw[path: ["content", "eyebrow", "size"]])
     }
 
     func testCoverContentDecodesSize() {
-        let m = CoverEditModel(document: .cover(), lessonTitle: "G")
+        let m = CoverEditModel(document: .cover(), lessonTitle: "G", catalogue: .builtIn)
         m.setSize(48, slot: .title)
         guard case .cover(let c) = m.document.renderable else { return XCTFail("not a cover") }
         XCTAssertEqual(c.titleStyle.size, 48); XCTAssertNil(c.subtitleStyle.size); XCTAssertNil(c.eyebrowStyle.size)
-        let page = ActivityViewerMapper.coverState(c, lessonTitle: "G", day: 1, mode: .player)
+        let page = ActivityViewerMapper.coverState(c, lessonTitle: "G", day: 1, mode: .player, catalogue: .builtIn)
         XCTAssertEqual(page.titleStyle.size, 48); XCTAssertNil(page.subtitleStyle.size)
     }
 
@@ -175,7 +175,7 @@ final class CoverEditModelTests: XCTestCase {
         m.editLineArt { doc in LineArtDocument.recoloring(id: doc.lineArt![0].id, hex: "#FF0000", in: doc) }
         let entry = try XCTUnwrap(m.document.lineArt?.first)
         XCTAssertEqual([entry.artKey, entry.color], ["mountain", "#FF0000"]); XCTAssertNotEqual(entry.id, "design")
-        XCTAssertEqual(LineArtDocument.materialized(designed(.middle)), designed(.middle))
+        XCTAssertEqual(LineArtDocument.prepared(designed(.middle), in: .builtIn), designed(.middle))
     }
 
     /// theme-artwork D12, D16 (supersedes line-art-editing D15): a switch takes the untouched default and keeps an edited one.
@@ -183,7 +183,7 @@ final class CoverEditModelTests: XCTestCase {
         let m = model(designed(.summit))
         m.applyDesign(.horizon, starterMediaId: nil)
         XCTAssertNil(m.document.raw[path: ["content", "lineArt"]])
-        XCTAssertEqual(LineArtMapper.placements(for: m.document).map(\.artKey), ["horizon"])
+        XCTAssertEqual(LineArtMapper.placements(for: m.document, in: .builtIn).map(\.artKey), ["horizon"])
         m.editLineArt { LineArtDocument.recoloring(id: $0.lineArt![0].id, hex: "#FF0000", in: $0) }
         XCTAssertEqual(m.document.lineArt?.map(\.fromTheme), [nil])
         m.applyDesign(.evergreen, starterMediaId: nil)
@@ -198,10 +198,10 @@ final class CoverEditModelTests: XCTestCase {
     func testALineArtDesignAddsItsDrawingOnlyToAPageWithNone() {
         let m = model(.cover())
         m.applyDesign(.vine, starterMediaId: nil)
-        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]]); XCTAssertEqual(LineArtMapper.items(for: m.document).count, 1)
+        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]]); XCTAssertEqual(LineArtMapper.items(for: m.document, in: .builtIn).count, 1)
         m.editLineArt { LineArtDocument.removing(id: $0.lineArt![0].id, from: $0) }
         XCTAssertEqual(m.document.lineArt, [])
         m.applyDesign(.northstar, starterMediaId: nil)
-        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]]); XCTAssertEqual(LineArtMapper.items(for: m.document).count, 1)
+        XCTAssertNil(m.document.raw[path: ["content", "lineArt"]]); XCTAssertEqual(LineArtMapper.items(for: m.document, in: .builtIn).count, 1)
     }
 }
