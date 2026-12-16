@@ -1,9 +1,10 @@
 /**
  * The cover activity a lesson starts with (lesson-covers-everywhere D1), and the cover design catalogue the
  * backfill chooses from (D6, D12). The iPhone owns the real definitions — `ActivityDocument.cover()` and
- * `CoverTheme.catalogue` / `CoverDesign.of` in `MakeReadyUI/CoverPage.swift`; the literals here mirror them and
- * `test/lesson-cover-document.test.ts` pins them.
+ * `CoverTheme.catalogue` / `CoverDesign.of` in `MakeReadyUI/CoverPage.swift`; the catalogue is
+ * `data/design-catalogue.json` (D19) and `test/lesson-cover-document.test.ts` pins it.
  */
+import { getDesignCatalogue } from './design-catalogue.service.js'
 import { coverFallback } from './lesson-version.service.js'
 
 /** The activity title of every cover the server inserts. */
@@ -18,29 +19,24 @@ export interface CoverDesign {
   wash: { color: string; opacity: number } | null
 }
 
-const design = (
-  id: string, family: CoverFamily, solidColor: string | null = null, wash: { color: string; opacity: number } | null = null,
-): CoverDesign => Object.freeze({ id, family, solidColor, wash: wash ? Object.freeze({ ...wash }) : null })
+/**
+ * `CoverTheme.catalogue`, in order, read from the design catalogue file on first use (D19) — never at import, so an
+ * invalid file cannot stop the API. The design keeps the four fields the backfill reads; the file holds the rest.
+ */
+let designs: readonly CoverDesign[] | null = null
+const loadDesigns = (): readonly CoverDesign[] =>
+  (designs ??= Object.freeze(
+    getDesignCatalogue().body.coverDesigns.map((d) =>
+      Object.freeze({ id: d.id, family: d.family, solidColor: d.solidColor, wash: d.wash ? Object.freeze({ ...d.wash }) : null }),
+    ),
+  ))
 
-/** `CoverTheme.catalogue`, in order. */
-export const COVER_DESIGNS: readonly CoverDesign[] = Object.freeze([
-  design('middle', 'fullPhoto'), design('center', 'fullPhoto'), design('poster', 'fullPhoto'),
-  design('viewfinder', 'fullPhoto'), design('whisper', 'fullPhoto'),
-  design('band', 'photoShape'), design('split', 'photoShape'), design('arch', 'photoShape'),
-  design('polaroid', 'photoShape'), design('porthole', 'photoShape'),
-  design('tint', 'colourised', null, { color: '#34228C', opacity: 0.8 }),
-  design('horizon', 'colourised', null, { color: '#0A4654', opacity: 0.8 }),
-  design('halo', 'colourised', null, { color: '#5C162C', opacity: 0.82 }),
-  design('evergreen', 'colourised', null, { color: '#16402C', opacity: 0.8 }),
-  design('frame', 'solid', '#1F3B2F'), design('numeral', 'solid', '#221D4F'),
-  design('stack', 'solid', '#E9B949'), design('notebook', 'solid', '#F4EFE3'),
-  design('summit', 'lineArt', null, { color: '#1C2A4A', opacity: 0.82 }),
-  design('stillwaters', 'lineArt', null, { color: '#0C424A', opacity: 0.82 }),
-  design('pathway', 'lineArt', '#EFE4D0'),
-  design('doorway', 'lineArt', null, { color: '#3A163E', opacity: 0.84 }),
-  design('vine', 'lineArt', '#16302A'),
-  design('northstar', 'lineArt', null, { color: '#0E122C', opacity: 0.86 }),
-])
+export const COVER_DESIGNS: readonly CoverDesign[] = new Proxy([] as CoverDesign[], {
+  get: (_target, key) => Reflect.get(loadDesigns(), key),
+  has: (_target, key) => Reflect.has(loadDesigns(), key),
+  ownKeys: () => Reflect.ownKeys(loadDesigns()),
+  getOwnPropertyDescriptor: (_target, key) => Reflect.getOwnPropertyDescriptor(loadDesigns(), key),
+})
 
 export function coverDesign(id: string): CoverDesign | undefined {
   return COVER_DESIGNS.find((d) => d.id === id)

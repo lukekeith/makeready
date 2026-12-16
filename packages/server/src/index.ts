@@ -36,6 +36,7 @@ import searchRoutes from './routes/search.js'
 import preferencesRoutes from './routes/preferences.js'
 import programsRoutes from './routes/programs.js'
 import lessonsRoutes from './routes/lessons.js'
+import designCatalogueRoutes from './routes/design-catalogue.js'
 import lessonVersionsRoutes from './routes/lesson-versions.js'
 import scheduledLessonsRoutes from './routes/scheduled-lessons.js'
 import contentActivitiesRoutes from './routes/content-activities.js'
@@ -326,6 +327,9 @@ app.get('/health', async (_req, res) => {
 
 // System status endpoint
 app.use('/api/status', statusRoutes)
+
+// The design catalogue (member-preview C5): public, ETag
+app.use('/api/design-catalogue', designCatalogueRoutes)
 
 // Public beta application routes (Google-authenticated submission, no app access granted)
 app.use('/api/beta', betaRoutes)
