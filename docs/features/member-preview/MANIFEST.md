@@ -15,5 +15,5 @@ walk: none
 verify: none
 ui2: none
 auto: off
-blocked: "the new web app has no test suites or checks in the builder config yet, so its phases cannot be gated (F10, D25) — next: apply the diff in PARKED.md to .claude/builder.md on feature/member-experience, then /builder:agent"
+blocked: none
 agent-walk: on 2026-12-16
