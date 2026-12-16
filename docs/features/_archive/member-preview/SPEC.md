@@ -1,5 +1,5 @@
 # member-preview — spec
-> 🤖 AGENT SIGNED OFF 2026-12-16 — e0ae5870 · agent walk round 2 · not human-tested · evidence: .builder/member-preview/agent-walk/round-2/
+> ✅ SHIPPED 2026-12-16 — merged into feature/member-experience · no ticket · 🤖 agent signed off (walk round 2), not human-tested · quick-checked
 > lg · no ticket
 
 ## Idea
@@ -294,6 +294,7 @@ the native viewer (E5, owed to the phone per D47).
 | F14 | Root `npm ci` (verifier and walk setup) will install the web toolchain; Playwright browsers need their own install | D40 — `scripts/builder-verify.mjs setup` installs them; `.gitignore` gains `packages/web/dist`, `test-results`, `playwright-report` |
 | F15 | Bot-guard, the API-key middleware and rate limits don't block token-only or public GETs (`middleware/bot-guard.ts:12-60`, `api-key.ts`, `index.ts:164-172`) | No change needed |
 | F16 | The chevron menu has no role gate; any user reaching the program home sees it | C1's access rule (D15) is the gate; nothing to add |
+| L1 | lesson for §Standing traps: a d2m handover change (`request_project_change`) is built in the MAIN checkout on its branch and left uncommitted, never on the fleet worktree's branch — carry it over with `git diff HEAD --binary` there (`git add -N` new files first) → `git apply --3way --index` in the worktree, union the pbxproj, commit, then restore the main checkout's files | proposed |
 
 ## Fixes
 
