@@ -17,6 +17,7 @@ free for the new web app. `client/` is gone from the repo and a working copy of 
 - "The current web app can be moved outside this repo to ~/www/makeready-legacy/ where we can reference it if we need to" → D1, D2
 - "that way it will not influence anything we're doing right now with the new member lesson experience" → D1, D9
 - "reorganize this repo so all the apps live in ./packages, I don't like individual apps living in the root" → D4, D5
+- "don't forget we'll have to update railway build folders" → D18
 
 **The concept.** One move, made when nothing else is in flight: copy `client/` out, delete it here,
 `git mv` the two remaining apps under `packages/`, and repoint everything that names the old paths,
@@ -64,7 +65,8 @@ of one).
 **Sequencing:** preconditions met (D6, D17) and old worktrees retired (D13) → legacy copy made and
 checked → `client/` removed → `server/` moved, untracked files with it (D14), local API verified →
 `iphone/` moved and built → commands, skills and live docs repointed → d2m and verifier state
-repointed (D8, D15) → the owner's walk → push → CI and the API image build verified.
+repointed (D8, D15) → the owner's walk → push → the API service's Railway folder settings repointed
+(D18) → CI, the API image build and its staging deploy verified.
 
 **The inventory.** Every line to edit is listed in `inventory-repo.md` (inside the repo) and
 `inventory-external.md` (d2m, the verifier, worktrees, Docker, saved notes), both written by the audit
@@ -113,6 +115,7 @@ instruction files that name old paths.
 | D15 | The verifier's remembered failures | `.builder/verify/known-failures.json` and `flakes.json` key each test by a path that starts with the app folder (67 `server/` and 3 `iphone/` ids; 16 on `main`). After the move those ids no longer match, so known failures would be reported as new. The build rewrites the `server/` and `iphone/` prefixes in both files to `packages/server/` and `packages/iphone/` and drops `client-*` ids. `results.jsonl` and other history are left | (assumed at audit) 2026-12-12 |
 | D16 | Dependencies and lockfile | Root `workspaces` becomes the explicit list `["packages/server"]`, not a glob (`scripts/restore-workspace-deps.mjs` joins each entry literally). `package-lock.json` is regenerated with `npm install` in the same commit, since `npm ci` at the root fails otherwise | (assumed at audit) 2026-12-12 |
 | D17 | Extra preconditions | D6 also requires: no d2m build or change is running against this repo (a component build was running at audit time), and d2m has no open change on a branch that is about to be merged | (assumed at audit) 2026-12-12 |
+| D18 | Railway's folder settings | On Railway's **API** service (`f5dc2315-9c49-4c85-b32d-99418eeba49d`), in **staging** (`2175d60b-5e6e-49e1-bee1-5a4903ae1920`) and **production** (`47a94190-6ea6-48fd-b9db-9973f4f5912a`), exactly three settings change: `rootDirectory` `server` → `packages/server`; `railwayConfigFile` `server/railway.toml` → `packages/server/railway.toml`; `watchPatterns` `["server/**"]` → `["packages/server/**"]`. Nothing else on the service changes: its image source, variables, domains, replicas and deployments stay as they are, and no deploy is started. Claude makes the change through Railway's GraphQL API (`serviceInstanceUpdate`, one call per environment, using the Railway CLI's own login) **right after `main` is pushed**, before the API image workflow reaches its staging deploy, and only after a 🔒 confirm of these exact values with the owner. Checked by reading back `serviceInstance` in both environments: the three new values present, and `latestDeployment.id` unchanged by the update. The **Web** service's settings (`/client`, `client/railway.toml`, `client/**`) are left as they are (D3). Why: they are live settings naming the old folder (read 2026-12-15, F1). Railway reads none of them while the service deploys an image, but a service switched back to building from the repo would look in a folder that no longer exists. Rejected: leaving them (a dead path on a production service, found only when it bites); changing them before the push (GitHub's `main` would still hold `server/`, so the settings would name a folder that isn't there yet); repointing Web too (it is frozen, and its folder leaves the repo altogether) | Luke 2026-12-15 (that Railway follows the move); values, timing and mechanism (assumed at revise) 2026-12-15 |
 
 ## Contract
 
@@ -145,6 +148,8 @@ No schema change (established 2026-12-12).
   `reset-staging-fixtures.yml` working directories.
 - `.claude/builder.md`: every `cwd: server`, and the three places that step out of the app folder gain
   a level (`node ../../scripts/builder-verify.mjs`, `../../.builder/walk-server.log`).
+- Railway's API service, staging and production: root directory, config-file path and watch paths
+  repointed to `packages/server` right after the push (D18). The Web service is left as it is (D3).
 - After the move: `railway link` is run again from `packages/server` (the CLI stores links per folder),
   and the release skill's first migration diff names both the old and new paths, since a rename makes
   every migration look new.
@@ -200,7 +205,9 @@ existing view lists files under `packages/iphone/MakeReadyUI/`.
 
 **The cross-app walk.** With the local stack up from the new paths, the iPhone app on Local signs in
 with the fixture identity and loads the program home, then opens a lesson in the editor: the same
-screens as before the move. After the push, CI is green and the API image workflow completes.
+screens as before the move. After the push, D18's read-back shows the API service's three new
+folder settings in staging and production with no deployment started by the change; then CI is green
+and the API image workflow completes, its staging deploy included.
 
 **Human verification.** The owner builds to their phone from `packages/iphone`, confirms the app runs
 against Local, opens d2m and sees it writing to the new path, and loads `app.makeready.org` to
@@ -209,7 +216,8 @@ confirm it is still up.
 ## Out of scope
 
 - Creating anything in `packages/web`, or any shared package.
-- Stopping, redeploying or reconfiguring anything on Railway.
+- Stopping or redeploying anything on Railway, and every Railway setting except the API service's
+  three folder settings (D18).
 - Changing the server's `CLIENT_URL` behaviour.
 - Rewriting git history, or giving the legacy copy a repository.
 - Updating archived specs and historical docs.
@@ -218,7 +226,7 @@ confirm it is still up.
 
 | # | Finding | Resolution |
 |---|---|---|
-| F1 | Railway root directory or watch path: nothing in the repo sets one, and staging and production run a published image (`build-api-image.yml:70-72`, `promote.yml:7`), which overrides any GitHub source. The dashboard itself was not checked | build-time risk — settled by the task that pushes and watches the API image build and staging deploy |
+| F1 | Railway root directory or watch path: nothing in the repo sets one, and staging and production run a published image (`build-api-image.yml:70-72`, `promote.yml:7`), which overrides any GitHub source. The dashboard itself was not checked. **Checked 2026-12-15** (Railway GraphQL `serviceInstance`, read-only): API and Web deploy from GHCR images (`source.repo` null) in both environments, but each still carries settings naming its old folder — API: `rootDirectory` `server`, `railwayConfigFile` `server/railway.toml`, `watchPatterns` `["server/**"]`; Web: `/client`, `client/railway.toml`, `["client/**"]`. The image itself is built by GitHub Actions from the repo (`build-api-image.yml`, Task 3) | Settled 2026-12-15: D18 repoints the API service's three settings right after the push; Web left under D3 |
 | F2 | The spec said neither app's source changes. Five server files and three iPhone scripts do (§server, §iphone) | Corrected in §Apps, §server, §iphone |
 | F3 | d2m's paths are database rows, 160 build records and open change records, not files | D8 rewritten |
 | F4 | `git mv` leaves untracked files behind, including env files, `bin/atlas`, certificates and 13 symlink targets | D14 |

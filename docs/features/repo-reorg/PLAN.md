@@ -24,7 +24,7 @@
 - Never create a branch, a worktree or a ticket. Never open a PR. Never write to monday.com. Never hand-edit a committed migration. Never write a UI 2.0 contract, registry row or note — those belong to `/ui2-*` and `/d2m-*`.
 - Report: status · commits · one-line test summary · concerns, under 15 lines; the detail goes to your report file.
 
-**Specific to this plan, and overriding where they differ:** never `git push`; never stop, remove or redeploy anything on Railway; never play audio; never open Simulator.app; a step marked 🔒 stops and waits for the owner.
+**Specific to this plan, and overriding where they differ:** never `git push`; never stop, remove or redeploy anything on Railway, and no task writes a Railway setting (D18's settings change comes right after the push, which follows the owner's walk); never play audio; never open Simulator.app; a step marked 🔒 stops and waits for the owner.
 
 ## Phases
 
@@ -173,7 +173,7 @@ Decisions: D4, D7, D9, D14, D16
 - `workspaces` is the explicit `["packages/server"]`, never a glob; `npm install` regenerates the lockfile (D16).
 - Untracked files that `git mv` leaves in `server/` are moved to `packages/server/` (D14): `.env.development`, `.env.production`, `.env.staging`, `.env.test`, `bin/atlas`, `certs/`, `.agents/`, `.mcp.json`, `.claude/settings.local.json`, `.gsd/`, `.bg-shell/`. `node_modules/` and `dist/` are deleted. Afterwards `server/` must not exist.
 - 🔒 `server/.env` is a 1Password mount. Stop and ask the owner to change its target to `packages/server/.env`; continue only when `test -e packages/server/.env` passes.
-- `railway link -p b69d7c6d-dedf-44f9-a416-3949f32d2870 -s f5dc2315-9c49-4c85-b32d-99418eeba49d -e 47a94190-6ea6-48fd-b9db-9973f4f5912a` is run once from `packages/server` (the CLI stores links per folder). No other Railway command is run.
+- `railway link -p b69d7c6d-dedf-44f9-a416-3949f32d2870 -s f5dc2315-9c49-4c85-b32d-99418eeba49d -e 47a94190-6ea6-48fd-b9db-9973f4f5912a` is run once from `packages/server` (the CLI stores links per folder). No other Railway command is run in this task: the API service's folder settings follow right after the push (D18).
 - `CLIENT_URL` references are untouched (D9).
 
 **Tests:**
@@ -381,4 +381,4 @@ node -e "JSON.parse(require('fs').readFileSync('.builder/verify/known-failures.j
 - [ ] **Step 4: Run the first test, then `check_project_change`**
 - [ ] **Step 5: Change the three views through d2m and report the commit**
 - [ ] **Step 6: Rewrite the two verifier files, keeping `.pre-reorg` copies; run the last tests**
-- [ ] **Step 7: Commit** — the d2m fast-lane commit is this task's commit: `fix(repo-reorg): preview image paths under packages/iphone`. Report afterwards, for the owner's hand-off: the stray folders `~/www/makeready.fleet/ui2-groups-edit` and `video-naming`, the `makeready-s3mock` container bound to a deleted folder, and that the Railway root-directory question (SPEC F1, build-time risk) is settled by the first push: the API image workflow and the staging deploy must both complete
+- [ ] **Step 7: Commit** — the d2m fast-lane commit is this task's commit: `fix(repo-reorg): preview image paths under packages/iphone`. Report afterwards, for the owner's hand-off: the stray folders `~/www/makeready.fleet/ui2-groups-edit` and `video-naming`, the `makeready-s3mock` container bound to a deleted folder, and the push sequence after the owner's walk (SPEC D18, F1): push `main`; then, after a 🔒 confirm of the values, `serviceInstanceUpdate` on the API service in staging and production (`rootDirectory` `packages/server`, `railwayConfigFile` `packages/server/railway.toml`, `watchPatterns` `["packages/server/**"]`) and a `serviceInstance` read-back showing the three values and an unchanged `latestDeployment.id`; then the API image workflow and its staging deploy must both complete
