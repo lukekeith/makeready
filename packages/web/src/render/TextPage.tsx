@@ -1,14 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DesignCatalogue } from '../stores/PreviewStore'
-import { stageScale } from '../viewer/stage'
+import { END_SPACE, TOP_INSET, stageScale } from '../viewer/stage'
 import { lookupTheme } from './catalogue'
 import { BAND, Decorations, Panel, PAGE_WIDTH, PageGround, fillColor, normalizeDecorations, wu, type PageBackground } from './decorations'
 import { LineArt, drawingFromEntry, type LineArtDrawing } from './LineArt'
 import { drawTier, resolveTextTheme, textBlockStyle, type CanvasTextObject } from './text-metrics'
-
-/** `02` §4: the clear band under the top chrome, and the end space below the content, in wu. */
-const TOP_INSET = 107
-const END_SPACE = 85
 
 export interface TextObjectDocument extends CanvasTextObject {
   id?: string
@@ -109,11 +105,10 @@ export function TextPage({ document, catalogue, media, width, height, onPageHeig
     : null
   const viewport = height / unit
   const placed = placeCanvas({ extent, viewport, anchor: content.verticalAnchor })
-  // P6: a composition that fits the reference band but not this viewport scales down whole; only a taller one scrolls.
-  const fitsReference = extent !== null && extent.bottom - extent.top <= BAND - TOP_INSET - END_SPACE
-  const scaled = !placed.fits && fitsReference
-  const scale = scaled ? stageScale({ pageHeight: BAND * unit, viewportHeight: height, kind: 'canvas' }) : 1
-  const offset = scaled ? 0 : placed.offset
+  // P6: a composition that fits the reference band but not this viewport is placed with its top at T, then scaled whole about (W/2, T).
+  const scale = extent ? stageScale({ kind: 'canvas', contentHeight: (extent.bottom - extent.top) * unit, viewportHeight: height, unit }) : 1
+  const scaled = scale < 1
+  const offset = placed.offset
   const pageHeight = scaled ? height : placed.pageHeight * unit
   const span = scaled ? BAND : Math.max(pageHeight / unit - offset, BAND)
 
@@ -137,7 +132,7 @@ export function TextPage({ document, catalogue, media, width, height, onPageHeig
   return (
     <div data-testid="text-page" data-theme={entry?.id ?? ''} style={{ position: 'relative', width, height: pageHeight, overflow: 'hidden' }}>
       <PageGround background={document.background} media={media} width={width} />
-      <div ref={stageRef} style={{ position: 'absolute', top: 0, left: (width - width * scale) / 2, width, transformOrigin: 'top left', transform: scale < 1 ? `scale(${scale})` : undefined }}>
+      <div ref={stageRef} style={{ position: 'absolute', top: 0, left: 0, width, transformOrigin: `${width / 2}px ${TOP_INSET * unit}px`, transform: scaled ? `scale(${scale})` : undefined }}>
         <div style={{ position: 'absolute', left: 0, top: offset * unit, width }}>
           <div aria-hidden="true" style={{ position: 'absolute', left: 0, top: 0, width: PAGE_WIDTH, height: span, transformOrigin: 'top left', transform: `scale(${unit})`, pointerEvents: 'none' }}>
             {entry ? <Decorations decorations={decorations} accent={entry.accent} ink={entry.ink} span={span} windowBase={windowBase} /> : null}

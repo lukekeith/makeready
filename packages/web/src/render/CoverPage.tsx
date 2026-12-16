@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { stageScale } from '../viewer/stage'
+import { TOP_INSET, END_SPACE, REFERENCE_HEIGHT, stageScale } from '../viewer/stage'
 import type { DesignCatalogue } from '../stores/PreviewStore'
 import { lookupCover, type CatalogueEntry } from './catalogue'
 import { LineArt, drawingFromEntry, type LineArtDrawing } from './LineArt'
@@ -8,7 +8,6 @@ import { FAMILY, drawnWeight } from './text-metrics'
 /** The page's width in wu, the iPhone's reference space; every length below is in wu and the whole page scales by `width / 440`. */
 const PAGE_WIDTH = 440
 /** A canvas page's reference height: a 440-wide Pro Max screen. A page this tall that does not fit the viewport scales down whole (P6). */
-const PAGE_HEIGHT = 956
 /** A proof value (393 wide) in wu (440 wide). */
 const u = (proof: number) => (proof * 440) / 393
 
@@ -147,8 +146,9 @@ export function CoverPage({ document, lesson, catalogue, media, width, height }:
   const design: CatalogueEntry = lookupCover(catalogue, content.theme)
   const unit = width / PAGE_WIDTH
   // The page is a canvas page: it fills a viewport taller than the reference screen, and scales down whole in a shorter one (P6).
-  const pageHeightPx = Math.max(PAGE_HEIGHT * unit, height)
-  const scale = unit * stageScale({ pageHeight: pageHeightPx, viewportHeight: height, kind: 'canvas' })
+  const pageHeightPx = Math.max(REFERENCE_HEIGHT * unit, height)
+  // The composition is the reference band (T to 956 - B), so a viewport shorter than 956 scales it whole about (W/2, T) (`02` §4).
+  const fit = stageScale({ kind: 'canvas', contentHeight: (REFERENCE_HEIGHT - TOP_INSET - END_SPACE) * unit, viewportHeight: height, unit })
   const H = pageHeightPx / unit
 
   const background = document.background ?? {}
@@ -463,10 +463,12 @@ export function CoverPage({ document, lesson, catalogue, media, width, height }:
   return (
     <div data-testid="cover-page" data-design={design.id} style={{ position: 'relative', width, height, overflow: 'hidden' }}>
       {shaped ? <Ground color={groundColor} /> : <Ground color={groundColor} {...photo} />}
-      <div style={{ position: 'absolute', top: 0, left: (width - PAGE_WIDTH * scale) / 2, width: PAGE_WIDTH, height: H, transformOrigin: 'top left', transform: `scale(${scale})` }}>
-        {layout()}
-        <div style={{ position: 'absolute', inset: 0, zIndex: ART, pointerEvents: 'none' }}>
-          {drawings.map((d, i) => <LineArt key={i} drawing={d} />)}
+      <div style={{ position: 'absolute', top: 0, left: 0, width, height: pageHeightPx, transformOrigin: `${width / 2}px ${TOP_INSET * unit}px`, transform: fit < 1 ? `scale(${fit})` : undefined }}>
+        <div style={{ position: 'absolute', top: 0, left: 0, width: PAGE_WIDTH, height: H, transformOrigin: 'top left', transform: `scale(${unit})` }}>
+          {layout()}
+          <div style={{ position: 'absolute', inset: 0, zIndex: ART, pointerEvents: 'none' }}>
+            {drawings.map((d, i) => <LineArt key={i} drawing={d} />)}
+          </div>
         </div>
       </div>
     </div>

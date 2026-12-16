@@ -2,14 +2,28 @@ import { browserInset } from '@makeready/viewer-core'
 import { describe, expect, it } from 'vitest'
 import { stageHeight, stageScale, stageWidth } from './stage'
 
-describe('stageScale', () => {
-  it('a canvas page taller than the viewport scales; a flow page does not', () => {
-    expect(stageScale({ pageHeight: 956, viewportHeight: 700, kind: 'canvas' })).toBeCloseTo(700 / 956)
-    expect(stageScale({ pageHeight: 956, viewportHeight: 700, kind: 'flow' })).toBe(1)
+describe('stageScale (02 §4, scale to fit)', () => {
+  const u = 1 // a 440-wide stage; T = 107, B = 85, reference 956
+  const band = 956 - 107 - 85 // 764
+
+  it('is 1 when the composition fits the viewport', () => {
+    expect(stageScale({ kind: 'canvas', contentHeight: 600, viewportHeight: 956, unit: u })).toBe(1)
+    expect(stageScale({ kind: 'canvas', contentHeight: 500, viewportHeight: 760, unit: u })).toBe(1)
   })
 
-  it('a canvas page that fits the viewport is not scaled up', () => {
-    expect(stageScale({ pageHeight: 956, viewportHeight: 1200, kind: 'canvas' })).toBe(1)
+  it('fits the reference band but not the viewport: the exact form (vh - T - B) / (956u - T - B)', () => {
+    expect(stageScale({ kind: 'canvas', contentHeight: 700, viewportHeight: 700, unit: u })).toBeCloseTo((700 - 107 - 85) / band)
+    expect(stageScale({ kind: 'canvas', contentHeight: band, viewportHeight: 760, unit: u })).toBeCloseTo((760 - 192) / band)
+    // the unit scales every term together
+    expect(stageScale({ kind: 'canvas', contentHeight: band * 0.5, viewportHeight: 380, unit: 0.5 })).toBeCloseTo((380 - 96) / (478 - 96))
+  })
+
+  it('taller than the reference band is not scaled: it scrolls', () => {
+    expect(stageScale({ kind: 'canvas', contentHeight: band + 1, viewportHeight: 700, unit: u })).toBe(1)
+  })
+
+  it('a flow page never scales', () => {
+    expect(stageScale({ kind: 'flow', contentHeight: 600, viewportHeight: 500, unit: u })).toBe(1)
   })
 })
 
