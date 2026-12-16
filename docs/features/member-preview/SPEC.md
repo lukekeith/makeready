@@ -319,3 +319,8 @@ The plan, task by task: `docs/features/member-preview/PLAN.md` (§PLAN.md).
 - Phase 7 · Task 21 · Themed text and Bible flow pages
 - Phase 7 · Task 22 · Video with captions, and YouTube
 - Phase 7 · Task 23 · Poll and write pages, and the whole preview smoke
+
+## Fixes
+
+- [ ] iphone: E1 Full screen toggle in the preview host — expected tapping Full screen grows the stage from browser height to full height and relabels it "In browser" (it does in plain WebKit, 796→956px), saw the tap do nothing: the host's web view ignores the safe area, so the button sits at y 16–46 under the status bar and the clock/Wi-Fi/battery draw over its label (agent walk round 1)
+- [ ] iphone: E5 Staging routes the chevron's Preview to the native viewer — expected a walk on Staging to reach the lesson menu and open the native viewer with no web view, saw the app open on Login (no Staging session, and the walk must not sign in to the real staging server), so the routing could not be walked; give the walk a way to exercise the environment routing without a staging sign-in, or rule the item owed to the owner's phone (agent walk round 1)
