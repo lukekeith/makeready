@@ -35,6 +35,13 @@ packages/server/atlas/.schema.hcl
 packages/server/bin/
 
 # ============================================
+# Web
+# ============================================
+packages/web/dist
+packages/web/test-results
+packages/web/playwright-report
+
+# ============================================
 # iPhone
 # ============================================
 packages/iphone/xcuserdata/

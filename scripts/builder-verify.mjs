@@ -38,6 +38,8 @@ if (mode === 'setup') {
   const env = { ...process.env, ...safeEnv, NODE_ENV: 'development', DATABASE_URL: 'postgresql://postgres:postgres@localhost:5434/postgres', DIRECT_URL: 'postgresql://postgres:postgres@localhost:5434/postgres' }
   run('npm', ['ci'], root, env)
   run('npm', ['run', 'build'], join(root, 'packages/document'), env)
+  // D40, F14: the web app's Playwright projects.
+  run('npx', ['--no-install', 'playwright', 'install', 'webkit', 'chromium'], root, env)
   run('npx', ['--no-install', 'prisma', 'generate'], join(root, 'packages/server'), env)
 } else if (mode === 'db-prepare') {
   noServerEnv()
