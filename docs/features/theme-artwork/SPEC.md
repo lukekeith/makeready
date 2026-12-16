@@ -1,4 +1,5 @@
 # theme-artwork — spec
+> ✅ SIGNED OFF 2026-12-15 — f6ce2453 · by Luke: "PASS"
 > lg · ticket: none
 
 ## Idea
@@ -193,17 +194,3 @@ House rule (every activity behaves the same outside Edit): D15 states it for lin
 | F20 | The activities-editor screen fixture has no page on a D4 theme. fixtures-covers-and-themes, landed 2026-12-14 while this was planned, now themes every fixture text and Bible page (its table has `deepteal`, `forest`, `tintteal`, `tintforest`) and writes no `lineArt`; its test reads `TextTheme.swift` and `BibleThemeCatalog.swift` as text for the theme ids. | accepted — the walk picks its themes by hand, and a themed fixture page shows D5's default; the two catalogue files keep the literal forms that test reads (PLAN Tasks 5, 7) |
 | F22 | The text and Bible cross is 28 × 42 proof units — 31.8 wu wide as a tight box, under the 40-wu minimum the server and the app enforce on a drawing (line-art-editing D28), so its default could not be saved. | fixed at plan 2026-12-14 — `plaincross` is drawn on a square box (D6), so its default is 47.5 wu wide on a text or Bible page and 68.8 on Evergreen |
 | F21 | An entry the app cannot decode is dropped at the next write of `content.lineArt` (`ActivityDocument.swift:624,633`). | accepted — line-art-editing's existing behaviour, unchanged here |
-
-## Plan
-
-The plan, task by task: `docs/features/theme-artwork/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · The five library drawings
-- Phase 1 · Task 2 · `content.lineArt` on Bible flow pages, `fromTheme`, and the contract freeze
-- Phase 2 · Task 3 · The mark — `fromTheme` on a placement, written with a default, cleared by an edit
-- Phase 2 · Task 4 · The switch rule, the same-theme restore and the reading rule
-- Phase 3 · Task 5 · d2m handover — the glyph, the shared drawings and the eleven defaults
-- Phase 3 · Task 6 · d2m handover — a Bible page's line art on the editor and the player, and the label
-- Phase 4 · Task 7 · Every page draws its theme's shape — the Bible defaults, one resolver, the cards, the colours, the thumbnails
-- Phase 4 · Task 8 · Switching, the same-theme Select and the mark in the editor's writes
-- Phase 4 · Task 9 · A Bible page's line art in the editor — add, select, move, colour, swap, delete

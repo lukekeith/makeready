@@ -1,7 +1,7 @@
 size: lg
-state: built
+state: signed-off
 next: /builder:resume --path docs/features/theme-artwork
-head: 31b46954
+head: f6ce2453
 ticket: none
 branch: main
 pr: none
@@ -10,9 +10,9 @@ contract: frozen 2026-12-14
 hold: none
 go-ahead: Luke 2026-12-14 (here)
 tests: walk=risk review=slice
-walk: none
+walk: Luke 2026-12-15
 verify: none
-ready: none
+ready: yes 2026-12-15 f6ce2453
 ui2: none
 auto: off
 build: here
