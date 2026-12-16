@@ -73,7 +73,8 @@ enum ActivityViewerMapper {
         s.anchor = engine.anchor
         // ViewerEngine: past the last page the drag follows the finger without limit; the completion
         // page holds still instead (D23: Close is the way out).
-        s.drag = engine.anchor >= last ? min(engine.drag, 0) : engine.drag
+        // R6: the long-page bounce moves the whole page, pinned action included, by the overshoot.
+        s.drag = (engine.anchor >= last ? min(engine.drag, 0) : engine.drag) + engine.overshoot
         s.activePage = engine.activePage
         s.morphProgress = playback.morph
         s.thumbFraction = engine.thumbFraction(page: engine.activePage)

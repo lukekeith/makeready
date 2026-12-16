@@ -4,11 +4,27 @@ import XCTest
 /// text-activity D10: the viewer engine against the shared position vectors (`01` section 13). The same JSON
 /// file is what a future TypeScript engine loads.
 final class ViewerEngineTests: XCTestCase {
-    func testEveryVectorPasses() throws {
-        let url = Bundle(for: Self.self).url(forResource: "viewer-engine-vectors", withExtension: "json")!
+    /// D20: the vectors are read from viewer-core, never bundled; the TypeScript engine loads the same file.
+    func testEveryVectorFromViewerCore() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../viewer-core/viewer-engine-vectors.json").standardized
         let cases = try JSONDecoder().decode([VectorCase].self, from: Data(contentsOf: url))
-        XCTAssertGreaterThanOrEqual(cases.count, 16)
-        for c in cases { XCTAssertEqual(c.run(), c.expect, c.name) }
+        XCTAssertEqual(cases.count, 39)
+        for c in cases {
+            var want = c.expect
+            let wantPeak = want.peakOvershoot
+            want.peakOvershoot = nil
+            var got = c.run()
+            let gotPeak = got.peakOvershoot
+            got.peakOvershoot = nil
+            XCTAssertEqual(got, want, c.name)
+            if let wantPeak { XCTAssertEqual(gotPeak ?? .nan, wantPeak, accuracy: 0.5, c.name) }
+        }
+    }
+
+    func testVectorsAreNotBundled() {
+        XCTAssertNil(Bundle.main.url(forResource: "viewer-engine-vectors", withExtension: "json"))
+        XCTAssertNil(Bundle(for: Self.self).url(forResource: "viewer-engine-vectors", withExtension: "json"))
     }
 
     func testSettleCurveIsCriticallyDampedWithoutOvershoot() {
@@ -67,6 +83,7 @@ struct VectorCase: Decodable {
         var railSlots: Int?
         var thumb: Double?
         var noThumb: Bool?
+        var peakOvershoot: Double?
     }
 
     let name: String
@@ -114,6 +131,7 @@ struct VectorCase: Decodable {
         observed.active = e.activePage
         observed.settling = e.settle != nil
         observed.outputs = outputs
+        observed.peakOvershoot = e.peakOvershoot
         return masked(observed)
     }
 
@@ -129,7 +147,8 @@ struct VectorCase: Decodable {
                railStart: expect.railStart == nil ? nil : observed.railStart,
                railSlots: expect.railSlots == nil ? nil : observed.railSlots,
                thumb: expect.thumb == nil ? nil : observed.thumb,
-               noThumb: expect.noThumb == nil ? nil : observed.noThumb)
+               noThumb: expect.noThumb == nil ? nil : observed.noThumb,
+               peakOvershoot: expect.peakOvershoot == nil ? nil : observed.peakOvershoot)
     }
 
     private static func ticks(_ e: inout ViewerEngine, _ input: Input) -> [String] {

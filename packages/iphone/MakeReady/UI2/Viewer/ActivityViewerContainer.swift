@@ -375,7 +375,7 @@ struct ActivityViewerContainer: View {
 
         private var needsClock: Bool {
             guard let engine else { return false }
-            return engine.settle != nil || engine.momentum != 0 || morph != 0
+            return engine.settle != nil || engine.momentum != 0 || engine.bounce != nil || morph != 0
         }
 
         private func runClockIfNeeded() {

@@ -451,7 +451,6 @@
 		4D34F78C7EDFE8FE1FFD8062 /* MediaUploadQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3AA66C89ECCEB34E394CA38 /* MediaUploadQueue.swift */; };
 		4D56A39BDB67147582799168 /* MediaHomeMapperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2CEA3B881DF7671B73221E /* MediaHomeMapperTests.swift */; };
 		4DA5AD46DFE59835D7DDC6F1 /* FieldEditRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE0189F4315086D68E5CF0F /* FieldEditRules.swift */; };
-		4DA72913C005A5FCDD58D1CE /* viewer-engine-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = 3C75720728AB029A1454A1E1 /* viewer-engine-vectors.json */; };
 		4DB028D3522F6BDC7B55C060 /* CalendarHomeMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED0143AC9654B2122E3F37AE /* CalendarHomeMapper.swift */; };
 		4E6436E2F573495B3F990A7F /* KPIPickerRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25E41CBA6414774EAE2A1379 /* KPIPickerRow.swift */; };
 		4E6D35EFFF476875326E5BBF /* ToolbarTone.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA35B0A47311D3D6EA71C712 /* ToolbarTone.swift */; };
@@ -695,7 +694,6 @@
 		76F205928AE814EA3382E099 /* TextInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DDF81A3117A2576E375188C /* TextInput.swift */; };
 		76FC90E218B03CFC57221151 /* BibleCacheManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCMG0002000000000000001 /* BibleCacheManager.swift */; };
 		7722FE492AFF74D1F60F4B15 /* VideoCaptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13EACA65C35E4232877D9EAC /* VideoCaptions.swift */; };
-		77315F20EC2792419E8D61BC /* viewer-engine-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = 3C75720728AB029A1454A1E1 /* viewer-engine-vectors.json */; };
 		778D7938093D5B24578711AB /* ToolbarTone.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA35B0A47311D3D6EA71C712 /* ToolbarTone.swift */; };
 		77C63B97FEC9AC794E626378 /* LessonTitleEditContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29BE6A4CBA7A22A597DCECEF /* LessonTitleEditContainer.swift */; };
 		77E25A33E6E16FD4D879EE33 /* RequestDetailMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3F3ADDA2DCDC71E2BBB3702 /* RequestDetailMapper.swift */; };
@@ -1243,7 +1241,6 @@
 		C1A7A0000000000000000H03 /* LineArtPickerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000H01 /* LineArtPickerModel.swift */; };
 		C1A7A0000000000000000H05 /* LineArtPickerModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A7A0000000000000000H04 /* LineArtPickerModelTests.swift */; };
 		C1B95C17834CDED66C7EB96F /* TimeActivityChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3301261844424708B50FB54F /* TimeActivityChart.swift */; };
-		C1D3FB81EEC9CC3BEB53ED31 /* viewer-engine-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = 3C75720728AB029A1454A1E1 /* viewer-engine-vectors.json */; };
 		C27B4478D18AB8765B0107A6 /* MemberFieldEditContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A55DA48564CE36A3E0A0909 /* MemberFieldEditContainer.swift */; };
 		C2D3E4F5A6B70819203A4B5E /* InviteSelectGroupMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2D3E4F5A6B70819203A4B5D /* InviteSelectGroupMapper.swift */; };
 		C2D3E4F5A6B70819203A4B5F /* InviteSelectGroupMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2D3E4F5A6B70819203A4B5D /* InviteSelectGroupMapper.swift */; };
@@ -1937,7 +1934,6 @@
 		3C4B1CD831BE63A0E7639CC8 /* RecorderSettings.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecorderSettings.swift; sourceTree = "<group>"; };
 		3C6EB66A48971EA702D1C34D /* EnrollSelectScheduleContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EnrollSelectScheduleContainer.swift; sourceTree = "<group>"; };
 		3C7175E30C2725C16B26100A /* ActivityBackgroundGenerator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityBackgroundGenerator.swift; sourceTree = "<group>"; };
-		3C75720728AB029A1454A1E1 /* viewer-engine-vectors.json */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json; path = "viewer-engine-vectors.json"; sourceTree = "<group>"; };
 		3CAE90FBE862C55E81F49A5B /* MemoActionsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MemoActionsTests.swift; sourceTree = "<group>"; };
 		3D8E062A659A942665E8BCA7 /* PlayfairDisplay-Italic.ttf */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file; name = "PlayfairDisplay-Italic.ttf"; path = "Resources/Fonts/PlayfairDisplay/PlayfairDisplay-Italic.ttf"; sourceTree = "<group>"; };
 		3E44F68DB3A6E6C8D69747B5 /* VideoModelsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VideoModelsTests.swift; sourceTree = "<group>"; };
@@ -2900,7 +2896,6 @@
 			isa = PBXGroup;
 			children = (
 				5E43A7F842FE65DF6925316C /* ActivityViewerContainer.swift */,
-				3C75720728AB029A1454A1E1 /* viewer-engine-vectors.json */,
 				2DAB5B84F040A09C2E6158A4 /* ViewerEngine.swift */,
 				B784FDCBFA5F86673202055F /* ActivityViewerMapper.swift */,
 				C1A7A0000000000000000F01 /* LineArtMapper.swift */,
@@ -4750,7 +4745,6 @@
 				FE79231A27B0C4F394887CB0 /* Poppins-Regular.ttf in Resources */,
 				5009A43CDBBE438DD0D33044 /* SourceSerif4Variable-Italic.ttf in Resources */,
 				94C25A935EB408B83563832C /* SourceSerif4Variable-Roman.ttf in Resources */,
-				4DA72913C005A5FCDD58D1CE /* viewer-engine-vectors.json in Resources */,
 				398DC30E64CD6163846C1828 /* PlayfairDisplay-Bold.ttf in Resources */,
 				7527E393BAFC35F6325AF064 /* PlayfairDisplay-BoldItalic.ttf in Resources */,
 				637F9B305C4A55A972552E26 /* PlayfairDisplay-Italic.ttf in Resources */,
@@ -4764,7 +4758,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C1D3FB81EEC9CC3BEB53ED31 /* viewer-engine-vectors.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4794,7 +4787,6 @@
 				B7B912A9E192ACC1A67F04B9 /* Poppins-Regular.ttf in Resources */,
 				AB5942C0895F64A4E331B681 /* SourceSerif4Variable-Italic.ttf in Resources */,
 				DF0C41CE9ADD4F82090F752A /* SourceSerif4Variable-Roman.ttf in Resources */,
-				77315F20EC2792419E8D61BC /* viewer-engine-vectors.json in Resources */,
 				BAE8853D863B0C01C6A1DDC6 /* PlayfairDisplay-Bold.ttf in Resources */,
 				A1671A800E7A95DC71D37F7F /* PlayfairDisplay-BoldItalic.ttf in Resources */,
 				6FF5240507E23A302F23BE19 /* PlayfairDisplay-Italic.ttf in Resources */,
