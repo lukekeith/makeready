@@ -1,4 +1,3 @@
-import crypto from 'crypto'
 import { Router } from 'express'
 import { z } from 'zod'
 import multer from 'multer'
@@ -79,41 +78,6 @@ function accessFilter(userOrgId: string | undefined, userId: string) {
  */
 // ui2-programs D20: the filter lives in the service layer now (`permission.programManageFilter`).
 const mutationFilter = programManageFilter
-
-// ─── Preview Tokens ─────────────────────────────────────────────────────────
-// Database-backed tokens that let WKWebView authenticate preview routes
-// without cookie planting. One token per user (upsert replaces the old one).
-// Tokens never expire — they persist until a new one is generated.
-// Org-scoped: any group leader in the org can preview any org content.
-
-/**
- * POST /api/preview-token — generate a preview token for the current user.
- * Replaces any existing token for this user (one token per user).
- * The token is org-scoped and never expires.
- */
-router.post('/preview-token', requireAuth, async (_req, res) => {
-  try {
-    const userId = (_req.user as any).id
-    const orgId = await getUserOrgId(userId)
-    if (!orgId) {
-      return res.status(400).json({ success: false, error: 'User has no organization' })
-    }
-
-    const token = crypto.randomBytes(24).toString('base64url')
-
-    // Upsert: one token per user — delete old, insert new
-    await prisma.previewToken.upsert({
-      where: { userId },
-      update: { token, organizationId: orgId },
-      create: { token, userId, organizationId: orgId },
-    })
-
-    res.json({ success: true, token })
-  } catch (error) {
-    console.error('Error generating preview token:', error)
-    res.status(500).json({ success: false, error: 'Failed to generate preview token' })
-  }
-})
 
 // ============================================================================
 // Study Program CRUD
