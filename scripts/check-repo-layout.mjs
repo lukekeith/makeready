@@ -33,6 +33,10 @@ const oldPath = (X) => [
 // The web app's markers in the config set — plain substrings.
 const CLIENT_MARKERS = ['client/', '--workspace=client', 'context: client', 'working-directory: client', 'cwd: client']
 
+// Every path below is repo-relative, so work from the repo root wherever this was started
+// (builder's verifier runs it from packages/server).
+process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim())
+
 const git = (...args) =>
   execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     .split('\n')
