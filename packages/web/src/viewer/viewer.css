@@ -1,0 +1,112 @@
+/* The viewer itself: the stage, its pages and the rail. Lesson geometry (01 section 8's measured rail) lives here, not in src/chrome. */
+.viewer-frame {
+  position: relative;
+  margin: 0 auto;
+}
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background: var(--color-layout-background);
+}
+
+.pager-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.viewer-placeholder {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.end-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-stack-gap);
+  padding: var(--space-page-margin);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.end-page-title {
+  margin: 0;
+  font: var(--type-hero-title);
+}
+
+.end-page-label {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+}
+
+.rail {
+  position: absolute;
+  top: 81%;
+  right: 28px;
+  display: flex;
+  box-sizing: border-box;
+  width: 23px;
+  height: 88px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transform: translateY(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.rail[data-visible='true'] {
+  opacity: 1;
+  transition-duration: 0.1s;
+}
+
+.rail-capsule {
+  position: relative;
+  width: 8px;
+  height: 28px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.rail-thumb {
+  position: absolute;
+  left: 2px;
+  top: calc(var(--rail-thumb, 0) * 20px);
+  width: 4px;
+  height: 8px;
+  border-radius: 2px;
+  background: #000;
+  display: none;
+}
+
+.rail[data-thumb='true'] .rail-thumb {
+  display: block;
+}
+
+.rail-dot {
+  border-radius: 50%;
+  background: #fff;
+}
+
+.rail-dot[data-distance='1'] { width: 7px; height: 7px; opacity: 0.6; }
+.rail-dot[data-distance='2'] { width: 6px; height: 6px; opacity: 0.45; }
+.rail-dot[data-distance='3'] { width: 5px; height: 5px; opacity: 0.3; }
+.rail-dot[data-distance='4'] { width: 4px; height: 4px; opacity: 0.2; }

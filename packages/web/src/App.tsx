@@ -1,18 +1,46 @@
 import { observer } from 'mobx-react-lite'
 import { useEffect, useState } from 'react'
+import { HeightToggle } from './chrome/HeightToggle'
+import { EndPage } from './viewer/EndPage'
+import { Pager, type PagerPage } from './viewer/Pager'
+import { stageHeight, stageWidth, type HeightMode } from './viewer/stage'
 import { Route, Routes, useParams } from 'react-router-dom'
 import { PreviewStore } from './stores/PreviewStore'
+
+function useViewport() {
+  const read = () => ({ width: window.innerWidth, height: window.innerHeight })
+  const [size, setSize] = useState(read)
+  useEffect(() => {
+    const onResize = () => setSize(read())
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return size
+}
 
 const PreviewPage = observer(function PreviewPage() {
   const { token = '' } = useParams()
   const [store] = useState(() => new PreviewStore())
   useEffect(() => { void store.load(token) }, [store, token])
+  const viewport = useViewport()
+  const [mode, setMode] = useState<HeightMode>('browser')
 
   if (store.status === 'ready' && store.payload) {
+    const { payload } = store
+    // The renderers arrive with the cover, text, Bible, video and poll tasks; until then each page names its activity.
+    const pages: PagerPage[] = [
+      ...payload.activities.map((a) => ({
+        key: a.activityKey,
+        content: <div className="viewer-placeholder">{a.title ?? a.kind}</div>,
+      })),
+      { key: 'end', content: <EndPage lessonTitle={payload.lesson.title ?? 'Preview'} /> },
+    ]
+    const width = stageWidth(viewport.width)
+    const height = stageHeight({ viewportWidth: viewport.width, viewportHeight: viewport.height, mode })
     return (
-      <main className="chrome-stage" data-status="ready">
-        <h1 className="chrome-title">{store.payload.lesson.title ?? 'Preview'}</h1>
-        <p className="chrome-message">{store.payload.activities.length} pages</p>
+      <main className="viewer-frame" data-status="ready" style={{ width }}>
+        {payload.preview ? <HeightToggle mode={mode} onChange={setMode} /> : null}
+        <Pager width={width} height={height} pages={pages} />
       </main>
     )
   }

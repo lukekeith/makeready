@@ -1,0 +1,66 @@
+import { readFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+import { serveFixtures } from './routes'
+
+const payload = JSON.parse(readFileSync(new URL('./fixtures/preview-payload.json', import.meta.url), 'utf8'))
+const pageCount: number = payload.activities.length
+
+async function openFixturePreview(page: Page) {
+  await page.addInitScript(() => {
+    ;(window as any).__posted = []
+    ;(window as any).webkit = { messageHandlers: { lessonPreview: { postMessage: (m: unknown) => (window as any).__posted.push(m) } } }
+  })
+  await serveFixtures(page)
+  await page.goto('/preview/t')
+  await expect(page.locator('[data-status="ready"]')).toBeVisible()
+}
+
+const hostMessages = (page: Page) => page.evaluate(() => (window as any).__posted as unknown[])
+
+async function stageHeight(page: Page) {
+  const box = await page.getByTestId('stage').boundingBox()
+  return box!.height
+}
+
+/** Drags the stage up by 70% of its height with a mouse pointer, then lets the settle finish. */
+async function swipeUp(page: Page) {
+  const box = (await page.getByTestId('stage').boundingBox())!
+  const x = box.x + box.width / 2
+  const y0 = box.y + box.height * 0.85
+  await page.mouse.move(x, y0)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x, y0 - (box.height * 0.7 * i) / 10)
+  await page.mouse.up()
+  await page.waitForFunction(() => document.querySelector('[data-testid="stage"]')?.getAttribute('data-settled') === 'true')
+}
+
+test('swiping through to the end page and closing', async ({ page }) => {
+  await openFixturePreview(page)
+  for (let i = 0; i < pageCount; i++) await swipeUp(page)
+  await expect(page.getByText('End of lesson')).toBeVisible()
+  await page.getByRole('button', { name: 'Close' }).click()
+  expect(await hostMessages(page)).toContainEqual({ type: 'close' })
+})
+
+test('the end page has no streak and no up-next', async ({ page }) => {
+  await openFixturePreview(page)
+  for (let i = 0; i < pageCount; i++) await swipeUp(page)
+  await expect(page.getByText('End of lesson')).toBeVisible()
+  await expect(page.getByText('Walking in the light', { exact: true }).last()).toBeVisible()
+  await expect(page.getByText(/streak|up next/i)).toHaveCount(0)
+})
+
+test('the toggle switches between browser and full height', async ({ page }) => {
+  await openFixturePreview(page)
+  const h0 = await stageHeight(page)
+  await page.getByRole('button', { name: 'Full screen' }).click()
+  expect(await stageHeight(page)).toBeGreaterThan(h0)
+  await expect(page.getByRole('button', { name: 'In browser' })).toBeVisible()
+})
+
+test('the rail follows the active page', async ({ page }) => {
+  await openFixturePreview(page)
+  await expect(page.getByTestId('rail')).toHaveAttribute('data-active', '0')
+  await swipeUp(page)
+  await expect(page.getByTestId('rail')).toHaveAttribute('data-active', '1')
+})
