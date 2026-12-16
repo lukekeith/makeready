@@ -297,7 +297,7 @@ same everywhere.
 
 | Key | Face | Replaces in today's editor | Why |
 |---|---|---|---|
-| `display` | Poppins | Poppins | Open licence; already in `client/public/fonts/poppins`, not yet in the iPhone bundle |
+| `display` | Poppins | Poppins | Open licence; already in the iPhone bundle, and self-hosted for the web in `packages/web/public/fonts` |
 | `sans` | Inter | SF Pro | SF Pro's licence limits it to Apple platforms |
 | `serif` | Source Serif 4 | Georgia | Georgia isn't on Android, and web would need a commercial licence |
 | `mono` | Courier Prime | American Typewriter | American Typewriter is Apple-only |
