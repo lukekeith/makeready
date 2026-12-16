@@ -170,12 +170,12 @@ No database schema change (established 2026-12-16): the token is stateless, the 
 
 | # | Change | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | — | C1 | the chevron Preview | planned |
-| SC2 | ADD | — | C2 | the calendar Preview | planned |
-| SC3 | ADD | — | C3 | the preview payload | planned |
-| SC4 | ADD | — | C4 | captions (D6) | planned |
+| SC1 | ADD | — | C1 | the chevron Preview | landed 260fac9d (no migration) |
+| SC2 | ADD | — | C2 | the calendar Preview | landed 260fac9d (no migration) |
+| SC3 | ADD | — | C3 | the preview payload | landed 871371e3 (no migration) |
+| SC4 | ADD | — | C4 | captions (D6) | landed e25b1cb1 (no migration) |
 | SC5 | ADD | — | C5 | the served catalogue (D10) | landed 59249650 (no migration) |
-| SC6 | REMOVE | — | `POST /api/preview-token` | never consumed (D24) | planned |
+| SC6 | REMOVE | — | `POST /api/preview-token` | never consumed (D24) | landed 260fac9d (no migration) |
 
 **Data plan:** nothing stored changes. `design-catalogue.json` is new, committed data.
 
