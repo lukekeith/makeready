@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/member-preview
-head: ca3d5fd0
+head: 91fcc571
 ticket: none
-branch: feature/member-experience
+branch: builder/member-preview
 pr: none
 apps: server+web+iphone
 contract: open
@@ -15,3 +15,4 @@ walk: none
 verify: none
 ui2: none
 auto: off
+agent-walk: on 2026-12-16
