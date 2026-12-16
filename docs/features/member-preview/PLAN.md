@@ -315,7 +315,7 @@ Decisions: D15, D17, D27, D28, D29, D42, D45, D46
 {
   preview: true,
   lesson: { id, title, dayNumber /* Lesson.position; null when the scheduled lesson has no lessonId */,
-            scheduledDate /* C2 only, ISO date; else null */, estimatedSeconds },
+            scheduledDate /* C2 only, ISO timestamp (send time); else null */, estimatedSeconds },
   activities: [{ activityKey, position, kind, title, document, youtube }],
   media: { [mediaIdOrVideoId]: { url, width, height, kind, posterUrl, durationSeconds, ready,
                                  playbackUrl? /* only when the video's status is ready */,
