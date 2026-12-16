@@ -2,6 +2,7 @@ import { observer } from 'mobx-react-lite'
 import { useEffect, useState } from 'react'
 import { HeightToggle } from './chrome/HeightToggle'
 import { EndPage } from './viewer/EndPage'
+import { CoverPage, type CoverDocument } from './render/CoverPage'
 import { Pager, type PagerPage } from './viewer/Pager'
 import { stageHeight, stageWidth, type HeightMode } from './viewer/stage'
 import { Route, Routes, useParams } from 'react-router-dom'
@@ -27,16 +28,21 @@ const PreviewPage = observer(function PreviewPage() {
 
   if (store.status === 'ready' && store.payload) {
     const { payload } = store
-    // The renderers arrive with the cover, text, Bible, video and poll tasks; until then each page names its activity.
+    const width = stageWidth(viewport.width)
+    const height = stageHeight({ viewportWidth: viewport.width, viewportHeight: viewport.height, mode })
+    // The other renderers arrive with the text, Bible, video and poll tasks; until then each of their pages names its activity.
     const pages: PagerPage[] = [
       ...payload.activities.map((a) => ({
         key: a.activityKey,
-        content: <div className="viewer-placeholder">{a.title ?? a.kind}</div>,
+        content:
+          a.kind === 'cover' && store.catalogue ? (
+            <CoverPage document={a.document as unknown as CoverDocument} lesson={payload.lesson} catalogue={store.catalogue} media={payload.media} width={width} height={height} />
+          ) : (
+            <div className="viewer-placeholder">{a.title ?? a.kind}</div>
+          ),
       })),
       { key: 'end', content: <EndPage lessonTitle={payload.lesson.title ?? 'Preview'} /> },
     ]
-    const width = stageWidth(viewport.width)
-    const height = stageHeight({ viewportWidth: viewport.width, viewportHeight: viewport.height, mode })
     return (
       <main className="viewer-frame" data-status="ready" style={{ width }}>
         {payload.preview ? <HeightToggle mode={mode} onChange={setMode} /> : null}

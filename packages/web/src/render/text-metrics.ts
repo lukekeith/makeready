@@ -9,7 +9,7 @@
 import type { CSSProperties } from 'react'
 
 /** The font keys of `02` §6, each the families `fonts.css` declares. */
-const FAMILY: Record<string, string> = { display: 'MR Display', sans: 'MR Sans', serif: 'MR Serif', mono: 'MR Mono', classic: 'MR Classic' }
+export const FAMILY: Record<string, string> = { display: 'MR Display', sans: 'MR Sans', serif: 'MR Serif', mono: 'MR Mono', classic: 'MR Classic' }
 
 /**
  * A face's natural line height as a multiple of its size: hhea ascent + descent + line gap over
@@ -20,7 +20,7 @@ const FAMILY: Record<string, string> = { display: 'MR Display', sans: 'MR Sans',
 const NATURAL: Record<string, number> = { display: 1.5, sans: 1.2099609375, serif: 1.371, mono: 1.123046875, classic: 1.333 }
 
 /** The canvas draws three weights: below 450 Regular, below 600 Medium, else Bold. Courier Prime has no Medium, so it draws Regular. */
-const drawnWeight = (font: string, weight: number) => (weight < 450 ? 400 : weight < 600 ? (font === 'mono' ? 400 : 500) : 700)
+export const drawnWeight = (font: string, weight: number) => (weight < 450 ? 400 : weight < 600 ? (font === 'mono' ? 400 : 500) : 700)
 
 export type CanvasTextObject = {
   text: string
