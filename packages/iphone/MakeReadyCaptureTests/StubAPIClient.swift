@@ -63,7 +63,7 @@ final class StubAPIClient: APIClientProtocol {
     /// A canned answer with an HTTP status: 400 and up throws `APIHTTPError` (as `APIClient` does), the body as its message.
     func stub(_ method: String, _ endpoint: String, status: Int, json: String) {
         responses["\(method) \(endpoint)"] = Data(json.utf8)
-        if status >= 400 { statuses["\(method) \(endpoint)"] = status }
+        if status >= 400 || status == 304 { statuses["\(method) \(endpoint)"] = status }
     }
 
     /// A bodyless answer for `requestWithStatus` (a 204 DELETE): `requestWithStatus` returns data only.
@@ -146,6 +146,20 @@ final class StubAPIClient: APIClientProtocol {
     func uploadWithStatus(endpoint: String, boundary: String, body: Data, timeout: TimeInterval) async throws -> Data {
         callsLock.withLock { recordedUpload = (endpoint, boundary, body, timeout) }
         return try await request(endpoint: endpoint, method: "POST", body: nil, timeout: timeout)
+    }
+
+    /// member-preview D36: every conditional GET's `If-None-Match`, in order (nil = the caller held no copy).
+    private var recordedIfNoneMatch: [String?] = []
+    var ifNoneMatchSent: [String?] { callsLock.withLock { recordedIfNoneMatch } }
+
+    /// Recorded; a 304 stub (`stub(_:_:status: 304, json:)`) answers `.notModified`, anything else as a GET.
+    func requestConditional(endpoint: String, ifNoneMatch: String?) async throws -> ConditionalResponse {
+        callsLock.withLock { recordedIfNoneMatch.append(ifNoneMatch) }
+        if statuses["GET \(endpoint)"] == 304 {
+            callsLock.withLock { recordedCalls.append(RecordedCall(method: "GET", endpoint: endpoint, body: nil)) }
+            return .notModified
+        }
+        return .modified(try await request(endpoint: endpoint, method: "GET", body: nil, timeout: 30))
     }
 
     func uploadImage(endpoint: String, image: UIImage, maxDimension: CGFloat, quality: CGFloat) async throws -> Data {

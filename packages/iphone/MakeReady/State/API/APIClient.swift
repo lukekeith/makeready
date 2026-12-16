@@ -240,6 +240,29 @@ final class APIClient {
         return APIHTTPError(status: status, message: json?["error"] as? String, details: details)
     }
 
+    /// member-preview D11, D36: a conditional GET of a PUBLIC endpoint (C5) — `If-None-Match` set when the caller holds
+    /// a copy, the local URL cache bypassed so a 304 reaches the caller, the session cookie sent only when there is one.
+    func requestConditional(endpoint: String, ifNoneMatch: String?) async throws -> ConditionalResponse {
+        guard let url = URL(string: "\(baseURL)\(endpoint)") else { throw APIError.badURL }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        if let ifNoneMatch { request.setValue(ifNoneMatch, forHTTPHeaderField: "If-None-Match") }
+        if let cookie = getSessionCookie() { request.setValue("connect.sid=\(cookie)", forHTTPHeaderField: "Cookie") }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw APIError.networkError(error)
+        }
+        guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
+        if http.statusCode == 304 { return .notModified }
+        if let error = Self.statusError(status: http.statusCode, data: data) { throw error }
+        return .modified(data)
+    }
+
     /// Execute a request and decode the response
     func request<T: Decodable>(
         endpoint: String,
@@ -491,15 +514,28 @@ protocol APIClientProtocol {
     func patch<T: Decodable>(_ endpoint: String, body: [String: Any], responseType: T.Type) async throws -> T
     func delete<T: Decodable>(_ endpoint: String, responseType: T.Type) async throws -> T
     func upload(endpoint: String, boundary: String, body: Data, timeout: TimeInterval) async throws -> Data
+    /// member-preview D36: a conditional GET (`If-None-Match`) of a public endpoint; 304 is `.notModified`.
+    func requestConditional(endpoint: String, ifNoneMatch: String?) async throws -> ConditionalResponse
     /// image-framing-editor: as `upload`, but a non-2xx throws `statusError` (the status survives).
     func uploadWithStatus(endpoint: String, boundary: String, body: Data, timeout: TimeInterval) async throws -> Data
     func uploadImage(endpoint: String, image: UIImage, maxDimension: CGFloat, quality: CGFloat) async throws -> Data
+}
+
+/// The answer to a conditional GET.
+enum ConditionalResponse: Equatable {
+    case notModified
+    case modified(Data)
 }
 
 /// Mirrors of APIClient's default arguments. Protocol requirements can't
 /// carry defaults, so these keep existing call sites compiling unchanged
 /// when `api` is typed as the protocol.
 extension APIClientProtocol {
+    /// Conformers that don't override it (stubs) answer a plain GET, always modified.
+    func requestConditional(endpoint: String, ifNoneMatch: String?) async throws -> ConditionalResponse {
+        .modified(try await request(endpoint: endpoint, method: "GET", body: nil, timeout: 30))
+    }
+
     func post<T: Decodable>(_ endpoint: String, responseType: T.Type) async throws -> T {
         try await post(endpoint, body: nil, responseType: responseType)
     }

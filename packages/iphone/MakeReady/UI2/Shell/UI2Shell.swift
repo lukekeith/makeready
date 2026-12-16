@@ -185,6 +185,8 @@ struct UI2Shell: View {
             followKeyboard(note, hiding: true)
         }
         .background(Token.layoutBackground.ignoresSafeArea())
+        // member-preview D11: the served design catalogue, cache-first, beside the initial load (never in its way).
+        .task { await DesignCatalogueActions().load() }
         .task {
             PushNotificationManager.shared.clearPendingDeepLink()  // SPEC D17
             await AppState.shared.loadInitialData()                 // SPEC D24
