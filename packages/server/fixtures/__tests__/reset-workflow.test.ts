@@ -5,7 +5,7 @@ import { parse } from 'yaml'
 import { FIXTURES_DIR } from '../runner.js'
 
 // staging-fixtures D10, D8, F2: the nightly and manual reset's fixed values.
-const wf = parse(readFileSync(join(FIXTURES_DIR, '../../.github/workflows/reset-staging-fixtures.yml'), 'utf8'))
+const wf = parse(readFileSync(join(FIXTURES_DIR, '../../../.github/workflows/reset-staging-fixtures.yml'), 'utf8'))
 const job = wf.jobs.reset
 
 describe('reset-staging-fixtures workflow', () => {

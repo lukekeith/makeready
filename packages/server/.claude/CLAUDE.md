@@ -2,7 +2,8 @@
 
 ## 🚂 Railway CLI
 
-Before running any Railway CLI commands, link to the MakeReady API service:
+Before running any Railway CLI commands, link to the MakeReady API service (from `packages/server`;
+the CLI stores links per folder):
 
 ```bash
 railway link -p b69d7c6d-dedf-44f9-a416-3949f32d2870 -s f5dc2315-9c49-4c85-b32d-99418eeba49d -e 47a94190-6ea6-48fd-b9db-9973f4f5912a
@@ -19,32 +20,6 @@ curl -H "Authorization: Bearer $MAKEREADY_API_KEY" "https://api.makeready.org/ap
 
 The API key (`MAKEREADY_API_KEY` in `.env`) provides authenticated access to all production endpoints without needing Railway CLI, direct DB connections, or network tunneling.
 
-## 🌐 MakeReady Client MCP Server
-
-The `makeready-client` MCP server provides live documentation about the web client app (`../client`, hosted at `app.makeready.org`). **You MUST use this MCP server** whenever you are:
-
-- **Building or modifying API responses** that the client consumes (check routes/components to understand expected data shapes)
-- **Generating URLs or links** that point to client pages (use `list_routes` to get correct paths)
-- **Creating redirect URLs** in auth flows or server responses
-- **Adding fields to API endpoints** that map to client UI components
-- **Designing new endpoints** that will be consumed by specific client pages or stores
-
-### Available Tools
-
-| Tool | When to Use |
-|------|-------------|
-| `mcp__makeready-client__list_routes` | Look up client routes/paths before generating any URL or link |
-| `mcp__makeready-client__get_route_detail` | Get full details on a specific route including controller source |
-| `mcp__makeready-client__list_components` | Understand what UI components exist and their data needs |
-| `mcp__makeready-client__get_component_detail` | Get props/variants for a specific component |
-| `mcp__makeready-client__list_pages` | See all pages and their layouts |
-| `mcp__makeready-client__list_stores` | Understand client-side state management (domain/UI stores) |
-| `mcp__makeready-client__search_client` | Search across routes, components, pages, and stores by keyword |
-
-### Key Rule
-
-**Never hardcode or guess client URLs/routes.** Always query the MCP server to get the correct paths. The client app is at `https://app.makeready.org` in production and `http://localhost:5173` in development.
-
 ## 🎯 Overview
 
 This is the **MakeReady API Server** - an Express.js backend with Prisma ORM, Google OAuth authentication, and RESTful API endpoints.
@@ -60,7 +35,7 @@ This is the **MakeReady API Server** - an Express.js backend with Prisma ORM, Go
 ## 🏗️ Architecture
 
 ```
-server/
+packages/server/
 ├── src/
 │   ├── index.ts           # Main server entry point
 │   ├── config/

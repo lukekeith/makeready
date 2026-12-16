@@ -12,7 +12,7 @@ import { type D2mImage, IMAGE_DIR, MANIFEST_PATH, SOURCE_WIDTH, manifestOf, sele
 
 function d2mApi(): string {
   if (process.env.D2M_API_URL) return process.env.D2M_API_URL.replace(/\/$/, '')
-  const config = path.resolve(IMAGE_DIR, '../../../.d2m.json')
+  const config = path.resolve(IMAGE_DIR, '../../../../.d2m.json')
   if (existsSync(config)) {
     const api = (JSON.parse(readFileSync(config, 'utf8')) as { api?: string }).api
     if (api) return api.replace(/\/$/, '')

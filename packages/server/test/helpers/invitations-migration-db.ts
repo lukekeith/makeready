@@ -40,11 +40,11 @@ export async function withInvitationMigrationDb<T>(run: (url: string) => Promise
     const server = fileURLToPath(new URL('../../', import.meta.url))
     // Materialize the committed prefix: community Atlas has no --to-version flag.
     migrationDir = mkdtempSync(join(tmpdir(), 'invitation-migrations-'))
-    const repoPath = 'server/atlas/migrations'
-    const entries = execFileSync('git', ['ls-tree', '--name-only', 'HEAD', repoPath + '/'], { cwd: `${server}..`, encoding: 'utf8' }).trim().split('\n')
+    const repoPath = 'packages/server/atlas/migrations'
+    const entries = execFileSync('git', ['ls-tree', '--name-only', 'HEAD', repoPath + '/'], { cwd: `${server}../..`, encoding: 'utf8' }).trim().split('\n')
     const files = entries.filter(path => /\/\d{14}(?:_.+)?\.sql$/.test(path) && path.split('/').pop()!.slice(0, 14) <= LEGACY_INVITATION_REVISION)
     if (!files.some(path => path.split('/').pop()!.startsWith(`${LEGACY_INVITATION_REVISION}_`))) throw new Error('Legacy migration revision missing')
-    for (const path of files) writeFileSync(join(migrationDir, path.split('/').pop()!), execFileSync('git', ['show', `HEAD:${path}`], { cwd: `${server}..` }))
+    for (const path of files) writeFileSync(join(migrationDir, path.split('/').pop()!), execFileSync('git', ['show', `HEAD:${path}`], { cwd: `${server}../..` }))
     const dir = pathToFileURL(migrationDir).href
     const options = { cwd: `${server}atlas`, stdio: 'pipe' as const, timeout: 120_000 }
     execFileSync(`${server}scripts/atlas.sh`, ['migrate', 'hash', '--dir', dir], options)

@@ -590,7 +590,7 @@ router.get('/qrcode', async (req, res) => {
     // Add logo if requested
     if (includeLogo) {
       try {
-        const logoPath = path.join(__dirname, '../../../assets/makeready-logo-qr.png');
+        const logoPath = path.join(__dirname, '../../../../assets/makeready-logo-qr.png');
         const logoExists = await fs.access(logoPath).then(() => true).catch(() => false);
 
         if (logoExists) {

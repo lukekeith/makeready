@@ -16,8 +16,8 @@ function run(cmd, args, cwd = root, env = process.env) {
 }
 function noServerEnv() {
   for (const name of ['.env', '.env.test']) {
-    try { lstatSync(join(root, 'server', name)) } catch (e) { if (e.code === 'ENOENT') continue; throw e }
-    throw new Error(`Verifier refuses server/${name}; use a clean disposable checkout (never read the 1Password pipe)`)
+    try { lstatSync(join(root, 'packages/server', name)) } catch (e) { if (e.code === 'ENOENT') continue; throw e }
+    throw new Error(`Verifier refuses packages/server/${name}; use a clean disposable checkout (never read the 1Password pipe)`)
   }
 }
 const safeEnv = {
@@ -36,16 +36,16 @@ if (mode === 'setup') {
   noServerEnv()
   const env = { ...process.env, ...safeEnv, NODE_ENV: 'development', DATABASE_URL: 'postgresql://postgres:postgres@localhost:5434/postgres', DIRECT_URL: 'postgresql://postgres:postgres@localhost:5434/postgres' }
   run('npm', ['ci'], root, env)
-  run('npx', ['--no-install', 'prisma', 'generate'], join(root, 'server'), env)
+  run('npx', ['--no-install', 'prisma', 'generate'], join(root, 'packages/server'), env)
 } else if (mode === 'db-prepare') {
   noServerEnv()
   const url = new URL(process.env.DATABASE_URL)
   if (!['localhost', '127.0.0.1'].includes(url.hostname) || url.port !== '5434' || !/^\/postgres_vt_tpl_[a-f0-9]+_b_\d+$/.test(url.pathname)) throw new Error('Refusing Atlas apply outside a verifier template build database')
   // Explicit URL and migration directory: no dotenv wrapper, shared Atlas dev DB or migration generation.
-  run(join(root, 'server/scripts/atlas.sh'), ['migrate', 'apply', '--url', url.href, '--dir', `file://${join(root, 'server/atlas/migrations')}`], join(root, 'server/atlas'))
-  run('npx', ['--no-install', 'tsx', 'scripts/ensure-session-table.ts'], join(root, 'server'))
+  run(join(root, 'packages/server/scripts/atlas.sh'), ['migrate', 'apply', '--url', url.href, '--dir', `file://${join(root, 'packages/server/atlas/migrations')}`], join(root, 'packages/server/atlas'))
+  run('npx', ['--no-install', 'tsx', 'scripts/ensure-session-table.ts'], join(root, 'packages/server'))
   // Fixtures require system roles; this seed creates no user/organization fixture data in an empty template.
-  run('npx', ['--no-install', 'tsx', 'prisma/seed.ts'], join(root, 'server'))
+  run('npx', ['--no-install', 'tsx', 'prisma/seed.ts'], join(root, 'packages/server'))
 } else if (mode === 'lease') {
   noServerEnv()
   for (const [key, value] of Object.entries(safeEnv)) console.log(`${key}=${value}`)

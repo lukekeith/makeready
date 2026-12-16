@@ -16,7 +16,7 @@ import { catalogCovers, type D2mCatalogImage } from '../src/services/makeready-m
 
 function d2mApi(): string {
   if (process.env.D2M_API_URL) return process.env.D2M_API_URL.replace(/\/$/, '')
-  const config = path.resolve(import.meta.dirname, '../../.d2m.json')
+  const config = path.resolve(import.meta.dirname, '../../../.d2m.json')
   if (existsSync(config)) {
     const api = (JSON.parse(readFileSync(config, 'utf8')) as { api?: string }).api
     if (api) return api.replace(/\/$/, '')

@@ -1,11 +1,10 @@
 # Start Development Environment
 
-**Purpose:** Start all servers needed for local development with iPhone and web client apps.
+**Purpose:** Start all servers needed for local development with the iPhone app.
 
 This command sets up the complete local development environment including:
 - Local PostgreSQL database (via Docker)
 - MakeReady API server with Bonjour advertising (for iPhone device discovery)
-- Optionally the web client dev server
 
 ---
 
@@ -15,13 +14,13 @@ Run everything in sequence:
 
 ```bash
 # 1. Start local PostgreSQL (if not running)
-cd /Users/lukekeith/www/makeready/server && docker-compose -f docker-compose.local.yml up -d
+cd /Users/lukekeith/www/makeready/packages/server && docker-compose -f docker-compose.local.yml up -d
 
 # 2. Wait for database to be ready
 sleep 3
 
 # 3. Start server with Bonjour advertising (for iPhone discovery)
-cd /Users/lukekeith/www/makeready/server && npm run dev:advertise
+cd /Users/lukekeith/www/makeready/packages/server && npm run dev:advertise
 ```
 
 ---
@@ -33,7 +32,7 @@ cd /Users/lukekeith/www/makeready/server && npm run dev:advertise
 Check if the local database container is already running:
 
 ```bash
-cd /Users/lukekeith/www/makeready/server
+cd /Users/lukekeith/www/makeready/packages/server
 docker ps --filter "name=makeready-postgres" --format "{{.Names}}"
 ```
 
@@ -104,22 +103,6 @@ Expected output:
    Port: 3001
 🚀 MakeReady server running on http://localhost:3001
 📱 HTTP enabled for iOS Simulator development
-```
-
-### 6. Start Web Client (Optional, in separate terminal)
-
-Open a new terminal and run:
-
-```bash
-cd /Users/lukekeith/www/makeready/client && npm run dev
-```
-
-Expected output:
-```
-VITE v5.x.x  ready in xxx ms
-
-➜  Local:   http://localhost:5173/
-➜  Network: use --host to expose
 ```
 
 ---
@@ -234,13 +217,9 @@ pkill -f "advertise-bonjour.cjs"
 ### Stop Database
 
 ```bash
-cd /Users/lukekeith/www/makeready/server
+cd /Users/lukekeith/www/makeready/packages/server
 docker-compose -f docker-compose.local.yml down
 ```
-
-### Stop Web Client
-
-Press `Ctrl+C` in the terminal running the Vite dev server
 
 ---
 
@@ -250,7 +229,6 @@ Press `Ctrl+C` in the terminal running the Vite dev server
 |---------|-----|---------|
 | PostgreSQL | localhost:5434 | Local database |
 | API Server | http://localhost:3001 | Backend API with Bonjour |
-| Web Client | http://localhost:5173 | Web app (optional) |
 | Bonjour | _makeready._tcp | iPhone device discovery |
 
 ---

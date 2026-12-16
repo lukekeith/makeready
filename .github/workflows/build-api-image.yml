@@ -1,6 +1,6 @@
 name: Build API Image
 
-# Build-once pipeline for the API (server) service — mirrors build-web-image.yml.
+# Build-once pipeline for the API (server) service (packages/server).
 #
 # On every push to main that touches the server, this builds the server
 # Dockerfile ONCE, pushes it to GHCR tagged by commit SHA, then deploys that
@@ -23,7 +23,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'server/**'
+      - 'packages/server/**'
       - '.github/workflows/build-api-image.yml'
   workflow_dispatch:
 
@@ -58,8 +58,8 @@ jobs:
       - name: Build and push image
         uses: docker/build-push-action@v6
         with:
-          context: server
-          file: server/Dockerfile
+          context: packages/server
+          file: packages/server/Dockerfile
           push: true
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}

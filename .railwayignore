@@ -2,7 +2,7 @@
 iphone/
 node_modules/
 **/node_modules/
-server/.hf-cache/
+packages/server/.hf-cache/
 **/build/
 **/DerivedData/
 *.log

@@ -46,21 +46,21 @@ services:
 
   server:
     build:
-      context: ./server
+      context: ./packages/server
       dockerfile: Dockerfile.dev
     container_name: makeready-server
     ports:
       - "3010:3010"
     volumes:
-      - ./server/src:/app/src
-      - ./server/prisma:/app/prisma
-      - ./server/atlas:/app/atlas
-      - ./server/fixtures:/app/fixtures
-      - ./server/data:/app/data
-      - ./server/package.json:/app/package.json
+      - ./packages/server/src:/app/src
+      - ./packages/server/prisma:/app/prisma
+      - ./packages/server/atlas:/app/atlas
+      - ./packages/server/fixtures:/app/fixtures
+      - ./packages/server/data:/app/data
+      - ./packages/server/package.json:/app/package.json
       - /app/src/generated/prisma
     env_file:
-      - ./server/.env
+      - ./packages/server/.env
     environment:
       NODE_ENV: development
       PORT: 3010
@@ -69,7 +69,7 @@ services:
       CLIENT_URL: http://localhost:8000
       # `VERBOSE_LOGGING=true docker compose -p makeready up -d server` records every request in activity_logs.
       VERBOSE_LOGGING: ${VERBOSE_LOGGING:-false}
-      # Images go to dev-images, never production's bucket (these override server/.env).
+      # Images go to dev-images, never production's bucket (these override packages/server/.env).
       R2_ENDPOINT: http://dev-images:9090
       R2_BUCKET_NAME: makeready-dev
       R2_PUBLIC_URL: http://${MAKEREADY_DEV_HOST:-Lukes-MacBook-Pro-534.local}:9011/makeready-dev

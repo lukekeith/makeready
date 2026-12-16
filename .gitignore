@@ -26,13 +26,13 @@ Thumbs.db
 # ============================================
 # Server
 # ============================================
-server/src/generated/prisma
-server/certs/
-server/dist/
-server/coverage/
-server/tsconfig.tsbuildinfo
-server/atlas/.schema.hcl
-server/bin/
+packages/server/src/generated/prisma
+packages/server/certs/
+packages/server/dist/
+packages/server/coverage/
+packages/server/tsconfig.tsbuildinfo
+packages/server/atlas/.schema.hcl
+packages/server/bin/
 
 # ============================================
 # iPhone

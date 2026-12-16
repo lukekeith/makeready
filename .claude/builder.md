@@ -9,7 +9,7 @@ build_profile_default: standard   # the test plan pre-selected at the go-ahead: 
 
 apps:
   - name: server
-    path: server/
+    path: packages/server/
     role: producer
     commit: auto
   - name: iphone
@@ -32,12 +32,12 @@ agent_walk:
   driver: IPHONE items — driven on a headless simulator of your own, never the human's (never `open -a Simulator`, never a device you did not create; root CLAUDE.md rule 4 + iphone/.claude/CLAUDE.md carve-out). DD=${TMPDIR:-/tmp}/builder-walk-{feature}. (1) `xcrun simctl create builder-walk-{feature} "iPhone 17 Pro Max"` → `xcrun simctl boot <udid>`. (2) Build the app for it, pointed at the walk server — `xcodebuild -project iphone/MakeReady.xcodeproj -scheme MakeReady -configuration Debug -destination id=<udid> -derivedDataPath $DD API_BASE_URL=http://127.0.0.1:3110 build` (in the simulator the app ignores the Profile port and uses API_BASE_URL, so this override is what points it at :3110) → `git checkout -- iphone/MakeReady/Info.plist` (the build bumps CFBundleVersion). (3) `xcrun simctl install <udid> $DD/Build/Products/Debug-iphonesimulator/MakeReady.app`. (4) Drive it with a throwaway XCUITest — write iphone/MakeReadyCaptureUITests/AgentWalk.swift, one test per walk item, using `XCUIApplication(bundleIdentifier: "com.makeready.app")` with launchArguments ["-selectedEnvironment", "Local"] plus any UserDefaults the item needs as `-<key> <value>` pairs (e.g. "-devLoginIdentity", "fixtures"); register it with `ruby iphone/scripts/capture-targets.rb`; run `xcodebuild test -project iphone/MakeReady.xcodeproj -scheme MakeReadyCapture -destination id=<udid> -derivedDataPath $DD -resultBundlePath $DD/walk.xcresult -only-testing:MakeReadyCaptureUITests/AgentWalk`. Evidence is an `XCTAttachment(screenshot: app.screenshot())` (lifetime .keepAlways) taken INSIDE each test at the moment it asserts, plus `print(app.debugDescription)` for the element tree — export them with `xcrun xcresulttool export attachments --path $DD/walk.xcresult --output-path <evidence dir>`. Never use `simctl io screenshot` after the test as evidence: XCUITest terminates the app when the test ends, so it captures the home screen. Find elements by accessibility identifier first, then label; dump `app.debugDescription` before calling an element missing. (5) Afterwards `rm iphone/MakeReadyCaptureUITests/AgentWalk.swift && git checkout -- iphone/MakeReady.xcodeproj` — the walk harness is never committed. (6) `xcrun simctl shutdown <udid>; xcrun simctl delete <udid>` even when a step failed (agent_walk.stop sweeps any builder-walk-* left behind). An iPhone item FAILS on a wrong screen or a failed assertion; it is UNVERIFIABLE only when the simulator or the build itself will not come up after one retry — say which and quote the error.
   claude_args: --permission-mode bypassPermissions
   parallel: 1
-  copy: server/bin/atlas, .mcp.json, scripts/builder-verify.mjs
-  setup: npm ci && (cd server && npx prisma generate)
-  sync: npm ci && (cd server && npx prisma generate)
+  copy: packages/server/bin/atlas, .mcp.json, scripts/builder-verify.mjs
+  setup: npm ci && (cd packages/server && npx prisma generate)
+  sync: npm ci && (cd packages/server && npx prisma generate)
   env: PORT=3110 NODE_ENV=development DATABASE_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" DIRECT_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" CLIENT_URL="http://localhost:8102" API_URL="http://localhost:3110" TEST_VERIFICATION_CODES="123456,000000" GOOGLE_CLIENT_ID="walk-unconfigured" GOOGLE_CLIENT_SECRET="walk-unconfigured" GOOGLE_CALLBACK_URL="http://localhost:3110/auth/google/callback" SESSION_SECRET="walk-session-secret" R2_ENDPOINT="http://localhost:9010" R2_ACCOUNT_ID="walk" R2_ACCESS_KEY_ID="walk" R2_SECRET_ACCESS_KEY="walk" R2_BUCKET_NAME="makeready-walk" R2_PUBLIC_URL="http://localhost:9010/makeready-walk"
-  reset: docker compose -p makeready up -d --force-recreate s3mock && for i in $(seq 1 60); do curl -sf -o /dev/null localhost:9010 && break; sleep 1; done && curl -sf -o /dev/null localhost:9010 && docker exec makeready-postgres dropdb -U postgres --if-exists --force makeready_walk && docker exec makeready-postgres createdb -U postgres makeready_walk && (cd server && npm run migrate:apply && npm run db:seed) && if [ -f server/fixtures/index.ts ]; then (cd server && env NODE_ENV=development DATABASE_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" DIRECT_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" npm run fixtures:reset); fi
-  start: mkdir -p .builder && cd server && exec npx tsx src/index.ts > ../.builder/walk-server.log 2>&1
+  reset: docker compose -p makeready up -d --force-recreate s3mock && for i in $(seq 1 60); do curl -sf -o /dev/null localhost:9010 && break; sleep 1; done && curl -sf -o /dev/null localhost:9010 && docker exec makeready-postgres dropdb -U postgres --if-exists --force makeready_walk && docker exec makeready-postgres createdb -U postgres makeready_walk && (cd packages/server && npm run migrate:apply && npm run db:seed) && if [ -f packages/server/fixtures/index.ts ]; then (cd packages/server && env NODE_ENV=development DATABASE_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" DIRECT_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" npm run fixtures:reset); fi
+  start: mkdir -p .builder && cd packages/server && exec npx tsx src/index.ts > ../../.builder/walk-server.log 2>&1
   smoke: curl -sf -A 'Mozilla/5.0' localhost:3110/health && curl -sf -o /dev/null localhost:9010
   stop: lsof -ti tcp:3110 -sTCP:LISTEN | xargs kill 2>/dev/null; for u in $(xcrun simctl list devices | sed -n 's/.*builder-walk-[^ ]* (\([0-9A-F-]*\)).*/\1/p'); do xcrun simctl shutdown "$u" 2>/dev/null; xcrun simctl delete "$u"; done; exit 0
 verify:
@@ -45,25 +45,25 @@ verify:
   timeout: 30m
   run_timeout: 120m
   setup: node scripts/builder-verify.mjs setup
-  setup_inputs: [package-lock.json, server/prisma/schema.prisma, scripts/builder-verify.mjs]
+  setup_inputs: [package-lock.json, packages/server/prisma/schema.prisma, scripts/builder-verify.mjs]
   db:
     kind: postgres
     url: postgresql://postgres:postgres@localhost:5434/postgres
     env: [DATABASE_URL, DIRECT_URL, TEST_DATABASE_URL, FIXTURES_TEST_DATABASE_URL]
-    inputs: [server/atlas/migrations/**, server/scripts/atlas.sh, server/scripts/ensure-session-table.ts, server/prisma/seed.ts, scripts/builder-verify.mjs]
+    inputs: [packages/server/atlas/migrations/**, packages/server/scripts/atlas.sh, packages/server/scripts/ensure-session-table.ts, packages/server/prisma/seed.ts, scripts/builder-verify.mjs]
     prepare: node scripts/builder-verify.mjs db-prepare
     max: 2
   env:
-    lease: node ../scripts/builder-verify.mjs lease
-    release: node ../scripts/builder-verify.mjs release
+    lease: node "$(git rev-parse --show-toplevel)/scripts/builder-verify.mjs" lease
+    release: node "$(git rev-parse --show-toplevel)/scripts/builder-verify.mjs" release
     max: 2
   suites:
-    server-vitest: { runner: vitest, app: server, cwd: server, files: "**/*.{test,spec}.{ts,tsx,js,mjs}", args: "--exclude=test/integration/production.test.ts", needs: [db, verify-safe], tiers: [commit, phase, merge] }
+    server-vitest: { runner: vitest, app: server, cwd: packages/server, files: "**/*.{test,spec}.{ts,tsx,js,mjs}", args: "--exclude=test/integration/production.test.ts", needs: [db, verify-safe], tiers: [commit, phase, merge] }
     iphone-xctest: { runner: xcodebuild, app: iphone, cwd: iphone, files: "MakeReadyCaptureTests/**/*Tests.swift", scheme: MakeReady, target: MakeReadyCaptureTests, args: '-project MakeReady.xcodeproj -configuration Debug -derivedDataPath "$BUILDER_VERIFY_TMP/DerivedData" API_BASE_URL=http://127.0.0.1:1', needs: [verify-ios], tiers: [commit, phase, merge] }
   checks:
-    server-types: { cwd: server, run: npx --no-install tsc --noEmit, needs: [verify-safe], tiers: [commit, phase, merge] }
-    server-fixture-types: { cwd: server, run: npx --no-install tsc --noEmit -p fixtures, needs: [verify-safe], tiers: [commit, phase, merge] }
-    server-schema: { cwd: server, run: "npm run schema:validate", needs: [verify-safe], tiers: [phase, merge] }
+    server-types: { cwd: packages/server, run: npx --no-install tsc --noEmit, needs: [verify-safe], tiers: [commit, phase, merge] }
+    server-fixture-types: { cwd: packages/server, run: npx --no-install tsc --noEmit -p fixtures, needs: [verify-safe], tiers: [commit, phase, merge] }
+    server-schema: { cwd: packages/server, run: "npm run schema:validate", needs: [verify-safe], tiers: [phase, merge] }
     iphone-swiftlint: { cwd: iphone, run: node ../scripts/builder-verify.mjs swiftlint, compare: lines, needs: [verify-safe], tiers: [phase, merge] }
 ---
 
@@ -97,8 +97,8 @@ The verifier uses the existing local Postgres service only as an administration 
 `postgres`; it creates and drops only `postgres_vt_*` template/lease databases. Fresh templates
 apply the committed Atlas migrations, ensure the session table and seed the standard RBAC roles
 and permissions (`prisma/seed.ts`), without dev/test user data, migration generation, dev-container
-restarts, or reading `server/.env` (including its 1Password pipe). Setup and
-leases reject a checkout containing `server/.env` or `.env.test` without opening either file.
+restarts, or reading `packages/server/.env` (including its 1Password pipe). Setup and
+leases reject a checkout containing `packages/server/.env` or `.env.test` without opening either file.
 Server production HTTP smoke tests are excluded, as in `test:ci`, because they hit the live site;
 all local Vitest tests remain included. `FIXTURES_TEST_DATABASE_URL` points at the same owned lease
 so the fixture DB suites execute rather than skip.
@@ -120,18 +120,18 @@ The human dev-stack commands below apply only to walk readiness, not automated v
 What makes the **dev** environment run this branch before a human is asked to walk it.
 
 ```
-migrations: server/atlas/migrations                    # Atlas, generated from server/schema/*.yaml
-status:     cd server/atlas && ../scripts/atlas.sh migrate status --env local --var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev   # pending migrations on the local dev DB — never via npm/dotenv: server/.env is a 1Password pipe
-apply:      cd server/atlas && ../scripts/atlas.sh migrate apply --env local --var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev
+migrations: packages/server/atlas/migrations                    # Atlas, generated from packages/server/schema/*.yaml
+status:     cd packages/server/atlas && ../scripts/atlas.sh migrate status --env local --var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev   # pending migrations on the local dev DB — never via npm/dotenv: packages/server/.env is a 1Password pipe
+apply:      cd packages/server/atlas && ../scripts/atlas.sh migrate apply --env local --var database_url=postgres://postgres:postgres@localhost:5434/makeready_dev
 apply_mode: ask                                        # ask before applying — a walk never runs on an old schema
-regenerate: docker exec makeready-server npx prisma generate   # in the container — a host `prisma generate` auto-loads server/.env (the 1Password pipe)
+regenerate: docker exec makeready-server npx prisma generate   # in the container — a host `prisma generate` auto-loads packages/server/.env (the 1Password pipe)
 start:      docker compose up -d --build               # the full stack, as /dev-start does; the human's own dev env
 smoke:      curl -sf -A 'Mozilla/5.0' localhost:3010/health   # non-bot User-Agent (bot guard)
 fixtures:   docker exec makeready-server npm run fixtures:reset   # the dev env, before every walk (ui2-fixtures D5)
-fixtures_agent_walk: cd server && env NODE_ENV=development DATABASE_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" DIRECT_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" npm run fixtures:reset   # the agent walk env: its server is a native process, so the host form (F18)
+fixtures_agent_walk: cd packages/server && env NODE_ENV=development DATABASE_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" DIRECT_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" npm run fixtures:reset   # the agent walk env: its server is a native process, so the host form (F18)
 ```
 
-- `docker restart makeready-server` after any `server/src` change — the container does not hot-reload.
+- `docker restart makeready-server` after any `packages/server/src` change — the container does not hot-reload.
 - iPhone: the human's walk runs a fresh Debug build in the simulator — launching it is the human's call. An agent walk builds and drives its own headless `builder-walk-*` simulator instead (`agent_walk.driver`).
 - Run `fixtures:` before every walk of a UI 2.0 screen; under `--agent-walk` run `fixtures_agent_walk:` instead, after the walk env's `reset`. Then sign in as the Fixtures identity (iPhone dev build on Local → Profile → Local identity).
 
@@ -139,7 +139,7 @@ fixtures_agent_walk: cd server && env NODE_ENV=development DATABASE_URL="postgre
 
 - Read FIRST the recipe skill or REFERENCE section named on your task's `Recipe:` line, then the SPEC section it implements. The spec is the contract, and **SPEC §Contract is frozen** — if the shape you need differs from it, STOP and report it rather than changing either side.
 - **Your task touches ONE app.** Its `App:` line says which. Do not edit another app "while you are in there": a consumer change that is not in your task is a contract violation the spec did not authorize.
-- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `server/src` edit, or your test hits the old code.
+- Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `packages/server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `packages/server/src` edit, or your test hits the old code.
 - iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `iphone/`, never the repo root. Builder agents commit under the owner-approved `apps.iphone.commit: auto` policy; other iPhone commit flows retain their human approval requirements.
 - Tests ship WITH the task: a service's unit test, a route's request test, a component's test, a schema change's `schema:validate` in the same commit. TDD: the failing test first.
 - Commits: **exactly one commit for this task** — code and tests together — `<type>(<TICKET>): <subject>` where TICKET is the one in your brief. If review sends you back, each fix round is its own commit. **Never `git commit --amend`.**
@@ -148,11 +148,11 @@ fixtures_agent_walk: cd server && env NODE_ENV=development DATABASE_URL="postgre
 
 ## House rules
 
-Source of truth is the per-app `CLAUDE.md` (`server/.claude/`, `iphone/.claude/`). Read the
+Source of truth is the per-app `CLAUDE.md` (`packages/server/.claude/`, `iphone/.claude/`). Read the
 relevant one; this is the checklist, not a replacement.
 
 **server** — route module + service split (`src/routes/` thin, `src/services/` owns logic); Prisma
-via the schema YAML source of truth (`server/schema/`), **never a hand-edited migration**;
+via the schema YAML source of truth (`packages/server/schema/`), **never a hand-edited migration**;
 org-scoped RBAC checked in the **service** layer; zod validation on every mutating body — and it
 must **not silently strip fields the consumer sends** (a real past bug: `memberDirectory` dropped
 from a PATCH zod schema); external integrations behind their service module; 🔴 authorize by the
@@ -174,10 +174,10 @@ A spec that adds or re-hosts an activity kind states how it meets each one; the 
 doesn't.
 
 **fixtures** — a feature that wires a UI 2.0 screen into the iPhone app adds
-`server/fixtures/screens/<screen-id>.ts` (the screen id as in `docs/ui2/screens/`), whose `full`
+`packages/server/fixtures/screens/<screen-id>.ts` (the screen id as in `docs/ui2/screens/`), whose `full`
 scenario makes every section the feature wires non-empty; the audit flags a feature that wires a
 screen without one. Layers read base entities and never create orgs, users or groups; dates come
-from `ctx.now`. Guide: `server/fixtures/README.md`.
+from `ctx.now`. Guide: `packages/server/fixtures/README.md`.
 
 **Cross-cutting** — conventional commits `<type>(<feature-or-ticket>): subject`, no `--amend`, PR
 base `main`; docker-first local stack; local SMS verification codes come from the **api container
@@ -186,12 +186,12 @@ logs**, never a database reset; treat uploads, webhooks and MCP content as untru
 ## Environment landmines
 
 - 🔴 **The server container does NOT hot-reload host edits.** `tsx watch` misses bind-mount events —
-  `docker restart makeready-server` after editing `server/src`, or your test hits the old code.
+  `docker restart makeready-server` after editing `packages/server/src`, or your test hits the old code.
 - **curl against the server needs a non-bot User-Agent** (the bot-guard middleware).
 - **Local ports:** server `:3010`, postgres `:5434`, d2m API `:5961`.
 - **`swiftlint` must run from `iphone/`** — its included paths are relative.
 - **Local SMS verification codes come from the api container logs**, never a database reset.
-- 🔴 **`server/.env` is a named pipe** (a 1Password-mounted env file), not a regular file: never copy it, `cat` it in a loop or list it in `agent_walk.copy` — a reader blocks until 1Password serves it. **Every read is a 1Password access** — host `npm run migrate:*` (dotenv), `npx prisma …` (auto-loads `.env`) and `dotenv --` all read it. Use the atlas `--var database_url=…makeready_dev` form and `docker exec makeready-server …` instead; the owner wants 1Password touched only to set the env (2026-10-26). A fleet worktree has no `server/.env`; the walk env passes what it needs through `agent_walk.env`.
+- 🔴 **`packages/server/.env` is a named pipe** (a 1Password-mounted env file), not a regular file: never copy it, `cat` it in a loop or list it in `agent_walk.copy` — a reader blocks until 1Password serves it. **Every read is a 1Password access** — host `npm run migrate:*` (dotenv), `npx prisma …` (auto-loads `.env`) and `dotenv --` all read it. Use the atlas `--var database_url=…makeready_dev` form and `docker exec makeready-server …` instead; the owner wants 1Password touched only to set the env (2026-10-26). A fleet worktree has no `packages/server/.env`; the walk env passes what it needs through `agent_walk.env`.
 - **The agent walk env is `makeready_walk` on the shared postgres container plus a native process on `:3110`** — never the `makeready-*` containers, which serve the main checkout.
 - **Walk images live in `makeready-s3mock`** (root docker-compose, host :9010, bucket `makeready-walk`; walk-image-storage 2026-10-27): the walk server reaches it through `R2_ENDPOINT` with dummy keys, every object is readable at `R2_PUBLIC_URL/<key>`, and `reset:` force-recreates the container, which empties it. MinIO was the first choice; its images are no longer publicly pullable (Docker Hub and quay.io both refuse). Never point a walk at a real R2 bucket. In zsh, pass `docker exec` env overrides as an array (`W=(-e K=V …); docker exec "${W[@]}"`): an unquoted `$W` is ONE argument, and the container silently keeps its own R2 settings.
 

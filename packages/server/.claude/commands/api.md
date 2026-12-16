@@ -158,7 +158,7 @@ When adding or modifying database models:
 
 2. **Run migration**:
    ```bash
-   cd server
+   cd packages/server
    npx prisma migrate dev --name add_resource_name
    ```
 
@@ -335,7 +335,7 @@ After successfully creating/updating APIs, tell the user:
 
 **Next steps:**
 1. Test endpoints in Postman (import from postman/)
-2. Start server: cd server && npm run dev
+2. Start server: cd packages/server && npm run dev
 3. Test in browser or API client
 
 **Example request:**

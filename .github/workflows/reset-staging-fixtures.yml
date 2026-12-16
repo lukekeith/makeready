@@ -59,7 +59,7 @@ jobs:
       FIXTURES_STAGING_DB_ENDPOINT: ${{ secrets.FIXTURES_STAGING_DB_ENDPOINT }}
     defaults:
       run:
-        working-directory: server
+        working-directory: packages/server
     steps:
       - name: Verify secrets are present
         id: secrets
