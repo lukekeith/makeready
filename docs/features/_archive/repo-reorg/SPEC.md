@@ -1,5 +1,5 @@
 # repo-reorg — spec
-> ✅ SIGNED OFF 2026-12-16 — 8b8da000 · by Luke: "Looks right"
+> ✅ SHIPPED 2026-12-16 — merged 8b8da000 · no ticket · signed off by Luke: "Looks right" · not verified
 > lg · no ticket
 
 ## Idea
