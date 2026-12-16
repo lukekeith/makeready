@@ -42,8 +42,8 @@ export const previewPayloadSchema = z
         title: z.string().nullable(),
         /** `Lesson.position`; null when a scheduled lesson has no `lessonId`. */
         dayNumber: z.number().int().nullable(),
-        /** ISO date (`YYYY-MM-DD`) for a scheduled-lesson preview; else null. */
-        scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+        /** The send timestamp (ISO 8601, UTC) for a scheduled-lesson preview, formatted by the client in the device time zone; else null. */
+        scheduledDate: z.string().datetime().nullable(),
         estimatedSeconds: z.number().nullable(),
       })
       .strict(),

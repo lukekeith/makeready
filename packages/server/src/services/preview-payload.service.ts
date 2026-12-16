@@ -67,7 +67,7 @@ export async function buildPreviewPayload(claims: PreviewClaims, token: string):
     })
     if (!scheduled) throw new ContentError(404, 'PREVIEW_GONE', 'This preview is no longer available')
     dayNumber = scheduled.lessonId ? version.lesson.position : null
-    scheduledDate = scheduled.scheduledDate.toISOString().slice(0, 10)
+    scheduledDate = scheduled.scheduledDate.toISOString()
   }
 
   // D29: a canvas Bible page is sent as flow whatever the write-time flag says.

@@ -148,7 +148,16 @@ describe('C3 GET /api/preview/:token', () => {
     const t = signPreviewToken(claims(s.versionIds[0], undefined, s.scheduledLessonIds[0]))
     const res = await get(t)
     expect(res.status).toBe(200)
-    expect(res.body.lesson.scheduledDate).toMatch(/^\d{4}-\d\d-\d\d$/)
+    expect(res.body.lesson.scheduledDate).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/)
+    expect(previewPayloadSchema.safeParse(res.body).success).toBe(true)
+  })
+
+  it('the scheduled date is the full send timestamp, not its UTC calendar day', async () => {
+    const late = new Date('2026-03-05T01:30:00.000Z') // 19:30 the evening before in US Central
+    await prisma.scheduledLesson.update({ where: { id: s.scheduledLessonIds[0] }, data: { scheduledDate: late } })
+    const res = await get(signPreviewToken(claims(s.versionIds[0], undefined, s.scheduledLessonIds[0])))
+    expect(res.status).toBe(200)
+    expect(res.body.lesson.scheduledDate).toBe('2026-03-05T01:30:00.000Z')
     expect(previewPayloadSchema.safeParse(res.body).success).toBe(true)
   })
 
