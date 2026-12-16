@@ -32,7 +32,7 @@ const variants: Record<string, { kind: string; theme?: string; edit?: (payload: 
 }
 
 /** Opens `/preview/t` with C3 serving only the named page (so it is the active one) and C5 the fixture catalogue. */
-export async function gotoPage(page: Page, variant: keyof typeof variants): Promise<void> {
+export async function gotoPage(page: Page, variant: keyof typeof variants, query = ''): Promise<void> {
   const { kind, theme, edit } = variants[variant]
   const payload = JSON.parse(fixture('preview-payload.json'))
   const target = payload.activities.find((a: { kind: string }) => a.kind === kind)
@@ -42,6 +42,6 @@ export async function gotoPage(page: Page, variant: keyof typeof variants): Prom
   await serveFixtures(page)
   await page.route('**/api/preview/*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) }))
   await page.route('**/api/preview/*/captions/*', (route) => route.fulfill({ status: 200, contentType: 'text/vtt', body: 'WEBVTT\n\n00:00.000 --> 00:02.000\nHello\n' }))
-  await page.goto('/preview/t')
+  await page.goto(`/preview/t${query}`)
   await page.locator('[data-status="ready"]').waitFor()
 }

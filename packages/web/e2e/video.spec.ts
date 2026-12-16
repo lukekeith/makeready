@@ -16,3 +16,15 @@ test('a YouTube page embeds its video', async ({ page }) => {
   await gotoPage(page, 'youtube')
   await expect(page.locator('iframe')).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/)
 })
+
+test('muted=1 starts the video and the YouTube embed muted (P14)', async ({ page }) => {
+  await gotoPage(page, 'video-with-captions', '?muted=1')
+  await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.muted)).toBe(true)
+  await gotoPage(page, 'youtube', '?muted=1')
+  await expect(page.locator('iframe')).toHaveAttribute('src', /mute=1/)
+})
+
+test('without muted the YouTube embed is not muted', async ({ page }) => {
+  await gotoPage(page, 'youtube')
+  await expect(page.locator('iframe')).not.toHaveAttribute('src', /mute=1/)
+})
