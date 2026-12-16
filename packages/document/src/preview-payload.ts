@@ -1,12 +1,19 @@
 /**
- * member-preview C3 (D17, D28): the zod schema of `GET /api/preview/:token`'s body, which the web validates its fixtures against.
+ * member-preview C3 (D17, D28): the zod schema of `GET /api/preview/:token`'s body, which the server's tests pin D28 with and the web's fixtures validate against (the web's own parse is `previewPayloadClientSchema`).
  * The documents stay open (`passthrough`): the viewer parses each with `parseActivityDocument`.
  */
 import { z } from 'zod'
 import { ACTIVITY_KINDS } from './schema.js'
 
-const previewMediaEntry = z
-  .object({
+/**
+ * The schema is built twice from one shape: strict (the server's no-leak tests pin D28 with it) and tolerant (the web's parse,
+ * so an additive server change never breaks a build already loaded). Tolerant objects strip unknown fields and accept any
+ * activity `kind`; the web draws nothing for a kind it does not know (D37).
+ */
+function buildPreviewPayloadSchema<Kind extends z.ZodTypeAny>(strict: boolean, kind: Kind) {
+  const shape = <T extends z.ZodRawShape>(fields: T) => (strict ? z.object(fields).strict() : z.object(fields))
+
+  const previewMediaEntry = shape({
     url: z.string(),
     width: z.number().optional(),
     height: z.number().optional(),
@@ -19,10 +26,8 @@ const previewMediaEntry = z
     /** `/api/preview/<token>/captions/<videoId>`, only when the transcript is ready (D18). */
     captionsUrl: z.string().optional(),
   })
-  .strict()
 
-const previewYouTube = z
-  .object({
+  const previewYouTube = shape({
     videoId: z.string(),
     title: z.string(),
     channelTitle: z.string(),
@@ -31,40 +36,42 @@ const previewYouTube = z
     embeddable: z.boolean(),
     privacyStatus: z.string(),
   })
-  .strict()
 
-export const previewPayloadSchema = z
-  .object({
+  return shape({
     preview: z.literal(true),
-    lesson: z
-      .object({
-        id: z.string(),
-        title: z.string().nullable(),
-        /** `Lesson.position`; null when a scheduled lesson has no `lessonId`. */
-        dayNumber: z.number().int().nullable(),
-        /** The send timestamp (ISO 8601, UTC) for a scheduled-lesson preview, formatted by the client in the device time zone; else null. */
-        scheduledDate: z.string().datetime().nullable(),
-        estimatedSeconds: z.number().nullable(),
-      })
-      .strict(),
+    lesson: shape({
+      id: z.string(),
+      title: z.string().nullable(),
+      /** `Lesson.position`; null when a scheduled lesson has no `lessonId`. */
+      dayNumber: z.number().int().nullable(),
+      /** The send timestamp (ISO 8601, UTC) for a scheduled-lesson preview, formatted by the client in the device time zone; else null. */
+      scheduledDate: z.string().datetime().nullable(),
+      estimatedSeconds: z.number().nullable(),
+    }),
     activities: z.array(
-      z
-        .object({
-          activityKey: z.string(),
-          position: z.number().int(),
-          kind: z.enum(ACTIVITY_KINDS),
-          title: z.string().nullable(),
-          document: z.object({}).passthrough(),
-          youtube: previewYouTube.nullable(),
-        })
-        .strict(),
+      shape({
+        activityKey: z.string(),
+        position: z.number().int(),
+        kind,
+        title: z.string().nullable(),
+        document: z.object({}).passthrough(),
+        youtube: previewYouTube.nullable(),
+      }),
     ),
     media: z.record(previewMediaEntry),
-    progress: z.object({ lesson: z.null(), activities: z.object({}).strict() }).strict(),
+    progress: shape({ lesson: z.null(), activities: z.object({}).strict() }),
     responses: z.object({}).strict(),
     next: z.null(),
     streak: z.null(),
   })
-  .strict()
+}
+
+export const previewPayloadSchema = buildPreviewPayloadSchema(true, z.enum(ACTIVITY_KINDS))
+
+/** The web's parse of C3: unknown fields are dropped and any activity `kind` is accepted. */
+export const previewPayloadClientSchema = buildPreviewPayloadSchema(false, z.string())
 
 export type PreviewPayload = z.infer<typeof previewPayloadSchema>
+
+/** What the web holds after parsing: `kind` is any string, since a newer server may send a kind this build cannot draw. */
+export type ClientPreviewPayload = z.infer<typeof previewPayloadClientSchema>

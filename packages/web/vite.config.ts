@@ -9,6 +9,8 @@ export default defineConfig({
   resolve: { alias: { '@makeready/document': fileURLToPath(new URL('../document/src/index.ts', import.meta.url)) } },
   server: {
     host: true,
+    // The phone reaches the dev server by the Mac's Tailscale name (`lukes-macbook-pro`, D31), which Vite's host check refuses unless every host is allowed. Dev-only and local-only (D4).
+    allowedHosts: true,
     port: Number(process.env.MEMBER_APP_PORT ?? 5180),
     proxy: { '/api': process.env.MEMBER_API_TARGET ?? 'http://localhost:3010' },
   },

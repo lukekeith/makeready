@@ -79,6 +79,25 @@ describe('PreviewStore', () => {
     expect(posted).toEqual([])
   })
 
+  it('a payload with extra fields and an unknown activity kind still loads (D37, additive server changes)', async () => {
+    const body: any = structuredClone(payloadFixture)
+    body.futureField = 1
+    body.lesson.futureField = 'x'
+    body.activities[0].futureField = true
+    body.activities.push({ ...structuredClone(body.activities[0]), activityKey: 'act-future', kind: 'hologram' })
+    const first = Object.values(body.media)[0] as any
+    if (first) first.futureField = 1
+    expect(previewPayloadSchema.safeParse(body).success).toBe(false)
+    mockFetch({
+      '/api/preview/t': { status: 200, body },
+      '/api/design-catalogue': { status: 200, body: fixture('design-catalogue.json') },
+    })
+    const s = new PreviewStore()
+    await s.load('t')
+    expect(s.status).toBe('ready')
+    expect(s.payload?.activities.map((a) => a.kind)).not.toContain('hologram')
+  })
+
   it('the token is URL-encoded into the path', async () => {
     const calls = mockFetch({
       '/api/preview/a%2Fb': { status: 410, body: {} },

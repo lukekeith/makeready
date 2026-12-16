@@ -1,4 +1,4 @@
-import type { PreviewPayload } from '@makeready/document'
+import type { ClientPreviewPayload as PreviewPayload } from '@makeready/document'
 
 type MediaMap = PreviewPayload['media']
 

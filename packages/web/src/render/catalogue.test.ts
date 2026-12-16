@@ -3,7 +3,7 @@ import catalogue from '../../e2e/fixtures/design-catalogue.json'
 import type { DesignCatalogue } from '../stores/PreviewStore'
 import { lookupCover, lookupTheme } from './catalogue'
 
-const cat = catalogue as DesignCatalogue
+const cat = { ...catalogue, version: String(catalogue.version) } as DesignCatalogue
 
 describe('theme lookup (D37)', () => {
   it('lookupCover falls back to middle', () => {
