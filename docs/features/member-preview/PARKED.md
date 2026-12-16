@@ -67,3 +67,4 @@ Alternatives:
 - 2026-12-16 parked — phases 3–4 closed green; d2m's handover for Task 15 stalled with no worker running, and tokens.css (F12) is still missing
 - 2026-12-16 unparked by a person — named to /builder:agent or /builder:fleet
 - 2026-12-16 parked — d2m restarted and Task 15–16 landed; phase 5 closed green; phase 6 waits on tokens.css, which d2m doesn't produce yet (F12)
+- 2026-12-16 unparked by a person — named to /builder:agent or /builder:fleet

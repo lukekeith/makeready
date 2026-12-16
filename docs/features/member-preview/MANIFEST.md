@@ -15,5 +15,5 @@ walk: none
 verify: none
 ui2: none
 auto: off
-blocked: "the web preview app can't start: its design tokens file (packages/web/src/styles/tokens.css) isn't on the target branch, and d2m doesn't produce it yet (D13, D14, F12) — next: have d2m write and commit tokens.css on feature/member-experience, then /builder:agent"
+blocked: none
 agent-walk: on 2026-12-16
