@@ -15,5 +15,5 @@ walk: none
 verify: none
 ui2: none
 auto: off
-blocked: "the new web app has no test suites or checks in the builder config, so its phases can't be gated; adding them is the owner's job (F10, D25) — next: add F10's config lines to .claude/builder.md on feature/member-experience, then /builder:agent"
+blocked: none
 agent-walk: on 2026-12-16

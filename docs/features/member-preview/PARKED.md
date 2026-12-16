@@ -64,3 +64,4 @@ phase 3. Editing the config on this branch breaks D25, and the fleet would park 
 - 2026-12-16 parked — the new web app has no test suites or checks in the builder config yet, so its phases cannot be gated (F10, D25)
 - 2026-12-16 unparked by the fleet — automatic retry 1 of 2
 - 2026-12-16 parked — cause unchanged; reclassified `human-step` so the fleet stops auto-retrying it
+- 2026-12-16 unparked by a person — named to /builder:agent or /builder:fleet
