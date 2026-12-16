@@ -1,5 +1,5 @@
 # text-edit-in-place — spec
-> ✅ SIGNED OFF 2026-12-15 — 55916baa · by Luke: "PASS"
+> ✅ SHIPPED 2026-12-15 — merged 55916baa · no ticket · signed off by Luke: "PASS" · not verified
 > md · no ticket
 
 ## Idea
