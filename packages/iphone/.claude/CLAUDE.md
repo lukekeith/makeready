@@ -4,38 +4,23 @@
 
 **This is the iPhone Swift/SwiftUI project ONLY. Do NOT use patterns from other projects.**
 
-When working in `/Users/lukekeith/www/makeready/iphone/`:
+When working in `/Users/lukekeith/www/makeready/packages/iphone/`:
 - ✅ ONLY use Swift/SwiftUI patterns
-- ✅ ONLY use slash commands from `iphone/.claude/commands/`
+- ✅ ONLY use slash commands from `packages/iphone/.claude/commands/`
 - ✅ ONLY reference iPhone component architecture
 - ❌ NEVER use React/TypeScript/web client patterns
-- ❌ NEVER use slash commands from root `.claude/commands/` (those are for web client)
+- ❌ NEVER use patterns from the legacy web app (it left the repo; a reference copy is at `~/www/makeready-legacy/`)
 - ❌ NEVER mention CVA, SCSS, Storybook, MobX, or other web technologies
 
 **If you accidentally reference web patterns, STOP immediately and correct yourself.**
 
 ---
 
-## 🌐 Web Client MCP Server (makeready-client)
+## 🌐 Links into the web app
 
-**When creating links, URLs, deep links, or anything that interfaces with the web app (app.makeready.org), ALWAYS use the `makeready-client` MCP tools first to get accurate route paths and page structure.**
-
-Available MCP tools:
-- `mcp__makeready-client__list_routes` - List all web routes (filter by section, method, or path)
-- `mcp__makeready-client__get_route_detail` - Get full details for a specific route
-- `mcp__makeready-client__list_components` - List web UI components
-- `mcp__makeready-client__get_component_detail` - Get component documentation
-- `mcp__makeready-client__list_pages` - List all pages and layouts
-- `mcp__makeready-client__list_stores` - List client stores
-- `mcp__makeready-client__search_client` - Search the client codebase
-
-**When to use:**
-- Building URLs that link to the web app (e.g., invite links, share links, deep links)
-- Ensuring route paths match the actual web app routes
-- Understanding what pages/views exist on the web side
-- Coordinating features between iPhone and web apps
-
-**Web app base URL:** `https://app.makeready.org`
+Links that open the web app (`app.makeready.org` — invite, join and share links) come from the server,
+which builds them from its `CLIENT_URL`. The legacy web app is frozen on its last deploy and has left
+this repo, so there is no MCP server for its routes; never hand-build a web URL in the app.
 
 ---
 
@@ -90,9 +75,9 @@ This includes:
 **Exception:** You may run `xcrun simctl list` to check available simulators, but NEVER build, install, or launch without permission.
 
 **Named carve-out — d2m's render lane (owner ruling 2026-09-08; moved 2026-10-30).**
-d2m captures UI 2.0 previews through `iphone/capture/capture.sh` (stills) and
-`iphone/capture/record.sh` (recordings) — its project settings `renderCmd` / `recordCmd`, with
-jobs under `iphone/capture/fixtures/ztmp-ui2`. A capture d2m starts (its Capture button, its build
+d2m captures UI 2.0 previews through `packages/iphone/capture/capture.sh` (stills) and
+`packages/iphone/capture/record.sh` (recordings) — its project settings `renderCmd` / `recordCmd`, with
+jobs under `packages/iphone/capture/fixtures/ztmp-ui2`. A capture d2m starts (its Capture button, its build
 runs, or its capture API) may run those scripts **without asking**, including the `xcodebuild` and
 `simctl` calls they make. Asking d2m to capture IS the permission. (The old `capture/` tool and
 its `node capture/runners/ui2/capture.mjs` were removed 2026-10-30.)
@@ -107,7 +92,7 @@ compiles".
 create`/`boot`/`install`/`launch`/`io screenshot`/`shutdown`/`delete` a simulator **it created
 itself, named `builder-walk-<feature>`**, run `xcodebuild build` and `xcodebuild test` against it
 with a DerivedData path outside the repo, and write a throwaway
-`MakeReadyCaptureUITests/AgentWalk.swift` (registered via `ruby iphone/scripts/capture-targets.rb`)
+`MakeReadyCaptureUITests/AgentWalk.swift` (registered via `ruby packages/iphone/scripts/capture-targets.rb`)
 — the exact procedure is `agent_walk.driver` in `.claude/builder.md`. Handing the feature to agents
 IS the permission. It never touches a simulator it did not create, never opens Simulator.app, never
 commits the walk harness or the `Info.plist` version bump, and deletes its simulator when done.
@@ -217,10 +202,10 @@ outside `Typography.swift`, no `asyncAfter(deadline:)` choreography, formatters 
 `static`, no lazy containers in animated overlay files, and **no server collection held in
 a view's `@State`** (`server_collection_in_view_state` — the state rule below). The ~1,000
 existing violations (2,449 at gate creation) are grandfathered in
-`iphone/.swiftlint-baseline.json` — never regenerate the baseline to silence a new
+`packages/iphone/.swiftlint-baseline.json` — never regenerate the baseline to silence a new
 violation; fix the code, or (for a consciously-accepted case like a toast timer) regenerate
 deliberately and say so in the commit message:
-`cd iphone && swiftlint lint --write-baseline .swiftlint-baseline.json`
+`cd packages/iphone && swiftlint lint --write-baseline .swiftlint-baseline.json`
 
 ---
 
@@ -557,7 +542,7 @@ This is the **MakeReady iPhone App** - a native iOS application built with Swift
 ## 🏗️ Project Structure
 
 ```
-iphone/
+packages/iphone/
 ├── MakeReady.xcodeproj/     # Xcode project
 ├── MakeReady/
 │   ├── MakeReadyApp.swift   # App entry point
@@ -572,7 +557,7 @@ iphone/
 │   │   └── Persistence/             # Disk caching
 │   │
 │   │   (Pages/, Components/ and MainView are legacy 1.0 UI — on disk but OUT of the app
-│   │    target since ui2-shell; the app target compiles UI2/ + iphone/MakeReadyUI/)
+│   │    target since ui2-shell; the app target compiles UI2/ + packages/iphone/MakeReadyUI/)
 │   ├── Pages/               # Page views (use AppState + Actions)
 │   │   ├── View/            # Main tab pages
 │   │   ├── Manage/          # Management pages (programs, groups, etc.)
@@ -919,7 +904,7 @@ Text("Title")
 
 ```bash
 # Build the app
-cd iphone
+cd packages/iphone
 xcodebuild -project MakeReady.xcodeproj \
   -scheme MakeReady \
   -sdk iphonesimulator \
@@ -1069,7 +1054,7 @@ if let user = authManager.currentUser {
 
 1. Create `MyPage.swift` in `/MakeReady/`
 2. Use `PageHeader` for primary pages or `PageTitle` for secondary pages
-3. Wire it from a container under `MakeReady/UI2/` (UI 2.0 views live in `iphone/MakeReadyUI/`, built by d2m)
+3. Wire it from a container under `MakeReady/UI2/` (UI 2.0 views live in `packages/iphone/MakeReadyUI/`, built by d2m)
 4. Include `#Preview` at bottom
 
 ### Add New Component
@@ -1398,7 +1383,7 @@ The app automatically switches between local development and production environm
 | **Staging** (`MakeReady Staging` scheme) | YES (switcher lists Staging and Production only) | https://staging.api.makeready.org | Disabled |
 | **Release (Archive)** | NO | https://api.makeready.org | Disabled |
 
-Defined in the `iphone/*.xcconfig` files (`Debug`, `Release`, `Staging`) and resolved at runtime by `MakeReady/Configuration.swift`. With DEV_MODE on, the selected environment persists in UserDefaults. It defaults to Production in Debug and to Staging in the Staging build, until changed. On a physical device, Local uses the IP/port configured on the Profile screen (default `192.168.1.65:3010`).
+Defined in the `packages/iphone/*.xcconfig` files (`Debug`, `Release`, `Staging`) and resolved at runtime by `MakeReady/Configuration.swift`. With DEV_MODE on, the selected environment persists in UserDefaults. It defaults to Production in Debug and to Staging in the Staging build, until changed. On a physical device, Local uses the IP/port configured on the Profile screen (default `192.168.1.65:3010`).
 
 ### For Local Development
 

@@ -35,7 +35,7 @@ This guide explains the best-practice multi-environment setup for iOS developmen
 ## File Structure
 
 ```
-iphone/
+packages/iphone/
 ├── MakeReady/
 │   ├── Configuration/
 │   │   ├── Debug.xcconfig         ← Local with debugger

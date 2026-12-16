@@ -23,7 +23,7 @@ MARKETING_VERSION = 2.3.2
 DEV_MODE = YES
 
 // Fixture sign-in key: empty here, only the Staging build carries one
-// Empty unless iphone/Staging.local.xcconfig (git-ignored) sets it: the Test data picker on Staging.
+// Empty unless packages/iphone/Staging.local.xcconfig (git-ignored) sets it: the Test data picker on Staging.
 FIXTURE_ACCESS_KEY =
 #include? "Staging.local.xcconfig"
 

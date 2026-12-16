@@ -5,12 +5,12 @@ on:
     branches: [main, develop]
     paths:
       - 'packages/server/**'
-      - 'iphone/**'
+      - 'packages/iphone/**'
   pull_request:
     branches: [main, develop]
     paths:
       - 'packages/server/**'
-      - 'iphone/**'
+      - 'packages/iphone/**'
 
 concurrency:
   group: ci-${{ github.ref }}

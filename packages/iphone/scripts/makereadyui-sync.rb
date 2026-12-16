@@ -1,16 +1,16 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 #
-# Make every Swift file under iphone/MakeReadyUI/ a member of the MakeReadyUI
+# Make every Swift file under packages/iphone/MakeReadyUI/ a member of the MakeReadyUI
 # framework target, and every .xcassets under it a RESOURCE of that target
 # (ui2-shell SPEC D1/D29).
 #
 # MakeReadyUI is its own Swift module, so its types carry no prefix. The sources
-# sit in iphone/MakeReadyUI/, beside iphone/MakeReady/ (D23), and the group is
+# sit in packages/iphone/MakeReadyUI/, beside packages/iphone/MakeReady/ (D23), and the group is
 # parented under the project's main group. Every source and catalog is ALSO a
 # member of the MakeReady app target (D29): the app compiles the 2.0 views into
 # its own module and never links the framework (a Release archive cannot use
-# `@testable import`). Run `ruby iphone/scripts/capture-targets.rb` afterwards so
+# `@testable import`). Run `ruby packages/iphone/scripts/capture-targets.rb` afterwards so
 # the MakeReadyCapture target picks up the app target's new files.
 #
 # The project has no file-system-synchronised groups (objectVersion 56), so a
@@ -22,9 +22,9 @@
 require 'xcodeproj'
 require 'pathname'
 
-repo_root    = Pathname.new(__dir__).parent.parent
-project_path = repo_root.join('iphone/MakeReady.xcodeproj')
-preview_dir  = repo_root.join('iphone/MakeReadyUI')
+iphone_root  = Pathname.new(__dir__).parent  # packages/iphone
+project_path = iphone_root.join('MakeReady.xcodeproj')
+preview_dir  = iphone_root.join('MakeReadyUI')
 
 abort("no MakeReadyUI directory at #{preview_dir}") unless preview_dir.directory?
 
@@ -33,7 +33,7 @@ target  = project.targets.find { |t| t.name == 'MakeReadyUI' }
 abort('MakeReadyUI target not found') if target.nil?
 app = project.targets.find { |t| t.name == 'MakeReady' } || abort('MakeReady target not found')
 
-# The group sits under the MAIN group (iphone/MakeReadyUI beside iphone/MakeReady),
+# The group sits under the MAIN group (packages/iphone/MakeReadyUI beside packages/iphone/MakeReady),
 # recorded with a relative path.
 group = project.main_group.find_subpath('MakeReadyUI', true)
 group.set_source_tree('<group>')

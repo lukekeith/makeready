@@ -15,6 +15,6 @@ DEV_MODE = YES
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = STAGING
 ENABLE_USER_SCRIPT_SANDBOXING = NO
 
-// Empty unless iphone/Staging.local.xcconfig (git-ignored) sets it. Alphanumeric only.
+// Empty unless packages/iphone/Staging.local.xcconfig (git-ignored) sets it. Alphanumeric only.
 FIXTURE_ACCESS_KEY =
 #include? "Staging.local.xcconfig"

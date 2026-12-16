@@ -235,7 +235,7 @@ const components = res.components.map((r) => ({
 // requirements? A Swift file under the preview dir that names the id (d2m builds the previews;
 // the old capture/fixtures/ui2 discriminator went with capture/, 2026-10-30). Matching on
 // FILENAME alone is wrong: a glyph asset named `c034-…` is not a built component.
-const previewDir = 'iphone/MakeReadyUI'
+const previewDir = 'packages/iphone/MakeReadyUI'
 const previewSources = existsSync(join(ROOT, previewDir))
   ? readdirSync(join(ROOT, previewDir))
       .filter((f) => f.endsWith('.swift'))

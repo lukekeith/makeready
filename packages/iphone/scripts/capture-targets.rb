@@ -24,9 +24,9 @@ require 'pathname'
 CHECK = ARGV.include?('--check')
 SHARED = %w[ViewRegistry.swift CaptureFixture.swift CaptureEnvironment.swift StubAPIClient.swift].freeze
 
-repo_root    = Pathname.new(__dir__).parent.parent
-project_path = ENV['CAPTURE_TARGETS_PROJECT'] || repo_root.join('iphone/MakeReady.xcodeproj').to_s
-own_dir      = repo_root.join('iphone/MakeReadyCapture')
+iphone_root  = Pathname.new(__dir__).parent  # packages/iphone
+project_path = ENV['CAPTURE_TARGETS_PROJECT'] || iphone_root.join('MakeReady.xcodeproj').to_s
+own_dir      = iphone_root.join('MakeReadyCapture')
 
 project = Xcodeproj::Project.open(project_path)
 find = ->(name) { project.targets.find { |t| t.name == name } || abort("#{name} target not found") }
@@ -162,7 +162,7 @@ if uitests
       ui_group.set_path('MakeReadyCaptureUITests')
     end
     existing = ui_group.files.to_h { |f| [f.path, f] }
-    Dir.glob(repo_root.join('iphone/MakeReadyCaptureUITests/*.swift')).sort.map { |p| File.basename(p) }.each do |name|
+    Dir.glob(iphone_root.join('MakeReadyCaptureUITests/*.swift')).sort.map { |p| File.basename(p) }.each do |name|
       ref = existing[name]
       if ref.nil?
         changes << "add MakeReadyCaptureUITests/#{name}"
@@ -199,7 +199,7 @@ if changes.empty?
   exit 0
 end
 if CHECK
-  warn "MakeReadyCapture is out of sync with MakeReady:\n  #{changes.join("\n  ")}\nrun: ruby iphone/scripts/capture-targets.rb"
+  warn "MakeReadyCapture is out of sync with MakeReady:\n  #{changes.join("\n  ")}\nrun: ruby packages/iphone/scripts/capture-targets.rb"
   exit 3
 end
 project.save

@@ -5,10 +5,10 @@
 require 'xcodeproj'
 require 'pathname'
 
-root = Pathname.new(__dir__).parent.parent
-project = Xcodeproj::Project.open(root.join('iphone/MakeReady.xcodeproj').to_s)
+root = Pathname.new(__dir__).parent  # packages/iphone
+project = Xcodeproj::Project.open(root.join('MakeReady.xcodeproj').to_s)
 app = project.targets.find { |t| t.name == 'MakeReady' } || abort('MakeReady target not found')
-base = root.join('iphone/MakeReady')
+base = root.join('MakeReady')
 
 REMOVE_DIRS  = %w[Pages Components Fixtures].freeze
 REMOVE_FILES = %w[

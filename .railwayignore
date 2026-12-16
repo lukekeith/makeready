@@ -1,5 +1,5 @@
 .git/
-iphone/
+packages/iphone/
 node_modules/
 **/node_modules/
 packages/server/.hf-cache/

@@ -7,7 +7,7 @@ Native iOS application built with Swift and SwiftUI.
 This iPhone app follows the MakeReady architecture patterns adapted for SwiftUI:
 
 ```
-iphone/
+packages/iphone/
 ├── MakeReady.xcodeproj/          # Xcode project
 ├── MakeReady/
 │   ├── MakeReadyApp.swift         # App entry point
@@ -35,7 +35,7 @@ iphone/
 
 1. **Open the project**:
    ```bash
-   cd iphone
+   cd packages/iphone
    open MakeReady.xcodeproj
    ```
 
@@ -251,13 +251,13 @@ xcrun simctl launch booted com.makeready.app
 
 ### Staging from a local build
 
-With `iphone/Staging.local.xcconfig` (git-ignored) in place, a Debug build on your phone keeps Local, Staging and Production, and selecting Staging shows Test data. On Local, the identity picker offers You, Fully populated and New group; seed them with `docker exec makeready-server npm run fixtures:reset` and `docker exec makeready-server npm run fixtures:reset -- new-group`.
+With `packages/iphone/Staging.local.xcconfig` (git-ignored) in place, a Debug build on your phone keeps Local, Staging and Production, and selecting Staging shows Test data. On Local, the identity picker offers You, Fully populated and New group; seed them with `docker exec makeready-server npm run fixtures:reset` and `docker exec makeready-server npm run fixtures:reset -- new-group`.
 
 ### Staging TestFlight build
 
 The `MakeReady Staging` scheme archives the `Staging` configuration: bundle id `com.makeready.app`, the same as MakeReady Groups, home-screen name MakeReady-Staging, pointed at `staging.api.makeready.org`.
 
-1. Create `iphone/Staging.local.xcconfig` (git-ignored) with `FIXTURE_ACCESS_KEY = <alphanumeric key>`, a value equal to the server's `FIXTURE_ACCESS_KEY`. Alphanumeric only, because `//` starts a comment in an xcconfig. Without it the archive shows no fixture picker and signs in through Google, and nothing fails the build.
+1. Create `packages/iphone/Staging.local.xcconfig` (git-ignored) with `FIXTURE_ACCESS_KEY = <alphanumeric key>`, a value equal to the server's `FIXTURE_ACCESS_KEY`. Alphanumeric only, because `//` starts a comment in an xcconfig. Without it the archive shows no fixture picker and signs in through Google, and nothing fails the build.
 2. Archive the `MakeReady Staging` scheme (Xcode: select it, Any iOS Device, Product → Archive).
 3. Upload to the MakeReady Groups record in App Store Connect and test it in TestFlight. It replaces any other MakeReady build on the phone. **Never submit this build for App Store review**: store builds come only from the `MakeReady` scheme.
 4. To rotate the key, change the server's `FIXTURE_ACCESS_KEY` setting, update `Staging.local.xcconfig` and rebuild.
@@ -283,10 +283,8 @@ The `MakeReady Staging` scheme archives the `Staging` configuration: bundle id `
 
 ## 🔗 Related Documentation
 
-- [Main Project README](../README.md)
-- [Architecture Spec](../.project/ARCHITECTURE_SPEC.md)
-- [Web App](../client/README.md)
-- [Backend API](../server/README.md)
+- [Main Project README](../../README.md)
+- [Backend API](../server/.claude/CLAUDE.md)
 
 ## 💡 Tips
 

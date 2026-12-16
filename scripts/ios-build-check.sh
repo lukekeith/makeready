@@ -40,7 +40,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IPHONE_DIR="$REPO_ROOT/iphone"
+IPHONE_DIR="$REPO_ROOT/packages/iphone"
 
 PROJECT="MakeReady.xcodeproj"
 SCHEME="MakeReady"

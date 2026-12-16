@@ -13,7 +13,7 @@ apps:
     role: producer
     commit: auto
   - name: iphone
-    path: iphone/
+    path: packages/iphone/
     role: consumer
     commit: auto        # owner 2026-10-26: builder agents commit iPhone tasks and merge into the branch the work started from, no approval stop (released_artifact still governs compatibility checks)
     released_artifact: true
@@ -29,7 +29,7 @@ design:
   owned_by: /ui2-* and /d2m-*
 
 agent_walk:
-  driver: IPHONE items — driven on a headless simulator of your own, never the human's (never `open -a Simulator`, never a device you did not create; root CLAUDE.md rule 4 + iphone/.claude/CLAUDE.md carve-out). DD=${TMPDIR:-/tmp}/builder-walk-{feature}. (1) `xcrun simctl create builder-walk-{feature} "iPhone 17 Pro Max"` → `xcrun simctl boot <udid>`. (2) Build the app for it, pointed at the walk server — `xcodebuild -project iphone/MakeReady.xcodeproj -scheme MakeReady -configuration Debug -destination id=<udid> -derivedDataPath $DD API_BASE_URL=http://127.0.0.1:3110 build` (in the simulator the app ignores the Profile port and uses API_BASE_URL, so this override is what points it at :3110) → `git checkout -- iphone/MakeReady/Info.plist` (the build bumps CFBundleVersion). (3) `xcrun simctl install <udid> $DD/Build/Products/Debug-iphonesimulator/MakeReady.app`. (4) Drive it with a throwaway XCUITest — write iphone/MakeReadyCaptureUITests/AgentWalk.swift, one test per walk item, using `XCUIApplication(bundleIdentifier: "com.makeready.app")` with launchArguments ["-selectedEnvironment", "Local"] plus any UserDefaults the item needs as `-<key> <value>` pairs (e.g. "-devLoginIdentity", "fixtures"); register it with `ruby iphone/scripts/capture-targets.rb`; run `xcodebuild test -project iphone/MakeReady.xcodeproj -scheme MakeReadyCapture -destination id=<udid> -derivedDataPath $DD -resultBundlePath $DD/walk.xcresult -only-testing:MakeReadyCaptureUITests/AgentWalk`. Evidence is an `XCTAttachment(screenshot: app.screenshot())` (lifetime .keepAlways) taken INSIDE each test at the moment it asserts, plus `print(app.debugDescription)` for the element tree — export them with `xcrun xcresulttool export attachments --path $DD/walk.xcresult --output-path <evidence dir>`. Never use `simctl io screenshot` after the test as evidence: XCUITest terminates the app when the test ends, so it captures the home screen. Find elements by accessibility identifier first, then label; dump `app.debugDescription` before calling an element missing. (5) Afterwards `rm iphone/MakeReadyCaptureUITests/AgentWalk.swift && git checkout -- iphone/MakeReady.xcodeproj` — the walk harness is never committed. (6) `xcrun simctl shutdown <udid>; xcrun simctl delete <udid>` even when a step failed (agent_walk.stop sweeps any builder-walk-* left behind). An iPhone item FAILS on a wrong screen or a failed assertion; it is UNVERIFIABLE only when the simulator or the build itself will not come up after one retry — say which and quote the error.
+  driver: IPHONE items — driven on a headless simulator of your own, never the human's (never `open -a Simulator`, never a device you did not create; root CLAUDE.md rule 4 + packages/iphone/.claude/CLAUDE.md carve-out). DD=${TMPDIR:-/tmp}/builder-walk-{feature}. (1) `xcrun simctl create builder-walk-{feature} "iPhone 17 Pro Max"` → `xcrun simctl boot <udid>`. (2) Build the app for it, pointed at the walk server — `xcodebuild -project packages/iphone/MakeReady.xcodeproj -scheme MakeReady -configuration Debug -destination id=<udid> -derivedDataPath $DD API_BASE_URL=http://127.0.0.1:3110 build` (in the simulator the app ignores the Profile port and uses API_BASE_URL, so this override is what points it at :3110) → `git checkout -- packages/iphone/MakeReady/Info.plist` (the build bumps CFBundleVersion). (3) `xcrun simctl install <udid> $DD/Build/Products/Debug-iphonesimulator/MakeReady.app`. (4) Drive it with a throwaway XCUITest — write packages/iphone/MakeReadyCaptureUITests/AgentWalk.swift, one test per walk item, using `XCUIApplication(bundleIdentifier: "com.makeready.app")` with launchArguments ["-selectedEnvironment", "Local"] plus any UserDefaults the item needs as `-<key> <value>` pairs (e.g. "-devLoginIdentity", "fixtures"); register it with `ruby packages/iphone/scripts/capture-targets.rb`; run `xcodebuild test -project packages/iphone/MakeReady.xcodeproj -scheme MakeReadyCapture -destination id=<udid> -derivedDataPath $DD -resultBundlePath $DD/walk.xcresult -only-testing:MakeReadyCaptureUITests/AgentWalk`. Evidence is an `XCTAttachment(screenshot: app.screenshot())` (lifetime .keepAlways) taken INSIDE each test at the moment it asserts, plus `print(app.debugDescription)` for the element tree — export them with `xcrun xcresulttool export attachments --path $DD/walk.xcresult --output-path <evidence dir>`. Never use `simctl io screenshot` after the test as evidence: XCUITest terminates the app when the test ends, so it captures the home screen. Find elements by accessibility identifier first, then label; dump `app.debugDescription` before calling an element missing. (5) Afterwards `rm packages/iphone/MakeReadyCaptureUITests/AgentWalk.swift && git checkout -- packages/iphone/MakeReady.xcodeproj` — the walk harness is never committed. (6) `xcrun simctl shutdown <udid>; xcrun simctl delete <udid>` even when a step failed (agent_walk.stop sweeps any builder-walk-* left behind). An iPhone item FAILS on a wrong screen or a failed assertion; it is UNVERIFIABLE only when the simulator or the build itself will not come up after one retry — say which and quote the error.
   claude_args: --permission-mode bypassPermissions
   parallel: 1
   copy: packages/server/bin/atlas, .mcp.json, scripts/builder-verify.mjs
@@ -59,12 +59,12 @@ verify:
     max: 2
   suites:
     server-vitest: { runner: vitest, app: server, cwd: packages/server, files: "**/*.{test,spec}.{ts,tsx,js,mjs}", args: "--exclude=test/integration/production.test.ts", needs: [db, verify-safe], tiers: [commit, phase, merge] }
-    iphone-xctest: { runner: xcodebuild, app: iphone, cwd: iphone, files: "MakeReadyCaptureTests/**/*Tests.swift", scheme: MakeReady, target: MakeReadyCaptureTests, args: '-project MakeReady.xcodeproj -configuration Debug -derivedDataPath "$BUILDER_VERIFY_TMP/DerivedData" API_BASE_URL=http://127.0.0.1:1', needs: [verify-ios], tiers: [commit, phase, merge] }
+    iphone-xctest: { runner: xcodebuild, app: iphone, cwd: packages/iphone, files: "MakeReadyCaptureTests/**/*Tests.swift", scheme: MakeReady, target: MakeReadyCaptureTests, args: '-project MakeReady.xcodeproj -configuration Debug -derivedDataPath "$BUILDER_VERIFY_TMP/DerivedData" API_BASE_URL=http://127.0.0.1:1', needs: [verify-ios], tiers: [commit, phase, merge] }
   checks:
     server-types: { cwd: packages/server, run: npx --no-install tsc --noEmit, needs: [verify-safe], tiers: [commit, phase, merge] }
     server-fixture-types: { cwd: packages/server, run: npx --no-install tsc --noEmit -p fixtures, needs: [verify-safe], tiers: [commit, phase, merge] }
     server-schema: { cwd: packages/server, run: "npm run schema:validate", needs: [verify-safe], tiers: [phase, merge] }
-    iphone-swiftlint: { cwd: iphone, run: node ../scripts/builder-verify.mjs swiftlint, compare: lines, needs: [verify-safe], tiers: [phase, merge] }
+    iphone-swiftlint: { cwd: packages/iphone, run: node ../../scripts/builder-verify.mjs swiftlint, compare: lines, needs: [verify-safe], tiers: [phase, merge] }
 ---
 
 # MakeReady — builder config
@@ -76,7 +76,7 @@ Actions) is its **consumer**. The legacy Laravel + Vue web app has left the repo
 2026-12-15; a reference copy sits at `~/www/makeready-legacy/`); the new web app will join as
 `packages/web` with its own row here.
 UI 2.0 previews are built, captured and diffed by **d2m** (owner 2026-10-30: the old `capture/`
-tool is removed); its render lane lives at `iphone/capture/`.
+tool is removed); its render lane lives at `packages/iphone/capture/`.
 
 🔴 **The iPhone app is a released artifact.** A shipped build cannot be hot-fixed, so any
 rename, removal, type change, nullability change or enum narrowing on a field it reads is a
@@ -140,7 +140,7 @@ fixtures_agent_walk: cd packages/server && env NODE_ENV=development DATABASE_URL
 - Read FIRST the recipe skill or REFERENCE section named on your task's `Recipe:` line, then the SPEC section it implements. The spec is the contract, and **SPEC §Contract is frozen** — if the shape you need differs from it, STOP and report it rather than changing either side.
 - **Your task touches ONE app.** Its `App:` line says which. Do not edit another app "while you are in there": a consumer change that is not in your task is a contract violation the spec did not authorize.
 - Server: route modules stay thin, `src/services/` owns the logic; the schema YAML under `packages/server/schema/` is the source of truth and `npm run schema:diff` generates the migration — **never hand-edit a committed migration**; org-scoped RBAC is checked in the SERVICE layer and authorizes by the org-level check (`canManageOrgContent`), never by `creatorId`; zod validates every mutating body and must not silently strip fields the consumer sends; external integrations stay behind their service module. 🔴 `docker restart makeready-server` after ANY `packages/server/src` edit, or your test hits the old code.
-- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `iphone/`, never the repo root. Builder agents commit under the owner-approved `apps.iphone.commit: auto` policy; other iPhone commit flows retain their human approval requirements.
+- iPhone: `@Observable` + Actions; any server-derived collection more than one screen reads, or any screen mutates, lives in `AppState` (`EntityStore` when it has identity) and a mutating Action refreshes the derived state in the same call; no `APIClient` calls from Pages or Components; overlays through the typed `Route` system — 🔴 never `.sheet`, never `.fullScreenCover`, never `asyncAfter` choreography; `swiftlint` runs from `packages/iphone/`, never the repo root. Builder agents commit under the owner-approved `apps.iphone.commit: auto` policy; other iPhone commit flows retain their human approval requirements.
 - Tests ship WITH the task: a service's unit test, a route's request test, a component's test, a schema change's `schema:validate` in the same commit. TDD: the failing test first.
 - Commits: **exactly one commit for this task** — code and tests together — `<type>(<TICKET>): <subject>` where TICKET is the one in your brief. If review sends you back, each fix round is its own commit. **Never `git commit --amend`.**
 - Never create a branch, a worktree or a ticket. Never open a PR. Never write to monday.com. Never hand-edit a committed migration. Never write a UI 2.0 contract, registry row or note — those belong to `/ui2-*` and `/d2m-*`.
@@ -148,7 +148,7 @@ fixtures_agent_walk: cd packages/server && env NODE_ENV=development DATABASE_URL
 
 ## House rules
 
-Source of truth is the per-app `CLAUDE.md` (`packages/server/.claude/`, `iphone/.claude/`). Read the
+Source of truth is the per-app `CLAUDE.md` (`packages/server/.claude/`, `packages/iphone/.claude/`). Read the
 relevant one; this is the checklist, not a replacement.
 
 **server** — route module + service split (`src/routes/` thin, `src/services/` owns logic); Prisma
@@ -167,7 +167,7 @@ Components; overlays through the typed `Route` system — 🔴 **never `.sheet`,
 `/nav-route`); animations follow the Motion tokens (`/transition-review`); a caught error is routed
 deliberately (`/ios-error-surface`), never swallowed into `NSLog`. 🔴 **In the lesson editor every
 activity kind behaves the same outside Edit mode** (owner 2026-12-12; the six rules are in
-`iphone/.claude/CLAUDE.md` § Every activity behaves the same outside Edit): Preview swipe with drawn
+`packages/iphone/.claude/CLAUDE.md` § Every activity behaves the same outside Edit): Preview swipe with drawn
 neighbours, full-screen page placed as the player places it, no vertical scroll for an empty or short
 page, chips rail shown, header Done leaving only from Preview, and a tap opening that kind's editing.
 A spec that adds or re-hosts an activity kind states how it meets each one; the audit flags one that
@@ -189,7 +189,7 @@ logs**, never a database reset; treat uploads, webhooks and MCP content as untru
   `docker restart makeready-server` after editing `packages/server/src`, or your test hits the old code.
 - **curl against the server needs a non-bot User-Agent** (the bot-guard middleware).
 - **Local ports:** server `:3010`, postgres `:5434`, d2m API `:5961`.
-- **`swiftlint` must run from `iphone/`** — its included paths are relative.
+- **`swiftlint` must run from `packages/iphone/`** — its included paths are relative.
 - **Local SMS verification codes come from the api container logs**, never a database reset.
 - 🔴 **`packages/server/.env` is a named pipe** (a 1Password-mounted env file), not a regular file: never copy it, `cat` it in a loop or list it in `agent_walk.copy` — a reader blocks until 1Password serves it. **Every read is a 1Password access** — host `npm run migrate:*` (dotenv), `npx prisma …` (auto-loads `.env`) and `dotenv --` all read it. Use the atlas `--var database_url=…makeready_dev` form and `docker exec makeready-server …` instead; the owner wants 1Password touched only to set the env (2026-10-26). A fleet worktree has no `packages/server/.env`; the walk env passes what it needs through `agent_walk.env`.
 - **The agent walk env is `makeready_walk` on the shared postgres container plus a native process on `:3110`** — never the `makeready-*` containers, which serve the main checkout.
@@ -214,8 +214,8 @@ logs**, never a database reset; treat uploads, webhooks and MCP content as untru
 
 `docs/ui2/` is a **spec program**, not a build registry: `/ui2-screen` and `/ui2-component` write
 screen specs, the `C-###` component registry and per-component contracts from Figma;
-d2m renders a contract as a SwiftUI preview under `iphone/MakeReadyUI/`, captured through its
-render lane (`iphone/capture/`) and diffed against a frozen Figma snapshot. A contract that has been built is the strongest requirements this repo produces.
+d2m renders a contract as a SwiftUI preview under `packages/iphone/MakeReadyUI/`, captured through its
+render lane (`packages/iphone/capture/`) and diffed against a frozen Figma snapshot. A contract that has been built is the strongest requirements this repo produces.
 
 `--ui2 <ref>` takes a `C-###`, a registry name (`SearchField`), a screen id (`home-dashboard`) or a
 comma list. The resolver is `node .claude/scripts/list-ui2-refs.mjs`.
@@ -236,7 +236,7 @@ as test data.
 4. **Which fields it renders**, so align can trace each to a Prisma column and an `AppState`
    property. The fixture's keys usually already are this.
 5. **Which consumer it is for** — iPhone, web, or both. The two never share code.
-6. **What it replaces** — the legacy component in `iphone/MakeReady/Components/`, named by
+6. **What it replaces** — the legacy component in `packages/iphone/MakeReady/Components/`, named by
    file. An `existing-modified` row needs a **closed** change list.
 7. **Tokens, not literals** — every value binding a row in `docs/ui2/design-system/tokens.md`.
 8. **Its `OQ-` open questions dispositioned** — blocks the build · rides as a decision · rides as a
@@ -262,4 +262,4 @@ as test data.
 - An iPhone overlay that lifts itself by a manual keyboard offset must also `.ignoresSafeArea(.keyboard)` and measure its bottom on un-offset chrome — otherwise SwiftUI keyboard avoidance lifts it a second time (or the lift cancels itself), pushing headers off screen (text-activity, 2026-11-08)
 - A server test that randomly gets a 401/405/hang/ECONNRESET from a route the app doesn't serve was answered by another local process: supertest's `listen(0)` binds `::` and macOS hands out ports others hold on 127.0.0.1. `test/setup.ts` installs `test/helpers/loopback-listen.ts` to bind 127.0.0.1 — keep it, and bind 127.0.0.1 in any server a test starts itself (text-activity-v2, 2026-11-10)
 - 🔴 **An agent walk never plays audio on the owner's Mac — no exceptions** (owner 2026-11-24). A walk simulator's sound goes to the Mac's own output. So: every synthetic test clip has a **silent** audio track (`ffmpeg … -f lavfi -i anullsrc=r=44100:cl=mono`, never `sine=`, never `say`, never a real recording); never turn on the recorder's countdown Sound (`videoRecorder.countdownSound`, off by default); never play a system sound, TTS (`say`, AVSpeechSynthesizer) or any audible file. **Anything that needs audible sound to test — captions or transcription from speech, beeps, playback volume, recording — is not walked by agents: write it as `owed to a real iPhone` for the owner's own device walk.** A seeded transcript (no audio) is the way to walk captions. The same holds for fixtures, d2m captures and every other automated run.
-- `iphone/MakeReadyCaptureTests/ViewRegistry.swift` also compiles into the MakeReadyCapture app (the agent walk's UI-test host), which doesn't link SnapshotTesting — never reference `CaptureDevice` there (use `FixtureDeviceMetrics`), or the iPhone agent walk can't build (calendar-home, 2026-12-07)
+- `packages/iphone/MakeReadyCaptureTests/ViewRegistry.swift` also compiles into the MakeReadyCapture app (the agent walk's UI-test host), which doesn't link SnapshotTesting — never reference `CaptureDevice` there (use `FixtureDeviceMetrics`), or the iPhone agent walk can't build (calendar-home, 2026-12-07)

@@ -75,7 +75,7 @@ if (mode === 'setup') {
     rmSync(dir, { recursive: true, force: true })
   }
 } else if (mode === 'swiftlint') {
-  const cwd = join(root, 'iphone')
+  const cwd = join(root, 'packages/iphone')
   const r = spawnSync('swiftlint', ['lint', '--quiet', '--baseline', '.swiftlint-baseline.json', '--reporter', 'json'], { cwd, encoding: 'utf8' })
   if (r.error) throw r.error
   const findings = JSON.parse(r.stdout)
@@ -86,11 +86,11 @@ if (mode === 'setup') {
   // Builds the three configurations the Staging work can break and asserts the built Info.plist values.
   const gitOut = args => { const r = spawnSync('git', args, { cwd: root, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : '' }
   const base = gitOut(['merge-base', 'HEAD', 'main']) || gitOut(['merge-base', 'HEAD', 'origin/main'])
-  const watched = ['iphone/Debug.xcconfig', 'iphone/Release.xcconfig', 'iphone/Staging.xcconfig', 'iphone/MakeReady.xcodeproj', 'iphone/MakeReady/Info.plist']
+  const watched = ['packages/iphone/Debug.xcconfig', 'packages/iphone/Release.xcconfig', 'packages/iphone/Staging.xcconfig', 'packages/iphone/MakeReady.xcodeproj', 'packages/iphone/MakeReady/Info.plist']
   if (base && !gitOut(['diff', '--name-only', base, 'HEAD', '--', ...watched])) {
     console.log('staging-build: nothing to check')
   } else {
-    const iphone = join(root, 'iphone')
+    const iphone = join(root, 'packages/iphone')
     const dir = mkdtempSync(join(tmpdir(), 'makeready-verifier-staging-'))
     try {
       const builds = [['MakeReady Staging', 'Staging'], ['MakeReady', 'Release'], ['MakeReadyCapture', 'Debug']]
@@ -115,7 +115,7 @@ if (mode === 'setup') {
       }
       if (failed) process.exitCode = 1
     } finally {
-      spawnSync('git', ['checkout', '--', 'iphone/MakeReady/Info.plist'], { cwd: root })
+      spawnSync('git', ['checkout', '--', 'packages/iphone/MakeReady/Info.plist'], { cwd: root })
       rmSync(dir, { recursive: true, force: true })
     }
   }

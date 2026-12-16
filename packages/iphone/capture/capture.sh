@@ -3,11 +3,11 @@
 # Screenshot capture runner for MakeReady iPhone app.
 #
 # d2m's render lane (its project setting `renderCmd`). Fixtures are read from
-# iphone/capture/fixtures/ via CAPTURE_ROOT.
+# packages/iphone/capture/fixtures/ via CAPTURE_ROOT.
 #
 # Usage:
-#   bash iphone/capture/capture.sh                        # all workflows
-#   bash iphone/capture/capture.sh ztmp-ui2 <key>         # one d2m render job
+#   bash packages/iphone/capture/capture.sh                        # all workflows
+#   bash packages/iphone/capture/capture.sh ztmp-ui2 <key>         # one d2m render job
 #
 set -euo pipefail
 

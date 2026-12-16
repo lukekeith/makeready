@@ -177,7 +177,7 @@ The LSP (SourceKit) reports phantom errors for types defined in other files of t
 **Run `xcodebuild` from the CLI.** If the CLI build succeeds, the errors are LSP ghosts, not real compile errors:
 
 ```bash
-cd /Users/lukekeith/www/makeready/iphone
+cd /Users/lukekeith/www/makeready/packages/iphone
 xcodebuild -scheme MakeReady -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build 2>&1 | grep -E "BUILD (SUCCEEDED|FAILED)|error:"
 ```
 

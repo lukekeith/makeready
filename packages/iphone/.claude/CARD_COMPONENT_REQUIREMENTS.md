@@ -855,5 +855,5 @@ If any of these arise during implementation:
 
 For questions or clarifications, refer to:
 - Figma designs: [Card](https://www.figma.com/design/nVva9a2WvYmcWQo6zlHupO/Make-Ready-Mobile?node-id=947-13921) | [Data](https://www.figma.com/design/nVva9a2WvYmcWQo6zlHupO/Make-Ready-Mobile?node-id=951-14806)
-- iPhone CLAUDE.md: `/Users/lukekeith/www/makeready/iphone/.claude/CLAUDE.md`
+- iPhone CLAUDE.md: `/Users/lukekeith/www/makeready/packages/iphone/.claude/CLAUDE.md`
 - Component Library section for integration patterns

@@ -21,7 +21,7 @@ Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
 ```
 
 **Important:**
-- Working directory is `/Users/lukekeith/www/makeready/iphone`
+- Working directory is `/Users/lukekeith/www/makeready/packages/iphone`
 - Do NOT ask for confirmation — just commit and push
 - Do NOT skip any files — stage everything
 - Keep the commit message concise and descriptive

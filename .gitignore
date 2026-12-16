@@ -37,35 +37,35 @@ packages/server/bin/
 # ============================================
 # iPhone
 # ============================================
-iphone/xcuserdata/
-iphone/*.xcscmblueprint
-iphone/*.xccheckout
-iphone/build/
-iphone/DerivedData/
-iphone/*.moved-aside
-iphone/*.pbxuser
-!iphone/default.pbxuser
-iphone/*.mode1v3
-!iphone/default.mode1v3
-iphone/*.mode2v3
-!iphone/default.mode2v3
-iphone/*.perspectivev3
-!iphone/default.perspectivev3
-iphone/*.hmap
-iphone/*.ipa
-iphone/*.dSYM.zip
-iphone/*.dSYM
-iphone/timeline.xctimeline
-iphone/playground.xcworkspace
-iphone/.build/
-iphone/Carthage/Build/
-iphone/Dependencies/
-iphone/.accio/
-iphone/fastlane/report.xml
-iphone/fastlane/Preview.html
-iphone/fastlane/screenshots/**/*.png
-iphone/fastlane/test_output
-iphone/InjectionProject/
+packages/iphone/xcuserdata/
+packages/iphone/*.xcscmblueprint
+packages/iphone/*.xccheckout
+packages/iphone/build/
+packages/iphone/DerivedData/
+packages/iphone/*.moved-aside
+packages/iphone/*.pbxuser
+!packages/iphone/default.pbxuser
+packages/iphone/*.mode1v3
+!packages/iphone/default.mode1v3
+packages/iphone/*.mode2v3
+!packages/iphone/default.mode2v3
+packages/iphone/*.perspectivev3
+!packages/iphone/default.perspectivev3
+packages/iphone/*.hmap
+packages/iphone/*.ipa
+packages/iphone/*.dSYM.zip
+packages/iphone/*.dSYM
+packages/iphone/timeline.xctimeline
+packages/iphone/playground.xcworkspace
+packages/iphone/.build/
+packages/iphone/Carthage/Build/
+packages/iphone/Dependencies/
+packages/iphone/.accio/
+packages/iphone/fastlane/report.xml
+packages/iphone/fastlane/Preview.html
+packages/iphone/fastlane/screenshots/**/*.png
+packages/iphone/fastlane/test_output
+packages/iphone/InjectionProject/
 
 # ============================================
 # Capture
@@ -91,10 +91,13 @@ iphone/InjectionProject/
 # Fixture images pulled from d2m by fixtures:reset (home-dashboard-data D22)
 
 # d2m render lane scratch jobs (renderJobDir)
-iphone/capture/fixtures/ztmp-*/
+packages/iphone/capture/fixtures/ztmp-*/
 
 # Staging TestFlight fixture key (staging-fixtures D13)
-iphone/Staging.local.xcconfig
+packages/iphone/Staging.local.xcconfig
 
 # Xcode DerivedData from building to the phone (/phone-watch, /release: -derivedDataPath build-device)
 /build-device/
+
+# Device build output (phone-watch / build-device), kept at the repo root
+build-device/

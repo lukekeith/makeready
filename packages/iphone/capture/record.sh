@@ -2,7 +2,7 @@
 #
 # d2m video-captures — the recording runner, MakeReady's `recordCmd`:
 #
-#   bash iphone/capture/record.sh
+#   bash packages/iphone/capture/record.sh
 #
 # d2m's ios-sim adapter runs it from the repo root with CAPTURE_JOB = the job file
 # (<renderJobDir>/recordings/<takeId>.json) and TEST_RUNNER_CAPTURE_RECORDING=1 /
@@ -53,7 +53,7 @@ if [ -z "$UDID" ]; then
 fi
 
 if ! ruby "$IPHONE_ROOT/scripts/capture-targets.rb" --check >/dev/null 2>&1; then
-  echo "MakeReadyCapture is out of sync with MakeReady — run: ruby iphone/scripts/capture-targets.rb"
+  echo "MakeReadyCapture is out of sync with MakeReady — run: ruby packages/iphone/scripts/capture-targets.rb"
   exit 4
 fi
 
