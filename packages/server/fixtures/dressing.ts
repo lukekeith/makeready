@@ -3,7 +3,7 @@
  * and a theme on each text canvas page and Bible flow page, unless it opts out. Pure - no database call, randomness or
  * clock - so a reset always writes the same lessons (D7, D15).
  */
-import { COVER_ACTIVITY_TITLE, COVER_DESIGNS, coverDocumentForDesign, designNeedsPhoto } from '../src/services/lesson-cover-document.js'
+import { COVER_ACTIVITY_TITLE, getCoverDesigns, coverDocumentForDesign, designNeedsPhoto } from '../src/services/lesson-cover-document.js'
 import { fixtureId } from './ids.js'
 import type { ActivitySeed, VersionSeed } from './lesson-content.js'
 import { applyBibleTheme, applyTextTheme, eligibleBibleThemes, eligibleTextThemes } from './themes.js'
@@ -26,7 +26,7 @@ export const fixtureNumber = (id: string): number => parseInt(id.slice(-12), 16)
 
 function coverFor(v: VersionSeed, backgrounds: readonly string[]): ActivitySeed {
   const h = stableHash(v.lessonId)
-  const eligible = backgrounds.length > 0 ? COVER_DESIGNS : COVER_DESIGNS.filter((d) => !designNeedsPhoto(d.id))
+  const eligible = backgrounds.length > 0 ? getCoverDesigns() : getCoverDesigns().filter((d) => !designNeedsPhoto(d.id))
   const designId = eligible[h % eligible.length].id
   const mediaId = designNeedsPhoto(designId) ? backgrounds[h % backgrounds.length] : null
   const document = coverDocumentForDesign({ designId, mediaId, title: v.title })

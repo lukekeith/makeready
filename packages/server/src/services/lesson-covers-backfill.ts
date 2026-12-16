@@ -11,7 +11,7 @@ import { documentText, hashLessonContent } from './activity-document.js'
 import { claudeClient, CLAUDE_MODELS } from './claude.js'
 import { syncActivityMediaUsage } from './content-media.service.js'
 import { sumEstimatedSeconds } from './lesson-estimate.service.js'
-import { COVER_ACTIVITY_TITLE, COVER_DESIGNS, coverDesign, coverDocumentForDesign, designNeedsPhoto } from './lesson-cover-document.js'
+import { COVER_ACTIVITY_TITLE, getCoverDesigns, coverDesign, coverDocumentForDesign, designNeedsPhoto } from './lesson-cover-document.js'
 import { coverFallback } from './lesson-version.service.js'
 import { MAKEREADY_ORG_ID } from './makeready-library.js'
 
@@ -101,7 +101,7 @@ const hasContent = (l: LessonPlan) => l.text.trim() !== '' || l.videoTitles.leng
 
 function buildPrompt(plan: ProgramPlan): string {
   const hasPictures = plan.pictures.length > 0
-  const designs = COVER_DESIGNS.filter((d) => hasPictures || !designNeedsPhoto(d.id))
+  const designs = getCoverDesigns().filter((d) => hasPictures || !designNeedsPhoto(d.id))
   const lessons = plan.lessons.map((l) => ({
     lessonId: l.lessonId,
     position: l.position,

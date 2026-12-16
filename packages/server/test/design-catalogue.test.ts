@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import request from 'supertest'
 import { app } from '../src/index.js'
 import { __setCatalogueSourceForTest, designCatalogueSchema } from '../src/services/design-catalogue.service.js'
-import { COVER_DESIGNS } from '../src/services/lesson-cover-document.js'
-import { TEXT_THEMES } from '../fixtures/themes.js'
+import { getCoverDesigns } from '../src/services/lesson-cover-document.js'
+import { BIBLE_THEMES, TEXT_THEMES } from '../fixtures/themes.js'
 
 describe('design catalogue (C5)', () => {
   it('the committed file passes its schema', () => {
@@ -40,6 +40,8 @@ describe('design catalogue (C5)', () => {
   it('the fixtures read the catalogue', () => {
     const file = JSON.parse(readFileSync('data/design-catalogue.json', 'utf8'))
     expect(TEXT_THEMES.map((t) => t.id)).toEqual(file.textThemes.map((t: any) => t.id))
-    expect(COVER_DESIGNS.map((d) => d.id)).toEqual(file.coverDesigns.map((d: any) => d.id))
+    expect(BIBLE_THEMES.map((t) => t.id)).toEqual(file.bibleThemes.map((t: any) => t.id))
+    expect(TEXT_THEMES[0].sizes).toEqual(file.textThemes[0].sizes)
+    expect(getCoverDesigns().map((d) => d.id)).toEqual(file.coverDesigns.map((d: any) => d.id))
   })
 })

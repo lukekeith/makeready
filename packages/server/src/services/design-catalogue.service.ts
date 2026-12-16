@@ -175,6 +175,15 @@ export function __setCatalogueSourceForTest(source: string | null): void {
   cached = null
 }
 
+/** Freeze in place so no consumer of the shared body can corrupt what C5 serves. */
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value)
+    Object.values(value).forEach(deepFreeze)
+  }
+  return value
+}
+
 const invalid = (why: string) => new ContentError(503, 'CATALOGUE_INVALID', `Design catalogue unavailable: ${why}`)
 
 /** The parsed catalogue and its etag, read and validated on first call. A bad file throws a 503 `ContentError`. */
@@ -198,6 +207,6 @@ export function getDesignCatalogue(): LoadedCatalogue {
     throw invalid(`invalid at ${issue.path.join('.') || '(root)'}: ${issue.message}`)
   }
   const etag = createHash('sha256').update(source).digest('hex')
-  cached = { etag, body: { ...parsed.data, version: etag } }
+  cached = { etag, body: deepFreeze({ ...parsed.data, version: etag }) }
   return cached
 }

@@ -31,15 +31,11 @@ const loadDesigns = (): readonly CoverDesign[] =>
     ),
   ))
 
-export const COVER_DESIGNS: readonly CoverDesign[] = new Proxy([] as CoverDesign[], {
-  get: (_target, key) => Reflect.get(loadDesigns(), key),
-  has: (_target, key) => Reflect.has(loadDesigns(), key),
-  ownKeys: () => Reflect.ownKeys(loadDesigns()),
-  getOwnPropertyDescriptor: (_target, key) => Reflect.getOwnPropertyDescriptor(loadDesigns(), key),
-})
+/** The cover designs, read from the catalogue on first call (never at import, so a bad file cannot stop boot). */
+export const getCoverDesigns = (): readonly CoverDesign[] => loadDesigns()
 
 export function coverDesign(id: string): CoverDesign | undefined {
-  return COVER_DESIGNS.find((d) => d.id === id)
+  return loadDesigns().find((d) => d.id === id)
 }
 
 /** A design with no solid colour is drawn over a picture. */
