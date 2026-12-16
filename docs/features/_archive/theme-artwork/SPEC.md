@@ -1,5 +1,5 @@
 # theme-artwork — spec
-> ✅ SIGNED OFF 2026-12-15 — f6ce2453 · by Luke: "PASS"
+> ✅ SHIPPED 2026-12-15 — merged f6ce2453 · no ticket · signed off by Luke: "PASS" · not verified
 > lg · ticket: none
 
 ## Idea
