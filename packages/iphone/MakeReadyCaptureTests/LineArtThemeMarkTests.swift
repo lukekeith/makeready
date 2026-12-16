@@ -69,9 +69,9 @@ final class LineArtThemeMarkTests: XCTestCase {
         entry[path: ["future"]] = .object(["glow": .number(1)])
         var raw = ThemeArtworkFixture.bible(verses: 3).raw
         raw[path: ["content", "lineArt"]] = .array([entry])
-        let themed = BibleTheming.apply(try XCTUnwrap(BibleThemeCatalog.theme(id: "psalter")), to: ActivityDocument(raw: raw))
+        let themed = BibleTheming.apply(try XCTUnwrap(BibleThemeCatalog.theme(id: "psalter")), to: ActivityDocument(raw: raw), in: .builtIn)
         XCTAssertEqual(themed.themeId, "psalter")
-        let retiered = BibleTheming.retier(themed, from: themed)
+        let retiered = BibleTheming.retier(themed, from: themed, in: .builtIn)
         let decoded = try JSONDecoder().decode(ActivityDocument.self, from: JSONEncoder().encode(retiered))
         XCTAssertEqual(decoded.raw[path: ["content", "lineArt"]], .array([entry]))
     }

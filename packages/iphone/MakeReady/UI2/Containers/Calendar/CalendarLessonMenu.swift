@@ -43,6 +43,8 @@ enum CalendarLessonMenu {
         private(set) var isOpen = false
         /// Where Preview and Edit go; the container binds it to the shell's navigator.
         var push: (UI2Destination) -> Void = { _ in }
+        /// member-preview D8: whether Preview opens the web viewer — the app's environment flag.
+        var webPreview: () -> Bool = { AppConfiguration.webLessonPreview }
 
         @ObservationIgnored private let ops: Ops
         @ObservationIgnored private let report: @MainActor (Error) -> Void
@@ -123,6 +125,12 @@ enum CalendarLessonMenu {
         }
 
         private func preview(_ event: CalendarEvent) async throws {
+            // member-preview D8, D16: on Local the web viewer opens on the scheduled lesson (C2).
+            if webPreview() {
+                guard let scheduleId = event.scheduledLessonId else { return }
+                push(.lessonPreview(source: .scheduledLesson(id: scheduleId)))
+                return
+            }
             guard let versionId = event.lessonVersionId else { return }
             let activities = try await ops.loadVersion(versionId)
             guard let first = activities.min(by: { $0.position < $1.position }) else { return }

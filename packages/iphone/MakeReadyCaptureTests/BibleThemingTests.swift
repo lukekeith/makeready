@@ -65,19 +65,19 @@ final class BibleThemingTests: XCTestCase {
     // MARK: Tests
 
     func testApplyWritesSavedStylesAndCitationOrder() {
-        let doc = BibleTheming.apply(BibleThemeCatalog.theme(id: "redletter")!, to: bibleDoc(verses: 3, citationFirst: true))
+        let doc = BibleTheming.apply(BibleThemeCatalog.theme(id: "redletter")!, to: bibleDoc(verses: 3, citationFirst: true), in: .builtIn)
         let flow = doc.flow!
         XCTAssertEqual(flow.blocks.map(\.kind.rawValue), ["scripture", "text"])   // cite bottom
         XCTAssertEqual(flow.blocks[0].size, 20); XCTAssertEqual(flow.blocks[0].color, "#1B1A17"); XCTAssertEqual(flow.blocks[0].font, "serif")
         XCTAssertEqual(flow.blocks[1].color, "#B91C1C"); XCTAssertEqual(flow.blocks[1].size, 13)
         XCTAssertEqual(themeId(doc), "redletter")
-        let top = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: doc).flow!
+        let top = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: doc, in: .builtIn).flow!
         XCTAssertEqual(top.blocks.map(\.kind.rawValue), ["text", "scripture"])
     }
 
     func testBlankSlateRestoresDefaultsAndClearsTheme() {
-        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: bibleDoc(verses: 1, citationFirst: true))
-        let blank = BibleTheming.apply(BibleThemeCatalog.theme(id: "blank")!, to: themed)
+        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: bibleDoc(verses: 1, citationFirst: true), in: .builtIn)
+        let blank = BibleTheming.apply(BibleThemeCatalog.theme(id: "blank")!, to: themed, in: .builtIn)
         let flow = blank.flow!
         XCTAssertNil(themeId(blank))
         XCTAssertEqual(flow.blocks.map(\.kind.rawValue), ["scripture", "text"])
@@ -87,42 +87,42 @@ final class BibleThemingTests: XCTestCase {
     }
 
     func testBlankSlateResetsLineHeightToTheThemes() {
-        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: bibleDoc(verses: 3, citationFirst: true))
-        let blank = BibleTheming.apply(BibleThemeCatalog.theme(id: "blank")!, to: themed)
+        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: bibleDoc(verses: 3, citationFirst: true), in: .builtIn)
+        let blank = BibleTheming.apply(BibleThemeCatalog.theme(id: "blank")!, to: themed, in: .builtIn)
         XCTAssertEqual(scripture(blank).lineHeight, 1.35)
     }
 
     func testShortTierStoresNoQuotesNoItalicsHiddenNumbers() {
         let source = bibleDoc(verses: 1, citationFirst: true)
-        let doc = BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: source)
+        let doc = BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: source, in: .builtIn)
         let s = doc.flow!.blocks.first { $0.kind == .scripture }!
         XCTAssertEqual(s.text, source.flow!.blocks.first { $0.kind == .scripture }!.text)
         XCTAssertEqual(s.verseNumbers, .hidden); XCTAssertTrue(s.marks.isEmpty)
-        XCTAssertEqual(BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: doc), doc)
+        XCTAssertEqual(BibleTheming.apply(BibleThemeCatalog.theme(id: "chapel")!, to: doc, in: .builtIn), doc)
     }
 
     func testRetierFollowsPassageButKeepsSizeOverride() {
-        let one = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: bibleDoc(verses: 1, citationFirst: true))
-        let three = BibleTheming.retier(withPassage(one, verses: 3), from: one)
+        let one = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: bibleDoc(verses: 1, citationFirst: true), in: .builtIn)
+        let three = BibleTheming.retier(withPassage(one, verses: 3), from: one, in: .builtIn)
         XCTAssertEqual(scripture(three).size, 21); XCTAssertEqual(scripture(three).verseNumbers, .gutter)
         let overridden = withScriptureSize(three, 24)
-        let fourteen = BibleTheming.retier(withPassage(overridden, verses: 14), from: overridden)
+        let fourteen = BibleTheming.retier(withPassage(overridden, verses: 14), from: overridden, in: .builtIn)
         XCTAssertEqual(scripture(fourteen).size, 24)
         XCTAssertEqual(fourteen.flow!.verticalAlignment.rawValue, "top")
     }
 
     func testUnknownIdIsLeftAlone() {
         let doc = withThemeId(bibleDoc(verses: 2, citationFirst: true), "future-theme")
-        XCTAssertNil(BibleTheming.theme(of: doc))
+        XCTAssertNil(BibleTheming.theme(of: doc, in: .builtIn))
         let moved = withPassage(doc, verses: 9)
-        XCTAssertEqual(BibleTheming.retier(moved, from: doc), moved)
+        XCTAssertEqual(BibleTheming.retier(moved, from: doc, in: .builtIn), moved)
     }
 
     func testRetierKeepsALeadersAlignment() {
-        let one = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: bibleDoc(verses: 1, citationFirst: true))
+        let one = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: bibleDoc(verses: 1, citationFirst: true), in: .builtIn)
         let index = scripture(one).rawIndex
         let aligned = one.updating { $0[path: ["content", "blocks", .index(index), "alignment"]] = .string("right") }
-        let moved = BibleTheming.retier(withPassage(aligned, verses: 14), from: aligned)
+        let moved = BibleTheming.retier(withPassage(aligned, verses: 14), from: aligned, in: .builtIn)
         XCTAssertEqual(scripture(moved).alignment, "right")
     }
 
@@ -133,7 +133,7 @@ final class BibleThemingTests: XCTestCase {
             StockPhoto(id: $0, mediaId: "m-\($0)", url: "https://x/\($0)", thumbnailUrl: nil, width: nil, height: nil)
         }
         for (id, mediaId) in [("nightpsalm", "m-milkyway"), ("tintviolet", "m-ridge")] {
-            let doc = BibleTheming.apply(BibleThemeCatalog.theme(id: id)!, to: bibleDoc(verses: 3, citationFirst: true), stock: stock)
+            let doc = BibleTheming.apply(BibleThemeCatalog.theme(id: id)!, to: bibleDoc(verses: 3, citationFirst: true), stock: stock, in: .builtIn)
             XCTAssertEqual(doc.raw[path: ["background", "image", "mediaId"]], .string(mediaId), id)
             XCTAssertEqual(doc.raw[path: ["background", "image", "focal"]], .object(["x": .number(0.5), "y": .number(0.5)]), id)
         }
@@ -143,12 +143,12 @@ final class BibleThemingTests: XCTestCase {
     /// (Indigo, Violet) must store a snapped weight or the save fails.
     func testEveryThemeStoresAWeightTheServerAccepts() {
         for theme in BibleThemeCatalog.all {
-            let doc = BibleTheming.apply(theme, to: bibleDoc(verses: 3, citationFirst: true))
+            let doc = BibleTheming.apply(theme, to: bibleDoc(verses: 3, citationFirst: true), in: .builtIn)
             for block in doc.flow!.blocks where block.kind != .spacer {
                 XCTAssertTrue([400, 500, 700].contains(block.weight), "\(theme.id): \(block.weight)")
             }
         }
-        let violet = BibleTheming.apply(BibleThemeCatalog.theme(id: "tintviolet")!, to: bibleDoc(verses: 3, citationFirst: true))
+        let violet = BibleTheming.apply(BibleThemeCatalog.theme(id: "tintviolet")!, to: bibleDoc(verses: 3, citationFirst: true), in: .builtIn)
         XCTAssertEqual(scripture(violet).weight, 700)
     }
 

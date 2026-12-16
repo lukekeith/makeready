@@ -25,23 +25,23 @@ final class ActivitySortContainerTests: XCTestCase {
     func testScreenStateFollowsTheWorkingOrder() async {
         let m = makeModel(); _ = await m.load()
         m.move(from: 2, to: 0)
-        let s = ActivitySortContainer.screenState(m, media: [:], isCached: { _ in true })
+        let s = ActivitySortContainer.screenState(m, media: [:], catalogue: .builtIn, isCached: { _ in true })
         XCTAssertEqual(s.itemIDs, ["kc", "ka", "kb"])
         XCTAssertEqual(s.itemLabels, ["T-c", "T-a", "T-b"])
-        XCTAssertEqual(s.itemImages, m.rows.map { StudyProgramHomeMapper.slideImage($0, media: [:]) })
+        XCTAssertEqual(s.itemImages, m.rows.map { StudyProgramHomeMapper.slideImage($0, media: [:], in: .builtIn) })
         XCTAssertEqual(s.itemGlyphs, m.rows.map { ActivityEntry.slideGlyph(for: $0.kind) })
         XCTAssertEqual([s.saving, s.saveEnabled, s.dragEnabled], [false, true, true])
     }
 
     func testAPreviewKeepsItsImageUntilTheDraftsIsDrawn() async {
         let m = makeModel()
-        let opening = m.rows.map { StudyProgramHomeMapper.slideImage($0, media: [:]) }
+        let opening = m.rows.map { StudyProgramHomeMapper.slideImage($0, media: [:], in: .builtIn) }
         _ = await m.load()
-        let drafts = m.rows.map { StudyProgramHomeMapper.slideImage($0, media: [:]) }
+        let drafts = m.rows.map { StudyProgramHomeMapper.slideImage($0, media: [:], in: .builtIn) }
         XCTAssertNotEqual(opening, drafts)
-        XCTAssertEqual(ActivitySortContainer.screenState(m, media: [:], isCached: { opening.contains($0) }).itemImages, opening)
-        XCTAssertEqual(ActivitySortContainer.screenState(m, media: [:], isCached: { _ in true }).itemImages, drafts)
-        XCTAssertEqual(ActivitySortContainer.screenState(m, media: [:], isCached: { _ in false }).itemImages, ["", "", ""])
+        XCTAssertEqual(ActivitySortContainer.screenState(m, media: [:], catalogue: .builtIn, isCached: { opening.contains($0) }).itemImages, opening)
+        XCTAssertEqual(ActivitySortContainer.screenState(m, media: [:], catalogue: .builtIn, isCached: { _ in true }).itemImages, drafts)
+        XCTAssertEqual(ActivitySortContainer.screenState(m, media: [:], catalogue: .builtIn, isCached: { _ in false }).itemImages, ["", "", ""])
     }
 
     func testBannersAndTheirRetry() {

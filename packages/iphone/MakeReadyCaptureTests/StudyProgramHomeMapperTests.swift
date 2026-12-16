@@ -9,7 +9,7 @@ final class StudyProgramHomeMapperTests: XCTestCase {
 
     private func input(_ program: StudyProgram?, lessons: [Lesson] = [], enrollments: [ProgramEnrollment] = [],
                        failed: Bool = false, activeDay: Int = 1) -> StudyProgramHomeMapper.Input {
-        .init(name: "Pushed", program: program, lessons: lessons, enrollments: enrollments, failed: failed, activeDay: activeDay)
+        .init(name: "Pushed", program: program, lessons: lessons, enrollments: enrollments, failed: failed, activeDay: activeDay, catalogue: .builtIn)
     }
 
     private func state(_ input: StudyProgramHomeMapper.Input) -> StudyProgramHomeScreen.State {
@@ -76,8 +76,8 @@ final class StudyProgramHomeMapperTests: XCTestCase {
         XCTAssertEqual(s.lessonNumbers, [1, 2])
         XCTAssertEqual(s.lessonTitles, ["First", "Second"])
         XCTAssertEqual(s.lessonDurations, ["12 mins", "0 mins"])
-        XCTAssertEqual(s.lessonSlideImages, [[ActivityThumbnail.key(for: clip),
-                                              ActivityThumbnail.key(for: withImage), ActivityThumbnail.key(for: plain)], []])
+        XCTAssertEqual(s.lessonSlideImages, [[ActivityThumbnail.key(in: .builtIn, for: clip),
+                                              ActivityThumbnail.key(in: .builtIn, for: withImage), ActivityThumbnail.key(in: .builtIn, for: plain)], []])
         XCTAssertTrue(s.lessonSlideImages[0][1].hasPrefix("activity-thumbnail://"))
         XCTAssertEqual(s.lessonSlideLabels, [["Clip", "Read: Romans 1", "Plain"], []])
         // activity-slide-type-icon: each slide's C-086 glyph; only a kind the editor opens is tappable.
@@ -89,7 +89,7 @@ final class StudyProgramHomeMapperTests: XCTestCase {
     func testSlideImageUsesTheRenderKey() {
         let s = summary("a1", position: 0, kind: "youtube", title: "Clip",
             document: #"{"schemaVersion":1,"kind":"youtube","content":{"youtubeVideoId":"GQI72THyO5I"}}"#)
-        XCTAssertEqual(StudyProgramHomeMapper.slideImage(s, media: [:]), ActivityThumbnail.key(for: s))
+        XCTAssertEqual(StudyProgramHomeMapper.slideImage(s, media: [:], in: .builtIn), ActivityThumbnail.key(in: .builtIn, for: s))
     }
 
     /// video-polish fix (owner walk 2026-11-24): a video slide with no poster shows its video's
@@ -107,9 +107,9 @@ final class StudyProgramHomeMapperTests: XCTestCase {
                                   playbackUrl: "https://stream/vid2.m3u8", posterUrl: nil,
                                   durationSeconds: 60, uploaderName: nil)
         ]
-        XCTAssertEqual(StudyProgramHomeMapper.slideImage(video, media: media),
+        XCTAssertEqual(StudyProgramHomeMapper.slideImage(video, media: media, in: .builtIn),
                        "https://videodelivery.net/vid1/thumbnails/thumbnail.jpg")
-        XCTAssertEqual(StudyProgramHomeMapper.slideImage(streamOnly, media: media), "",
+        XCTAssertEqual(StudyProgramHomeMapper.slideImage(streamOnly, media: media, in: .builtIn), "",
                        "a video's url is its stream, not an image")
     }
 

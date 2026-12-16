@@ -1,0 +1,37 @@
+/* The five font families of `02` §6, self-hosted (D43): the TTFs the iPhone bundles, converted to WOFF2 losslessly
+   (scripts/convert-fonts.mjs), unsubsetted, so metrics match iOS. Weights are the three the canvas draws:
+   400 Regular, 500 Medium, 700 Bold. Courier Prime has no Medium; the canvas draws it Regular. */
+
+/* display: Poppins */
+@font-face { font-family: 'MR Display'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/Poppins/Poppins-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'MR Display'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/Poppins/Poppins-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'MR Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/Poppins/Poppins-Bold.woff2') format('woff2'); }
+@font-face { font-family: 'MR Display'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonts/Poppins/Poppins-Italic.woff2') format('woff2'); }
+@font-face { font-family: 'MR Display'; font-style: italic; font-weight: 500; font-display: swap; src: url('/fonts/Poppins/Poppins-MediumItalic.woff2') format('woff2'); }
+@font-face { font-family: 'MR Display'; font-style: italic; font-weight: 700; font-display: swap; src: url('/fonts/Poppins/Poppins-BoldItalic.woff2') format('woff2'); }
+
+/* sans: Inter */
+@font-face { font-family: 'MR Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/Inter/Inter-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'MR Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/Inter/Inter-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'MR Sans'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/Inter/Inter-Bold.woff2') format('woff2'); }
+@font-face { font-family: 'MR Sans'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonts/Inter/Inter-Italic.woff2') format('woff2'); }
+@font-face { font-family: 'MR Sans'; font-style: italic; font-weight: 500; font-display: swap; src: url('/fonts/Inter/Inter-MediumItalic.woff2') format('woff2'); }
+@font-face { font-family: 'MR Sans'; font-style: italic; font-weight: 700; font-display: swap; src: url('/fonts/Inter/Inter-BoldItalic.woff2') format('woff2'); }
+
+/* serif: Source Serif 4, one variable file per style */
+@font-face { font-family: 'MR Serif'; font-style: normal; font-weight: 200 900; font-display: swap; src: url('/fonts/SourceSerif4/SourceSerif4Variable-Roman.woff2') format('woff2'); }
+@font-face { font-family: 'MR Serif'; font-style: italic; font-weight: 200 900; font-display: swap; src: url('/fonts/SourceSerif4/SourceSerif4Variable-Italic.woff2') format('woff2'); }
+
+/* mono: Courier Prime (400 and 700 only) */
+@font-face { font-family: 'MR Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/CourierPrime/CourierPrime-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'MR Mono'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/CourierPrime/CourierPrime-Bold.woff2') format('woff2'); }
+@font-face { font-family: 'MR Mono'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonts/CourierPrime/CourierPrime-Italic.woff2') format('woff2'); }
+@font-face { font-family: 'MR Mono'; font-style: italic; font-weight: 700; font-display: swap; src: url('/fonts/CourierPrime/CourierPrime-BoldItalic.woff2') format('woff2'); }
+
+/* classic: Playfair Display */
+@font-face { font-family: 'MR Classic'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/PlayfairDisplay/PlayfairDisplay-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'MR Classic'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/PlayfairDisplay/PlayfairDisplay-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'MR Classic'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/PlayfairDisplay/PlayfairDisplay-Bold.woff2') format('woff2'); }
+@font-face { font-family: 'MR Classic'; font-style: italic; font-weight: 400; font-display: swap; src: url('/fonts/PlayfairDisplay/PlayfairDisplay-Italic.woff2') format('woff2'); }
+@font-face { font-family: 'MR Classic'; font-style: italic; font-weight: 500; font-display: swap; src: url('/fonts/PlayfairDisplay/PlayfairDisplay-MediumItalic.woff2') format('woff2'); }
+@font-face { font-family: 'MR Classic'; font-style: italic; font-weight: 700; font-display: swap; src: url('/fonts/PlayfairDisplay/PlayfairDisplay-BoldItalic.woff2') format('woff2'); }

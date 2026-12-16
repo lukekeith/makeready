@@ -38,6 +38,12 @@ struct ViewerEngine {
         var elapsed: Double = 0
     }
 
+    /// A momentum arrival at a limit: the page travels out to `peak` and back on the section 6 spring's envelope.
+    struct Bounce: Equatable {
+        var peak: Double
+        var elapsed: Double = 0
+    }
+
     enum Output: Equatable {
         /// The page covering the midline changed (01 section 7). Fired at the crossing, with or without a finger.
         case activeChanged(Int)
@@ -54,6 +60,9 @@ struct ViewerEngine {
     static let momentumDecay = 0.998
     static let endEpsilon = 0.5
     static let endSpeed = 5.0
+    /// The bounce reaches `min(bounceCap, bounceGain x arrival speed)` points; `drag` stays 0 throughout.
+    static let bounceCap = 40.0
+    static let bounceGain = 0.012
 
     var viewportHeight: Double
     var pageHeights: [Double]
@@ -67,6 +76,12 @@ struct ViewerEngine {
     var momentum: Double = 0
     /// Pages already revealed this session. A page's `inner` is kept; only a first reveal sets its start.
     var visitedPages: Set<Int>
+    /// The long-page bounce (R6): the signed overshoot of the latest bounce at its widest, positive past the end
+    /// of a page's content, negative past its top.
+    var peakOvershoot = 0.0
+    /// The bounce's current offset past the limit; 0 when none is playing. The renderer moves the whole page by it.
+    var overshoot = 0.0
+    var bounce: Bounce?
 
     init(viewportHeight: Double, pageHeights: [Double], anchor: Int = 0) {
         self.viewportHeight = viewportHeight
@@ -113,6 +128,11 @@ struct ViewerEngine {
     /// becomes the page covering the midline (01 section 6).
     mutating func touchBegan() {
         momentum = 0
+        if bounce != nil {
+            bounce = nil
+            overshoot = 0
+            owner = .none
+        }
         guard settle != nil else {
             owner = .none
             return
@@ -166,7 +186,11 @@ struct ViewerEngine {
     /// Advance by `dt` seconds: the settle spring, or the scroll momentum.
     mutating func tick(dt: Double) -> [Output] {
         if settle != nil { return tickSettle(dt: dt) }
-        if momentum != 0 { tickMomentum(dt: dt) }
+        if bounce != nil {
+            tickBounce(dt: dt)
+        } else if momentum != 0 {
+            tickMomentum(dt: dt)
+        }
         return []
     }
 
@@ -275,18 +299,43 @@ struct ViewerEngine {
 
     // MARK: Momentum
 
-    /// Scroll momentum decays at 0.998 per millisecond and stops at either limit, with no spill into `drag`.
+    /// Scroll momentum decays at 0.998 per millisecond. Reaching a limit starts the bounce, with no spill into `drag`;
+    /// its size follows the speed the tick arrived with, before that tick's decay.
     private mutating func tickMomentum(dt: Double) {
+        let arrival = momentum
         momentum *= pow(Self.momentumDecay, dt * 1000)
         let next = inner(anchor) + momentum * dt
         let limit = maxInner(page: anchor)
         if next <= 0 || next >= limit {
             inner[anchor] = min(limit, max(0, next))
             momentum = 0
-        } else {
-            inner[anchor] = next
-            if abs(momentum) < Self.endSpeed { momentum = 0 }
+            let size = min(Self.bounceCap, Self.bounceGain * abs(arrival))
+            // `owner` stays `.inner` while the bounce plays: a finger landing (`touchBegan`) or the bounce's end clears it.
+            bounce = Bounce(peak: next >= limit ? size : -size)
+            peakOvershoot = 0
+            return
         }
+        inner[anchor] = next
+        if abs(momentum) < Self.endSpeed { momentum = 0 }
         if momentum == 0 { owner = .none }
+    }
+
+    // MARK: Bounce
+
+    /// A critically damped rise and return, x(t) = peak (u) e^(1 - u) with u = omega t: it reaches `peak` at
+    /// t = 1/omega and decays on the section 6 spring's envelope.
+    private mutating func tickBounce(dt: Double) {
+        guard var current = bounce else { return }
+        current.elapsed += dt
+        let u = current.elapsed * Self.springOmega
+        overshoot = current.peak * u * exp(1 - u)
+        if abs(overshoot) > abs(peakOvershoot) { peakOvershoot = overshoot }
+        if u > 1, abs(overshoot) < Self.endEpsilon {
+            bounce = nil
+            overshoot = 0
+            owner = .none
+        } else {
+            bounce = current
+        }
     }
 }

@@ -232,6 +232,10 @@ differs by one line gap. Other differences: `tracking` is decoded and never appl
 ignore `lineHeight` in the viewer; the two native measurement paths disagree with each other; and there
 are no shared fixtures for layout, only for the engine and the flow conversion[^11].
 
+**Superseded by member-preview D12 (2026-12-16): the line-box recommendation below is not adopted.** Text metrics are
+defined in `02` §4 as the iPhone canvas lays text out (spacing between lines only, no tracking, a stored
+`lineHeight` ignored on unthemed canvas text), and the web trims block-edge leading to match.
+
 **Change:** define text metrics once in `02` in CSS terms, since the member's browser is the
 experience and the iPhone is the preview: a line box of `lineHeight × size`, text centred in it,
 tracking in em. Add `render-fixtures.json` (documents with expected page height and line count at

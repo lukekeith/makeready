@@ -103,7 +103,7 @@ describe('fixture themes', () => {
   it.skipIf(!existsSync(IPHONE))("the table's ids are the app's catalogue ids", () => {
     const read = (f: string) => readFileSync(path.join(IPHONE, f), 'utf8')
     const textIds = [...read('MakeReadyUI/TextTheme.swift').matchAll(/TextTheme\("([a-z]+)"/g)].map((m) => m[1])
-    const bibleIds = [...read('MakeReady/UI2/Containers/Bible/BibleThemeCatalog.swift').matchAll(/^\s*id: "([a-z]+)",/gm)]
+    const bibleIds = [...read('MakeReadyUI/BibleThemeCatalog.swift').matchAll(/^\s*id: "([a-z]+)",/gm)]
       .map((m) => m[1]).filter((id) => id !== 'blank')
     expect(TEXT_THEMES.map((t) => t.id).sort()).toEqual(textIds.sort())
     expect(BIBLE_THEMES.map((t) => t.id).sort()).toEqual(bibleIds.sort())

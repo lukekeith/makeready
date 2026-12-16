@@ -12,12 +12,13 @@ enum TextThemeDocument {
     /// D5, D14-D16: the theme's id, background, styles and placement. Overrides, effects and animations are cleared.
     static func apply(
         _ theme: TextTheme, to doc: ActivityDocument, stock: [StockPhoto],
-        measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
+        measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit,
+        in catalogue: DesignCatalogue
     ) -> ActivityDocument {
         guard isTextCanvas(doc) else { return doc }
         // text-edit-in-place D4: an empty page takes the theme's box (one per catalogue theme), empty, so the theme's type
         // reaches the page; the placeholder is drawn by C-092 and never written (D5).
-        let doc = withBoxIfEmpty(doc)
+        let doc = withBoxIfEmpty(doc, in: catalogue)
         let result = TextThemeEngine.resolve(
             theme: theme, texts: doc.textObjects.map(\.text), overrides: [], current: [], measure: measure)
         // The background is replaced whole: a theme owns the ground, so no earlier colour, wash or gradient may linger.
@@ -28,16 +29,17 @@ enum TextThemeDocument {
             write(result, to: &raw, clearingEffects: true)
         }
         // theme-artwork D12: the old theme's untouched shape goes, the new theme's default comes.
-        return LineArtDocument.switched(applied, from: doc)
+        return LineArtDocument.switched(applied, from: doc, in: catalogue)
     }
 
     /// D6, D22: no theme, a white ground, and every object on the plain defaults, stacked when there are several.
     static func blankSlate(
-        _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
+        _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit,
+        in catalogue: DesignCatalogue
     ) -> ActivityDocument {
         guard isTextCanvas(doc) else { return doc }
         // text-edit-in-place D9: Blank slate on an empty page adds one plain box.
-        let doc = withBoxIfEmpty(doc)
+        let doc = withBoxIfEmpty(doc, in: catalogue)
         let plain = TextThemeEngine.blankSlate
         let objects = doc.textObjects
         let gap = 12 * TextTheme.wu(1)
@@ -66,15 +68,16 @@ enum TextThemeDocument {
             }
         }
         // theme-artwork D12: the old theme's untouched shape goes; Blank slate has no default.
-        return LineArtDocument.switched(cleared, from: doc)
+        return LineArtDocument.switched(cleared, from: doc, in: catalogue)
     }
 
     /// D12: tier, sizes and placement again, keeping each object's overridden values (D11). Unthemed pages, pages of an id
     /// this build doesn't know (D10) and pages that aren't a text canvas come back untouched.
     static func reresolve(
-        _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
+        _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit,
+        in catalogue: DesignCatalogue
     ) -> ActivityDocument {
-        guard let id = doc.themeId, let theme = TextTheme.named(id), isTextCanvas(doc) else { return doc }
+        guard let id = doc.themeId, let theme = TextTheme.named(id, in: catalogue), isTextCanvas(doc) else { return doc }
         let objects = doc.textObjects
         let result = TextThemeEngine.resolve(
             theme: theme, texts: objects.map(\.text), overrides: objects.map(\.themeOverrides),
@@ -98,9 +101,9 @@ enum TextThemeDocument {
     }
 
     /// text-edit-in-place D4, D9: a page with no text objects gets one empty object, placed and styled by the caller.
-    private static func withBoxIfEmpty(_ doc: ActivityDocument) -> ActivityDocument {
+    private static func withBoxIfEmpty(_ doc: ActivityDocument, in catalogue: DesignCatalogue) -> ActivityDocument {
         guard doc.textObjects.isEmpty else { return doc }
-        return ActivitiesEditorMapper.appendObject(to: doc, centerY: 478).document
+        return ActivitiesEditorMapper.appendObject(to: doc, centerY: 478, in: catalogue).document
     }
 
     // MARK: Writing

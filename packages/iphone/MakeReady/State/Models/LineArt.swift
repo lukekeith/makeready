@@ -8,15 +8,8 @@
 
 import Foundation
 
-/// One stroke of a drawing, in the drawing's own `w` × `h` box.
-struct LineArtStroke: Codable, Hashable {
-    var d: String
-    /// 1, 2 or 3 — which of the page's line tones the stroke takes; nil = the line colour itself.
-    var tone: Int?
-    var opacity: Double?
-    var dash: [Double]?
-    var fill: Bool?
-}
+// `LineArtStroke` lives in `MakeReadyUI/LineArtStroke.swift` (member-preview D11, OQ-C-175-2): the served
+// design catalogue's drawings carry it, and MakeReadyUI builds on its own.
 
 /// A library row, as the server serves it.
 struct LineArtDrawing: Codable, Hashable, Identifiable {

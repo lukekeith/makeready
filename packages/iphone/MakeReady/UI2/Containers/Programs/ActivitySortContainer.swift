@@ -43,12 +43,12 @@ struct ActivitySortContainer: View {
     /// D4, D15, D20: the previews in working order. An image is used only once cached; when the draft's
     /// copy of a page is not drawn yet, the opening row's image for the same `activityKey` stands in.
     @MainActor
-    static func screenState(_ model: ActivitySortModel, media: [String: MediaMapEntry],
+    static func screenState(_ model: ActivitySortModel, media: [String: MediaMapEntry], catalogue: DesignCatalogue,
                             isCached: (String) -> Bool) -> ActivitySortScreen.State {
-        let opening = Dictionary(model.openingRows.map { ($0.activityKey, StudyProgramHomeMapper.slideImage($0, media: media)) },
+        let opening = Dictionary(model.openingRows.map { ($0.activityKey, StudyProgramHomeMapper.slideImage($0, media: media, in: catalogue)) },
                                  uniquingKeysWith: { first, _ in first })
         let images = model.rows.map { row -> String in
-            let own = StudyProgramHomeMapper.slideImage(row, media: media)
+            let own = StudyProgramHomeMapper.slideImage(row, media: media, in: catalogue)
             if !own.isEmpty, isCached(own) { return own }
             if let earlier = opening[row.activityKey], !earlier.isEmpty, isCached(earlier) { return earlier }
             return ""
@@ -82,8 +82,9 @@ struct ActivitySortContainer: View {
 
     /// Every image the grid may draw: each row's own, and the opening row's.
     @MainActor
-    private static func imageKeys(_ model: ActivitySortModel, media: [String: MediaMapEntry]) -> [String] {
-        (model.rows + model.openingRows).map { StudyProgramHomeMapper.slideImage($0, media: media) }.filter { !$0.isEmpty }
+    private static func imageKeys(_ model: ActivitySortModel, media: [String: MediaMapEntry],
+                                  catalogue: DesignCatalogue) -> [String] {
+        (model.rows + model.openingRows).map { StudyProgramHomeMapper.slideImage($0, media: media, in: catalogue) }.filter { !$0.isEmpty }
     }
 
     // MARK: - Body
@@ -91,7 +92,7 @@ struct ActivitySortContainer: View {
     var body: some View {
         let _ = imagesSeeded
         return ActivitySortScreen(
-            state: Self.screenState(model, media: AppState.shared.mediaMap, isCached: Self.isCached),
+            state: Self.screenState(model, media: AppState.shared.mediaMap, catalogue: AppState.shared.designCatalogue, isCached: Self.isCached),
             onMove: { from, to in
                 if model.move(from: from, to: to) { WatchLog.note(ActivitySortModel.moveNote(from: from, to: to)) }
             },
@@ -119,10 +120,10 @@ struct ActivitySortContainer: View {
         .onDisappear { model.close() }
         .task { await load() }
         // D4: the rail's images, seeded as the program page does it; the page redraws when one lands.
-        .task(id: Self.imageKeys(model, media: AppState.shared.mediaMap)) {
+        .task(id: Self.imageKeys(model, media: AppState.shared.mediaMap, catalogue: AppState.shared.designCatalogue)) {
             let app = AppState.shared
             var seeded = await ActivityThumbnail.seed(model.rows + model.openingRows, media: app.mediaMap)
-            let remote = Self.imageKeys(model, media: app.mediaMap).filter { $0.hasPrefix("http") }
+            let remote = Self.imageKeys(model, media: app.mediaMap, catalogue: app.designCatalogue).filter { $0.hasPrefix("http") }
             if await UI2ImageLoader.seed(remote, context: "ActivitySortContainer") { seeded = true }
             if seeded { imagesSeeded += 1 }
         }

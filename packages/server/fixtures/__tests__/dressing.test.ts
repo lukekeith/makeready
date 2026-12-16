@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { hashLessonContent, parseActivityDocument } from '../../src/services/activity-document.js'
-import { COVER_DESIGNS, designNeedsPhoto } from '../../src/services/lesson-cover-document.js'
+import { getCoverDesigns, designNeedsPhoto } from '../../src/services/lesson-cover-document.js'
 import { bibleDocument, canvasBibleDocument, scriptureBlock, textDocument, textObject, writeDocument } from '../activity-documents.js'
 import type { FixtureContext } from '../context.js'
 import { dressVersion, stableHash } from '../dressing.js'
@@ -34,7 +34,7 @@ describe('dressVersion', () => {
   })
 
   it('the design and the themes come from the hash', () => {
-    const noPhoto = COVER_DESIGNS.filter((d) => !designNeedsPhoto(d.id))
+    const noPhoto = getCoverDesigns().filter((d) => !designNeedsPhoto(d.id))
     const out = dressVersion(seed(), [])
     expect((out.activities![0].document as any).content.theme).toBe(noPhoto[stableHash(L) % noPhoto.length].id)
     const themes = eligibleTextThemes(false)

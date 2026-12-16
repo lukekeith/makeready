@@ -3,7 +3,8 @@
 //  MakeReadyUI — the UI 2.0 module
 //
 //  Built from C-177-flow-theme-style in d2m (§2 geometry, §3 states, §4 props) — first landed
-//  from activities-editor §60.6 (bible-themes SPEC D2–D4, design-proof.html §Bible themes).
+//  from activities-editor §60.6 (bible-themes SPEC D2–D4, design-proof.html §Bible themes). Bible themes are
+//  read from a passed-in `DesignCatalogue` (member-preview D11).
 //  PREVIEW ONLY: referenced by no screen, route, tab or flag.
 //
 
@@ -122,6 +123,57 @@ struct FlowThemeStyle: Equatable, Sendable {
             green: Double((rgb >> 8) & 0xff) / 255,
             blue: Double(rgb & 0xff) / 255
         ).opacity(alpha)
+    }
+}
+
+// MARK: - Bible themes from the design catalogue (member-preview D11)
+
+extension BibleTheme {
+    /// member-preview D11: the Bible theme `id` in a served (or the built-in) catalogue, the value the app resolves
+    /// into stored styles and a `FlowThemeStyle`; nil for an id the catalogue does not hold. Blank slate is not a
+    /// served theme (D5): `blank` is always the built-in one. A verse style, cite placement, decoration or
+    /// background this build cannot draw is left out, so the page draws its stored styles without it.
+    static func named(_ id: String, in catalogue: DesignCatalogue) -> BibleTheme? {
+        if id == "blank" { return BibleThemeCatalog.theme(id: id) }
+        return catalogue.bibleThemes.first { $0.id == id }.map(BibleTheme.init(entry:))
+    }
+
+    /// The entry's default drawing (theme-artwork D4, D5, D7) as data; nil when it has none or its key is one this
+    /// build cannot draw.
+    static func lineArt(_ id: String, in catalogue: DesignCatalogue) -> (artKey: String, item: LineArtLayer.Item)? {
+        guard let drawing = catalogue.bibleThemes.first(where: { $0.id == id })?.lineArt,
+              DesignCatalogue.Known.drawable(drawing) else { return nil }
+        return (drawing.artKey, drawing.item)
+    }
+
+    init(entry: DesignCatalogue.BibleThemeEntry) {
+        let plain = Background.solid(entry.background.color ?? "#FFFFFF")
+        let background: Background
+        switch entry.background.kind {
+        case "solid":
+            background = plain
+        case "photo":
+            background = entry.background.stockId.map { .photo(stock: $0, wash: entry.background.wash ?? 0) } ?? plain
+        case "tint":
+            if let stock = entry.background.stockId, let rgb = entry.background.rgb {
+                background = .tint(stock: stock, rgb: rgb)
+            } else {
+                background = plain
+            }
+        case "gradient":
+            background = entry.background.css.map(Background.gradient) ?? plain
+        default:
+            background = plain
+        }
+        self.init(
+            id: entry.id, name: entry.name, family: entry.family, background: background, ink: entry.ink,
+            accent: entry.accent, font: entry.font, weight: entry.weight, sizes: entry.sizes, align: entry.alignments,
+            verse: FlowThemeStyle.VerseStyle(rawValue: entry.verse) ?? .none,
+            cite: FlowThemeStyle.CitePlacement(rawValue: entry.cite) ?? .bottom,
+            citeFont: entry.citeFont, citeSmallCaps: entry.citeSmallCaps, italic: entry.italic, dropCap: entry.dropCap,
+            decorations: entry.decorations.filter { DesignCatalogue.Known.bibleDecorations.contains($0) },
+            badgeInk: entry.badgeInk, panel: entry.panel, split: entry.split, band: entry.band, pad: entry.padding,
+            lineHeight: entry.lineHeight)
     }
 }
 

@@ -1022,7 +1022,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         expected[path: ["content", "lineArt"]] = nil
         await model.selectCoverTool(.design, app: app); await model.confirmThemeSheet(app: app)
         XCTAssertEqual(model.document.raw, expected)                                             // only content.lineArt changed
-        XCTAssertEqual(LineArtMapper.placements(for: model.document).map(\.artKey), ["horizon"])
+        XCTAssertEqual(LineArtMapper.placements(for: model.document, in: .builtIn).map(\.artKey), ["horizon"])
     }
 
     func testDesignOpensSheetOnlyInEdit() async {
@@ -1200,7 +1200,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testRinging() {
         XCTAssertNil(ActivitiesEditorContainerFixture.textPage(text: "x", themeId: "harvest-moon").0.textThemeSelectedId)
         XCTAssertEqual(ActivitiesEditorContainerFixture.textPage(text: "x", themeId: "paper").0.textThemeSelectedId, "paper")
-        let ids = ActivitiesEditorContainer.textThemeSheetItems().map(\.id)
+        let ids = ActivitiesEditorContainer.textThemeSheetItems(.builtIn).map(\.id)
         XCTAssertEqual(ids.first, "blank"); XCTAssertEqual(ids.count, 25); XCTAssertEqual(ids[1], "paper")
     }
 
@@ -1211,7 +1211,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertFalse(model.themeSheetOpen)
         await model.openThemeSheetForTest()
         XCTAssertTrue(model.themeSheetOpen)
-        XCTAssertEqual(Set(model.textThemeCards.keys), Set(ActivitiesEditorContainer.textThemeSheetItems().map(\.id)))
+        XCTAssertEqual(Set(model.textThemeCards.keys), Set(ActivitiesEditorContainer.textThemeSheetItems(.builtIn).map(\.id)))
         XCTAssertEqual(model.textThemeCards["paper"]?.themeId, "paper")
         XCTAssertNil(model.textThemeCards["blank"]?.themeId)
     }
@@ -1584,7 +1584,9 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testThePageLiftsByWhereTheThemePutsTheTextBeingEdited() {
         let keyboard: CGFloat = 370
         let covered = keyboard + ActivitiesEditorContainer.coverStripClearance
-        let lift = ActivitiesEditorContainer.coverPageLift
+        let lift = { (theme: CoverTheme, slot: CoverPage.Slot?, overlap: CGFloat) in
+            ActivitiesEditorContainer.coverPageLift(theme: theme, slot: slot, keyboardOverlap: overlap, catalogue: .builtIn)
+        }
         // cover-designs D17: the anchor is the design recipe's.
         XCTAssertEqual(lift(.band, .title, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
         XCTAssertEqual(lift(.numeral, .title, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
@@ -2514,7 +2516,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
                            document: ActivityDocument? = nil, themeId: String? = nil) -> ActivitiesEditorContainer.Model {
         var document = document ?? ActivityNewContainer.textDocument(title: "Text")
         for index in 0..<objects {
-            document = ActivitiesEditorMapper.appendObject(to: document, centerY: Double(300 + 200 * index)).document
+            document = ActivitiesEditorMapper.appendObject(to: document, centerY: Double(300 + 200 * index), in: .builtIn).document
         }
         if let themeId { document.themeId = themeId }
         return ActivitiesEditorContainer.Model(activityId: "a1", activityKey: "k1", document: document,
@@ -2703,7 +2705,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
 
     func testThePreviewAndThePlayerUseOnePageHeight() throws {
         let model = textModel(objects: 0, document: Self.tallText)
-        let extent = try XCTUnwrap(ActivityViewerMapper.objectExtent(of: Self.tallText))
+        let extent = try XCTUnwrap(ActivityViewerMapper.objectExtent(of: Self.tallText, in: .builtIn))
         XCTAssertEqual(screenState(model).textContentExtent, extent)
         let placed = ActivityCanvas<AnyView>.placement(viewportHeight: 956, contentExtent: extent.lowerBound...(extent.upperBound + 160), unit: 1)
         let payload = LessonVersionPayload(
@@ -2712,7 +2714,7 @@ final class ActivitiesEditorContainerTests: XCTestCase {
             activities: [ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "text",
                                          title: "T", document: Self.tallText, estimatedSeconds: nil)],
             media: [:])
-        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956))[0], Double(placed.pageHeight), accuracy: 0.01)
+        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956), catalogue: .builtIn)[0], Double(placed.pageHeight), accuracy: 0.01)
     }
 
     // MARK: - line-art-editing: line art on a text page (D5, D10, D11, D12, D21, D23, D24, D26)
@@ -2788,11 +2790,11 @@ final class ActivitiesEditorContainerTests: XCTestCase {
 
     func testAddingToACoverUsesTheDesignsFirstColourKeepsTheDefaultAndStopsAtTwelve() async throws {
         let (model, app) = await summitCover()
-        XCTAssertEqual(model.lineArtSwatches, LineArtPalette.coverPage(.summit))
+        XCTAssertEqual(model.lineArtSwatches, LineArtPalette.coverPage(.summit, in: .builtIn))
         await model.selectCoverTool(.lineArt, app: app); model.lineArtPicker?.mark("waves"); await model.confirmLineArtPicker()
         let art = try XCTUnwrap(model.document.lineArt)
         XCTAssertEqual(art.map(\.artKey), ["mountain", "waves"])
-        XCTAssertEqual(art.last?.color, LineArtPalette.coverPage(.summit).first)
+        XCTAssertEqual(art.last?.color, LineArtPalette.coverPage(.summit, in: .builtIn).first)
         XCTAssertEqual([art.last?.x, art.last?.width], [220, 440]); XCTAssertEqual(model.selectedLineArtID, art.last?.id)
         await model.selectCoverTool(.elements)
         XCTAssertNil(model.selectedLineArtID)   // D26
@@ -2919,8 +2921,8 @@ enum ActivitiesEditorContainerFixture {
     /// `x` and `rotation` place the object as an old build may have left it.
     static func textPage(text: String, themeId: String? = nil, x: Double = 220, rotation: Double = 0)
         -> (ActivitiesEditorContainer.Model, ScriptedActivityActions) {
-        let added = ActivitiesEditorMapper.appendObject(to: ActivityNewContainer.textDocument(title: "Text"), centerY: 478)
-        var document = ActivitiesEditorMapper.apply(.init(index: added.index, text: text), to: added.document)
+        let added = ActivitiesEditorMapper.appendObject(to: ActivityNewContainer.textDocument(title: "Text"), centerY: 478, in: .builtIn)
+        var document = ActivitiesEditorMapper.apply(.init(index: added.index, text: text), to: added.document, in: .builtIn)
         document = document.updating {
             $0[path: ["content", "objects", 0, "transform", "x"]] = .number(x)
             $0[path: ["content", "objects", 0, "transform", "rotation"]] = .number(rotation)

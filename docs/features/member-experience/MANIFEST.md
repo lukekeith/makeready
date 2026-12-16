@@ -10,6 +10,6 @@ hold: none
 go-ahead: Luke 2026-12-11
 ui2: none
 auto: off
-child: member-preview — not started
+child: member-preview — shipped
 child: member-lesson — not started
 child: lesson-richness — not started

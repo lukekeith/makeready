@@ -49,4 +49,35 @@ final class TextThemeCatalogueTests: XCTestCase {
         XCTAssertEqual(frame.maxY, 3000 - inset, accuracy: 0.01)
         XCTAssertEqual(TextThemeDecorations.span(height: 1500, u: 0), 956)
     }
+
+    /// C-175 §4 (member-preview D11): a theme decodes from a catalogue entry; per-tier values are data.
+    func testDecodesPerTierDataFromAnEntry() throws {
+        let json = Data(#"{"id":"x","textCase":"upper","lineHeight":1.4,"decorations":[]}"#.utf8)
+        let theme = try JSONDecoder().decode(TextTheme.self, from: json)
+        XCTAssertEqual(theme.textCase(.short), .upper)
+        XCTAssertEqual(theme.lineHeight(.short), 1.4)
+        XCTAssertEqual(theme.textCase(.long), .upper)
+        XCTAssertEqual(theme.lineHeight(.medium), 1.4)
+    }
+
+    /// member-preview D11: a missing or unknown per-tier value falls back to the built-in default for that tier, and
+    /// a decoration this build cannot draw is left out.
+    func testUnknownValuesFallBack() throws {
+        let json = Data(#"{"id":"x","textCase":["shout","lower"],"decorations":[{"kind":"sparkle"},{"kind":"rule"}]}"#.utf8)
+        let theme = try JSONDecoder().decode(TextTheme.self, from: json)
+        XCTAssertEqual(theme.textCase(.short), .none)
+        XCTAssertEqual(theme.textCase(.medium), .lower)
+        XCTAssertEqual(theme.textCase(.long), .none)
+        XCTAssertEqual(theme.lineHeight(.short), 1.18)
+        XCTAssertEqual(theme.lineHeight(.long), 1.35)
+        XCTAssertEqual(theme.decorations, [.rule])
+    }
+
+    /// member-preview D11: every built-in theme reads back from `DesignCatalogue.builtIn` unchanged.
+    func testBuiltInCatalogueRoundTrips() {
+        for theme in TextTheme.catalogue {
+            XCTAssertEqual(TextTheme.named(theme.id, in: .builtIn), theme, theme.id)
+        }
+        XCTAssertNil(TextTheme.named("blank", in: .builtIn))
+    }
 }

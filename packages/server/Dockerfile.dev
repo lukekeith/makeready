@@ -3,9 +3,14 @@ FROM node:20-slim
 
 WORKDIR /app
 
+# Build context is the REPO ROOT (docker-compose.yml: `context: .`): the server depends on the
+# workspace package @makeready/document, installed from the root lockfile.
 # Install dependencies
-COPY package*.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+COPY scripts/restore-workspace-deps.mjs ./scripts/
+COPY packages/server/package.json ./packages/server/
+COPY packages/document/package.json ./packages/document/
+RUN npm ci -w packages/server -w packages/document
 
 # Install Atlas (Linux) — this project manages schema with Atlas migrations,
 # not `prisma migrate`. The committed bin/atlas is a macOS binary, so the
@@ -16,11 +21,18 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy prisma schema and generate client
-COPY prisma ./prisma/
-RUN npx prisma generate
+COPY packages/server/prisma ./packages/server/prisma/
+RUN cd packages/server && npx prisma generate
+
+# Build the shared package (compose bind-mounts ./packages/document over it; `npm run dev`
+# rebuilds it at start, so the mounted copy is built too)
+COPY packages/document ./packages/document
+RUN npm run build -w packages/document
 
 # Copy source code
-COPY . .
+COPY packages/server ./packages/server
+
+WORKDIR /app/packages/server
 
 EXPOSE 3010
 

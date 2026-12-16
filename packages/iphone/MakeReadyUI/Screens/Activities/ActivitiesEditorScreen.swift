@@ -490,6 +490,10 @@ struct ActivitiesEditorScreen: View {
     }
 
     let state: State
+    /// member-preview D11: the design catalogue the page's text theme is read from — the served one the app holds,
+    /// `DesignCatalogue.builtIn` by default. The theme pickers are the container's, which list
+    /// `drawableTextThemes` and `drawableBibleThemes`; this screen lists none.
+    let catalogue: DesignCatalogue
     var onBack: () -> Void = {}
     var onCancel: () -> Void = {}
     var onDone: () -> Void = {}
@@ -746,6 +750,7 @@ struct ActivitiesEditorScreen: View {
     init<Recorder: View, PollPage: View, WritePage: View, YoutubePage: View, CoverNeighbour: View, CoverPageView: View,
          HostedNeighbour: View>(
         state: State,
+        catalogue: DesignCatalogue = .builtIn,
         onBack: @escaping () -> Void = {},
         onCancel: @escaping () -> Void = {},
         onDone: @escaping () -> Void = {},
@@ -798,6 +803,7 @@ struct ActivitiesEditorScreen: View {
         @ViewBuilder hostedNeighbour: @escaping (_ side: Int) -> HostedNeighbour = { _ in EmptyView() }
     ) {
         self.state = state
+        self.catalogue = catalogue
         self.onBack = onBack
         self.onCancel = onCancel
         self.onDone = onDone
@@ -866,8 +872,8 @@ struct ActivitiesEditorScreen: View {
     }
 
     /// §47.6: a neighbour's page alone. It has no rail to measure, so it takes the chips rail's height.
-    private init(neighbour: State, safeTop: CGFloat) {
-        self.init(state: neighbour)
+    private init(neighbour: State, safeTop: CGFloat, catalogue: DesignCatalogue) {
+        self.init(state: neighbour, catalogue: catalogue)
         neighbourSafeTop = safeTop
         _containerHeight = SwiftUI.State(initialValue: Self.chipsRailHeight)
     }
@@ -1725,6 +1731,8 @@ struct ActivitiesEditorScreen: View {
             restAtInsetTop: isPaged,
             // §59.2 (D8, D13): the theme's decorations, italic, case and line height.
             textTheme: themeForCanvas,
+            // member-preview D11: the theme is read from the catalogue the app passes.
+            catalogue: catalogue,
             // §59.3 (D19): nothing on the page moves, scales or is dragged to delete.
             placementLocked: state.placementLocked,
             // §64.3 (D7, D20): a text page's drawings, under its texts — as the live gesture has them.
@@ -3095,7 +3103,7 @@ struct ActivitiesEditorScreen: View {
                     if neighbour.lineArt.isEmpty {
                         neighbour.lineArt = swipeSide > 0 ? state.neighbourLineArt.next : state.neighbourLineArt.previous
                     }
-                    return ActivitiesEditorScreen(neighbour: neighbour, safeTop: safeTop)
+                    return ActivitiesEditorScreen(neighbour: neighbour, safeTop: safeTop, catalogue: catalogue)
                 }
             Group {
                 if swipeSide < 0 && state.previousIsCover && hasCoverPage {
@@ -6045,10 +6053,10 @@ extension ActivitiesEditorScreen.State {
 
     // MARK: §64.13 — line art on text pages
 
-    /// A bundled library drawing (C-173's `CoverDesign` copy) placed on the page.
+    /// A bundled library drawing (C-173's `CoverDesign` copy, from the built-in catalogue) placed on the page.
     private static func drawing(_ theme: CoverTheme, id: String, x: CGFloat, y: CGFloat, width: CGFloat,
                                 color: String) -> [LineArtLayer.Item] {
-        guard let item = CoverDesign.of(theme).lineArt?.item else { return [] }
+        guard let item = CoverDesign.resolve(id: theme.rawValue, in: .builtIn).lineArt?.item else { return [] }
         return [LineArtLayer.Item(id: id, name: item.name, w: item.w, h: item.h, strokes: item.strokes, color: color,
                                   tones: [], center: CGPoint(x: x, y: y), width: width, rotation: 0)]
     }

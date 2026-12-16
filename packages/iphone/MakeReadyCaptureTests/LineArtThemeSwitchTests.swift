@@ -71,25 +71,25 @@ final class LineArtThemeSwitchTests: XCTestCase {
     /// the page's own theme is not a switch.
     func testATextThemeAndABibleThemeSwitchFollowTheRule() throws {
         let dove = ThemeArtworkFixture.dove
-        var page = TextThemeDocument.apply(try XCTUnwrap(TextTheme.named("deepteal")), to: ActivityDocumentFixture.text(objectText: "Hi"), stock: [])
+        var page = TextThemeDocument.apply(try XCTUnwrap(TextTheme.named("deepteal")), to: ActivityDocumentFixture.text(objectText: "Hi"), stock: [], in: .builtIn)
         XCTAssertNil(page.raw[path: absent])
-        page = try XCTUnwrap(LineArtDocument.placing(dove, in: LineArtDocument.prepared(page), center: .zero, color: "#FFFFFF")).document
+        page = try XCTUnwrap(LineArtDocument.placing(dove, in: LineArtDocument.prepared(page, in: .builtIn), center: .zero, color: "#FFFFFF")).document
         XCTAssertEqual(page.lineArt?.map(\.fromTheme), ["deepteal", nil])
-        XCTAssertEqual(TextThemeDocument.apply(try XCTUnwrap(TextTheme.named("deepteal")), to: page, stock: []).lineArt, page.lineArt)
-        page = TextThemeDocument.apply(try XCTUnwrap(TextTheme.named("forest")), to: page, stock: [])
+        XCTAssertEqual(TextThemeDocument.apply(try XCTUnwrap(TextTheme.named("deepteal")), to: page, stock: [], in: .builtIn).lineArt, page.lineArt)
+        page = TextThemeDocument.apply(try XCTUnwrap(TextTheme.named("forest")), to: page, stock: [], in: .builtIn)
         XCTAssertEqual(page.lineArt?.map(\.artKey), ["dove", "plaincross"])
         XCTAssertEqual(page.lineArt?.last?.fromTheme, "forest")
-        page = TextThemeDocument.blankSlate(page)
+        page = TextThemeDocument.blankSlate(page, in: .builtIn)
         XCTAssertEqual(page.lineArt?.map(\.artKey), ["dove"])
 
-        var bible = BibleTheming.apply(try XCTUnwrap(BibleThemeCatalog.theme(id: "tintteal")), to: ThemeArtworkFixture.bible(verses: 3))
-        XCTAssertEqual(LineArtMapper.placements(for: bible).map(\.artKey), ["ring"])
-        bible = BibleTheming.apply(try XCTUnwrap(BibleThemeCatalog.theme(id: "tintforest")), to: bible)
+        var bible = BibleTheming.apply(try XCTUnwrap(BibleThemeCatalog.theme(id: "tintteal")), to: ThemeArtworkFixture.bible(verses: 3), in: .builtIn)
+        XCTAssertEqual(LineArtMapper.placements(for: bible, in: .builtIn).map(\.artKey), ["ring"])
+        bible = BibleTheming.apply(try XCTUnwrap(BibleThemeCatalog.theme(id: "tintforest")), to: bible, in: .builtIn)
         XCTAssertNil(bible.raw[path: absent])
-        XCTAssertEqual(LineArtMapper.placements(for: bible).map(\.artKey), ["plaincross"])
-        let ready = LineArtDocument.prepared(bible)
+        XCTAssertEqual(LineArtMapper.placements(for: bible, in: .builtIn).map(\.artKey), ["plaincross"])
+        let ready = LineArtDocument.prepared(bible, in: .builtIn)
         bible = LineArtDocument.transforming(id: ready.lineArt![0].id, x: 100, y: nil, width: nil, rotation: nil, in: ready)
-        bible = BibleTheming.apply(try XCTUnwrap(BibleThemeCatalog.theme(id: "tintteal")), to: bible)
+        bible = BibleTheming.apply(try XCTUnwrap(BibleThemeCatalog.theme(id: "tintteal")), to: bible, in: .builtIn)
         XCTAssertEqual(bible.lineArt?.map(\.artKey), ["plaincross", "ring"])
         XCTAssertEqual(bible.lineArt?.first?.x, 100)
     }

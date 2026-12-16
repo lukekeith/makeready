@@ -19,7 +19,8 @@ enum ActivitiesEditorMapper {
     /// save/load flags on top. D17: the highlight tool, the effects tool and the eyedropper are off.
     static func state(document: ActivityDocument, media: [String: MediaMapEntry], slides: [ContentActivity],
                       activeID: String, kind: String = "text",
-                      lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil) -> ActivitiesEditorScreen.State {
+                      lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil,
+                      catalogue: DesignCatalogue) -> ActivitiesEditorScreen.State {
         let objects = document.textObjects
         let raw = rawObjects(document)
         let background = document.background
@@ -42,7 +43,7 @@ enum ActivitiesEditorMapper {
             showsEyedropper: false,
             slideIDs: ordered.map(\.id),
             slideLabels: ordered.map(\.title),
-            slideImages: slideImages(slides, media: media, lessonTitle: lessonTitle, day: day, date: date),
+            slideImages: slideImages(slides, media: media, lessonTitle: lessonTitle, day: day, date: date, in: catalogue),
             activeID: activeID,
             objectTexts: objects.map(\.text),
             objectFonts: objects.map { fontKey($0.font) },
@@ -86,7 +87,7 @@ enum ActivitiesEditorMapper {
         )
         state.objectIDs = objects.map(\.id)
         // line-art-editing D7, D20: the page's own drawings (a text page's entries; none on any other kind, D28).
-        state.lineArt = LineArtMapper.items(for: document)
+        state.lineArt = LineArtMapper.items(for: document, in: catalogue)
         // text-themes D18: Theme leads the page bar on a canvas text page only.
         state.showsThemeTool = pageBarTools(kind: kind, isFlow: document.flow != nil).contains(.theme)
         // text-themes D19: a theme id, known or not, owns the placement — nothing moves, scales or is dragged to delete.
@@ -95,16 +96,16 @@ enum ActivitiesEditorMapper {
         // the canvas draws the decorations and the tier's italic, case and line height (D13) from them.
         if kind == "text" && isThemedTextPage(document) {
             state.themeId = document.themeId
-            state.themeTier = TextThemeEngine.drawTier(document)
+            state.themeTier = TextThemeEngine.drawTier(document, in: catalogue)
             // text-edit-in-place D5, D6: an empty box shows the theme's demo line; unthemed or unknown keeps C-092's own.
-            state.placeholder = document.themeId.flatMap { TextTheme.named($0)?.placeholder }
+            state.placeholder = document.themeId.flatMap { TextTheme.named($0, in: catalogue)?.placeholder }
         }
         // D20: a canvas page sits at its stored anchor, as the player places it — no longer a hardcoded `.center`.
         if case .canvas(let canvas) = document.renderable { state.verticalAnchor = canvas.verticalAnchor == "top" ? .top : .center }
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
         if kind == "text" || kind == "bible" {
             let themeId = kind == "text" && isThemedTextPage(document) ? document.themeId : nil
-            state.toolbarTone = toolbarTone(for: background, themeId: themeId)
+            state.toolbarTone = toolbarTone(for: background, themeId: themeId, in: catalogue)
         }
         if let flow = document.flow, let stack = BibleScripture.stack(of: document) {
             applyBlockStack(flow, stack: stack, limits: BibleFlowEditing.limits(of: document), to: &state)
@@ -112,7 +113,7 @@ enum ActivitiesEditorMapper {
         // bible-themes D7, D10: the Bible page's resolved theme, and the bars narrow while any theme id is set.
         if kind == "bible" && document.flow != nil {
             state.showsThemeTool = true
-            state.flowTheme = flowTheme(for: document)
+            state.flowTheme = flowTheme(for: document, in: catalogue)
             state.bibleThemed = document.themeId != nil
         }
         // poll-activity D18: a poll is no canvas — the page area hosts the container's poll page.
@@ -123,14 +124,16 @@ enum ActivitiesEditorMapper {
     }
 
     /// line-art-editing D20: the drawings of the pages either side, for the swipe's incoming page.
-    static func neighbourLineArt(previous: ActivityDocument?, next: ActivityDocument?) -> ActivitiesEditorScreen.State.NeighbourLineArt {
-        .init(previous: previous.map(LineArtMapper.items(for:)) ?? [], next: next.map(LineArtMapper.items(for:)) ?? [])
+    static func neighbourLineArt(previous: ActivityDocument?, next: ActivityDocument?,
+                                 catalogue: DesignCatalogue) -> ActivitiesEditorScreen.State.NeighbourLineArt {
+        .init(previous: previous.map { LineArtMapper.items(for: $0, in: catalogue) } ?? [],
+              next: next.map { LineArtMapper.items(for: $0, in: catalogue) } ?? [])
     }
 
     /// bible-themes D7: the style the page draws at its verse count's tier — nil when unthemed or the id is not in this
     /// build's catalogue (the page then draws from its saved styles, without decorations).
-    static func flowTheme(for document: ActivityDocument) -> FlowThemeStyle? {
-        guard let theme = BibleTheming.theme(of: document), let flow = document.flow else { return nil }
+    static func flowTheme(for document: ActivityDocument, in catalogue: DesignCatalogue) -> FlowThemeStyle? {
+        guard let theme = BibleTheming.theme(of: document, in: catalogue), let flow = document.flow else { return nil }
         return BibleTier.style(theme, tier: BibleTier.of(verseCount: BibleTier.verseCount(in: flow)))
     }
 
@@ -186,11 +189,12 @@ enum ActivitiesEditorMapper {
     /// stops (the base and each blob colour), at or above 0.5 gives `.dark`; no background or an unreadable colour gives
     /// `.light`. A photo gives `.light` unless the page behind the controls is not the photo: a theme that shows it only
     /// in a window (Window) is toned from the page colour, and a wash at `opaqueWash` or more from the wash colour.
-    static func toolbarTone(for background: ActivityBackground?, themeId: String? = nil) -> ToolbarTone {
+    static func toolbarTone(for background: ActivityBackground?, themeId: String? = nil,
+                            in catalogue: DesignCatalogue) -> ToolbarTone {
         guard let background else { return .light }
         var colours = [background.color]
         if background.image != nil {
-            if case .window? = themeId.flatMap({ TextTheme.named($0) })?.background {
+            if case .window? = themeId.flatMap({ TextTheme.named($0, in: catalogue) })?.background {
                 colours = [background.color]
             } else if let wash = background.wash, wash.opacity >= opaqueWash {
                 colours = [wash.color]
@@ -277,7 +281,8 @@ enum ActivitiesEditorMapper {
     /// placement edits are ignored (D19), and a text change or a font, weight, size or alignment edit re-resolves the page
     /// (D12; the overrides stay pinned, so only placement moves) — for an unknown id that is a no-op. A colour edit
     /// changes no height and leaves placement as stored.
-    static func apply(_ edit: ActivitiesEditorScreen.ObjectEdit, to doc: ActivityDocument) -> ActivityDocument {
+    static func apply(_ edit: ActivitiesEditorScreen.ObjectEdit, to doc: ActivityDocument,
+                      in catalogue: DesignCatalogue) -> ActivityDocument {
         guard rawObjects(doc).indices.contains(edit.index) else { return doc }
         let base: [JSONPathComponent] = ["content", "objects", .index(edit.index)]
         let themed = isThemedTextPage(doc)
@@ -303,7 +308,7 @@ enum ActivitiesEditorMapper {
             }
         }
         return themed && (edit.text != nil || !overrides.subtracting(["color"]).isEmpty)
-            ? TextThemeDocument.reresolve(updated) : updated
+            ? TextThemeDocument.reresolve(updated, in: catalogue) : updated
     }
 
     /// text-themes D11: the `themeOverrides` keys a style edit names — one per style field it carries. Text, width and
@@ -334,7 +339,8 @@ enum ActivitiesEditorMapper {
     /// Its colour contrasts with the page so the leader sees what they type.
     /// text-themes D19: on a themed page the new object is re-resolved into the zone's stack instead (an unknown id
     /// leaves it at the tap, as here).
-    static func appendObject(to doc: ActivityDocument, centerY: Double) -> (document: ActivityDocument, index: Int) {
+    static func appendObject(to doc: ActivityDocument, centerY: Double,
+                             in catalogue: DesignCatalogue) -> (document: ActivityDocument, index: Int) {
         let objects = rawObjects(doc)
         let object: JSONValue = .object([
             "id": .string("o" + UUID().uuidString.prefix(8).lowercased()),
@@ -354,7 +360,7 @@ enum ActivitiesEditorMapper {
             "highlights": .array([])
         ])
         let updated = doc.updating { $0[path: ["content", "objects"]] = .array(objects + [object]) }
-        return (isThemedTextPage(updated) ? TextThemeDocument.reresolve(updated) : updated, objects.count)
+        return (isThemedTextPage(updated) ? TextThemeDocument.reresolve(updated, in: catalogue) : updated, objects.count)
     }
 
     /// Removes one object (a new object Done leaves empty).
@@ -386,8 +392,11 @@ enum ActivitiesEditorMapper {
     /// Each chip's screenshot URL, parallel to the chips ("" = none): the rendered thumbnail for a canvas
     /// kind, the poster for a video, the still for YouTube — the program-home rail's own rule.
     static func slideImages(_ slides: [ContentActivity], media: [String: MediaMapEntry],
-                            lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil) -> [String] {
-        slideSummaries(slides).map { StudyProgramHomeMapper.slideImage($0, media: media, lessonTitle: lessonTitle, day: day, date: date) }
+                            lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil,
+                            in catalogue: DesignCatalogue) -> [String] {
+        slideSummaries(slides).map {
+            StudyProgramHomeMapper.slideImage($0, media: media, lessonTitle: lessonTitle, day: day, date: date, in: catalogue)
+        }
     }
 
     // MARK: - video-recorder D18: videos on their way to the lesson

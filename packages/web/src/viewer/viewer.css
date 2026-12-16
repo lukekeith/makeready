@@ -1,0 +1,264 @@
+/* The viewer itself: the stage, its pages and the rail. Lesson geometry (01 section 8's measured rail) lives here, not in src/chrome. */
+.viewer-frame {
+  position: relative;
+  margin: 0 auto;
+}
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background: var(--color-layout-background);
+}
+
+.pager-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.viewer-placeholder {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+.end-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-stack-gap);
+  padding: var(--space-page-margin);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.end-page-title {
+  margin: 0;
+  font: var(--type-hero-title);
+}
+
+.end-page-label {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+}
+
+.rail {
+  position: absolute;
+  top: 81%;
+  right: 28px;
+  display: flex;
+  box-sizing: border-box;
+  width: 23px;
+  height: 88px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  transform: translateY(-50%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
+.rail[data-visible='true'] {
+  opacity: 1;
+  transition-duration: 0.1s;
+}
+
+.rail-capsule {
+  position: relative;
+  width: 8px;
+  height: 28px;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.rail-thumb {
+  position: absolute;
+  left: 2px;
+  top: calc(var(--rail-thumb, 0) * 20px);
+  width: 4px;
+  height: 8px;
+  border-radius: 2px;
+  background: #000;
+  display: none;
+}
+
+.rail[data-thumb='true'] .rail-thumb {
+  display: block;
+}
+
+.rail-dot {
+  border-radius: 50%;
+  background: #fff;
+}
+
+.rail-dot[data-distance='1'] { width: 7px; height: 7px; opacity: 0.6; }
+.rail-dot[data-distance='2'] { width: 6px; height: 6px; opacity: 0.45; }
+.rail-dot[data-distance='3'] { width: 5px; height: 5px; opacity: 0.3; }
+.rail-dot[data-distance='4'] { width: 4px; height: 4px; opacity: 0.2; }
+
+/* Video and YouTube pages: the player sits on the page background, a presenter line below it. */
+.video-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-stack-gap);
+  padding: var(--space-page-margin);
+  box-sizing: border-box;
+}
+
+.video-stack {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: var(--space-meta-gap);
+}
+
+.video-player {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-ink-950);
+}
+
+.video-more {
+  position: relative;
+  align-self: flex-end;
+}
+
+.video-more-button {
+  background: var(--color-scrim);
+}
+
+.video-menu {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-layout-border);
+  border-radius: var(--radius-card);
+  background: var(--color-layout-background);
+  white-space: nowrap;
+}
+
+.video-menu-item {
+  padding: var(--space-button-padding) var(--space-card-padding);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: var(--type-body);
+}
+
+.video-processing {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-meta-gap);
+  border-radius: var(--radius-card);
+  background: var(--color-layout-background);
+  text-align: center;
+}
+
+.video-processing-title,
+.video-presenter-name {
+  margin: 0;
+  font: var(--type-body);
+}
+
+.video-processing-body,
+.video-presenter-subtitle {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+}
+
+.video-presenter {
+  text-align: center;
+}
+
+/* Poll and write pages: a prompt and the control, on the page background. Typing and choosing work; nothing is sent. */
+.input-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--space-stack-gap);
+  padding: var(--space-page-margin);
+  box-sizing: border-box;
+}
+
+.input-page-label {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-overline);
+  text-align: center;
+}
+
+.input-page-prompt {
+  margin: 0;
+  font: var(--type-title-card);
+  text-align: center;
+}
+
+.input-page-description {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+  text-align: center;
+}
+
+.poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-meta-gap);
+}
+
+.poll-option {
+  padding: var(--space-button-padding) var(--space-card-padding);
+  border: 1px solid var(--color-layout-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card-background);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+  text-align: left;
+}
+
+.poll-option[aria-checked='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-20);
+}
+
+.write-field {
+  height: 6lh;
+  padding: var(--space-card-padding);
+  border: 1px solid var(--color-layout-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card-background);
+  color: var(--color-input-value);
+  font: var(--type-input);
+  resize: none;
+}

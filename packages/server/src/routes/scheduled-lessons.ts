@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { requireAuth } from '../middleware/auth.js'
 import { ContentError, sendContentError } from '../services/content-errors.js'
 import { openScheduledLessonVersion } from '../services/enrollment-lessons.js'
+import { issueScheduledLessonPreview } from '../services/lesson-preview.service.js'
 
 const router = Router()
 
@@ -23,6 +24,16 @@ router.get('/:id/version', requireAuth, async (req, res) => {
     const payload = await openScheduledLessonVersion((req.user as { id: string }).id, req.params.id)
     if (!payload) throw new ContentError(404, 'NOT_FOUND', 'Not found')
     res.json(payload)
+  } catch (err) {
+    sendContentError(res, err)
+  }
+})
+
+// POST /api/scheduled-lessons/:scheduledLessonId/preview-token: a read-only preview token for the schedule's current version (member-preview C2).
+router.post('/:scheduledLessonId/preview-token', requireAuth, async (req, res) => {
+  try {
+    const issued = await issueScheduledLessonPreview((req.user as { id: string }).id, req.params.scheduledLessonId, req.get('host') ?? 'localhost')
+    res.status(201).json(issued)
   } catch (err) {
     sendContentError(res, err)
   }

@@ -1,0 +1,51 @@
+/* The viewer's chrome: the frame and the status screens around a lesson. Reads only tokens.css properties (D41, C9). */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--color-layout-background);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+}
+
+.chrome-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-stack-gap);
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--space-page-margin);
+  text-align: center;
+}
+
+.chrome-title {
+  font: var(--type-hero-title);
+}
+
+.chrome-message {
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+}
+
+.chrome-button {
+  padding: var(--space-button-padding) var(--space-card-padding);
+  border: 1px solid var(--color-layout-border);
+  border-radius: var(--radius-card);
+  background: var(--color-accent);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+}
+
+.height-toggle {
+  position: absolute;
+  z-index: 1;
+  /* Below the top safe area: the iPhone host draws the page edge to edge (viewport-fit=cover); a phone browser reports 0. */
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-page-margin));
+  right: var(--space-page-margin);
+  padding: var(--space-meta-gap) var(--space-button-padding);
+  background: var(--color-scrim);
+  font: var(--type-body-sm);
+}

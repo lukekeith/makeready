@@ -316,7 +316,7 @@
     }
   },
   {
-    "name": "inner limit stops momentum at max",
+    "name": "inner limit overshoots",
     "start": {
       "viewportHeight": 956,
       "pageHeights": [
@@ -334,7 +334,7 @@
     },
     "input": {
       "kind": "tick",
-      "ticks": 1
+      "ticks": 60
     },
     "expect": {
       "inner": [
@@ -344,7 +344,107 @@
       "drag": 0,
       "owner": "none",
       "anchor": 0,
-      "settling": false
+      "settling": false,
+      "peakOvershoot": 24
+    }
+  },
+  {
+    "name": "overshoot is capped",
+    "start": {
+      "viewportHeight": 956,
+      "pageHeights": [
+        1856,
+        956
+      ],
+      "anchor": 0,
+      "drag": 0,
+      "owner": "inner",
+      "inner": [
+        900,
+        0
+      ],
+      "momentum": 6000
+    },
+    "input": {
+      "kind": "tick",
+      "ticks": 60
+    },
+    "expect": {
+      "inner": [
+        900,
+        0
+      ],
+      "drag": 0,
+      "owner": "none",
+      "anchor": 0,
+      "settling": false,
+      "peakOvershoot": 40
+    }
+  },
+  {
+    "name": "overshoot scales with arrival speed below the cap",
+    "start": {
+      "viewportHeight": 956,
+      "pageHeights": [
+        1856,
+        956
+      ],
+      "anchor": 0,
+      "drag": 0,
+      "owner": "inner",
+      "inner": [
+        900,
+        0
+      ],
+      "momentum": 3000
+    },
+    "input": {
+      "kind": "tick",
+      "ticks": 60
+    },
+    "expect": {
+      "inner": [
+        900,
+        0
+      ],
+      "drag": 0,
+      "owner": "none",
+      "anchor": 0,
+      "settling": false,
+      "peakOvershoot": 36
+    }
+  },
+  {
+    "name": "top overshoots too",
+    "start": {
+      "viewportHeight": 956,
+      "pageHeights": [
+        1856,
+        956
+      ],
+      "anchor": 0,
+      "drag": 0,
+      "owner": "inner",
+      "inner": [
+        0,
+        0
+      ],
+      "momentum": -2000
+    },
+    "input": {
+      "kind": "tick",
+      "ticks": 60
+    },
+    "expect": {
+      "inner": [
+        0,
+        0
+      ],
+      "drag": 0,
+      "owner": "none",
+      "anchor": 0,
+      "settling": false,
+      "peakOvershoot": -24
     }
   },
   {

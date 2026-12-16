@@ -36,19 +36,32 @@ These should show as running:
 - `makeready-dev-images` (port 9011) — the local server's image store
 - `makeready-s3mock` (port 9010) — the agent walk's image store
 
-### 4. Verify the API
+### 4. Start the Member Web App
+
+The member preview web app (`packages/web`) runs on the host, not in Docker (local only, D4). Run it in
+its own terminal, or in the background:
+
+```bash
+cd /Users/lukekeith/www/makeready && npm run dev -w packages/web
+```
+
+It listens on all interfaces on `MEMBER_APP_PORT` (default 5180) and proxies `/api` to
+`MEMBER_API_TARGET` (default `http://localhost:3010`).
+
+### 5. Verify the API
 
 ```bash
 sleep 5 && curl -s -A 'Mozilla/5.0' http://localhost:3010/health
 ```
 
-### 5. Report Status
+### 6. Report Status
 
 Show the user the running services:
 
 | Service | URL | Purpose |
 |---------|-----|---------|
 | API Server | http://localhost:3010 | Express backend |
+| Member web app | http://localhost:5180 | Preview viewer (`npm run dev -w packages/web`) |
 | PostgreSQL | localhost:5434 | Database |
 | Dev images | http://localhost:9011 | Local image bucket (`makeready-dev`) |
 

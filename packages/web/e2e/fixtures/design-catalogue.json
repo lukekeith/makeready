@@ -1,0 +1,3475 @@
+{
+ "version": 1,
+ "textThemes": [
+  {
+   "id": "paper",
+   "name": "Paper",
+   "font": "serif",
+   "weight": 700,
+   "italic": false,
+   "ink": "#2A2620",
+   "accent": "#B5442C",
+   "sizes": [
+    35.82697201017812,
+    23.51145038167939,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 156.74300254452928,
+    "width": 377.3027989821883,
+    "height": 673.8625954198473
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#F4EFE3"
+   },
+   "decorations": [
+    {
+     "kind": "rule"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "midnight",
+   "name": "Midnight",
+   "font": "display",
+   "weight": 700,
+   "italic": false,
+   "ink": "#E9ECF5",
+   "accent": "#7C9CFF",
+   "sizes": [
+    38.06615776081425,
+    24.631043256997454,
+    19.033078880407125
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#0F1424"
+   },
+   "decorations": [
+    {
+     "kind": "side"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "sage",
+   "name": "Sage",
+   "font": "classic",
+   "weight": 700,
+   "italic": true,
+   "ink": "#1F3326",
+   "accent": "#6F8F72",
+   "sizes": [
+    40.30534351145038,
+    25.75063613231552,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 44.783715012722645,
+    "y": 141.06870229007635,
+    "width": 350.4325699745547,
+    "height": 673.8625954198474
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#DFE7DC"
+   },
+   "decorations": [
+    {
+     "kind": "frame"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "citrus",
+   "name": "Citrus",
+   "font": "display",
+   "weight": 700,
+   "italic": false,
+   "ink": "#1A1712",
+   "accent": "#1A1712",
+   "sizes": [
+    49.26208651399491,
+    26.870229007633586,
+    19.033078880407125
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#FFD84D"
+   },
+   "decorations": [
+    {
+     "kind": "dots"
+    }
+   ],
+   "textCase": [
+    "lower",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "coral",
+   "name": "Coral",
+   "font": "display",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#FFE3D6",
+   "sizes": [
+    40.30534351145038,
+    24.631043256997454,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#FF7A5C"
+   },
+   "decorations": [
+    {
+     "kind": "ring"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": {
+    "artKey": "ring",
+    "kind": "object",
+    "w": 212,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M206,106 A100,100 0 1 0 6,106 A100,100 0 1 0 206,106 Z",
+      "opacity": 0.6
+     }
+    ],
+    "color": "#FFE3D6",
+    "tones": [],
+    "x": 428.8,
+    "y": 235.11,
+    "width": 353.66,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "notebook",
+   "name": "Notebook",
+   "font": "mono",
+   "weight": 700,
+   "italic": false,
+   "ink": "#1F2A44",
+   "accent": "#C0392B",
+   "sizes": [
+    31.348600508905854,
+    21.272264631043257,
+    17.91348600508906
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 49.26208651399491,
+    "y": 132.11195928753182,
+    "width": 359.3893129770992,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#F4EFE3"
+   },
+   "decorations": [
+    {
+     "kind": "ruled"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "chalkboard",
+   "name": "Chalkboard",
+   "font": "mono",
+   "weight": 400,
+   "italic": false,
+   "ink": "#F1F1E8",
+   "accent": "#E8D9A8",
+   "sizes": [
+    33.587786259541986,
+    22.391857506361323,
+    17.91348600508906
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 156.74300254452928,
+    "width": 377.3027989821883,
+    "height": 673.8625954198473
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#23302B"
+   },
+   "decorations": [
+    {
+     "kind": "rule"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "blush",
+   "name": "Blush",
+   "font": "classic",
+   "weight": 700,
+   "italic": false,
+   "ink": "#5A1A2C",
+   "accent": "#5A1A2C",
+   "sizes": [
+    38.06615776081425,
+    24.631043256997454,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#F6DCD6"
+   },
+   "decorations": [
+    {
+     "kind": "quote"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": {
+    "artKey": "quote",
+    "kind": "object",
+    "w": 212,
+    "h": 158.5,
+    "strokes": [
+     {
+      "d": "M54.8,152.5 Q42.2,152.5 32.8,147.5 Q23.3,142.5 17.5,134.1 Q12.3,125.7 9.1,114.1 Q6,102.6 6,90 Q6,64.3 19.4,41.7 Q32.8,19.1 61.1,6 L65.8,15.4 Q51.1,22.3 39.9,35.1 Q28.6,48 26.5,62.2 Q23.3,73.2 25.9,83.7 Q37.5,71.1 56.9,71.1 Q74.8,71.1 86.3,81.9 Q97.9,92.6 97.9,111.5 Q97.9,129.9 85.8,141.2 Q73.7,152.5 54.8,152.5 Z",
+      "fill": true,
+      "opacity": 0.22
+     },
+     {
+      "d": "M163,152.5 Q150.4,152.5 140.9,147.5 Q131.5,142.5 125.7,134.1 Q120.4,125.7 117.3,114.1 Q114.1,102.6 114.1,90 Q114.1,64.3 127.5,41.7 Q140.9,19.1 169.3,6 L174,15.4 Q159.3,22.3 148,35.1 Q136.7,48 134.6,62.2 Q131.5,73.2 134.1,83.7 Q145.6,71.1 165.1,71.1 Q182.9,71.1 194.5,81.9 Q206,92.6 206,111.5 Q206,129.9 193.9,141.2 Q181.9,152.5 163,152.5 Z",
+      "fill": true,
+      "opacity": 0.22
+     }
+    ],
+    "color": "#5A1A2C",
+    "tones": [],
+    "x": 72.66,
+    "y": 151.83,
+    "width": 90.43,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "slate",
+   "name": "Slate",
+   "font": "sans",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#9FB4FF",
+   "sizes": [
+    33.587786259541986,
+    22.391857506361323,
+    17.91348600508906
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 24.631043256997454,
+   "background": {
+    "kind": "solid",
+    "color": "#2B3038"
+   },
+   "decorations": [
+    {
+     "kind": "panel",
+     "color": "#363C46",
+     "opacity": 1,
+     "topBorder": false
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "gallery",
+   "name": "Gallery",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#111111",
+   "accent": "#111111",
+   "sizes": [
+    35.82697201017812,
+    23.51145038167939,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 44.783715012722645,
+    "y": 141.06870229007635,
+    "width": 350.4325699745547,
+    "height": 673.8625954198474
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#FFFFFF"
+   },
+   "decorations": [
+    {
+     "kind": "frame"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "sunday",
+   "name": "Sunday",
+   "font": "display",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#FFD23F",
+   "sizes": [
+    38.06615776081425,
+    23.51145038167939,
+    17.91348600508906
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 156.74300254452928,
+    "width": 377.3027989821883,
+    "height": 673.8625954198473
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "solid",
+    "color": "#1D2A6B"
+   },
+   "decorations": [
+    {
+     "kind": "tab"
+    }
+   ],
+   "textCase": [
+    "upper",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "indexcard",
+   "name": "Index card",
+   "font": "mono",
+   "weight": 400,
+   "italic": false,
+   "ink": "#1F2A44",
+   "accent": "#D64545",
+   "sizes": [
+    29.109414758269722,
+    20.15267175572519,
+    16.793893129770993
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 24.631043256997454,
+   "background": {
+    "kind": "solid",
+    "color": "#D9E2EC"
+   },
+   "decorations": [
+    {
+     "kind": "panel",
+     "color": "#FFFFFF",
+     "opacity": 1,
+     "topBorder": true
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "summit",
+   "name": "Summit",
+   "font": "display",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#FFFFFF",
+   "sizes": [
+    40.30534351145038,
+    24.631043256997454,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "photo",
+    "wash": 0.45,
+    "stockId": "ridge"
+   },
+   "decorations": [],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "nightwatch",
+   "name": "Night watch",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#FFFFFF",
+   "sizes": [
+    35.82697201017812,
+    23.51145038167939,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 44.783715012722645,
+    "y": 141.06870229007635,
+    "width": 350.4325699745547,
+    "height": 673.8625954198474
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "photo",
+    "wash": 0.5,
+    "stockId": "milkyway"
+   },
+   "decorations": [
+    {
+     "kind": "corners"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "stillwater",
+   "name": "Stillwater",
+   "font": "classic",
+   "weight": 700,
+   "italic": true,
+   "ink": "#FFFFFF",
+   "accent": "#CFE0FF",
+   "sizes": [
+    40.30534351145038,
+    25.75063613231552,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "photo",
+    "wash": 0.55,
+    "stockId": "lake"
+   },
+   "decorations": [],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "glass",
+   "name": "Glass card",
+   "font": "sans",
+   "weight": 700,
+   "italic": false,
+   "ink": "#1A1D29",
+   "accent": "#3B5BDB",
+   "sizes": [
+    31.348600508905854,
+    21.272264631043257,
+    16.793893129770993
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 24.631043256997454,
+   "background": {
+    "kind": "photo",
+    "wash": 0.1,
+    "stockId": "river"
+   },
+   "decorations": [
+    {
+     "kind": "panel",
+     "color": "#FFFFFF",
+     "opacity": 0.88,
+     "topBorder": false
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "meadow",
+   "name": "Meadow",
+   "font": "serif",
+   "weight": 700,
+   "italic": false,
+   "ink": "#F3EAD6",
+   "accent": "#C9A96A",
+   "sizes": [
+    31.348600508905854,
+    21.272264631043257,
+    16.793893129770993
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 434.2229007633587,
+    "width": 377.3027989821883,
+    "height": 396.38269720101783
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "photo",
+    "wash": null,
+    "stockId": "ridge"
+   },
+   "decorations": [
+    {
+     "kind": "split",
+     "color": "#13261A"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "window",
+   "name": "Window",
+   "font": "classic",
+   "weight": 700,
+   "italic": false,
+   "ink": "#2A2620",
+   "accent": "#8A6D3B",
+   "sizes": [
+    31.348600508905854,
+    20.15267175572519,
+    16.793893129770993
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 429.9236641221374,
+    "width": 377.3027989821883,
+    "height": 400.6819338422392
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "window",
+    "color": "#EFE7DA",
+    "stockId": "lake"
+   },
+   "decorations": [
+    {
+     "kind": "arch"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "violethour",
+   "name": "Violet hour",
+   "font": "display",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#D9D2FF",
+   "sizes": [
+    40.30534351145038,
+    24.631043256997454,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 156.74300254452928,
+    "width": 377.3027989821883,
+    "height": 673.8625954198473
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "tint",
+    "wash": "#34228C",
+    "stockId": "ridge"
+   },
+   "decorations": [
+    {
+     "kind": "rule"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "deepteal",
+   "name": "Deep teal",
+   "font": "serif",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#FFCF8B",
+   "sizes": [
+    38.06615776081425,
+    24.631043256997454,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "tint",
+    "wash": "#0A4654",
+    "stockId": "lake"
+   },
+   "decorations": [
+    {
+     "kind": "ring"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": {
+    "artKey": "ring",
+    "kind": "object",
+    "w": 212,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M206,106 A100,100 0 1 0 6,106 A100,100 0 1 0 206,106 Z",
+      "opacity": 0.6
+     }
+    ],
+    "color": "#FFCF8B",
+    "tones": [],
+    "x": 428.8,
+    "y": 235.11,
+    "width": 353.66,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "wine",
+   "name": "Wine",
+   "font": "classic",
+   "weight": 700,
+   "italic": true,
+   "ink": "#FFFFFF",
+   "accent": "#D9B26F",
+   "sizes": [
+    40.30534351145038,
+    25.75063613231552,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "tint",
+    "wash": "#5C162C",
+    "stockId": "milkyway"
+   },
+   "decorations": [
+    {
+     "kind": "quote"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": {
+    "artKey": "quote",
+    "kind": "object",
+    "w": 212,
+    "h": 158.5,
+    "strokes": [
+     {
+      "d": "M54.8,152.5 Q42.2,152.5 32.8,147.5 Q23.3,142.5 17.5,134.1 Q12.3,125.7 9.1,114.1 Q6,102.6 6,90 Q6,64.3 19.4,41.7 Q32.8,19.1 61.1,6 L65.8,15.4 Q51.1,22.3 39.9,35.1 Q28.6,48 26.5,62.2 Q23.3,73.2 25.9,83.7 Q37.5,71.1 56.9,71.1 Q74.8,71.1 86.3,81.9 Q97.9,92.6 97.9,111.5 Q97.9,129.9 85.8,141.2 Q73.7,152.5 54.8,152.5 Z",
+      "fill": true,
+      "opacity": 0.22
+     },
+     {
+      "d": "M163,152.5 Q150.4,152.5 140.9,147.5 Q131.5,142.5 125.7,134.1 Q120.4,125.7 117.3,114.1 Q114.1,102.6 114.1,90 Q114.1,64.3 127.5,41.7 Q140.9,19.1 169.3,6 L174,15.4 Q159.3,22.3 148,35.1 Q136.7,48 134.6,62.2 Q131.5,73.2 134.1,83.7 Q145.6,71.1 165.1,71.1 Q182.9,71.1 194.5,81.9 Q206,92.6 206,111.5 Q206,129.9 193.9,141.2 Q181.9,152.5 163,152.5 Z",
+      "fill": true,
+      "opacity": 0.22
+     }
+    ],
+    "color": "#D9B26F",
+    "tones": [],
+    "x": 72.66,
+    "y": 151.83,
+    "width": 90.43,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "forest",
+   "name": "Forest",
+   "font": "serif",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#E8D9A8",
+   "sizes": [
+    38.06615776081425,
+    24.631043256997454,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 179.13486005089058,
+    "width": 377.3027989821883,
+    "height": 651.470737913486
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "tint",
+    "wash": "#16402C",
+    "stockId": "river"
+   },
+   "decorations": [
+    {
+     "kind": "cross"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": true,
+   "lineArt": {
+    "artKey": "plaincross",
+    "kind": "object",
+    "w": 212,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M106,6 L106,206"
+     },
+     {
+      "d": "M41,69 L171,69"
+     }
+    ],
+    "color": "#E8D9A8",
+    "tones": [],
+    "x": 220,
+    "y": 139.95,
+    "width": 47.47,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "dawn",
+   "name": "Dawn",
+   "font": "display",
+   "weight": 700,
+   "italic": false,
+   "ink": "#3A1420",
+   "accent": "#3A1420",
+   "sizes": [
+    40.30534351145038,
+    24.631043256997454,
+    19.033078880407125
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "gradient",
+    "base": "#FDA4AF",
+    "blobs": [
+     {
+      "x": 0.35,
+      "y": 0.15,
+      "r": 1,
+      "color": "#FFD6A5"
+     },
+     {
+      "x": 0.55,
+      "y": 1.19,
+      "r": 0.9,
+      "color": "#FDA4AF"
+     },
+     {
+      "x": 0.65,
+      "y": 2.17,
+      "r": 1,
+      "color": "#C084FC"
+     }
+    ]
+   },
+   "decorations": [],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "aurora",
+   "name": "Aurora",
+   "font": "sans",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#A7F3D0",
+   "sizes": [
+    35.82697201017812,
+    23.51145038167939,
+    17.91348600508906
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "zone": {
+    "x": 31.348600508905854,
+    "y": 132.11195928753182,
+    "width": 377.3027989821883,
+    "height": 698.4936386768447
+   },
+   "panelInset": 0,
+   "background": {
+    "kind": "gradient",
+    "base": "#0B1026",
+    "blobs": [
+     {
+      "x": 0.2,
+      "y": 0.43,
+      "r": 0.86,
+      "color": "#2DD4BF"
+     },
+     {
+      "x": 0.85,
+      "y": 1.52,
+      "r": 0.87,
+      "color": "#7C3AED"
+     }
+    ]
+   },
+   "decorations": [
+    {
+     "kind": "side"
+    }
+   ],
+   "textCase": [
+    "none",
+    "none",
+    "none"
+   ],
+   "lineHeight": [
+    1.18,
+    1.35,
+    1.35
+   ],
+   "needsPhoto": false,
+   "lineArt": null
+  }
+ ],
+ "bibleThemes": [
+  {
+   "id": "parchment",
+   "name": "Parchment",
+   "family": "Solid",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#2A2620",
+   "accent": "#B5442C",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "lines",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#F4EFE3"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "psalter",
+   "name": "Psalter",
+   "family": "Solid",
+   "font": "classic",
+   "weight": 400,
+   "italic": false,
+   "ink": "#1B1A17",
+   "accent": "#8A6D3B",
+   "sizes": [
+    32,
+    21,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "margin",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#FFFFFF"
+   },
+   "decorations": [
+    "rule"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "redletter",
+   "name": "Red letter",
+   "family": "Solid",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#1B1A17",
+   "accent": "#B91C1C",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "superscript",
+   "cite": "bottom",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#FBF8F1"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "chapel",
+   "name": "Chapel",
+   "family": "Solid",
+   "font": "classic",
+   "weight": 400,
+   "italic": true,
+   "ink": "#F3EAD6",
+   "accent": "#C9A96A",
+   "sizes": [
+    32,
+    21,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "margin",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#1F3B2F"
+   },
+   "decorations": [
+    "frame"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "lamp",
+   "name": "Lamp",
+   "family": "Solid",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#F3E9D2",
+   "accent": "#E7B75F",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "superscript",
+   "cite": "bottom",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#0F1424"
+   },
+   "decorations": [
+    "quote"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": {
+    "artKey": "quote",
+    "kind": "object",
+    "w": 212,
+    "h": 158.5,
+    "strokes": [
+     {
+      "d": "M54.8,152.5 Q42.2,152.5 32.8,147.5 Q23.3,142.5 17.5,134.1 Q12.3,125.7 9.1,114.1 Q6,102.6 6,90 Q6,64.3 19.4,41.7 Q32.8,19.1 61.1,6 L65.8,15.4 Q51.1,22.3 39.9,35.1 Q28.6,48 26.5,62.2 Q23.3,73.2 25.9,83.7 Q37.5,71.1 56.9,71.1 Q74.8,71.1 86.3,81.9 Q97.9,92.6 97.9,111.5 Q97.9,129.9 85.8,141.2 Q73.7,152.5 54.8,152.5 Z",
+      "fill": true,
+      "opacity": 0.22
+     },
+     {
+      "d": "M163,152.5 Q150.4,152.5 140.9,147.5 Q131.5,142.5 125.7,134.1 Q120.4,125.7 117.3,114.1 Q114.1,102.6 114.1,90 Q114.1,64.3 127.5,41.7 Q140.9,19.1 169.3,6 L174,15.4 Q159.3,22.3 148,35.1 Q136.7,48 134.6,62.2 Q131.5,73.2 134.1,83.7 Q145.6,71.1 165.1,71.1 Q182.9,71.1 194.5,81.9 Q206,92.6 206,111.5 Q206,129.9 193.9,141.2 Q181.9,152.5 163,152.5 Z",
+      "fill": true,
+      "opacity": 0.22
+     }
+    ],
+    "color": "#E7B75F",
+    "tones": [],
+    "x": 72.66,
+    "y": 189.11,
+    "width": 90.43,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "stone",
+   "name": "Stone",
+   "family": "Solid",
+   "font": "sans",
+   "weight": 500,
+   "italic": false,
+   "ink": "#2B2B2B",
+   "accent": "#2B2B2B",
+   "sizes": [
+    28,
+    19,
+    16
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "lines",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#E4E2DC"
+   },
+   "decorations": [
+    "side"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "indigo",
+   "name": "Indigo",
+   "family": "Solid",
+   "font": "display",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#FF9F7A",
+   "sizes": [
+    30,
+    19,
+    16
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "lines",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#221D4F"
+   },
+   "decorations": [
+    "numeral"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "monostudy",
+   "name": "Mono study",
+   "family": "Solid",
+   "font": "mono",
+   "weight": 400,
+   "italic": false,
+   "ink": "#1F2A44",
+   "accent": "#C0392B",
+   "sizes": [
+    24,
+    17,
+    15
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "lines",
+   "cite": "top",
+   "citeFont": "mono",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 44,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#F4EFE3"
+   },
+   "decorations": [
+    "ruled"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "highlighter",
+   "name": "Highlighter",
+   "family": "Solid",
+   "font": "sans",
+   "weight": 500,
+   "italic": false,
+   "ink": "#16181D",
+   "accent": "#FFE066",
+   "sizes": [
+    28,
+    19,
+    16
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "pill",
+   "cite": "badge",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#FFFFFF"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "blueprint",
+   "name": "Blueprint",
+   "family": "Solid",
+   "font": "mono",
+   "weight": 400,
+   "italic": false,
+   "ink": "#EAF2FF",
+   "accent": "#7FB8FF",
+   "sizes": [
+    24,
+    17,
+    15
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "lines",
+   "cite": "top",
+   "citeFont": "mono",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#12355B"
+   },
+   "decorations": [
+    "dots"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "editorial",
+   "name": "Editorial",
+   "family": "Solid",
+   "font": "classic",
+   "weight": 400,
+   "italic": false,
+   "ink": "#111111",
+   "accent": "#111111",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "superscript",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": true,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#FFFFFF"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "ember",
+   "name": "Ember",
+   "family": "Solid",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#FFD9B8",
+   "accent": "#FF8A4C",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "lines",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#2A1410"
+   },
+   "decorations": [
+    "rule"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "sky",
+   "name": "Sky",
+   "family": "Solid",
+   "font": "sans",
+   "weight": 500,
+   "italic": false,
+   "ink": "#14324A",
+   "accent": "#14324A",
+   "sizes": [
+    28,
+    19,
+    16
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "superscript",
+   "cite": "badge",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#DCECF7"
+   },
+   "decorations": [],
+   "badgeInk": "#DCECF7",
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "scroll",
+   "name": "Scroll",
+   "family": "Solid",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#2A2620",
+   "accent": "#6B2D1F",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "superscript",
+   "cite": "band",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "solid",
+    "color": "#F4EFE3"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": "#6B2D1F",
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "nightpsalm",
+   "name": "Night psalm",
+   "family": "Full photo",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#FFFFFF",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "superscript",
+   "cite": "badge",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "photo",
+    "wash": 0.55,
+    "stockId": "milkyway"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "stillwaters",
+   "name": "Still waters",
+   "family": "Full photo",
+   "font": "classic",
+   "weight": 400,
+   "italic": true,
+   "ink": "#FFFFFF",
+   "accent": "#CFE0FF",
+   "sizes": [
+    32,
+    21,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "margin",
+   "cite": "bottom",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "photo",
+    "wash": 0.55,
+    "stockId": "lake"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "hillside",
+   "name": "Hillside",
+   "family": "Photo with a shape",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#1A1D29",
+   "accent": "#2F6B3A",
+   "sizes": [
+    26,
+    18,
+    15
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "superscript",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "photo",
+    "wash": 0.05,
+    "stockId": "ridge"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": "#FFFFFFE6",
+   "split": null,
+   "band": null,
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "summitpanel",
+   "name": "Summit panel",
+   "family": "Photo with a shape",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#F3EAD6",
+   "accent": "#C9A96A",
+   "sizes": [
+    26,
+    18,
+    15
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "lines",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "photo",
+    "wash": 0,
+    "stockId": "river"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": "#13261A",
+   "band": null,
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "tintviolet",
+   "name": "Violet",
+   "family": "Colourised",
+   "font": "display",
+   "weight": 700,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#D9D2FF",
+   "sizes": [
+    30,
+    19,
+    16
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "lines",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "tint",
+    "rgb": "52,34,140",
+    "stockId": "ridge"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "tintteal",
+   "name": "Teal",
+   "family": "Colourised",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#FFCF8B",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "superscript",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "tint",
+    "rgb": "10,70,84",
+    "stockId": "lake"
+   },
+   "decorations": [
+    "ring"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": true,
+   "lineArt": {
+    "artKey": "ring",
+    "kind": "object",
+    "w": 212,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M206,106 A100,100 0 1 0 6,106 A100,100 0 1 0 206,106 Z",
+      "opacity": 0.6
+     }
+    ],
+    "color": "#FFCF8B",
+    "tones": [],
+    "x": 428.8,
+    "y": 235.11,
+    "width": 353.66,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "tintwine",
+   "name": "Wine",
+   "family": "Colourised",
+   "font": "classic",
+   "weight": 400,
+   "italic": true,
+   "ink": "#FFFFFF",
+   "accent": "#D9B26F",
+   "sizes": [
+    32,
+    21,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "margin",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "tint",
+    "rgb": "92,22,44",
+    "stockId": "milkyway"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": true,
+   "lineArt": null
+  },
+  {
+   "id": "tintforest",
+   "name": "Forest",
+   "family": "Colourised",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#FFFFFF",
+   "accent": "#E8D9A8",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "superscript",
+   "cite": "bottom",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "tint",
+    "rgb": "22,64,44",
+    "stockId": "river"
+   },
+   "decorations": [
+    "cross"
+   ],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": true,
+   "lineArt": {
+    "artKey": "plaincross",
+    "kind": "object",
+    "w": 212,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M106,6 L106,206"
+     },
+     {
+      "d": "M41,69 L171,69"
+     }
+    ],
+    "color": "#E8D9A8",
+    "tones": [],
+    "x": 220,
+    "y": 139.95,
+    "width": 47.47,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "morning",
+   "name": "Morning",
+   "family": "Gradient",
+   "font": "serif",
+   "weight": 400,
+   "italic": false,
+   "ink": "#3A1420",
+   "accent": "#A13A4F",
+   "sizes": [
+    30,
+    20,
+    17
+   ],
+   "alignments": [
+    "center",
+    "left",
+    "left"
+   ],
+   "verse": "lines",
+   "cite": "top",
+   "citeFont": "sans",
+   "citeSmallCaps": true,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "gradient",
+    "css": "linear-gradient(170deg,#FFF1D6 0%,#FFD6C2 60%,#F9B4C8 100%)"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  },
+  {
+   "id": "minimal",
+   "name": "Minimal",
+   "family": "Gradient",
+   "font": "sans",
+   "weight": 400,
+   "italic": false,
+   "ink": "#1A1D29",
+   "accent": "#8A90A6",
+   "sizes": [
+    28,
+    19,
+    16
+   ],
+   "alignments": [
+    "left",
+    "left",
+    "left"
+   ],
+   "verse": "none",
+   "cite": "bottom",
+   "citeFont": "sans",
+   "citeSmallCaps": false,
+   "dropCap": false,
+   "padding": 28,
+   "lineHeight": 1.35,
+   "background": {
+    "kind": "gradient",
+    "css": "linear-gradient(180deg,#FFFFFF,#F1F3F7)"
+   },
+   "decorations": [],
+   "badgeInk": null,
+   "panel": null,
+   "split": null,
+   "band": null,
+   "needsPhoto": false,
+   "lineArt": null
+  }
+ ],
+ "coverDesigns": [
+  {
+   "id": "middle",
+   "family": "fullPhoto",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "ridge",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 13,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 40,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 400,
+    "italic": false,
+    "size": 18,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "lineArt": null
+  },
+  {
+   "id": "center",
+   "family": "fullPhoto",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "lake",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 13,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 40,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 400,
+    "italic": false,
+    "size": 18,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "lineArt": null
+  },
+  {
+   "id": "poster",
+   "family": "fullPhoto",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "milkyway",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "mono",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 60.458015267175576,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1
+   },
+   "subtitle": {
+    "font": "mono",
+    "weight": 400,
+    "italic": false,
+    "size": 15.674300254452927,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.4
+   },
+   "lineArt": null
+  },
+  {
+   "id": "viewfinder",
+   "family": "fullPhoto",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "river",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "mono",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 42.54452926208651,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.02
+   },
+   "subtitle": {
+    "font": "mono",
+    "weight": 400,
+    "italic": false,
+    "size": 15.674300254452927,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": null
+  },
+  {
+   "id": "whisper",
+   "family": "fullPhoto",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "lake",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 12.315521628498727,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "serif",
+    "weight": 400,
+    "italic": false,
+    "size": 33.587786259541986,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": 1.15
+   },
+   "subtitle": {
+    "font": "serif",
+    "weight": 400,
+    "italic": true,
+    "size": 16.793893129770993,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": null
+  },
+  {
+   "id": "band",
+   "family": "photoShape",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "river",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#10131F",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 40.30534351145038,
+    "color": "#FFFFFF",
+    "uppercase": true,
+    "anchor": "bottom",
+    "lineHeight": 1.02
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 17.91348600508906,
+    "color": "#C8D0FF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.35
+   },
+   "lineArt": null
+  },
+  {
+   "id": "split",
+   "family": "photoShape",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "lake-wide",
+   "baseColor": "#F3EEE4",
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 12.315521628498727,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "serif",
+    "weight": 700,
+    "italic": false,
+    "size": 38.06615776081425,
+    "color": "#1B1A17",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "serif",
+    "weight": 400,
+    "italic": true,
+    "size": 17.91348600508906,
+    "color": "#5B554A",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.4
+   },
+   "lineArt": null
+  },
+  {
+   "id": "arch",
+   "family": "photoShape",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "ridge",
+   "baseColor": "#EFE7DA",
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 12.315521628498727,
+    "color": "#8A6D3B",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "classic",
+    "weight": 500,
+    "italic": false,
+    "size": 38.06615776081425,
+    "color": "#2A2620",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "serif",
+    "weight": 400,
+    "italic": true,
+    "size": 16.793893129770993,
+    "color": "#6B6357",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.4
+   },
+   "lineArt": null
+  },
+  {
+   "id": "polaroid",
+   "family": "photoShape",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "ridge",
+   "baseColor": "#EFE7DA",
+   "eyebrow": {
+    "font": "classic",
+    "weight": 500,
+    "italic": true,
+    "size": 15.674300254452927,
+    "color": "#6B5F50",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 35.82697201017812,
+    "color": "#2A2620",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "mono",
+    "weight": 400,
+    "italic": false,
+    "size": 16.793893129770993,
+    "color": "#6B6357",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": null
+  },
+  {
+   "id": "porthole",
+   "family": "photoShape",
+   "solidColor": null,
+   "wash": null,
+   "starterStockId": "milkyway",
+   "baseColor": "#163126",
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 12.315521628498727,
+    "color": "#C9A96A",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "classic",
+    "weight": 500,
+    "italic": false,
+    "size": 40.30534351145038,
+    "color": "#F3EAD6",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 15.674300254452927,
+    "color": "#A9BFB2",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": null
+  },
+  {
+   "id": "tint",
+   "family": "colourised",
+   "solidColor": null,
+   "wash": {
+    "color": "#34228C",
+    "opacity": 0.8
+   },
+   "starterStockId": "ridge",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 12.315521628498727,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 47.02290076335878,
+    "color": "#FFFFFF",
+    "uppercase": true,
+    "anchor": "centre",
+    "lineHeight": 1
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 16.793893129770993,
+    "color": "#D9D2FF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "lineArt": null
+  },
+  {
+   "id": "horizon",
+   "family": "colourised",
+   "solidColor": null,
+   "wash": {
+    "color": "#0A4654",
+    "opacity": 0.8
+   },
+   "starterStockId": "lake",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#FFCF8B",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "serif",
+    "weight": 700,
+    "italic": false,
+    "size": 40.30534351145038,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "serif",
+    "weight": 400,
+    "italic": true,
+    "size": 17.91348600508906,
+    "color": "#CFE7E6",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": {
+    "artKey": "horizon",
+    "kind": "object",
+    "w": 212,
+    "h": 144.2,
+    "strokes": [
+     {
+      "d": "M172.1,72.1 A66.1,66.1 0 1 0 39.9,72.1 A66.1,66.1 0 1 0 172.1,72.1 Z"
+     },
+     {
+      "d": "M6,88.5 L206,88.5"
+     }
+    ],
+    "color": "#FFCF8B",
+    "tones": [],
+    "x": 220,
+    "y": 397.47,
+    "width": 413,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "halo",
+   "family": "colourised",
+   "solidColor": null,
+   "wash": {
+    "color": "#5C162C",
+    "opacity": 0.82
+   },
+   "starterStockId": "milkyway",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#D9B26F",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "classic",
+    "weight": 500,
+    "italic": true,
+    "size": 51.50127226463104,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": 1
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 16.793893129770993,
+    "color": "#EFD9DF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": 1.4
+   },
+   "lineArt": {
+    "artKey": "rings",
+    "kind": "object",
+    "w": 212,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M206,106 A100,100 0 1 0 6,106 A100,100 0 1 0 206,106 Z"
+     },
+     {
+      "d": "M191.5,106 A85.5,85.5 0 1 0 20.5,106 A85.5,85.5 0 1 0 191.5,106 Z",
+      "opacity": 0.5
+     }
+    ],
+    "color": "#D9B26F",
+    "tones": [],
+    "x": 389.62,
+    "y": 285.5,
+    "width": 391.63,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "evergreen",
+   "family": "colourised",
+   "solidColor": null,
+   "wash": {
+    "color": "#16402C",
+    "opacity": 0.8
+   },
+   "starterStockId": "river",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 12.315521628498727,
+    "color": "#E8D9A8",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "serif",
+    "weight": 500,
+    "italic": false,
+    "size": 49.26208651399491,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": 1.02
+   },
+   "subtitle": {
+    "font": "serif",
+    "weight": 400,
+    "italic": true,
+    "size": 17.91348600508906,
+    "color": "#CFE0D4",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "lineArt": {
+    "artKey": "plaincross",
+    "kind": "object",
+    "w": 212,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M106,6 L106,206"
+     },
+     {
+      "d": "M41,69 L171,69"
+     }
+    ],
+    "color": "#E8D9A8",
+    "tones": [],
+    "x": 220,
+    "y": 291.09,
+    "width": 68.83,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "frame",
+   "family": "solid",
+   "solidColor": "#1F3B2F",
+   "wash": null,
+   "starterStockId": null,
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#C9A96A",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "classic",
+    "weight": 500,
+    "italic": true,
+    "size": 49.26208651399491,
+    "color": "#F3EAD6",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": 1.02
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 14.554707379134861,
+    "color": "#F3EAD6",
+    "uppercase": true,
+    "anchor": "centre",
+    "lineHeight": 1.4
+   },
+   "lineArt": null
+  },
+  {
+   "id": "numeral",
+   "family": "solid",
+   "solidColor": "#221D4F",
+   "wash": null,
+   "starterStockId": null,
+   "baseColor": null,
+   "eyebrow": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 279.89821882951657,
+    "color": "#FF9F7A",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 38.06615776081425,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "mono",
+    "weight": 400,
+    "italic": false,
+    "size": 16.793893129770993,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.35
+   },
+   "lineArt": null
+  },
+  {
+   "id": "stack",
+   "family": "solid",
+   "solidColor": "#E9B949",
+   "wash": null,
+   "starterStockId": null,
+   "baseColor": null,
+   "eyebrow": {
+    "font": "mono",
+    "weight": 700,
+    "italic": false,
+    "size": 14.554707379134861,
+    "color": "#1A1712",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 71.65394402035624,
+    "color": "#1A1712",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1
+   },
+   "subtitle": {
+    "font": "mono",
+    "weight": 400,
+    "italic": false,
+    "size": 16.793893129770993,
+    "color": "#1A1712",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": null
+  },
+  {
+   "id": "notebook",
+   "family": "solid",
+   "solidColor": "#F4EFE3",
+   "wash": null,
+   "starterStockId": null,
+   "baseColor": null,
+   "eyebrow": {
+    "font": "mono",
+    "weight": 700,
+    "italic": false,
+    "size": 15.674300254452927,
+    "color": "#C0392B",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "mono",
+    "weight": 700,
+    "italic": false,
+    "size": 42.54452926208651,
+    "color": "#1F2A44",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": 1.1
+   },
+   "subtitle": {
+    "font": "mono",
+    "weight": 400,
+    "italic": false,
+    "size": 17.91348600508906,
+    "color": "#4A5878",
+    "uppercase": false,
+    "anchor": "centre",
+    "lineHeight": null
+   },
+   "lineArt": null
+  },
+  {
+   "id": "summit",
+   "family": "lineArt",
+   "solidColor": null,
+   "wash": {
+    "color": "#1C2A4A",
+    "opacity": 0.82
+   },
+   "starterStockId": "river",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#E8D9A8",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "serif",
+    "weight": 500,
+    "italic": false,
+    "size": 44.783715012722645,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "serif",
+    "weight": 400,
+    "italic": true,
+    "size": 17.91348600508906,
+    "color": "#D7E0EA",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": {
+    "artKey": "mountain",
+    "kind": "object",
+    "w": 212,
+    "h": 116.3,
+    "strokes": [
+     {
+      "d": "M11.8,110.3 L66.3,45.4 L88.3,65.1 L118.5,6 L157.9,76.7 L200.2,110.3"
+     },
+     {
+      "d": "M108,25.7 L118.5,6 L130.1,28"
+     },
+     {
+      "d": "M6,110.3 L206,110.3",
+      "opacity": 0.5
+     }
+    ],
+    "color": "#E8D9A8",
+    "tones": [],
+    "x": 220.06,
+    "y": 380.67,
+    "width": 409.44,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "stillwaters",
+   "family": "lineArt",
+   "solidColor": null,
+   "wash": {
+    "color": "#0C424A",
+    "opacity": 0.82
+   },
+   "starterStockId": "lake",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#BFE6E0",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "classic",
+    "weight": 500,
+    "italic": true,
+    "size": 49.26208651399491,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": 1.02
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 16.793893129770993,
+    "color": "#D5ECE9",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "lineArt": {
+    "artKey": "waves",
+    "kind": "edge",
+    "w": 212,
+    "h": 51.7,
+    "strokes": [
+     {
+      "d": "M6,10.6 Q30.9,1.4 55.9,10.6 T105.7,10.6 T155.6,10.6 T206,10.6"
+     },
+     {
+      "d": "M6,25.8 Q30.9,16.7 55.9,25.8 T105.7,25.8 T155.6,25.8 T206,25.8",
+      "opacity": 0.7
+     },
+     {
+      "d": "M6,41.1 Q30.9,32 55.9,41.1 T105.7,41.1 T155.6,41.1 T206,41.1",
+      "opacity": 0.45
+     }
+    ],
+    "color": "#BFE6E0",
+    "tones": [],
+    "x": 220,
+    "y": 725.49,
+    "width": 466.42,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "pathway",
+   "family": "lineArt",
+   "solidColor": "#EFE4D0",
+   "wash": null,
+   "starterStockId": null,
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#B5442C",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 42.54452926208651,
+    "color": "#3B2F22",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "mono",
+    "weight": 400,
+    "italic": false,
+    "size": 16.793893129770993,
+    "color": "#6B5B47",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": {
+    "artKey": "trail",
+    "kind": "edge",
+    "w": 62.7,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M56.7,206 C35.7,178 64.4,157 45.5,126.1 C28.7,97.4 -4.2,107.9 9.1,70.1 C18.2,44.9 30.8,33 22.4,14.1",
+      "dash": [
+       0.7,
+       3.2
+      ]
+     },
+     {
+      "d": "M24.9,9.2 A3.2,3.2 0 1 0 18.6,9.2 A3.2,3.2 0 1 0 24.9,9.2 Z"
+     }
+    ],
+    "color": "#B5442C",
+    "tones": [],
+    "x": 310.74,
+    "y": 621.02,
+    "width": 200.52,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "doorway",
+   "family": "lineArt",
+   "solidColor": null,
+   "wash": {
+    "color": "#3A163E",
+    "opacity": 0.84
+   },
+   "starterStockId": "milkyway",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#F2C48D",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "classic",
+    "weight": 500,
+    "italic": false,
+    "size": 38.06615776081425,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 15.674300254452927,
+    "color": "#EBD9E6",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": {
+    "artKey": "doorway",
+    "kind": "object",
+    "w": 126.3,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M19.7,198 L19.7,49.4 A43.4,43.4 0 0 1 106.6,49.4 L106.6,198"
+     },
+     {
+      "d": "M30,198 L30,52.8 A33.1,33.1 0 0 1 96.3,52.8 L96.3,198",
+      "opacity": 0.45
+     },
+     {
+      "d": "M6,198 L120.3,198"
+     },
+     {
+      "d": "M15.1,206 L111.2,206",
+      "opacity": 0.5
+     }
+    ],
+    "color": "#F2C48D",
+    "tones": [],
+    "x": 219.44,
+    "y": 446.69,
+    "width": 247.43,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "vine",
+   "family": "lineArt",
+   "solidColor": "#16302A",
+   "wash": null,
+   "starterStockId": null,
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#A8C79A",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "serif",
+    "weight": 500,
+    "italic": false,
+    "size": 42.54452926208651,
+    "color": "#F1F5EC",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "serif",
+    "weight": 400,
+    "italic": true,
+    "size": 16.793893129770993,
+    "color": "#C9D8C2",
+    "uppercase": false,
+    "anchor": "top",
+    "lineHeight": null
+   },
+   "lineArt": {
+    "artKey": "vine",
+    "kind": "edge",
+    "w": 40.6,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M17.3,206 C7.8,167.9 30,142.5 18,104.4 C8.4,72.7 28.1,47.3 20.5,6"
+     },
+     {
+      "d": "M16.8,158.3 A5.1,2.2 -40 1 0 9,164.8 A5.1,2.2 -40 1 0 16.8,158.3 Z"
+     },
+     {
+      "d": "M32.3,135.9 A5.1,2.2 35 1 0 24,130.1 A5.1,2.2 35 1 0 32.3,135.9 Z"
+     },
+     {
+      "d": "M14.5,85.6 A5.1,2.2 -35 1 0 6.2,91.5 A5.1,2.2 -35 1 0 14.5,85.6 Z"
+     },
+     {
+      "d": "M34.4,62.5 A5.1,2.2 30 1 0 25.6,57.4 A5.1,2.2 30 1 0 34.4,62.5 Z"
+     },
+     {
+      "d": "M20.5,20 A5.1,2.2 -30 1 0 11.7,25 A5.1,2.2 -30 1 0 20.5,20 Z"
+     }
+    ],
+    "color": "#A8C79A",
+    "tones": [],
+    "x": 82.07,
+    "y": 587.52,
+    "width": 143.08,
+    "rotation": 0
+   }
+  },
+  {
+   "id": "northstar",
+   "family": "lineArt",
+   "solidColor": null,
+   "wash": {
+    "color": "#0E122C",
+    "opacity": 0.86
+   },
+   "starterStockId": "milkyway",
+   "baseColor": null,
+   "eyebrow": {
+    "font": "sans",
+    "weight": 700,
+    "italic": false,
+    "size": 13.435114503816793,
+    "color": "#FFD98A",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "title": {
+    "font": "display",
+    "weight": 700,
+    "italic": false,
+    "size": 40.30534351145038,
+    "color": "#FFFFFF",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": 1.05
+   },
+   "subtitle": {
+    "font": "sans",
+    "weight": 500,
+    "italic": false,
+    "size": 15.674300254452927,
+    "color": "#D9DCF2",
+    "uppercase": false,
+    "anchor": "bottom",
+    "lineHeight": null
+   },
+   "lineArt": {
+    "artKey": "star",
+    "kind": "object",
+    "w": 212,
+    "h": 212,
+    "strokes": [
+     {
+      "d": "M102.4,40 L108.8,95.3 L164,101.7 L108.8,108.1 L102.4,163.3 L96,108.1 L40.7,101.7 L96,95.3 Z"
+     },
+     {
+      "d": "M102.4,6 L102.4,27.3",
+      "opacity": 0.6
+     },
+     {
+      "d": "M102.4,176.1 L102.4,197.4",
+      "opacity": 0.6
+     },
+     {
+      "d": "M6,101.7 L27.3,101.7",
+      "opacity": 0.6
+     },
+     {
+      "d": "M177.5,101.7 L198.8,101.7",
+      "opacity": 0.6
+     },
+     {
+      "d": "M14.6,27.3 A1.6,1.6 0 1 0 11.5,27.3 A1.6,1.6 0 1 0 14.6,27.3 Z",
+      "fill": true
+     },
+     {
+      "d": "M191.8,20.2 A1.6,1.6 0 1 0 188.7,20.2 A1.6,1.6 0 1 0 191.8,20.2 Z",
+      "fill": true
+     },
+     {
+      "d": "M177.7,204.4 A1.6,1.6 0 1 0 174.5,204.4 A1.6,1.6 0 1 0 177.7,204.4 Z",
+      "fill": true
+     },
+     {
+      "d": "M28.8,190.3 A1.6,1.6 0 1 0 25.7,190.3 A1.6,1.6 0 1 0 28.8,190.3 Z",
+      "fill": true
+     },
+     {
+      "d": "M206,133.6 A1.6,1.6 0 1 0 202.9,133.6 A1.6,1.6 0 1 0 206,133.6 Z",
+      "fill": true
+     }
+    ],
+    "color": "#FFD98A",
+    "tones": [],
+    "x": 225.09,
+    "y": 292.27,
+    "width": 334.87,
+    "rotation": 0
+   }
+  }
+ ]
+}

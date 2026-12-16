@@ -41,7 +41,7 @@ struct ActivityNewContainer: View {
         let _ = imagesSeeded
         return ActivityNewScreen(
             state: ActivityNewMapper.state(lesson: AppState.shared.lessons[lessonId], media: AppState.shared.mediaMap,
-                                           pendingType: model.pendingType),
+                                           catalogue: AppState.shared.designCatalogue, pendingType: model.pendingType),
             onBack: { navigator.pop() },
             onSelect: { type in
                 switch type {
@@ -79,7 +79,8 @@ struct ActivityNewContainer: View {
 
     /// Changes whenever a chip's screenshot could.
     private var chipImageKey: [String] {
-        ActivityNewMapper.state(lesson: AppState.shared.lessons[lessonId], media: AppState.shared.mediaMap).slideImages
+        ActivityNewMapper.state(lesson: AppState.shared.lessons[lessonId], media: AppState.shared.mediaMap,
+                                catalogue: AppState.shared.designCatalogue).slideImages
     }
 
     /// D39: a slide tap opens that activity; the placeholder chip is the one being created and does nothing.
@@ -462,14 +463,15 @@ enum ActivityNewMapper {
     static let placeholderID = "placeholder"
     static let placeholderLabel = "New activity"
 
-    static func state(lesson: Lesson?, media: [String: MediaMapEntry] = [:], pendingType: String = "") -> ActivityNewScreen.State {
+    static func state(lesson: Lesson?, media: [String: MediaMapEntry] = [:], catalogue: DesignCatalogue,
+                      pendingType: String = "") -> ActivityNewScreen.State {
         let activities = (lesson?.activities ?? []).sorted { $0.position < $1.position }
         return ActivityNewScreen.State(
             slideIDs: activities.map(\.id) + [placeholderID],
             slideLabels: activities.map(\.title) + [placeholderLabel],
             // The existing chips show their screenshots, by the program-home rail's rule; the placeholder has none.
             slideImages: activities.map {
-                StudyProgramHomeMapper.slideImage($0, media: media, lessonTitle: lesson?.title, day: lesson?.position)
+                StudyProgramHomeMapper.slideImage($0, media: media, lessonTitle: lesson?.title, day: lesson?.position, in: catalogue)
             } + [""],
             activeID: placeholderID,
             pendingType: pendingType,

@@ -1,0 +1,334 @@
+{
+  "preview": true,
+  "lesson": {
+    "id": "lesson-1",
+    "title": "Walking in the light",
+    "dayNumber": 1,
+    "scheduledDate": null,
+    "estimatedSeconds": 600
+  },
+  "activities": [
+    {
+      "activityKey": "act-0",
+      "position": 0,
+      "kind": "cover",
+      "title": "Cover",
+      "document": {
+        "schemaVersion": 1,
+        "kind": "cover",
+        "background": {
+          "color": "#F4EFE3"
+        },
+        "content": {
+          "type": "cover",
+          "theme": "summit",
+          "eyebrow": {
+            "text": "Day 1",
+            "visible": true
+          },
+          "title": {},
+          "subtitle": {
+            "text": "Walking in the light",
+            "visible": true
+          }
+        },
+        "chrome": {
+          "topAction": "none"
+        },
+        "fallback": {
+          "title": "Preview",
+          "body": "Preview"
+        }
+      },
+      "youtube": null
+    },
+    {
+      "activityKey": "act-1",
+      "position": 1,
+      "kind": "text",
+      "title": "Welcome",
+      "document": {
+        "schemaVersion": 1,
+        "kind": "text",
+        "background": {
+          "color": "#F4EFE3"
+        },
+        "content": {
+          "type": "canvas",
+          "verticalAnchor": "center",
+          "objects": [
+            {
+              "id": "h",
+              "role": "heading",
+              "text": "Welcome",
+              "font": "serif",
+              "weight": 700,
+              "size": 32,
+              "alignment": "left",
+              "color": "#2A2620",
+              "transform": {
+                "x": 220,
+                "y": 260,
+                "width": 360,
+                "scale": 1,
+                "rotation": 0
+              }
+            },
+            {
+              "id": "b",
+              "role": "body",
+              "text": "Today we look at a short passage together and what it asks of us.",
+              "font": "serif",
+              "weight": 400,
+              "size": 18,
+              "alignment": "left",
+              "color": "#2A2620",
+              "transform": {
+                "x": 220,
+                "y": 340,
+                "width": 360,
+                "scale": 1,
+                "rotation": 0
+              }
+            }
+          ]
+        },
+        "chrome": {
+          "topAction": "none"
+        },
+        "fallback": {
+          "title": "Preview",
+          "body": "Preview"
+        },
+        "theme": {
+          "id": "paper"
+        }
+      },
+      "youtube": null
+    },
+    {
+      "activityKey": "act-2",
+      "position": 2,
+      "kind": "bible",
+      "title": "John 3:16-17",
+      "document": {
+        "schemaVersion": 1,
+        "kind": "bible",
+        "background": {
+          "color": "#F4EFE3"
+        },
+        "content": {
+          "type": "flow",
+          "verticalAlignment": "center",
+          "padding": 24,
+          "passages": [
+            {
+              "bookNumber": 43,
+              "chapterStart": 3,
+              "verseStart": 16,
+              "chapterEnd": 3,
+              "verseEnd": 17,
+              "translation": "WEB"
+            }
+          ],
+          "blocks": [
+            {
+              "id": "c",
+              "kind": "text",
+              "role": "citation",
+              "text": "John 3:16-17",
+              "font": "sans",
+              "weight": 700,
+              "size": 14,
+              "color": "#2A2620",
+              "alignment": "left"
+            },
+            {
+              "id": "s",
+              "kind": "scripture",
+              "text": "For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life.",
+              "font": "serif",
+              "weight": 400,
+              "size": 20,
+              "color": "#2A2620",
+              "alignment": "left",
+              "startNumber": 16,
+              "reference": {
+                "start": {
+                  "book": 43,
+                  "chapter": 3,
+                  "verse": 16
+                },
+                "end": {
+                  "book": 43,
+                  "chapter": 3,
+                  "verse": 17
+                },
+                "translation": "WEB"
+              }
+            }
+          ]
+        },
+        "chrome": {
+          "topAction": "none"
+        },
+        "fallback": {
+          "title": "Preview",
+          "body": "Preview"
+        },
+        "theme": {
+          "id": "parchment"
+        }
+      },
+      "youtube": null
+    },
+    {
+      "activityKey": "act-3",
+      "position": 3,
+      "kind": "video",
+      "title": "Watch",
+      "document": {
+        "schemaVersion": 1,
+        "kind": "video",
+        "background": {
+          "color": "#F4EFE3"
+        },
+        "content": {
+          "type": "video",
+          "videoId": "video-1",
+          "presenter": {
+            "name": "Pastor Sam"
+          }
+        },
+        "chrome": {
+          "topAction": "none"
+        },
+        "fallback": {
+          "title": "Preview",
+          "body": "Preview"
+        }
+      },
+      "youtube": null
+    },
+    {
+      "activityKey": "act-4",
+      "position": 4,
+      "kind": "youtube",
+      "title": "A song",
+      "document": {
+        "schemaVersion": 1,
+        "kind": "youtube",
+        "background": {
+          "color": "#F4EFE3"
+        },
+        "content": {
+          "type": "youtube",
+          "youtubeVideoId": "dQw4w9WgXcQ"
+        },
+        "chrome": {
+          "topAction": "none"
+        },
+        "fallback": {
+          "title": "Preview",
+          "body": "Preview"
+        }
+      },
+      "youtube": {
+        "videoId": "dQw4w9WgXcQ",
+        "title": "A song",
+        "channelTitle": "Channel",
+        "durationSeconds": 212,
+        "coverUrl": null,
+        "embeddable": true,
+        "privacyStatus": "public"
+      }
+    },
+    {
+      "activityKey": "act-5",
+      "position": 5,
+      "kind": "poll",
+      "title": "Poll",
+      "document": {
+        "schemaVersion": 1,
+        "kind": "poll",
+        "background": {
+          "color": "#F4EFE3"
+        },
+        "content": {
+          "type": "poll",
+          "prompt": {
+            "text": "Which part spoke to you?"
+          },
+          "options": [
+            {
+              "id": "o1",
+              "label": "Love"
+            },
+            {
+              "id": "o2",
+              "label": "Belief"
+            },
+            {
+              "id": "o3",
+              "label": "Life"
+            }
+          ]
+        },
+        "chrome": {
+          "topAction": "none"
+        },
+        "fallback": {
+          "title": "Preview",
+          "body": "Preview"
+        }
+      },
+      "youtube": null
+    },
+    {
+      "activityKey": "act-6",
+      "position": 6,
+      "kind": "write",
+      "title": "Reflect",
+      "document": {
+        "schemaVersion": 1,
+        "kind": "write",
+        "background": {
+          "color": "#F4EFE3"
+        },
+        "content": {
+          "type": "write",
+          "prompt": {
+            "text": "Write one sentence about what you will do this week."
+          },
+          "placeholder": "Type here"
+        },
+        "chrome": {
+          "topAction": "none"
+        },
+        "fallback": {
+          "title": "Preview",
+          "body": "Preview"
+        }
+      },
+      "youtube": null
+    }
+  ],
+  "media": {
+    "video-1": {
+      "url": "/fixtures/video-1.m3u8",
+      "kind": "video",
+      "ready": true,
+      "playbackUrl": "/fixtures/video-1.m3u8",
+      "posterUrl": "/fixtures/video-1.jpg",
+      "durationSeconds": 30,
+      "captionsUrl": "/api/preview/t/captions/video-1"
+    }
+  },
+  "progress": {
+    "lesson": null,
+    "activities": {}
+  },
+  "responses": {},
+  "next": null,
+  "streak": null
+}
