@@ -97,11 +97,15 @@ enum MediaHomeMapper {
             return true
         }
         // media-library D22: MakeReady covers lead the grid, so their tile date is clamped to the oldest
-        // org item's — the grid's dates (month/year pills, the range) stay oldest → newest.
-        let oldestOrgDate = shown.first { $0.isMakeReady != true }?.sortDate
+        // org item's — the grid's dates (month/year pills, the range) stay oldest → newest. With no org item
+        // shown (an org with no photos of its own, or Source narrowed to MakeReady) they clamp to the oldest
+        // cover's date: in title order their own dates are unordered, and the range below would trap
+        // (QA crash 2026-12-16, build 2963).
+        let coverClamp = shown.first { $0.isMakeReady != true }?.sortDate
+            ?? shown.filter { $0.isMakeReady == true }.map(\.sortDate).min()
         let tiles = shown.map { item -> Tile in
             let urls = tileURLs(url: item.url, thumbnailUrl: item.thumbnailUrl)
-            let date = item.isMakeReady == true ? min(item.sortDate, oldestOrgDate ?? item.sortDate) : item.sortDate
+            let date = item.isMakeReady == true ? min(item.sortDate, coverClamp ?? item.sortDate) : item.sortDate
             return Tile(id: item.id, mediumURL: urls.medium, thumbURL: urls.thumb, fullURL: item.url,
                         date: date, title: item.displayTitle)
         }
