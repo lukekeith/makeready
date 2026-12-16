@@ -149,6 +149,7 @@ and lockfile (every root `npm ci` now installs the web toolchain); `.claude/buil
 | D44 | The iPhone host's presentation | A pushed `UI2Destination.lessonPreview(...)` with a `UI2Shell` case and the hide-tab-bar entry, following `.activityViewer`; app code under `MakeReady/UI2/Viewer/`, its WKWebView set up like `ViewerYouTubeHost` (no bounce). No deep link or notification target. The chevron menu rows are app code (`lessonMenuRows`): no d2m request. Rejected: a typed `Route` overlay (UI2 has none; the native viewer is a push) | auto (recommended) 2026-12-16 |
 | D45 | Media that isn't there | A video whose Stream status isn't `ready` is sent with `ready: false` and no `playbackUrl`; the web shows a processing card. A media id with no map entry (deleted) draws the page without it. Neither is an error | auto (recommended) 2026-12-16 |
 | D46 | What the shared packages hold, and who owns them | `packages/document` (owned by the **server** phase): the Zod schemas, kinds, types, the pure part of `parseActivityDocument`, and C3's payload schema; built to `dist` with `.d.ts` by its own `tsc`, consumed by the server as a workspace package; `zod` pinned to the server's `^3.23.8`, hoisted once. `hashLessonContent`, the env-gated convert-on-write, `Buffer`, `bible-flow` and `reading-wpm` stay in the server, whose `activity-document.ts` re-exports so its ~54 importers don't change; `bible-flow-conversion-cases.json` stays where `FlowContentTests` reads it. Its tests run in the server suite. `packages/viewer-core` (owned by the **web** phase): its tests run in the web suite. Workspaces: `packages/server`, `packages/document`, `packages/viewer-core`, `packages/web`. Rejected: new builder apps for each (two more phases and config rows for code with one owner each) | auto (recommended) 2026-12-16 |
+| D47 | Walking the Staging routing (E5) | Owed to the owner's phone, not walked by agents: a walk can reach Staging's lesson menu only by signing in to the real staging server, which no walk may do. The switch itself (`AppConfiguration.webLessonPreview(for:)` and the Preview rows' destination by environment) is covered by the iPhone XCTest the verifier runs. The owner, on Staging, opens a lesson's Preview and sees the native viewer. Rejected: a debug-only signed-in Staging launch argument (an auth bypass in a released app, for one routing check a unit test already pins) | auto (recommended) 2026-12-16 |
 
 ## Contract
 
@@ -256,7 +257,8 @@ calendar's Preview opens the same viewer; Wi-Fi off → Retry and Close; the env
 Staging → the native viewer.
 
 **Human verification.** The owner previews two real lessons on their phone (one with a Bible theme,
-one with a video) and compares each page against the editor's Preview mode.
+one with a video) and compares each page against the editor's Preview mode. On Staging, a lesson's Preview opens
+the native viewer (E5, owed to the phone per D47).
 
 ## Out of scope
 
@@ -323,4 +325,4 @@ The plan, task by task: `docs/features/member-preview/PLAN.md` (§PLAN.md).
 ## Fixes
 
 - [x] web (seen on iphone): E1 Full screen toggle in the preview host — expected tapping Full screen grows the stage from browser height to full height and relabels it "In browser" (it does in plain WebKit, 796→956px), saw the tap do nothing: the host's web view ignores the safe area, so the button sits at y 16–46 under the status bar and the clock/Wi-Fi/battery draw over its label (agent walk round 1) — fixed in the web chrome: the host is edge to edge by design (Full screen = the device height), so `.height-toggle` now sits at `env(safe-area-inset-top) + --space-page-margin`; a phone browser reports 0 there, so members see no change (`packages/web/src/chrome/chrome.test.ts`)
-- [ ] iphone: E5 Staging routes the chevron's Preview to the native viewer — expected a walk on Staging to reach the lesson menu and open the native viewer with no web view, saw the app open on Login (no Staging session, and the walk must not sign in to the real staging server), so the routing could not be walked; give the walk a way to exercise the environment routing without a staging sign-in, or rule the item owed to the owner's phone (agent walk round 1)
+- [x] iphone: E5 Staging routes the chevron's Preview to the native viewer — expected a walk on Staging to reach the lesson menu and open the native viewer with no web view, saw the app open on Login (no Staging session, and the walk must not sign in to the real staging server), so the routing could not be walked; give the walk a way to exercise the environment routing without a staging sign-in, or rule the item owed to the owner's phone (agent walk round 1) — ruled owed to the owner's phone (D47); the routing is pinned by the verifier's XCTest
