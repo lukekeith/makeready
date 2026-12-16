@@ -310,6 +310,7 @@ struct ViewerEngine {
             inner[anchor] = min(limit, max(0, next))
             momentum = 0
             let size = min(Self.bounceCap, Self.bounceGain * abs(arrival))
+            // `owner` stays `.inner` while the bounce plays: a finger landing (`touchBegan`) or the bounce's end clears it.
             bounce = Bounce(peak: next >= limit ? size : -size)
             peakOvershoot = 0
             return

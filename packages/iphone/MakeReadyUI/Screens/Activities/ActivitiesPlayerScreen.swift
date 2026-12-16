@@ -41,6 +41,9 @@ struct ActivitiesPlayerScreen: View {
         var anchor: Int
         /// Points; positive moves toward the next page. 0 at rest.
         var drag: Double
+        /// R6/P5: the long-page bounce, in points. Positive moves the anchor page up (toward the next page), as `drag`
+        /// does; only the anchor page moves, as one piece with its pinned action. `drag` stays 0 during a bounce.
+        var overshoot: Double = 0
         /// C-133 `activePage` — the page on the viewport's midline; C-133 `morphProgress`.
         var activePage: Int
         var morphProgress: Double
@@ -337,7 +340,8 @@ struct ActivitiesPlayerScreen: View {
                         .frame(width: width, height: height)
                         .clipped()
                         // §2 The stack: the anchor's top at −drag, a neighbour one viewport away.
-                        .offset(y: CGFloat(page.index - state.anchor) * height - CGFloat(state.drag))
+                        .offset(y: CGFloat(page.index - state.anchor) * height - CGFloat(state.drag)
+                            - (page.index == state.anchor ? CGFloat(state.overshoot) : 0))
                         // §3 Accessibility: "Activity n of N", mounted pages only, lesson order.
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel("Activity \(page.index + 1) of \(state.pageCount)")

@@ -14,6 +14,21 @@ final class ActivityViewerMapperTests: XCTestCase {
         XCTAssertEqual(s.pageKinds, ["canvas", "video", "fallback", "end"])
     }
 
+    /// R6/P5: the bounce is its own state field; `drag` stays the pager's, so a neighbour never slides in and the
+    /// last page's clamp holds.
+    func testBounceOvershootPassesThroughAndLeavesDragAlone() {
+        var engine = ViewerEngine.fixture(pages: 3)
+        engine.overshoot = 20
+        let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["text", "text"]), engine: engine, viewport: 440, playback: .idle)
+        XCTAssertEqual(s.overshoot, 20)
+        XCTAssertEqual(s.drag, 0)
+        engine.anchor = 2
+        engine.drag = 30
+        let last = ActivityViewerMapper.state(payload: .fixture(kinds: ["text", "text"]), engine: engine, viewport: 440, playback: .idle)
+        XCTAssertEqual(last.drag, 0)
+        XCTAssertEqual(last.overshoot, 20)
+    }
+
     /// poll-activity D19e: a poll is its own page kind, not the fallback an unknown kind takes.
     func testViewerRendersPoll() {
         let s = ActivityViewerMapper.state(payload: .fixture(kinds: ["poll"]), engine: .fixture(pages: 2), viewport: 440, playback: .idle)

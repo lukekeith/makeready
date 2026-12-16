@@ -25,6 +25,8 @@ final class ViewerEngineTests: XCTestCase {
     func testVectorsAreNotBundled() {
         XCTAssertNil(Bundle.main.url(forResource: "viewer-engine-vectors", withExtension: "json"))
         XCTAssertNil(Bundle(for: Self.self).url(forResource: "viewer-engine-vectors", withExtension: "json"))
+        // MakeReadyCapture, the third target, is the app the tests host: a copy in any bundle on the process fails.
+        XCTAssertTrue(Bundle.allBundles.allSatisfy { $0.url(forResource: "viewer-engine-vectors", withExtension: "json") == nil })
     }
 
     func testSettleCurveIsCriticallyDampedWithoutOvershoot() {
