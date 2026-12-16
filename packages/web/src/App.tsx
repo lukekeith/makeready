@@ -5,6 +5,9 @@ import { EndPage } from './viewer/EndPage'
 import { BiblePage, type BibleDocument } from './render/BiblePage'
 import { CoverPage, type CoverDocument } from './render/CoverPage'
 import { TextPage, type TextDocument } from './render/TextPage'
+import { prefetchCaptions } from './render/captions'
+import { VideoPage, type VideoDocument } from './render/VideoPage'
+import { YouTubePage, type YouTubeDocument } from './render/YouTubePage'
 import { Pager, type PagerPage } from './viewer/Pager'
 import { stageHeight, stageWidth, type HeightMode } from './viewer/stage'
 import { Route, Routes, useParams } from 'react-router-dom'
@@ -25,6 +28,14 @@ const PreviewPage = observer(function PreviewPage() {
   const { token = '' } = useParams()
   const [store] = useState(() => new PreviewStore())
   useEffect(() => { void store.load(token) }, [store, token])
+  // D35: every video's captions are fetched once, when the preview opens.
+  const [captions, setCaptions] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (!store.payload) return
+    let current = true
+    void prefetchCaptions(store.payload.media).then((urls) => { if (current) setCaptions(urls) })
+    return () => { current = false }
+  }, [store.payload])
   const viewport = useViewport()
   const [mode, setMode] = useState<HeightMode>('browser')
   // A text or Bible page that outgrows the stage reports how tall it is, so the pager can scroll it.
@@ -38,7 +49,7 @@ const PreviewPage = observer(function PreviewPage() {
     const width = stageWidth(viewport.width)
     const height = stageHeight({ viewportWidth: viewport.width, viewportHeight: viewport.height, mode })
     const { catalogue } = store
-    // The other renderers arrive with the video and poll tasks; until then each of their pages names its activity.
+    // The poll and write renderers arrive with their task; until then each of their pages names its activity.
     const pages: PagerPage[] = [
       ...payload.activities.map((a): PagerPage => {
         const key = a.activityKey
@@ -51,6 +62,12 @@ const PreviewPage = observer(function PreviewPage() {
         }
         if (catalogue && a.kind === 'bible') {
           return { key, height: pageHeights[key], content: <BiblePage document={a.document as unknown as BibleDocument} catalogue={catalogue} media={payload.media} width={width} height={height} onPageHeight={onPageHeight} /> }
+        }
+        if (a.kind === 'video') {
+          return { key, content: <VideoPage document={a.document as unknown as VideoDocument} media={payload.media} captions={captions} muted={store.muted} /> }
+        }
+        if (a.kind === 'youtube') {
+          return { key, content: <YouTubePage document={a.document as unknown as YouTubeDocument} youtube={a.youtube} muted={store.muted} /> }
         }
         return { key, content: <div className="viewer-placeholder">{a.title ?? a.kind}</div> }
       }),

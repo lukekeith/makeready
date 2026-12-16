@@ -19,22 +19,29 @@ export async function serveFixtures(page: Page, previewStatus = 200): Promise<st
 }
 
 /** The fixture pages `gotoPage` opens: the fixture payload cut down to one page of a kind, in a theme that draws what the test checks. */
-const variants = {
+const variants: Record<string, { kind: string; theme?: string; edit?: (payload: any) => void }> = {
   // Sunday: a tab decoration, and upper case on the short tier.
   'themed-text': { kind: 'text', theme: 'sunday' },
   // Editorial: a drop cap, the reference above a run-on passage.
   'themed-bible': { kind: 'bible', theme: 'editorial' },
-} as const
+  // Video: the fixture video, which has a transcript (C4 serves it below).
+  'video-with-captions': { kind: 'video' },
+  'video-no-captions': { kind: 'video', edit: (payload) => { delete payload.media['video-1'].captionsUrl } },
+  'video-processing': { kind: 'video', edit: (payload) => { Object.assign(payload.media['video-1'], { ready: false }); delete payload.media['video-1'].playbackUrl } },
+  youtube: { kind: 'youtube' },
+}
 
 /** Opens `/preview/t` with C3 serving only the named page (so it is the active one) and C5 the fixture catalogue. */
 export async function gotoPage(page: Page, variant: keyof typeof variants): Promise<void> {
-  const { kind, theme } = variants[variant]
+  const { kind, theme, edit } = variants[variant]
   const payload = JSON.parse(fixture('preview-payload.json'))
   const target = payload.activities.find((a: { kind: string }) => a.kind === kind)
-  target.document.theme = { id: theme }
+  if (theme) target.document.theme = { id: theme }
   payload.activities = [target]
+  edit?.(payload)
   await serveFixtures(page)
   await page.route('**/api/preview/*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) }))
+  await page.route('**/api/preview/*/captions/*', (route) => route.fulfill({ status: 200, contentType: 'text/vtt', body: 'WEBVTT\n\n00:00.000 --> 00:02.000\nHello\n' }))
   await page.goto('/preview/t')
   await page.locator('[data-status="ready"]').waitFor()
 }
