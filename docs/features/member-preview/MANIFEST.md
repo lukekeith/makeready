@@ -1,14 +1,14 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/member-preview
-head: 7f5abe0d
+head: 543f1e95
 ticket: none
 branch: builder/member-preview
 pr: none
 apps: server+web+iphone
 contract: open
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-16
 tests: walk=risk review=slice
 target: feature/member-experience
 walk: none
