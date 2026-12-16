@@ -22,6 +22,9 @@ const NATURAL: Record<string, number> = { display: 1.5, sans: 1.2099609375, seri
 /** The canvas draws three weights: below 450 Regular, below 600 Medium, else Bold. Courier Prime has no Medium, so it draws Regular. */
 export const drawnWeight = (font: string, weight: number) => (weight < 450 ? 400 : weight < 600 ? (font === 'mono' ? 400 : 500) : 700)
 
+/** A face's natural line height at `size`, in the unit of `size`. */
+export const naturalLineHeight = (font: string, size: number) => (NATURAL[font] ?? NATURAL.sans) * size
+
 export type CanvasTextObject = {
   text: string
   font: string
@@ -70,7 +73,7 @@ export function resolveTextTheme(theme: CatalogueTextTheme, objects: CanvasTextO
  */
 export function textBlockStyle(object: CanvasTextObject, theme: TextThemeStyle | undefined, unit = 1): CSSProperties {
   const size = object.size * unit
-  const natural = (NATURAL[object.font] ?? NATURAL.sans) * size
+  const natural = naturalLineHeight(object.font, size)
   const gap = theme ? Math.max(theme.lineHeight * size - natural, 0) : 0
   return {
     fontFamily: `${FAMILY[object.font] ?? FAMILY.sans}, sans-serif`,

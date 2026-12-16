@@ -63,7 +63,7 @@ export function dateLine(
   return { text: new Intl.DateTimeFormat('en-US', options).format(date), isDay: false }
 }
 
-function Ground({ color, imageUrl, focal, wash }: { color?: string; imageUrl?: string; focal?: { x: number; y: number }; wash?: { color: string; opacity: number } | null }) {
+export function Ground({ color, imageUrl, focal, wash }: { color?: string; imageUrl?: string; focal?: { x: number; y: number }; wash?: { color: string; opacity: number } | null }) {
   return (
     <div style={{ position: 'absolute', inset: 0, background: color, overflow: 'hidden' }}>
       {imageUrl ? (
