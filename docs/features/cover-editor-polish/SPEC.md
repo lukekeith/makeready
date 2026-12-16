@@ -1,4 +1,5 @@
 # cover-editor-polish — spec
+> ✅ SIGNED OFF 2026-12-15 — f88ddc26 · by Luke: "PASS"
 > lg · ticket none · follows cover-preview-mode (on main) and lesson-cover (_archive)
 
 ## Idea
@@ -174,15 +175,3 @@ flowchart LR
 | F4 | Server copy paths never carry a cover: lesson copy skips `kind: 'cover'` (`lesson-copy.ts:32`) and templates refuse one (`templates.ts:128`) | no change needed; confirms §Apps blast radius |
 | F5 | §Apps ⬜ client re-derived: no `kind === 'cover'` activity rendering under client/ (the hits are themed-content and group-cover images) | confirmed ⬜ |
 | F2 | ActivitiesEditorScreen §47 swipe is built around the canvas; hosting the cover page in it is a d2m design change, not a wiring task | build-time risk — settled by the d2m handover task; the owner approves its screens before wiring |
-
-## Plan
-
-The plan, task by task: `docs/features/cover-editor-polish/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · Cover `size` in the server's document validation
-- Phase 1 · Task 2 · Cover Samples fixture lesson, and the contract freeze
-- Phase 2 · Task 3 · d2m handover — CoverPage, cover-editor, activities-editor
-- Phase 3 · Task 4 · Cover size and Reset in the iPhone model and mapper
-- Phase 4 · Task 5 · Palette and the right-edge size slider in the cover editor
-- Phase 4 · Task 6 · Header Done in cover Edit, and Reset with its confirm
-- Phase 4 · Task 7 · The cover swipes in Preview and slides back in
