@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:resume --path docs/features/member-preview
-head: 3372edbc
+next: /builder:agent-walk --path docs/features/member-preview
+head: b6b37946
 ticket: none
 branch: builder/member-preview
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: feature/member-experience
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2026-12-16 b6b37946
 ui2: none
 auto: off
 blocked: none
