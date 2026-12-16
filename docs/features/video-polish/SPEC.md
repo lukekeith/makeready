@@ -1,4 +1,5 @@
 # video-polish — spec
+> ✅ SIGNED OFF 2026-12-15 — f23f167b · by Luke: "PASS"
 > md · no ticket · follow-on to video-recorder and video-editor (both shipped 2026-11-23/24)
 
 ## Idea
@@ -209,17 +210,6 @@ thin size line in both editors.
 | F9 | Typing a length would clamp mid-typing if sent per keystroke | D5: local draft, sent on commit |
 | F10 | Snapping is pinned in this spec; its feel (8/12 pt) is only judged on a phone | build-time risk — the owner's walk settles it (Phase 2 · snap task) |
 
-## Plan
-
-The plan, task by task: `docs/features/video-polish/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · Recorder length mode, unsnapped length and the end countdown setting
-- Phase 1 · Task 2 · Layer edge snapping on the editor timeline
-- Phase 2 · Task 3 · d2m changes the recorder and editor views; the owner approves
-- Phase 3 · Task 4 · Recorder model — teleprompter rule, Review playback
-- Phase 3 · Task 5 · Recorder container — the new callbacks and delete-last placement
-- Phase 3 · Task 6 · Editor container — tap to play, snap haptic
-
 ## Fixes
 
 - [x] iphone — Filters sheet: no dark overlay over the preview (D1 superseded in part, owner 2026-11-24)
@@ -233,4 +223,3 @@ The plan, task by task: `docs/features/video-polish/PLAN.md` (§PLAN.md).
 - [x] iphone — Lesson editor video page (video-activity-basics follow-up): a semi-transparent play glyph centred while paused, and a scrubber at the bottom of the page frame, visible above the activity nav while playing (owner walk 2026-11-25; d2m 6–7)
 - [x] iphone — Delete this video? (video-activity-basics follow-up): "Delete video everywhere" is a toggle, off by default, above one destructive Delete; disabled when not allowed; the where-it's-used note sits under the title, left-aligned (owner walk 2026-11-25; d2m 8–9)
 - [x] iphone — Library: a video row with a thumbnail shows it on the row's avatar in place of the video glyph (owner 2026-11-25)
-
