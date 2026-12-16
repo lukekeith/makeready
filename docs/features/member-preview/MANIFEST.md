@@ -9,6 +9,8 @@ apps: server+web+iphone
 contract: open
 hold: none
 go-ahead: none
+tests: walk=risk review=slice
+target: feature/member-experience
 walk: none
 verify: none
 ui2: none
