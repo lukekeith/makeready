@@ -1,5 +1,5 @@
 # video-polish — spec
-> ✅ SIGNED OFF 2026-12-15 — f23f167b · by Luke: "PASS"
+> ✅ SHIPPED 2026-12-15 — merged f23f167b · no ticket · signed off by Luke: "PASS" · not verified
 > md · no ticket · follow-on to video-recorder and video-editor (both shipped 2026-11-23/24)
 
 ## Idea
