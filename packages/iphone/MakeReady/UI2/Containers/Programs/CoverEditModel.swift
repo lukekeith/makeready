@@ -16,9 +16,13 @@ final class CoverEditModel {
     /// The contract's limit on the subtitle the document holds.
     static let subtitleLimit = 160
 
-    init(document: ActivityDocument, lessonTitle: String) {
+    /// member-preview D11: the catalogue the cover's designs are read from — the served one, else the built-in.
+    var catalogue: DesignCatalogue
+
+    init(document: ActivityDocument, lessonTitle: String, catalogue: DesignCatalogue = .builtIn) {
         self.document = document
         self.lessonTitle = lessonTitle
+        self.catalogue = catalogue
     }
 
     /// The subtitle's text; empty is allowed (hidden in the player).
@@ -61,7 +65,7 @@ final class CoverEditModel {
 
     /// The size a text draws at when it stores none: the current design's recipe.
     func defaultSize(of slot: CoverPage.Slot) -> Int {
-        Int(CoverDesign.of(theme).slot(slot).size.rounded())
+        Int(CoverDesign.resolve(id: theme.rawValue, in: catalogue).slot(slot).size.rounded())
     }
 
     /// The design the cover draws with.
@@ -78,7 +82,7 @@ final class CoverEditModel {
         var raw = document.raw
         raw[path: ["content", "theme"]] = .string(theme.rawValue)
         Self.clearTextOverrides(&raw)
-        let design = CoverDesign.of(theme)
+        let design = CoverDesign.resolve(id: theme.rawValue, in: catalogue)
         if let solid = design.solidColor {
             // Owner walk 2026-12-13: the leader's picture stays (a solid design draws none), so the next design gets it.
             for key in ["gradient", "wash"] { raw[path: ["background", .key(key)]] = nil }
@@ -95,13 +99,13 @@ final class CoverEditModel {
         }
         // theme-artwork D12 (supersedes line-art-editing D15): the old design's untouched drawing goes, the leader's stay,
         // and the new design's default comes — absent when nothing is left, appended marked otherwise.
-        document = LineArtDocument.switched(ActivityDocument(raw: raw), from: before)
+        document = LineArtDocument.switched(ActivityDocument(raw: raw), from: before, in: catalogue)
     }
 
     /// line-art-editing D14, theme-artwork D11: a line-art edit; the document is prepared first (the reading rule, then
     /// the design's implicit drawing written out, marked), then `edit` runs on the result and clears the mark it touches.
     func editLineArt(_ edit: (ActivityDocument) -> ActivityDocument) {
-        document = edit(LineArtDocument.prepared(document))
+        document = edit(LineArtDocument.prepared(document, in: catalogue))
     }
 
     /// cover-designs D4: the starter photo arrives after the design was applied (the stock list loads late); it

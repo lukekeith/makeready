@@ -64,7 +64,7 @@ enum ActivityViewerMapper {
     /// The screen's state for one frame. `viewport` is the viewport's width in points (the source of
     /// `u`); the container sets the safe-area insets and the sheet on top.
     static func state(payload: LessonVersionPayload, engine: ViewerEngine, viewport: Double,
-                      playback: Playback) -> ActivitiesPlayerScreen.State {
+                      playback: Playback, catalogue: DesignCatalogue = .builtIn) -> ActivitiesPlayerScreen.State {
         let unit = max(viewport, 1) / referenceWidth
         let pages = pages(payload)
         let last = pages.count - 1
@@ -90,10 +90,10 @@ enum ActivityViewerMapper {
                 s.appendPage(title: payload.version.title ?? "", background: .default, media: payload.media)
                 s.pageLineArt.append([])
             case .activity(let activity):
-                append(activity, index: index, to: &s, media: payload.media, playback: playback)
+                append(activity, index: index, to: &s, media: payload.media, playback: playback, catalogue: catalogue)
                 // line-art-editing D20: every page takes a row, so the arrays stay parallel; the screen draws a text page's
                 // and, theme-artwork D8, a Bible page's (its theme's default while `lineArt` is absent, D5).
-                s.pageLineArt.append(LineArtMapper.items(for: activity.document))
+                s.pageLineArt.append(LineArtMapper.items(for: activity.document, in: catalogue))
             }
         }
         return s
@@ -183,7 +183,8 @@ enum ActivityViewerMapper {
     /// the lesson's own, none when it is blank or "Day n" (`showsTitle`), so the player draws no title line. The
     /// subtitle is the cover's; C-173 hides it in `player` while empty.
     static func coverState(_ content: CoverContent, lessonTitle: String?, day: Int?, date: Date = Date(), mode: CoverPage.Mode,
-                           background: ActivityCanvas<AnyView>.Background = .init(color: Token.layoutBackground))
+                           background: ActivityCanvas<AnyView>.Background = .init(color: Token.layoutBackground),
+                           catalogue: DesignCatalogue = .builtIn)
         -> CoverPage.State {
         func style(_ style: CoverContent.Style) -> CoverPage.TextStyle {
             .init(font: style.font, color: style.color, size: style.size.map { CGFloat($0) })
@@ -203,7 +204,7 @@ enum ActivityViewerMapper {
             subtitleStyle: style(content.subtitleStyle),
             background: background,
             // line-art-editing D14: absent draws the design's default, `[]` none, entries as stored.
-            lineArt: LineArtMapper.items(for: content),
+            lineArt: LineArtMapper.items(for: content, in: catalogue),
             mode: mode
         )
     }
@@ -249,7 +250,7 @@ enum ActivityViewerMapper {
 
     /// Each page's height in points on a `size` viewport: a canvas page by its content's
     /// box (`ActivityCanvas.placement`, the screen's own function), every other page the viewport.
-    static func pageHeights(_ payload: LessonVersionPayload, size: CGSize) -> [Double] {
+    static func pageHeights(_ payload: LessonVersionPayload, size: CGSize, catalogue: DesignCatalogue = .builtIn) -> [Double] {
         let unit = max(size.width, 1) / referenceWidth
         return pages(payload).map { page in
             guard case .activity(let activity) = page else { return Double(size.height) }
@@ -275,7 +276,7 @@ enum ActivityViewerMapper {
             switch document.renderable {
             case .canvas(let canvas):
                 // D29: the editor's Preview takes the same objects' extent (`objectExtent`) and adds the same rows.
-                extent = objectExtent(of: document).map { extentAddingInlineRows(top: $0.lowerBound, bottom: $0.upperBound, inlineRows: inline, unit: unit) }
+                extent = objectExtent(of: document, in: catalogue).map { extentAddingInlineRows(top: $0.lowerBound, bottom: $0.upperBound, inlineRows: inline, unit: unit) }
                 anchor = canvas.verticalAnchor == "top" ? .top : .center
             default:
                 return Double(size.height)
@@ -289,10 +290,10 @@ enum ActivityViewerMapper {
     /// D29: a canvas document's content extent in wu — its objects' rotated, scaled boxes, without the action
     /// rows — or nil when it has no canvas objects. The player's `pageHeights` and the editor's Preview both start here.
     /// text-themes D13: a themed text page is measured at the drawn tier's style, the one its objects are drawn at.
-    static func objectExtent(of document: ActivityDocument) -> ClosedRange<CGFloat>? {
+    static func objectExtent(of document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> ClosedRange<CGFloat>? {
         guard case .canvas(let canvas) = document.renderable else { return nil }
         return contentExtent(objects: objects(canvas: canvas, raw: document.raw), inlineRows: 0, unit: 1,
-                             theme: themeMeasure(document))
+                             theme: themeMeasure(document, in: catalogue))
     }
 
     /// What a text theme changes about how its objects lay out, at the tier the page is drawn at (D13): the line
@@ -304,8 +305,9 @@ enum ActivityViewerMapper {
     }
 
     /// The page's drawn-tier theme measure; nil for an unthemed page, whose objects' `lineHeight` is ignored (D12).
-    static func themeMeasure(_ document: ActivityDocument) -> ThemeMeasure? {
-        guard let tier = TextThemeEngine.drawTier(document), let theme = document.themeId.flatMap(TextTheme.named) else { return nil }
+    static func themeMeasure(_ document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> ThemeMeasure? {
+        guard let tier = TextThemeEngine.drawTier(document, in: catalogue),
+              let theme = document.themeId.flatMap({ TextTheme.named($0, in: catalogue) }) else { return nil }
         return ThemeMeasure(lineHeight: theme.lineHeight(tier), italic: theme.italic, textCase: theme.textCase(tier))
     }
 
@@ -347,11 +349,12 @@ enum ActivityViewerMapper {
     /// member-preview D12: a canvas document's lines (all its text objects') and content height in points at a viewport
     /// `width` — the objects' rotated, scaled boxes from the topmost edge to the bottommost, no inline rows. What
     /// `render-fixtures.json` pins for both renderers.
-    static func measure(document: ActivityDocument, width: CGFloat) -> (lines: Int, height: Double) {
+    static func measure(document: ActivityDocument, width: CGFloat,
+                        catalogue: DesignCatalogue = .builtIn) -> (lines: Int, height: Double) {
         guard case .canvas(let canvas) = document.renderable else { return (0, 0) }
         let unit = Double(max(width, 1) / referenceWidth)
         let measured = objects(canvas: canvas, raw: document.raw)
-        let theme = themeMeasure(document)
+        let theme = themeMeasure(document, in: catalogue)
         let lines = measured.reduce(0) { $0 + textLayout($1.0, labeled: $1.1, theme: theme).lines }
         let extent = contentExtent(objects: measured, inlineRows: 0, unit: 1, theme: theme)
         return (lines, extent.map { Double($0.upperBound - $0.lowerBound) * unit } ?? 0)
@@ -427,7 +430,8 @@ enum ActivityViewerMapper {
     )
 
     private static func append(_ activity: ContentActivity, index: Int, to s: inout ActivitiesPlayerScreen.State,
-                               media: [String: MediaMapEntry], playback: Playback) {
+                               media: [String: MediaMapEntry], playback: Playback,
+                               catalogue: DesignCatalogue) {
         let document = activity.document
         switch document.renderable {
         case .canvas(let canvas):
@@ -435,10 +439,10 @@ enum ActivityViewerMapper {
             // text-themes D20, D10, D13: a themed text page carries its id and drawn tier (none for an unknown id), and
             // its objects the tier's line height; it is drawn as stored, never re-resolved.
             let themeId = ActivitiesEditorMapper.isThemedTextPage(document) ? document.themeId : nil
-            let tier = TextThemeEngine.drawTier(document)
+            let tier = TextThemeEngine.drawTier(document, in: catalogue)
             s.appendPage(background: document.background, media: media, verticalAnchor: canvas.verticalAnchor,
                          height: referenceHeight, themeId: themeId ?? "", themeTier: tier?.rawValue ?? "")
-            let lineHeight = TextThemeEngine.drawLineHeight(document)
+            let lineHeight = TextThemeEngine.drawLineHeight(document, in: catalogue)
             for (object, raw) in zip(canvas.objects, rawObjects(document.raw)) {
                 s.appendObject(object, raw: raw, page: index, themeLineHeight: lineHeight)
             }
@@ -473,7 +477,7 @@ enum ActivityViewerMapper {
             // bible-themes D3, D7: the page's theme at its tier; nil (saved styles only) for an id this build doesn't know.
             s.appendPage(background: document.background, media: media, verticalAnchor: "center",
                          height: stack?.height ?? referenceHeight, contentBottom: stack.flatMap(blocksBottom),
-                         flowTheme: ActivitiesEditorMapper.flowTheme(for: document),
+                         flowTheme: ActivitiesEditorMapper.flowTheme(for: document, in: catalogue),
                          verticalAlignment: document.flow?.verticalAlignment.rawValue ?? "")
             // bible-themes D9 (activities-editor §61.1): each block's role, and whether a spacer sits directly before it,
             // so the player pairs citations as the editor does.

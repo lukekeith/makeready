@@ -225,7 +225,7 @@ struct ActivityViewerContainer: View {
         /// the completion page, opening on `activityId`'s page (D22, D23).
         private func start() {
             guard phase == .ready, size.width > 0, let payload else { return }
-            let heights = ActivityViewerMapper.pageHeights(payload, size: size)
+            let heights = ActivityViewerMapper.pageHeights(payload, size: size, catalogue: AppState.shared.designCatalogue)
             let anchor = min(engine?.activePage ?? ActivityViewerMapper.pageIndex(of: activityId, in: payload),
                              heights.count - 1)
             engine = ViewerEngine(viewportHeight: Double(size.height), pageHeights: heights, anchor: anchor)
@@ -248,7 +248,8 @@ struct ActivityViewerContainer: View {
             var state: ActivitiesPlayerScreen.State
             if let engine, let payload, phase == .ready {
                 let playback = ActivityViewerMapper.Playback(videos: video.videos, railVisible: railVisible, morph: morph)
-                state = ActivityViewerMapper.state(payload: payload, engine: engine, viewport: width, playback: playback)
+                state = ActivityViewerMapper.state(payload: payload, engine: engine, viewport: width, playback: playback,
+                                                    catalogue: AppState.shared.designCatalogue)
                 state.animationStart = animationStart
                 if let sheet {
                     state.sheetKind = sheet.kind
@@ -289,12 +290,14 @@ struct ActivityViewerContainer: View {
             let pages = ActivityViewerMapper.pages(payload)
             guard pages.indices.contains(index), case .activity(let activity) = pages[index],
                   case .cover(let content) = activity.document.renderable else { return AnyView(EmptyView()) }
+            let catalogue = AppState.shared.designCatalogue
             let background = ActivityViewerMapper.coverBackground(activity.document.background, media: payload.media)
             let state = ActivityViewerMapper.coverState(content, lessonTitle: payload.version.title,
                                                         day: Self.day(ofLesson: payload.version.lessonId),
                                                         date: scheduledDate ?? Date(),
-                                                        mode: .player, background: background)
-            return AnyView(CoverPage(state: state))
+                                                        mode: .player, background: background,
+                                                        catalogue: catalogue)
+            return AnyView(CoverPage(state: state, design: CoverDesign.resolve(id: content.theme.rawValue, in: catalogue)))
         }
 
         /// D20: a lesson's day is its 1-based `position` in `AppState`; nil when it isn't there — never invented (F11).

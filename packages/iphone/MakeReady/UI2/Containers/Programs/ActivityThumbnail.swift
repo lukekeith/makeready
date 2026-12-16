@@ -235,12 +235,15 @@ enum ActivityThumbnail {
     /// placeholder): C-173 with the lesson's title and day (D8, D20), scaled from the 440:956 page.
     @MainActor
     static func renderCover(_ content: CoverContent, background: ActivityCanvas<AnyView>.Background,
-                            lessonTitle: String?, day: Int?, date: Date = Date(), width: CGFloat = railWidth) -> UIImage? {
+                            lessonTitle: String?, day: Int?, date: Date = Date(), width: CGFloat = railWidth,
+                            catalogue: DesignCatalogue? = nil) -> UIImage? {
+        // nil = the served catalogue, resolved here on the main actor (a default argument is evaluated nonisolated).
+        let catalogue = catalogue ?? AppState.shared.designCatalogue
         let size = size(width: width)
         let scale = size.width / referenceWidth
         let state = ActivityViewerMapper.coverState(content, lessonTitle: lessonTitle, day: day, date: date, mode: .thumbnail,
-                                                    background: background)
-        let page = CoverPage(state: state)
+                                                    background: background, catalogue: catalogue)
+        let page = CoverPage(state: state, design: CoverDesign.resolve(id: content.theme.rawValue, in: catalogue))
             .frame(width: referenceWidth, height: referenceHeight)
             .clipped()
             .scaleEffect(scale)
@@ -279,15 +282,19 @@ enum ActivityThumbnail {
 
     /// The document's whole page, scaled to the slide — the slide has the page's aspect, so nothing is cropped.
     @MainActor
-    static func render(_ document: ActivityDocument, backgroundImage: UIImage?, width: CGFloat = railWidth) -> UIImage? {
+    static func render(_ document: ActivityDocument, backgroundImage: UIImage?, width: CGFloat = railWidth,
+                       catalogue: DesignCatalogue? = nil) -> UIImage? {
         guard drawsAsCanvas(document) else { return nil }
+        // nil = the served catalogue, resolved here on the main actor (a default argument is evaluated nonisolated).
+        let catalogue = catalogue ?? AppState.shared.designCatalogue
         let size = size(width: width)
         let scale = size.width / referenceWidth
         // D30: a tall `bible` page is drawn whole and the slide shows its top 440 x 956.
         let height = max(referenceHeight, CGFloat(BibleScripture.stack(of: document)?.height ?? 0))
-        let page = Page(background: document.background, backgroundImage: backgroundImage, objects: objects(for: document),
-                        height: height, theme: textTheme(of: document), flow: flowThemeLayout(of: document),
-                        lineArt: LineArtMapper.items(for: document))
+        let page = Page(background: document.background, backgroundImage: backgroundImage, objects: objects(for: document, in: catalogue),
+                        height: height, theme: textTheme(of: document, in: catalogue),
+                        flow: flowThemeLayout(of: document, in: catalogue),
+                        lineArt: LineArtMapper.items(for: document, in: catalogue))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             .clipped()
             .scaleEffect(scale)
@@ -301,29 +308,30 @@ enum ActivityThumbnail {
     /// F13: the page's text objects as C-092 draws them in viewer mode — `listStyle`, `startNumber` and highlights kept,
     /// exactly as the player maps them. `reference` is never passed (D10: the citation object is the scripture's only
     /// citation line), and the reference text object is drawn from its own transform (D34). Empty for any document that is not a canvas.
-    static func objects(for document: ActivityDocument) -> [CanvasTextObject] {
+    static func objects(for document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> [CanvasTextObject] {
         // D5/D30: a flow page's blocks sit where the stack puts them, each at its own leading.
         if document.flow != nil {
             return BibleScripture.stackObjects(of: document).map { Page.canvasObject($0.object, pageLaidOut: true, block: $0.block) }
         }
         guard case .canvas = document.renderable else { return [] }
         // text-themes D13: a themed text page's objects take the tier's italic, case and line height.
-        let style = textTheme(of: document).map { CanvasTextObject.ThemeStyle(theme: $0.theme, tier: $0.tier) }
+        let style = textTheme(of: document, in: catalogue).map { CanvasTextObject.ThemeStyle(theme: $0.theme, tier: $0.tier) }
         return document.textObjects.map { Page.canvasObject($0, pageLaidOut: false, theme: style) }
     }
 
     /// text-themes D20: the theme a canvas `text` page is drawn with, at its drawn tier, and the stacked text's height
     /// for C-176's card panel; nil for an unthemed page or an id this build doesn't know (D10: drawn as stored).
-    private static func textTheme(of document: ActivityDocument) -> Page.Theme? {
-        guard let theme = document.themeId.flatMap(TextTheme.named), let tier = TextThemeEngine.drawTier(document) else { return nil }
-        let extent = ActivityViewerMapper.objectExtent(of: document)
+    private static func textTheme(of document: ActivityDocument, in catalogue: DesignCatalogue) -> Page.Theme? {
+        guard let theme = document.themeId.flatMap({ TextTheme.named($0, in: catalogue) }),
+              let tier = TextThemeEngine.drawTier(document, in: catalogue) else { return nil }
+        let extent = ActivityViewerMapper.objectExtent(of: document, in: catalogue)
         return Page.Theme(theme: theme, tier: tier, contentHeight: extent.map { $0.upperBound - $0.lowerBound } ?? 0)
     }
 
     /// bible-themes F7: the Bible theme a flow page's slide is drawn with, at its verse count's tier — the editor's and the
     /// player's one resolver; nil for an unthemed page, an id this build doesn't know (drawn as stored) or a non-flow document.
-    static func flowThemeStyle(of document: ActivityDocument) -> FlowThemeStyle? {
-        document.flow == nil ? nil : ActivitiesEditorMapper.flowTheme(for: document)
+    static func flowThemeStyle(of document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> FlowThemeStyle? {
+        document.flow == nil ? nil : ActivitiesEditorMapper.flowTheme(for: document, in: catalogue)
     }
 
     /// bible-themes D9 (activities-editor §61.1): the citations of a flow page's citation / scripture pairs, paired by block
@@ -339,8 +347,8 @@ enum ActivityThumbnail {
 
     /// What a themed flow page's slide draws besides its blocks: the style, the panel's content rect and the citations, found
     /// as the player finds them (`flowCitationPositions`), each block at its stack frame.
-    private static func flowThemeLayout(of document: ActivityDocument) -> Page.Flow? {
-        guard let style = flowThemeStyle(of: document), let stack = BibleScripture.stack(of: document) else { return nil }
+    private static func flowThemeLayout(of document: ActivityDocument, in catalogue: DesignCatalogue) -> Page.Flow? {
+        guard let style = flowThemeStyle(of: document, in: catalogue), let stack = BibleScripture.stack(of: document) else { return nil }
         let drawn = BibleScripture.stackObjects(of: document)
         let frames = Dictionary(uniqueKeysWithValues: stack.frames.map { ($0.id, $0) })
         let rects = drawn.compactMap { frames[$0.block.id] }

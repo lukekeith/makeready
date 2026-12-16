@@ -1584,7 +1584,9 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testThePageLiftsByWhereTheThemePutsTheTextBeingEdited() {
         let keyboard: CGFloat = 370
         let covered = keyboard + ActivitiesEditorContainer.coverStripClearance
-        let lift = ActivitiesEditorContainer.coverPageLift
+        let lift = { (theme: CoverTheme, slot: CoverPage.Slot?, overlap: CGFloat) in
+            ActivitiesEditorContainer.coverPageLift(theme: theme, slot: slot, keyboardOverlap: overlap, catalogue: .builtIn)
+        }
         // cover-designs D17: the anchor is the design recipe's.
         XCTAssertEqual(lift(.band, .title, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)
         XCTAssertEqual(lift(.numeral, .title, keyboard), covered - ActivitiesEditorContainer.coverBottomTextInset)

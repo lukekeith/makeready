@@ -22,6 +22,8 @@ struct TextThemeCard: View {
         let contentExtent: ClosedRange<CGFloat>?
         /// theme-artwork D14: the theme's default drawing — the card's copy carries none of the page's own drawings.
         var lineArt: [LineArtLayer.Item] = []
+        /// member-preview D11: the catalogue `themeId` is read from — the one the card was built from.
+        var catalogue: DesignCatalogue = .builtIn
     }
 
     let state: State?
@@ -32,10 +34,11 @@ struct TextThemeCard: View {
                 ActivityCanvas<AnyView>(
                     background: state.background,
                     mode: .viewer,
-                    content: { AnyView(Self.objects(of: state.document)) },
+                    content: { AnyView(Self.objects(of: state.document, in: state.catalogue)) },
                     verticalAnchor: state.verticalAnchor,
                     contentExtent: state.contentExtent,
                     textTheme: state.themeId.map { ($0, state.tier) },
+                    catalogue: state.catalogue,
                     lineArt: state.lineArt
                 )
                 .frame(width: Self.pageWidth, height: Self.pageHeight)
@@ -50,9 +53,9 @@ struct TextThemeCard: View {
     }
 
     /// The page's text objects at their transforms, as the player places them (C-092 never offsets itself).
-    private static func objects(of document: ActivityDocument) -> some View {
+    private static func objects(of document: ActivityDocument, in catalogue: DesignCatalogue) -> some View {
         ZStack(alignment: .topLeading) {
-            ForEach(Array(ActivityThumbnail.objects(for: document).enumerated()), id: \.offset) { _, object in
+            ForEach(Array(ActivityThumbnail.objects(for: document, in: catalogue).enumerated()), id: \.offset) { _, object in
                 object
                     .frame(width: object.transform.width)
                     .position(object.transform.position)
@@ -70,9 +73,11 @@ struct TextThemeCard: View {
     /// (D14); `media` resolves the copy's image to its url.
     @MainActor
     static func state(_ theme: TextTheme?, page: ActivityDocument, stock: [StockPhoto],
-                      media: [String: MediaMapEntry]) -> State {
+                      media: [String: MediaMapEntry], catalogue: DesignCatalogue? = nil) -> State {
+        // nil = the served catalogue, resolved here on the main actor (a default argument is evaluated nonisolated).
+        let catalogue = catalogue ?? AppState.shared.designCatalogue
         let copy = cardPage(page)
-        let document = theme.map { TextThemeDocument.apply($0, to: copy, stock: stock) } ?? TextThemeDocument.blankSlate(copy)
+        let document = theme.map { TextThemeDocument.apply($0, to: copy, stock: stock, in: catalogue) } ?? TextThemeDocument.blankSlate(copy)
         let tier = theme.map {
             TextThemeEngine.resolve(theme: $0, texts: document.textObjects.map(\.text), overrides: [], current: []).tier
         } ?? .short
@@ -80,8 +85,8 @@ struct TextThemeCard: View {
             document.raw[path: ["content", "verticalAnchor"]] == .string("top") ? .top : .center
         return State(document: document, background: ActivityViewerMapper.coverBackground(document.background, media: media),
                      themeId: theme?.id, tier: tier, verticalAnchor: anchor,
-                     contentExtent: ActivityViewerMapper.objectExtent(of: document),
-                     lineArt: LineArtMapper.items(for: document))
+                     contentExtent: ActivityViewerMapper.objectExtent(of: document, in: catalogue),
+                     lineArt: LineArtMapper.items(for: document, in: catalogue), catalogue: catalogue)
     }
 
     /// theme-artwork D14: the page a card draws from — a copy without `content.lineArt`, so the card shows the theme's

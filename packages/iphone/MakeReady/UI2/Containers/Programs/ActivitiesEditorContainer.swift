@@ -223,6 +223,7 @@ struct ActivitiesEditorContainer: View {
     private func editorScreen(state: ActivitiesEditorScreen.State) -> some View {
         var screen = ActivitiesEditorScreen(
             state: state,
+            catalogue: AppState.shared.designCatalogue,
             onBack: { Task { await model.back() } },
             onCancel: { Task { await model.cancel() } },
             onDone: { Task { await model.done() } },
@@ -292,7 +293,7 @@ struct ActivitiesEditorContainer: View {
 
     /// cover-designs D3: the sheet — every catalogue design as this lesson's cover, the current one ringed.
     private func themeSheet(onHidden: @escaping () -> Void) -> some View {
-        let items = CoverTheme.catalogue.map { ThemeSheet<ThemeCard>.Item(id: $0.rawValue, title: Self.themeTitle($0)) }
+        let items = Self.coverDesignSheetItems(AppState.shared.designCatalogue)
         // line-art-editing D21: a tap only marks; Select applies and closes; Cancel closes with nothing changed.
         return ThemeSheet(title: "Cover themes", items: items, markedID: model.markedThemeID,
                           selectEnabled: model.themeSheetSelectEnabled, visible: model.themeSheetOpen,
@@ -307,7 +308,7 @@ struct ActivitiesEditorContainer: View {
     /// colour on its ground; a tap only marks, Select applies, Cancel changes nothing.
     private func lineArtPickerSheet(_ picker: LineArtPickerModel, onHidden: @escaping () -> Void) -> some View {
         let document = model.document
-        var color = LineArtPalette.defaultColor(for: document)
+        var color = LineArtPalette.defaultColor(for: document, in: AppState.shared.designCatalogue)
         if case .swap(let id, _) = picker.mode, let entry = model.lineArtEntry(id) { color = entry.color }
         let ground = document.background.color
         let items = picker.results.map { drawing in
@@ -352,30 +353,64 @@ struct ActivitiesEditorContainer: View {
         }
     }
 
-    /// D5: Blank slate first, then the catalogue in the proof's order.
-    static func bibleThemeSheetItems() -> [ThemeSheet<FlowThemeCard>.Item] {
-        BibleThemeCatalog.all.map { .init(id: $0.id, title: $0.isBlank ? "Blank slate" : $0.name) }
+    /// D11: the cover designs a picker lists — the catalogue's drawable ones, in served order.
+    fileprivate static func coverDesignSheetItems(_ catalogue: DesignCatalogue) -> [ThemeSheet<ThemeCard>.Item] {
+        catalogue.drawableCoverDesigns.map { .init(id: $0.id, title: themeTitle(CoverTheme(rawValue: $0.id))) }
+    }
+
+    /// D5, D11: Blank slate first (the built-in `blank`, never served), then the catalogue's drawable Bible themes in
+    /// served order.
+    static func bibleThemeSheetItems(_ catalogue: DesignCatalogue = .builtIn) -> [ThemeSheet<FlowThemeCard>.Item] {
+        let blank = BibleTheme.named("blank", in: catalogue).map { [ThemeSheet<FlowThemeCard>.Item(id: $0.id, title: "Blank slate")] } ?? []
+        // The built-in catalogue holds Blank slate as an entry too; it leads once, whatever the catalogue.
+        return blank + catalogue.drawableBibleThemes.filter { $0.id != "blank" }.map { .init(id: $0.id, title: $0.name) }
     }
 
     /// D6: Blank slate's card id — an action, not a theme id (`TextTheme.named` never knows it).
     static let blankSlateItemID = Model.blankSlateID
 
-    /// D3, D18: Blank slate first, then the catalogue in the proof's order.
-    static func textThemeSheetItems() -> [ThemeSheet<TextThemeCard>.Item] {
-        [.init(id: blankSlateItemID, title: "Blank slate")] + TextTheme.catalogue.map { .init(id: $0.id, title: $0.name) }
+    /// D3, D18, D11: Blank slate first, then the catalogue's drawable text themes in served order.
+    static func textThemeSheetItems(_ catalogue: DesignCatalogue = .builtIn) -> [ThemeSheet<TextThemeCard>.Item] {
+        [.init(id: blankSlateItemID, title: "Blank slate")] + catalogue.drawableTextThemes.map { .init(id: $0.id, title: $0.name) }
+    }
+
+    /// D11: the theme ids the text Themes sheet lists besides Blank slate, as the app holds the catalogue.
+    @MainActor
+    static func textThemePickerIDs(state: AppState) -> [String] {
+        textThemeSheetItems(state.designCatalogue).map(\.id).filter { $0 != blankSlateItemID }
+    }
+
+    /// D11: the Bible theme ids the Bible Themes sheet lists besides Blank slate, as the app holds the catalogue.
+    @MainActor
+    static func bibleThemePickerIDs(state: AppState) -> [String] {
+        bibleThemeSheetItems(state.designCatalogue).map(\.id).filter { $0 != "blank" }
+    }
+
+    /// D11: the cover design ids the Cover themes sheet lists, as the app holds the catalogue.
+    @MainActor
+    static func coverDesignPickerIDs(state: AppState) -> [String] {
+        coverDesignSheetItems(state.designCatalogue).map(\.id)
+    }
+
+    /// D11, D22: the design a cover of theme `id` draws — an unknown id, or an entry this build cannot draw, draws as `middle`.
+    @MainActor
+    static func coverDesign(for id: String, state: AppState) -> CoverDesign {
+        CoverDesign.resolve(id: id, in: state.designCatalogue)
     }
 
     /// text-edit-in-place D10 (was text-themes D18's medium sample): what the cards draw on a page with no text — the
     /// themes' shared demo line, the placeholder the page's box shows once a theme is chosen; never stored.
-    static var textThemeSampleText: String { TextTheme.catalogue.first?.placeholder ?? "" }
+    static func textThemeSampleText(_ catalogue: DesignCatalogue = .builtIn) -> String {
+        catalogue.textThemes.first.flatMap { TextTheme.named($0.id, in: catalogue) }?.placeholder ?? ""
+    }
 
     /// D18: the page the cards draw — this page, or with no text, one object holding the sample text.
-    static func textThemeCardPage(_ page: ActivityDocument) -> ActivityDocument {
+    static func textThemeCardPage(_ page: ActivityDocument, catalogue: DesignCatalogue = .builtIn) -> ActivityDocument {
         guard TextThemeEngine.characterCount(page.textObjects.map(\.text)) == 0 else { return page }
         var sample = page
         while !ActivitiesEditorMapper.rawObjects(sample).isEmpty { sample = ActivitiesEditorMapper.removeObject(at: 0, from: sample) }
         let added = ActivitiesEditorMapper.appendObject(to: sample, centerY: 478)
-        return ActivitiesEditorMapper.apply(.init(index: added.index, text: textThemeSampleText), to: added.document)
+        return ActivitiesEditorMapper.apply(.init(index: added.index, text: textThemeSampleText(catalogue)), to: added.document)
     }
 
     /// "Middle", "Lake" — the design's name under its card.
@@ -386,16 +421,17 @@ struct ActivitiesEditorContainer: View {
     @MainActor
     static func themeCardState(_ theme: CoverTheme, model: Model, app: AppState) -> CoverPage.State? {
         guard let cover = model.cover else { return nil }
-        let starter = CoverDesign.of(theme).starterStockId.flatMap { app.stockPhotos[$0]?.mediaId }
+        let starter = CoverDesign.resolve(id: theme.rawValue, in: app.designCatalogue).starterStockId.flatMap { app.stockPhotos[$0]?.mediaId }
         // D29: a card shows the design alone — absent lineArt gives a line-art design its default and any other none.
         let ownArtOnly = model.document.updating { $0[path: ["content", "lineArt"]] = nil }
-        let preview = CoverEditModel(document: ownArtOnly, lessonTitle: cover.lessonTitle)
+        let preview = CoverEditModel(document: ownArtOnly, lessonTitle: cover.lessonTitle, catalogue: app.designCatalogue)
         preview.applyDesign(theme, starterMediaId: starter)
         guard case .cover(let content) = preview.document.renderable else { return nil }
         let context = ActivityThumbnail.lessonContext(model.lessonId)
         return ActivityViewerMapper.coverState(
             content, lessonTitle: cover.lessonTitle, day: context.day, date: model.scheduledDate ?? Date(), mode: .thumbnail,
-            background: ActivityViewerMapper.coverBackground(preview.document.background, media: app.mediaMap))
+            background: ActivityViewerMapper.coverBackground(preview.document.background, media: app.mediaMap),
+            catalogue: app.designCatalogue)
     }
 
     /// D19: the pictures the cards draw — the cover's own image and the five starters.
@@ -409,7 +445,7 @@ struct ActivitiesEditorContainer: View {
     @ViewBuilder private var coverNeighbour: some View {
         if let cover = Self.previousCover(model, app: AppState.shared),
            let state = Self.coverNeighbourState(cover, lessonId: model.lessonId, date: model.scheduledDate, app: AppState.shared) {
-            CoverPage(state: state)
+            CoverPage(state: state, design: CoverDesign.resolve(id: state.theme.rawValue, in: AppState.shared.designCatalogue))
         }
     }
 
@@ -447,7 +483,7 @@ struct ActivitiesEditorContainer: View {
            let preview = Self.coverPreviewState(model, app: AppState.shared) {
             // cover-preview-mode: Preview draws the cover as the player does (C-173 `player`: no strip, no
             // placeholders, no text taps); a tap anywhere enters Edit, as on a text page (activity-preview-edit D2).
-            CoverPage(state: preview)
+            CoverPage(state: preview, design: CoverDesign.resolve(id: preview.theme.rawValue, in: AppState.shared.designCatalogue))
                 .ignoresSafeArea(.container)
                 .contentShape(Rectangle())
                 .onTapGesture { model.enterCoverEdit() }
@@ -457,7 +493,8 @@ struct ActivitiesEditorContainer: View {
         } else if model.canvasContent == .cover, let state = Self.coverState(model, app: AppState.shared) {
             ZStack(alignment: .bottom) {
                 CoverEditorScreen(
-                    state: Self.lifted(state, keyboardOverlap: coverKeyboardOverlap),
+                    state: Self.lifted(state, keyboardOverlap: coverKeyboardOverlap, catalogue: AppState.shared.designCatalogue),
+                    catalogue: AppState.shared.designCatalogue,
                     onFont: { Task { await model.selectCoverTool(.font) } },
                     onColour: { Task { await model.selectCoverTool(.colour) } },
                     onBackground: { Task { await model.selectCoverTool(.background) } },
@@ -521,9 +558,11 @@ struct ActivitiesEditorContainer: View {
     }
 
     /// Owner walk 2026-12-12: the screen's state with the page lifted for the text being edited.
-    static func lifted(_ state: CoverEditorScreen.State, keyboardOverlap: CGFloat) -> CoverEditorScreen.State {
+    static func lifted(_ state: CoverEditorScreen.State, keyboardOverlap: CGFloat,
+                       catalogue: DesignCatalogue = .builtIn) -> CoverEditorScreen.State {
         var state = state
-        state.pageLift = coverPageLift(theme: state.theme, slot: state.editingSlot, keyboardOverlap: keyboardOverlap)
+        state.pageLift = coverPageLift(theme: state.theme, slot: state.editingSlot, keyboardOverlap: keyboardOverlap,
+                                       catalogue: catalogue)
         state.stripLift = coverStripLift(editing: state.editingSlot != nil, keyboardOverlap: keyboardOverlap,
                                          safeBottom: windowSafeBottom)
         return state
@@ -552,11 +591,12 @@ struct ActivitiesEditorContainer: View {
     /// the keyboard. A text the theme anchors to the bottom (title and subtitle in `bottom`, the small line in `top` and
     /// `center`) rises until it clears the strip. A centred block (everything in `middle`, title and subtitle in
     /// `center`) rises by half as much, so it stays centred in the room left. A text anchored to the top stays put.
-    static func coverPageLift(theme: CoverTheme, slot: CoverPage.Slot?, keyboardOverlap: CGFloat) -> CGFloat {
+    static func coverPageLift(theme: CoverTheme, slot: CoverPage.Slot?, keyboardOverlap: CGFloat,
+                              catalogue: DesignCatalogue = .builtIn) -> CGFloat {
         guard let slot, keyboardOverlap > 0 else { return 0 }
         let covered = keyboardOverlap + coverStripClearance
         // cover-designs D17: the slot's anchor comes from the design's recipe.
-        switch CoverDesign.of(theme).slot(slot).anchor {
+        switch CoverDesign.resolve(id: theme.rawValue, in: catalogue).slot(slot).anchor {
         case .bottom:
             return max(0, covered - coverBottomTextInset)
         case .centre:
@@ -769,7 +809,8 @@ struct ActivitiesEditorContainer: View {
         var state = ActivitiesEditorMapper.state(document: model.document, media: app.mediaMap,
                                                  slides: app.activities(forVersion: model.lessonVersionId),
                                                  activeID: model.activityId, kind: model.kind,
-                                                 lessonTitle: context.title, day: context.day, date: model.scheduledDate)
+                                                 lessonTitle: context.title, day: context.day, date: model.scheduledDate,
+                                                 catalogue: app.designCatalogue)
         state = ActivitiesEditorMapper.withBackgroundRail(state, document: model.document)
         state.editorMode = model.editingIndex >= 0 ? "editing" : "idle"
         // activity-preview-edit D8: Highlight enters the mode on one scripture block, by its id.
@@ -887,7 +928,7 @@ struct ActivitiesEditorContainer: View {
             state.typingBlockID = model.typingBlockID
             return
         }
-        state.textContentExtent = ActivityViewerMapper.objectExtent(of: model.document)
+        state.textContentExtent = ActivityViewerMapper.objectExtent(of: model.document, in: AppState.shared.designCatalogue)
         state = ActivitiesEditorMapper.withTextObjectPresentation(state, document: model.document)
     }
 
@@ -907,7 +948,8 @@ struct ActivitiesEditorContainer: View {
         guard let index = slides.firstIndex(where: { $0.id == model.activityId }) else { return }
         state.neighbourLineArt = ActivitiesEditorMapper.neighbourLineArt(
             previous: index > 0 ? slides[index - 1].document : nil,
-            next: index + 1 < slides.count ? slides[index + 1].document : nil)
+            next: index + 1 < slides.count ? slides[index + 1].document : nil,
+            catalogue: app.designCatalogue)
         if index > 0 {
             if slides[index - 1].kind == "cover" {
                 state.previousIsCover = true
@@ -972,7 +1014,8 @@ struct ActivitiesEditorContainer: View {
         let context = ActivityThumbnail.lessonContext(lessonId)
         return ActivityViewerMapper.coverState(
             content, lessonTitle: context.title, day: context.day, date: date ?? Date(), mode: .player,
-            background: ActivityViewerMapper.coverBackground(activity.document.background, media: app.mediaMap))
+            background: ActivityViewerMapper.coverBackground(activity.document.background, media: app.mediaMap),
+            catalogue: app.designCatalogue)
     }
 
     /// The picture the incoming cover needs in the image cache; none when no cover is the previous page.
@@ -990,12 +1033,12 @@ struct ActivitiesEditorContainer: View {
         guard activity.kind == "text" || activity.kind == "bible",
               ActivitiesEditorMapper.isEditable(activity.document) else { return [] }
         var page = ActivitiesEditorMapper.state(document: activity.document, media: app.mediaMap, slides: slides,
-                                                activeID: activity.id, kind: activity.kind)
+                                                activeID: activity.id, kind: activity.kind, catalogue: app.designCatalogue)
         // The gradient background is set here, not in `state()` — without it the page draws only its base colour.
         page = ActivitiesEditorMapper.withBackgroundRail(page, document: activity.document)
         page.pageMode = "preview"
         if activity.kind == "text" {
-            page.textContentExtent = ActivityViewerMapper.objectExtent(of: activity.document)
+            page.textContentExtent = ActivityViewerMapper.objectExtent(of: activity.document, in: app.designCatalogue)
             page = ActivitiesEditorMapper.withTextObjectPresentation(page, document: activity.document)
         }
         return [page]
@@ -1445,7 +1488,7 @@ struct ActivitiesEditorContainer: View {
             if isAddedObjectEmpty || isThemedObjectEmpty, !ActivitiesEditorMapper.keepsEmptyObject(document) {
                 document = ActivitiesEditorMapper.removeObject(at: editingIndex, from: document)
                 // text-themes D12: one object fewer is a text change — the rest restack in the zone.
-                if ActivitiesEditorMapper.isThemedTextPage(document) { document = TextThemeDocument.reresolve(document) }
+                if ActivitiesEditorMapper.isThemedTextPage(document) { document = TextThemeDocument.reresolve(document, in: designCatalogue) }
                 dropped = editingIndex
             }
             endEditing()
@@ -1591,7 +1634,7 @@ struct ActivitiesEditorContainer: View {
         private func deleteBlock(_ id: String) async {
             if typingBlockID == id { typingBlockID = "" }
             if highlightingObjectID == id { endHighlightingMode() }
-            document = BibleTheming.retier(BibleFlowEditing.remove(id, in: document), from: document)
+            document = BibleTheming.retier(BibleFlowEditing.remove(id, in: document), from: document, in: designCatalogue)
             if selectedBlockID == id { select("") }
             _ = await saveIfChanged()
         }
@@ -2060,8 +2103,9 @@ struct ActivitiesEditorContainer: View {
         /// bible-themes D9: on a `bottom` theme its citation goes below it, as the theme placed the others.
         func addVerse(pick: BiblePick) async {
             guard phase == .ready, BibleFlowEditing.limits(of: document).canAddVerse else { return }
-            let citationAfter = BibleTheming.theme(of: document)?.cite == .bottom
-            document = BibleTheming.retier(BibleFlowEditing.addVerse(pick, citationAfter: citationAfter, in: document), from: document)
+            let citationAfter = BibleTheming.theme(of: document, in: designCatalogue)?.cite == .bottom
+            document = BibleTheming.retier(BibleFlowEditing.addVerse(pick, citationAfter: citationAfter, in: document), from: document,
+                                           in: designCatalogue)
             select(document.flow?.blocks.last { $0.kind == .scripture }?.id ?? "")
             _ = await saveIfChanged()
         }
@@ -2102,7 +2146,7 @@ struct ActivitiesEditorContainer: View {
             // bible-themes D3, D8: the verse count changed, so a themed page takes its tier again.
             BibleTheming.retier(BibleFlowEditing.replacePassage(ofBlock: change.blockID, with: change.pick,
                                                                 highlights: highlightsKept(by: change, in: document), in: document),
-                                from: document)
+                                from: document, in: designCatalogue)
         }
 
         /// The confirmation's Change.
@@ -2604,6 +2648,8 @@ struct ActivitiesEditorContainer: View {
         private(set) var themeCardBuilds = 0
         private var themeCardsKey = ""
         private var themeSheetApp: AppState = .shared
+        /// member-preview D11: the catalogue the page's themes and designs are read from — the app's served one.
+        private var designCatalogue: DesignCatalogue { themeSheetApp.designCatalogue }
         /// text-themes D3, D18: the Themes sheet's cards by item id (Blank slate's included), built when the sheet opens
         /// and again only when the page's text or own image changes (F11). The sheet only reads this.
         private(set) var textThemeCards: [String: TextThemeCard.State] = [:]
@@ -2647,7 +2693,8 @@ struct ActivitiesEditorContainer: View {
             isRemoveCoverOpen = false
             isResetCoverOpen = false
             guard canvasContent == .cover else { cover = nil; return }
-            cover = CoverEditModel(document: document, lessonTitle: ActivityThumbnail.lessonContext(lessonId).title ?? "")
+            cover = CoverEditModel(document: document, lessonTitle: ActivityThumbnail.lessonContext(lessonId).title ?? "",
+                                   catalogue: designCatalogue)
         }
 
         /// D8: a title the leader typed on the cover that the lesson does not hold yet.
@@ -2722,8 +2769,9 @@ struct ActivitiesEditorContainer: View {
         private func rebuildThemeCards() {
             themeCardsKey = themeCardsKeyNow()
             themeCardBuilds += 1
-            themeCards = Dictionary(uniqueKeysWithValues: CoverTheme.catalogue.compactMap { theme in
-                ActivitiesEditorContainer.themeCardState(theme, model: self, app: themeSheetApp).map { (theme.rawValue, $0) }
+            themeCards = Dictionary(uniqueKeysWithValues: themeSheetApp.designCatalogue.drawableCoverDesigns.compactMap { entry in
+                ActivitiesEditorContainer.themeCardState(CoverTheme(rawValue: entry.id), model: self, app: themeSheetApp)
+                    .map { (entry.id, $0) }
             })
         }
 
@@ -2800,21 +2848,21 @@ struct ActivitiesEditorContainer: View {
         /// D24: the Line art tool is enabled while the page draws fewer than 12 drawings — a design's or theme's implicit
         /// default counts (D24, theme-artwork D5).
         var lineArtToolEnabled: Bool {
-            LineArtMapper.placements(for: document).count < LineArtDocument.maxEntries
+            LineArtMapper.placements(for: document, in: designCatalogue).count < LineArtDocument.maxEntries
         }
 
         /// D10: the first swatch page — the cover design's or the text theme's colours; nil on an unthemed text page.
         var lineArtSwatches: [String]? {
-            if canvasContent == .cover { return cover.map { LineArtPalette.coverPage($0.theme) } }
+            if canvasContent == .cover { return cover.map { LineArtPalette.coverPage($0.theme, in: designCatalogue) } }
             // theme-artwork D13: a Bible page's first page is its theme's colours.
-            if document.flow != nil { return LineArtPalette.biblePage(themeId: document.themeId) }
-            return LineArtPalette.textPage(themeId: document.themeId)
+            if document.flow != nil { return LineArtPalette.biblePage(themeId: document.themeId, in: designCatalogue) }
+            return LineArtPalette.textPage(themeId: document.themeId, in: designCatalogue)
         }
 
         /// The drawing `id` names on this page, as it draws: its own entry, or its design's or theme's implicit default
         /// (`design`, D14; theme-artwork D5 on a text or Bible page too); nil when there is none.
         func lineArtEntry(_ id: String) -> LineArtPlacement? {
-            LineArtMapper.placements(for: document).first { $0.id == id }
+            LineArtMapper.placements(for: document, in: designCatalogue).first { $0.id == id }
         }
 
         /// D14, theme-artwork D11: one line-art change on any page. The document is prepared first — the reading rule, then
@@ -2822,7 +2870,7 @@ struct ActivitiesEditorContainer: View {
         /// `design` follows. A cover's change runs through `CoverEditModel.editLineArt`. Returns the id the change ran on.
         @discardableResult
         private func editLineArtEntry(_ id: String, _ change: (String, ActivityDocument) -> ActivityDocument) -> String {
-            let ready = LineArtDocument.prepared(document, editing: id)
+            let ready = LineArtDocument.prepared(document, editing: id, in: designCatalogue)
             if canvasContent == .cover {
                 editCover { cover in cover.editLineArt { _ in change(ready.id, ready.document) } }
             } else {
@@ -2917,7 +2965,7 @@ struct ActivitiesEditorContainer: View {
             let onCover = canvasContent == .cover
             switch picker.mode {
             case .add:
-                let color = LineArtPalette.defaultColor(for: document)
+                let color = LineArtPalette.defaultColor(for: document, in: designCatalogue)
                 if onCover {
                     // D14: the design's implicit drawing is written first, so the new one lands beside it, not instead.
                     var placedID: String?
@@ -2929,7 +2977,7 @@ struct ActivitiesEditorContainer: View {
                         }
                     }
                     if let placedID { selectLineArt(placedID) }
-                } else if let placed = LineArtDocument.placing(drawing, in: LineArtDocument.prepared(document),
+                } else if let placed = LineArtDocument.placing(drawing, in: LineArtDocument.prepared(document, in: designCatalogue),
                                                                center: lineArtAddCenter, color: color) {
                     // theme-artwork D11: the theme's implicit default is written first, marked, so the new one lands beside it.
                     document = placed.document
@@ -2981,7 +3029,7 @@ struct ActivitiesEditorContainer: View {
             let app = app ?? themeSheetApp
             if let id = markedThemeID, id == currentThemeID {
                 let restored = LineArtDocument.restoringTheme(document, themeId: LineArtDocument.themeId(of: document),
-                                                              default: LineArtMapper.defaultPlacement(for: document))
+                                                              default: LineArtMapper.defaultPlacement(for: document, in: designCatalogue))
                 if restored != document {
                     if canvasContent == .cover { editCover { $0.replaceDocument(restored) } } else { document = restored }
                     selectedLineArtID = nil
@@ -3023,7 +3071,7 @@ struct ActivitiesEditorContainer: View {
         /// D10, D18: the ringed card — the page's theme when this build knows it; unthemed or unknown rings none, and
         /// Blank slate (an action) never is.
         var textThemeSelectedId: String? {
-            document.themeId.flatMap { TextTheme.named($0)?.id }
+            document.themeId.flatMap { TextTheme.named($0, in: designCatalogue)?.id }
         }
 
         /// D18: the bar's Theme. The sheet opens once the stock list is loaded (a failure still opens it), the pictures
@@ -3041,9 +3089,10 @@ struct ActivitiesEditorContainer: View {
         /// closes. A photo theme's starter that hasn't loaded lands once the stock list has (D14). An id this build
         /// doesn't know does nothing.
         func selectTextTheme(_ id: String, app: AppState? = nil) async {
-            guard takesTextThemes, let theme = TextTheme.named(id) else { return }
+            guard takesTextThemes, let theme = TextTheme.named(id, in: designCatalogue) else { return }
             let app = app ?? themeSheetApp
-            document = TextThemeDocument.apply(theme, to: document, stock: Array(app.stockPhotos.values))
+            document = TextThemeDocument.apply(theme, to: document, stock: Array(app.stockPhotos.values),
+                                               in: designCatalogue)
             refreshTextThemeCards()
             if Self.starterStockID(of: theme) != nil, document.background.image == nil {
                 await placeTextStarter(for: theme, app: app)
@@ -3053,7 +3102,7 @@ struct ActivitiesEditorContainer: View {
         /// D6, D18: Blank slate — no theme, the plain defaults, at once; saved when the sheet closes.
         func selectBlankSlate() async {
             guard takesTextThemes else { return }
-            document = TextThemeDocument.blankSlate(document)
+            document = TextThemeDocument.blankSlate(document, in: designCatalogue)
             refreshTextThemeCards()
         }
 
@@ -3090,12 +3139,15 @@ struct ActivitiesEditorContainer: View {
         /// Builds every card once; `refreshTextThemeCards` builds them again only when what they draw has changed.
         private func rebuildTextThemeCards() {
             textThemeCardsKey = textThemeCardsKeyNow()
-            let page = ActivitiesEditorContainer.textThemeCardPage(document)
+            let catalogue = designCatalogue
+            let page = ActivitiesEditorContainer.textThemeCardPage(document, catalogue: catalogue)
             let stock = Array(themeSheetApp.stockPhotos.values)
             let media = themeSheetApp.mediaMap
-            var cards = [ActivitiesEditorContainer.blankSlateItemID: TextThemeCard.state(nil, page: page, stock: stock, media: media)]
-            for theme in TextTheme.catalogue {
-                cards[theme.id] = TextThemeCard.state(theme, page: page, stock: stock, media: media)
+            var cards = [ActivitiesEditorContainer.blankSlateItemID:
+                            TextThemeCard.state(nil, page: page, stock: stock, media: media, catalogue: catalogue)]
+            for entry in catalogue.drawableTextThemes {
+                guard let theme = TextTheme.named(entry.id, in: catalogue) else { continue }
+                cards[theme.id] = TextThemeCard.state(theme, page: page, stock: stock, media: media, catalogue: catalogue)
             }
             textThemeCards = cards
         }
@@ -3122,7 +3174,7 @@ struct ActivitiesEditorContainer: View {
 
         /// D7: the ringed card — the page's theme when this build knows it; unthemed or unknown rings none.
         var bibleThemeSelectedId: String? {
-            document.themeId.flatMap { BibleThemeCatalog.theme(id: $0)?.id }
+            document.themeId.flatMap { BibleTheme.named($0, in: designCatalogue)?.id }
         }
 
         /// The bar's Theme: the sheet opens once the stock list is loaded (a failure still opens it), the pictures are seeded
@@ -3139,9 +3191,10 @@ struct ActivitiesEditorContainer: View {
         /// D5: a card tapped — the theme (or Blank slate, `blank`) applies to the working copy at once; it saves once when
         /// the sheet closes. An id this build doesn't know does nothing (D7).
         func selectBibleTheme(_ id: String, app: AppState? = nil) async {
-            guard takesBibleThemes, let theme = BibleThemeCatalog.theme(id: id) else { return }
+            guard takesBibleThemes, let theme = BibleTheme.named(id, in: designCatalogue) else { return }
             let app = app ?? themeSheetApp
-            document = BibleTheming.apply(theme, to: document, stock: Array(app.stockPhotos.values))
+            document = BibleTheming.apply(theme, to: document, stock: Array(app.stockPhotos.values),
+                                          in: designCatalogue)
             refreshBibleThemeCards()
         }
 
@@ -3149,8 +3202,11 @@ struct ActivitiesEditorContainer: View {
             bibleThemeCardsKey = bibleThemeCardsKeyNow()
             let stock = Array(themeSheetApp.stockPhotos.values)
             let media = themeSheetApp.mediaMap
-            bibleThemeCards = Dictionary(uniqueKeysWithValues: BibleThemeCatalog.all.map { theme in
-                (theme.id, FlowThemeCard.state(theme, page: document, stock: stock, media: media))
+            let catalogue = designCatalogue
+            let themes = [BibleTheme.named("blank", in: catalogue)].compactMap { $0 }
+                + catalogue.drawableBibleThemes.filter { $0.id != "blank" }.compactMap { BibleTheme.named($0.id, in: catalogue) }
+            bibleThemeCards = Dictionary(uniqueKeysWithValues: themes.map { theme in
+                (theme.id, FlowThemeCard.state(theme, page: document, stock: stock, media: media, catalogue: catalogue))
             })
         }
 
@@ -3176,7 +3232,7 @@ struct ActivitiesEditorContainer: View {
             }
             WatchLog.note("editor: design \(theme.rawValue)")
             let app = app ?? .shared
-            let known = CoverDesign.of(theme).starterStockId.flatMap { app.stockPhotos[$0]?.mediaId }
+            let known = CoverDesign.resolve(id: theme.rawValue, in: app.designCatalogue).starterStockId.flatMap { app.stockPhotos[$0]?.mediaId }
             editCover { $0.applyDesign(theme, starterMediaId: known) }
             // theme-artwork D12: a design switch clears the drawing selection (the untouched default it named may be gone).
             selectedLineArtID = nil
@@ -3185,7 +3241,7 @@ struct ActivitiesEditorContainer: View {
 
         /// Loads the stock list, then gives a photo design with no image its starter (D4). Solid designs take none.
         private func placeStarter(for theme: CoverTheme, app: AppState) async {
-            let design = CoverDesign.of(theme)
+            let design = CoverDesign.resolve(id: theme.rawValue, in: app.designCatalogue)
             guard design.solidColor == nil, let stockId = design.starterStockId,
                   document.raw[path: ["background", "image"]] == nil else { return }
             do {
@@ -3220,7 +3276,7 @@ struct ActivitiesEditorContainer: View {
         func setEyebrowFormat(_ format: CoverDateLine.Format) { editCover { $0.setEyebrowFormat(format) } }
 
         /// D20a: the bar's tone for the cover as it is now.
-        var coverToolbarTone: ToolbarTone { ActivitiesEditorContainer.coverToolbarTone(of: document) }
+        var coverToolbarTone: ToolbarTone { ActivitiesEditorContainer.coverToolbarTone(of: document, catalogue: designCatalogue) }
 
         /// cover-preview-mode: a tap on the cover in Preview enters Edit with nothing being edited.
         func enterCoverEdit() {
@@ -3649,7 +3705,8 @@ extension ActivitiesEditorContainer {
         let page = ActivityViewerMapper.coverState(
             content, lessonTitle: model.cover?.lessonTitle ?? context.title, day: context.day, date: model.scheduledDate ?? Date(),
             mode: .editor,
-            background: ActivityViewerMapper.coverBackground(model.document.background, media: app.mediaMap))
+            background: ActivityViewerMapper.coverBackground(model.document.background, media: app.mediaMap),
+            catalogue: app.designCatalogue)
         var state = CoverEditorScreen.State(theme: page.theme, eyebrow: page.eyebrow, title: page.title,
                                             subtitle: page.subtitle, background: page.background)
         state.eyebrowStyle = page.eyebrowStyle
@@ -3665,7 +3722,7 @@ extension ActivitiesEditorContainer {
         state.selectedLineArtID = model.selectedLineArtID
         state.lineArtToolEnabled = model.lineArtToolEnabled
         state.designSwatches = model.lineArtSwatches ?? []
-        state.toolbarTone = coverToolbarTone(of: model.document)
+        state.toolbarTone = coverToolbarTone(of: model.document, catalogue: app.designCatalogue)
         state.selectedTool = model.coverTool
         // cover-preview-mode: the text being edited shows what was typed, exactly; the cover model trims as it stores.
         if let slot = model.coverEditingSlot {
@@ -3679,7 +3736,7 @@ extension ActivitiesEditorContainer {
             // else the stored size, else the theme's.
             if let range = CoverEditModel.sizeRange(of: slot) {
                 let stored = slot == .title ? content.titleStyle.size : content.subtitleStyle.size
-                let size = model.coverSizeDraft ?? stored ?? Int(CoverDesign.of(state.theme).slot(slot).size.rounded())
+                let size = model.coverSizeDraft ?? stored ?? Int(CoverDesign.resolve(id: state.theme.rawValue, in: app.designCatalogue).slot(slot).size.rounded())
                 if let draft = model.coverSizeDraft {
                     if slot == .title { state.titleStyle.size = CGFloat(draft) } else { state.subtitleStyle.size = CGFloat(draft) }
                 }
@@ -3691,8 +3748,9 @@ extension ActivitiesEditorContainer {
 
     /// D20a: a design with a base colour (the shaped ones) tones the bar from it; any other from its ground — dark glyphs
     /// on a light colour, light ones on a photo.
-    static func coverToolbarTone(of document: ActivityDocument) -> ToolbarTone {
-        if case .cover(let content) = document.renderable, let base = CoverDesign.of(content.theme).baseColor {
+    static func coverToolbarTone(of document: ActivityDocument, catalogue: DesignCatalogue = .builtIn) -> ToolbarTone {
+        if case .cover(let content) = document.renderable,
+           let base = CoverDesign.resolve(id: content.theme.rawValue, in: catalogue).baseColor {
             return tone(forHex: base)
         }
         let background = document.background
@@ -3711,7 +3769,8 @@ extension ActivitiesEditorContainer {
         return ActivityViewerMapper.coverState(
             content, lessonTitle: model.cover?.lessonTitle ?? context.title, day: context.day, date: model.scheduledDate ?? Date(),
             mode: .player,
-            background: ActivityViewerMapper.coverBackground(model.document.background, media: app.mediaMap))
+            background: ActivityViewerMapper.coverBackground(model.document.background, media: app.mediaMap),
+            catalogue: app.designCatalogue)
     }
 }
 
@@ -3780,7 +3839,9 @@ private struct CoverToolPanel: View {
     private var slot: CoverPage.Slot { model.coverSlot }
 
     /// D17: the starting look of the text being edited — the design's, until the leader changes it.
-    private var design: CoverDesign.SlotStyle { CoverDesign.of(state.theme).slot(slot) }
+    private var design: CoverDesign.SlotStyle {
+        CoverDesign.resolve(id: state.theme.rawValue, in: AppState.shared.designCatalogue).slot(slot)
+    }
 
     // MARK: The Elements panel (D7, D8)
 
@@ -4132,7 +4193,7 @@ private struct ThemeCard: View {
     var body: some View {
         GeometryReader { proxy in
             if let state {
-                CoverPage(state: state)
+                CoverPage(state: state, design: CoverDesign.resolve(id: state.theme.rawValue, in: AppState.shared.designCatalogue))
                     .frame(width: Self.pageWidth, height: Self.pageHeight)
                     .scaleEffect(proxy.size.width / Self.pageWidth, anchor: .topLeading)
                     .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)

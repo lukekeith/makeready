@@ -12,7 +12,8 @@ enum TextThemeDocument {
     /// D5, D14-D16: the theme's id, background, styles and placement. Overrides, effects and animations are cleared.
     static func apply(
         _ theme: TextTheme, to doc: ActivityDocument, stock: [StockPhoto],
-        measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
+        measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit,
+        in catalogue: DesignCatalogue = .builtIn
     ) -> ActivityDocument {
         guard isTextCanvas(doc) else { return doc }
         // text-edit-in-place D4: an empty page takes the theme's box (one per catalogue theme), empty, so the theme's type
@@ -28,12 +29,13 @@ enum TextThemeDocument {
             write(result, to: &raw, clearingEffects: true)
         }
         // theme-artwork D12: the old theme's untouched shape goes, the new theme's default comes.
-        return LineArtDocument.switched(applied, from: doc)
+        return LineArtDocument.switched(applied, from: doc, in: catalogue)
     }
 
     /// D6, D22: no theme, a white ground, and every object on the plain defaults, stacked when there are several.
     static func blankSlate(
-        _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
+        _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit,
+        in catalogue: DesignCatalogue = .builtIn
     ) -> ActivityDocument {
         guard isTextCanvas(doc) else { return doc }
         // text-edit-in-place D9: Blank slate on an empty page adds one plain box.
@@ -66,15 +68,16 @@ enum TextThemeDocument {
             }
         }
         // theme-artwork D12: the old theme's untouched shape goes; Blank slate has no default.
-        return LineArtDocument.switched(cleared, from: doc)
+        return LineArtDocument.switched(cleared, from: doc, in: catalogue)
     }
 
     /// D12: tier, sizes and placement again, keeping each object's overridden values (D11). Unthemed pages, pages of an id
     /// this build doesn't know (D10) and pages that aren't a text canvas come back untouched.
     static func reresolve(
-        _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit
+        _ doc: ActivityDocument, measure: @escaping TextThemeEngine.Measure = TextThemeEngine.measureWithUIKit,
+        in catalogue: DesignCatalogue = .builtIn
     ) -> ActivityDocument {
-        guard let id = doc.themeId, let theme = TextTheme.named(id), isTextCanvas(doc) else { return doc }
+        guard let id = doc.themeId, let theme = TextTheme.named(id, in: catalogue), isTextCanvas(doc) else { return doc }
         let objects = doc.textObjects
         let result = TextThemeEngine.resolve(
             theme: theme, texts: objects.map(\.text), overrides: objects.map(\.themeOverrides),

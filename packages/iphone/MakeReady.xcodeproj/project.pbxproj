@@ -335,6 +335,7 @@
 		37AC08685D0A29D1E4B4094C /* ProfileStopgapContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0236991E08F6AB94F85853F3 /* ProfileStopgapContainer.swift */; };
 		388FC4A64E508BF2105288E7 /* LinkButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3802F8C672BB9465B9F0535 /* LinkButton.swift */; };
 		38AABCC944E16356FFB76729 /* DesignCatalogueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19D4ED1F4E02B87800485C50 /* DesignCatalogueTests.swift */; };
+		7A1C0DE0A1B2C3D4E5F60718 /* CatalogueReadersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0DE0A1B2C3D4E5F60719 /* CatalogueReadersTests.swift */; };
 		38BF3B56818F4FA11C24986E /* CreateGroupContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21245A58266AB9E4A5FCC4F8 /* CreateGroupContainer.swift */; };
 		392067D366691C5B3AD5DDF1 /* LessonPreviewModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FD0E197EDCDF985B71C4E4A /* LessonPreviewModels.swift */; };
 		3923B4C7453C958003DD84AA /* MonthGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37CCA4C892BAD06F81E3A4BB /* MonthGrid.swift */; };
@@ -1864,6 +1865,7 @@
 		1919977929231856F89E8CE1 /* CalendarDateCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarDateCard.swift; sourceTree = "<group>"; };
 		19520ED4CB021C36CDC140EA /* InviteDetailContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InviteDetailContainer.swift; sourceTree = "<group>"; };
 		19D4ED1F4E02B87800485C50 /* DesignCatalogueTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DesignCatalogueTests.swift; sourceTree = "<group>"; };
+		7A1C0DE0A1B2C3D4E5F60719 /* CatalogueReadersTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CatalogueReadersTests.swift; sourceTree = "<group>"; };
 		1A4E1A0D040A1C8C6F8C70FD /* VideoLayerTiming.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VideoLayerTiming.swift; sourceTree = "<group>"; };
 		1A60640A82D674D2B06F8637 /* StudyProgramHomeScreen.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = StudyProgramHomeScreen.swift; path = Screens/Programs/StudyProgramHomeScreen.swift; sourceTree = "<group>"; };
 		1A7C876FC729061EAA119738 /* RadialDayClock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RadialDayClock.swift; sourceTree = "<group>"; };
@@ -3644,6 +3646,7 @@
 				DA091932A15C30013C385AF9 /* LessonPreviewActionsTests.swift */,
 				7008524E80A6BDCB0BBF5DB1 /* LessonPreviewHostTests.swift */,
 				19D4ED1F4E02B87800485C50 /* DesignCatalogueTests.swift */,
+				7A1C0DE0A1B2C3D4E5F60719 /* CatalogueReadersTests.swift */,
 				683ABC302246F1D1F76F7DF1 /* DesignCatalogueD2MTests.swift */,
 			);
 			path = MakeReadyCaptureTests;
@@ -5180,6 +5183,7 @@
 				9F4079713867BD3B8173292B /* LessonPreviewActionsTests.swift in Sources */,
 				190AE76C3F4EA61619BF979C /* LessonPreviewHostTests.swift in Sources */,
 				38AABCC944E16356FFB76729 /* DesignCatalogueTests.swift in Sources */,
+				7A1C0DE0A1B2C3D4E5F60718 /* CatalogueReadersTests.swift in Sources */,
 				A74E81ACB432F2D88BCD18DC /* DesignCatalogueD2MTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

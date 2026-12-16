@@ -27,8 +27,8 @@ enum LineArtMapper {
     static let defaultID = "design"
 
     /// D14: a cover design's default drawing as a placement with id `design`; nil for a design with none.
-    static func placement(defaultOf theme: CoverTheme) -> LineArtPlacement? {
-        CoverDesign.of(theme).lineArt.map { placement(artKey: $0.artKey, item: $0.item) }
+    static func placement(defaultOf theme: CoverTheme, in catalogue: DesignCatalogue = .builtIn) -> LineArtPlacement? {
+        CoverDesign.resolve(id: theme.rawValue, in: catalogue).lineArt.map { placement(artKey: $0.artKey, item: $0.item) }
     }
 
     /// A design's or theme's bundled default as a placement with id `design`.
@@ -43,15 +43,16 @@ enum LineArtMapper {
     /// theme-artwork D5: the page's design's or theme's default drawing as a placement with id `design` — a cover's design,
     /// a text canvas page's text theme, a Bible flow page's Bible theme. Nil when the page has none, its id is unknown, or
     /// it is none of those three kinds.
-    static func defaultPlacement(for document: ActivityDocument) -> LineArtPlacement? {
+    static func defaultPlacement(for document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> LineArtPlacement? {
         switch document.renderable {
         case .cover(let content):
-            return placement(defaultOf: content.theme)
+            return placement(defaultOf: content.theme, in: catalogue)
         case .canvas:
-            guard isKind(document, "text"), let id = document.themeId, let art = TextTheme.named(id)?.lineArt else { return nil }
+            guard isKind(document, "text"), let id = document.themeId,
+                  let art = TextTheme.named(id, in: catalogue)?.lineArt else { return nil }
             return placement(artKey: art.artKey, item: art.item)
         case .flow:
-            guard isKind(document, "bible"), let id = document.themeId, let art = BibleThemeCatalog.theme(id: id)?.lineArt else {
+            guard isKind(document, "bible"), let id = document.themeId, let art = BibleTheme.lineArt(id, in: catalogue) else {
                 return nil
             }
             return placement(artKey: art.artKey, item: art.item)
@@ -63,21 +64,23 @@ enum LineArtMapper {
     /// theme-artwork D5, D12 — the one resolver: the placements a page draws, in order. Absent draws its default, `[]`
     /// none, entries as stored; an entry marked by another design or theme is not drawn, and the page's own default shows
     /// in its place (the reading rule). Only covers, text canvas pages and Bible flow pages draw line art (D8, D28).
-    static func placements(for document: ActivityDocument) -> [LineArtPlacement] {
+    static func placements(for document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> [LineArtPlacement] {
         guard drawsLineArt(document) else { return [] }
-        return LineArtDocument.drawn(document, themeId: LineArtDocument.themeId(of: document), default: defaultPlacement(for: document))
+        return LineArtDocument.drawn(document, themeId: LineArtDocument.themeId(of: document),
+                                     default: defaultPlacement(for: document, in: catalogue))
     }
 
     /// D14, D7: a cover's drawings, by the same rule, from its decoded content.
-    static func items(for content: CoverContent) -> [LineArtLayer.Item] {
-        LineArtDocument.drawn(entries: content.lineArt, themeId: content.theme.rawValue, default: placement(defaultOf: content.theme))
+    static func items(for content: CoverContent, in catalogue: DesignCatalogue = .builtIn) -> [LineArtLayer.Item] {
+        LineArtDocument.drawn(entries: content.lineArt, themeId: content.theme.rawValue,
+                              default: placement(defaultOf: content.theme, in: catalogue))
             .map(item)
     }
 
     /// The items a page draws — `placements(for:)` as layer items. theme-artwork D10: on a Bible page a drawing whose box
     /// lies wholly at or below the page's bottom (its blocks' height, at least 956) is left out; it stays in the document.
-    static func items(for document: ActivityDocument) -> [LineArtLayer.Item] {
-        let items = placements(for: document).map(item)
+    static func items(for document: ActivityDocument, in catalogue: DesignCatalogue = .builtIn) -> [LineArtLayer.Item] {
+        let items = placements(for: document, in: catalogue).map(item)
         guard document.flow != nil, let stack = BibleScripture.stack(of: document) else { return items }
         let bottom = CGFloat(stack.height)
         return items.filter { $0.lineArtBounds.minY < bottom }
