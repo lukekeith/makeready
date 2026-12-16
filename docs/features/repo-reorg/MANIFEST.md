@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:resume --path docs/features/repo-reorg --here
-head: 80a13d97
+state: signed-off
+next: /builder:resume --path docs/features/repo-reorg
+head: 8b8da000
 ticket: none
 branch: main
 pr: none
@@ -10,7 +10,7 @@ contract: none
 hold: none
 go-ahead: Luke 2026-12-15 (here)
 tests: walk=risk review=slice
-walk: none
+walk: Luke 2026-12-16
 verify: none
 ready: none
 ui2: none

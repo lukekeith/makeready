@@ -1,4 +1,5 @@
 # repo-reorg — spec
+> ✅ SIGNED OFF 2026-12-16 — 8b8da000 · by Luke: "Looks right"
 > lg · no ticket
 
 ## Idea
@@ -239,14 +240,3 @@ confirm it is still up.
 | F11 | `.claude/builder.md` describes four apps and a `capture` app, and names `.project/ARCHITECTURE_SPEC.md`, which doesn't exist | Rewritten under D10 and D12 |
 | F12 | Stray folders `makeready.fleet/ui2-groups-edit` and `video-naming`, and a `makeready-s3mock` container bound to a deleted folder | Left alone; reported to the owner in the hand-off |
 | F13 | `ci.yml` filters on `iphone/**` but has no iPhone job | Filter repointed as is; adding a job is out of scope |
-
-## Plan
-
-The plan, task by task: `docs/features/repo-reorg/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · Layout guard, preconditions and the October worktrees
-- Phase 1 · Task 2 · Copy the web app out and remove it
-- Phase 2 · Task 3 · Move the API to packages/server
-- Phase 3 · Task 4 · Move the iPhone app to packages/iphone
-- Phase 3 · Task 5 · Repoint commands, skills, guides and live specs
-- Phase 3 · Task 6 · Repoint d2m and the verifier's remembered failures
