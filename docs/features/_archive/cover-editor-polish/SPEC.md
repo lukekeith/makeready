@@ -1,5 +1,5 @@
 # cover-editor-polish — spec
-> ✅ SIGNED OFF 2026-12-15 — f88ddc26 · by Luke: "PASS"
+> ✅ SHIPPED 2026-12-15 — merged f88ddc26 · no ticket · signed off by Luke: "PASS" · not verified
 > lg · ticket none · follows cover-preview-mode (on main) and lesson-cover (_archive)
 
 ## Idea
