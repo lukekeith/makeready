@@ -291,3 +291,31 @@ one with a video) and compares each page against the editor's Preview mode.
 | F14 | Root `npm ci` (verifier and walk setup) will install the web toolchain; Playwright browsers need their own install | D40 — `scripts/builder-verify.mjs setup` installs them; `.gitignore` gains `packages/web/dist`, `test-results`, `playwright-report` |
 | F15 | Bot-guard, the API-key middleware and rate limits don't block token-only or public GETs (`middleware/bot-guard.ts:12-60`, `api-key.ts`, `index.ts:164-172`) | No change needed |
 | F16 | The chevron menu has no role gate; any user reaching the program home sees it | C1's access rule (D15) is the gate; nothing to add |
+
+## Plan
+
+The plan, task by task: `docs/features/member-preview/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · `packages/document` — the shared document schema
+- Phase 1 · Task 2 · The API image builds from the repo root
+- Phase 1 · Task 3 · C5 — the served design catalogue
+- Phase 2 · Task 4 · C1/C2 — preview tokens, and the old route removed
+- Phase 2 · Task 5 · C3 — the preview payload
+- Phase 2 · Task 6 · C4 — captions, and the contract freeze
+- Phase 3 · Task 7 · `packages/viewer-core` scaffold, D12 written, the bounce in the vectors
+- Phase 3 · Task 8 · The TypeScript engine passes every vector
+- Phase 3 · Task 9 · `render-fixtures.json` — D12 as numbers
+- Phase 4 · Task 10 · The Swift engine reads viewer-core's vectors and bounces
+- Phase 4 · Task 11 · The native viewer measures text as the canvas does
+- Phase 4 · Task 12 · `LessonPreviewActions` and the environment switch
+- Phase 4 · Task 13 · The web-view host and both Preview rows
+- Phase 5 · Task 14 · `AppState.designCatalogue` from C5, cached on disk
+- Phase 5 · Task 15 · The six d2m-built files, through a handover request
+- Phase 5 · Task 16 · App readers and pickers read the served catalogue
+- Phase 6 · Task 17 · `packages/web` — the app, its data and its checks
+- Phase 6 · Task 18 · The pager, the rail, the end page and the browser-height toggle
+- Phase 6 · Task 19 · Fonts and text metrics pass the render fixtures in WebKit
+- Phase 7 · Task 20 · Cover pages, theme lookup and line art
+- Phase 7 · Task 21 · Themed text and Bible flow pages
+- Phase 7 · Task 22 · Video with captions, and YouTube
+- Phase 7 · Task 23 · Poll and write pages, and the whole preview smoke

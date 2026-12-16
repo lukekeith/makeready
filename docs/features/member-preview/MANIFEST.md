@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/member-preview
-head: 91fcc571
+head: 7f5abe0d
 ticket: none
 branch: builder/member-preview
 pr: none
