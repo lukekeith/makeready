@@ -22,7 +22,9 @@ describe('the API image builds from the repo root (D21)', () => {
   })
 
   it('compose builds the server from the root with the shared package mounted', () => {
-    const dc = root('docker-compose.yml')
+    // the server service's block: from `  server:` up to the next top-level key
+    const dc = root('docker-compose.yml').match(/^ {2}server:\n[\s\S]*?(?=^\S)/m)?.[0] ?? ''
+    expect(dc).not.toBe('')
     expect(dc).toMatch(/context:\s*\.\s*$/m)
     expect(dc).toContain('dockerfile: packages/server/Dockerfile.dev')
     expect(dc).toContain('./packages/document:/app/packages/document')
