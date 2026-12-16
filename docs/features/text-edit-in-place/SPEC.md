@@ -1,4 +1,5 @@
 # text-edit-in-place — spec
+> ✅ SIGNED OFF 2026-12-15 — 55916baa · by Luke: "PASS"
 > md · no ticket
 
 ## Idea
@@ -126,11 +127,3 @@ No schema change (established 2026-12-13). An empty `text` on a text object is a
 | F7 | `appendObject` (`ActivitiesEditorMapper.swift:302-323`) already re-resolves a new object on a themed page — D4 reuses it rather than building a second default-object path. | plan input |
 | F8 | d2m state: C-092's build step is blocked (5 references changed after its contract); activities-editor has an open run stop (InlineActionRow / PinnedActionPill) and `updateNeeded`. | build-time risk — the d2m request task |
 | F9 | Viewer side: player and thumbnails draw C-092 in viewer mode, which draws nothing for empty text (`ActivityThumbnail.swift:469-470`); an empty object still counts as one invisible line in the extent (`ActivityViewerMapper.swift:334`). Server accepts empty `text` (`server/src/services/activity-document.ts:57`). | confirmed |
-
-## Plan
-
-The plan, task by task: `docs/features/text-edit-in-place/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · d2m — edit in place, placeholder prop, theme demo line
-- Phase 2 · Task 2 · Theme on an empty text page inserts its box
-- Phase 2 · Task 3 · Keep the only empty box, pass the placeholder, open on sheet close, demo cards
