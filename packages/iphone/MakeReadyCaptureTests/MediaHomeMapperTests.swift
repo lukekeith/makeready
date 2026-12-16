@@ -52,6 +52,26 @@ final class MediaHomeMapperTests: XCTestCase {
         XCTAssertEqual(out.dateRange, date("2024-01-01T00:00:00Z")...date("2026-10-30T00:00:00Z"))
     }
 
+    /// QA crash 2026-12-16 (2.3.2 build 2963, MediaHomeMapper.swift:108): with no org photo shown — an org with no
+    /// photos of its own, or Source narrowed to MakeReady — the covers had no org date to clamp to, kept their own
+    /// dates in title order, and `first.date...last.date` trapped. They clamp to the oldest cover's date instead.
+    func testOnlyMakeReadyCoversStayOldestToNewestWithNoOrgPhotoShown() {
+        let covers = [sourced("mr-a", org: "mr", makeReady: true, title: "Acts", created: "2026-11-01T00:00:00Z"),
+                      sourced("mr-b", org: "mr", makeReady: true, title: "Book of Ruth", created: "2025-03-01T00:00:00Z")]
+        let oldest = date("2025-03-01T00:00:00Z")
+        let mixed = covers + [sourced("o-old", org: "o1", created: "2024-01-01T00:00:00Z")]
+        let cases: [(items: [MediaLibraryItem], selection: M.Selection)] = [
+            (covers, M.Selection()),                     // an org with no photos of its own
+            (mixed, M.Selection(sourceIds: ["mr"]))      // Source narrowed to MakeReady
+        ]
+        for (items, selection) in cases {
+            let out = M.output(items: items, selection: selection, today: today, timeZone: chicago)
+            XCTAssertEqual(out.tiles.map(\.id), ["mr-a", "mr-b"], "still A–Z by title")
+            XCTAssertEqual(out.tiles.map(\.date), [oldest, oldest], "clamped to the oldest cover: oldest → newest")
+            XCTAssertEqual(out.dateRange, oldest...oldest)
+        }
+    }
+
     /// media-library D7: an empty Source selection shows every source; a choice narrows to those orgs.
     func testSourceFilterNarrowsByOrganization() {
         let items = [sourced("m", org: "mr", makeReady: true, title: "m"), sourced("a", org: "o1"), sourced("b", org: "o2")]
