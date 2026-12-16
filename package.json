@@ -4,7 +4,9 @@
   "private": true,
   "workspaces": [
     "packages/server",
-    "packages/document"
+    "packages/document",
+    "packages/viewer-core",
+    "packages/web"
   ],
   "scripts": {
     "dev:server": "npm run dev --workspace=packages/server",

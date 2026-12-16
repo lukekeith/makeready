@@ -206,6 +206,22 @@ The background still fills the screen. Only a composition taller than the refere
 (step 4, unscaled). Flow pages never scale (§3a). The editor's fold guide and the leader preview show
 the browser's height (`09` §2).
 
+**Text metrics** *(member-preview D12)*. How text is laid out is defined once, as the iPhone editor
+canvas lays it out today, and every renderer matches it:
+
+- **Line spacing applies between lines only.** `lineHeight` adds space between one line and the next;
+  there is none above a block's first line and none below its last, so a block is exactly as tall as
+  its lines plus the gaps between them.
+- **No letter-spacing.** `tracking` is decoded and never applied; the canvas applies none.
+- **A stored `lineHeight` on an unthemed canvas text object is ignored**, as the native viewer does.
+  Themed text and flow content (§3a) use their own.
+- **On the web, block-edge leading is trimmed.** CSS puts half the leading above and below every line,
+  so the renderer subtracts that half-leading at the top of the first line and the bottom of the last.
+  `text-box: trim-both cap alphabetic` is not relied on.
+
+`render-fixtures.json` in `packages/viewer-core` (documents with the expected page height and line count
+at widths 375, 393 and 440) is passed by both renderers: line counts exact, heights within 1 canvas unit.
+
 **Cross-platform tolerance.** CoreText and browsers can wrap one word differently even with the same
 font file. Page height is measured from the laid-out text on each client, so this can't clip
 content. Authors separate stacked objects with at least one line of space, and the editor warns when
