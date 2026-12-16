@@ -15,5 +15,5 @@ walk: none
 verify: none
 ui2: none
 auto: off
-blocked: "d2m accepted the request to make its six catalogue views read the served catalogue but has not built anything in 80 min: its worker isn't running (Task 15, F11) — next: restart d2m so change cmxqax3jo0005v0v2ac09ktrj runs, then /builder:agent"
+blocked: none
 agent-walk: on 2026-12-16
