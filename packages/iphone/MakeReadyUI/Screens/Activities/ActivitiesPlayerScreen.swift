@@ -211,6 +211,9 @@ struct ActivitiesPlayerScreen: View {
     }
 
     let state: State
+    /// member-preview D11: the design catalogue the canvases read their text theme from; the served one
+    /// from the host, the built-in one by default.
+    let catalogue: DesignCatalogue
     /// §2 `video`: the host's player in C-135's slot, per lesson index.
     let videoSlot: (Int) -> AnyView
     /// §2 `youtube`: the host's YouTube player in the page's slot, per lesson index.
@@ -248,6 +251,7 @@ struct ActivitiesPlayerScreen: View {
 
     init<PollPage: View, WritePage: View>(
         state: State,
+        catalogue: DesignCatalogue = .builtIn,
         videoSlot: @escaping (Int) -> AnyView = { _ in Self.slotStandIn },
         youtubeSlot: @escaping (Int) -> AnyView = { _ in Self.slotStandIn },
         onClose: @escaping () -> Void = {},
@@ -267,6 +271,7 @@ struct ActivitiesPlayerScreen: View {
         @ViewBuilder writePage: @escaping (Int) -> WritePage = { _ in EmptyView() }
     ) {
         self.state = state
+        self.catalogue = catalogue
         self.videoSlot = videoSlot
         self.youtubeSlot = youtubeSlot
         self.onClose = onClose
@@ -474,6 +479,7 @@ struct ActivitiesPlayerScreen: View {
             scrollOffset: CGFloat(page.inner),
             // §59 (D8, D13, D20): the theme's decorations, italic, case and line height.
             textTheme: page.themeId.flatMap { id in page.themeTier.map { (id, $0) } },
+            catalogue: catalogue,
             // activities-editor §64 (D7, D20): the drawings under the texts; never tappable.
             // §65.2: a Bible page's are drawn inside its content instead, so C-091 gets none.
             lineArt: page.kind == .bible ? [] : page.lineArt
