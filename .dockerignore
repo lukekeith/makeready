@@ -1,0 +1,19 @@
+# Build context hygiene for `docker build` from the REPO ROOT (CI image build + local compose).
+# The other apps and the docs never belong in the API image; node_modules and dist are reinstalled
+# and rebuilt inside the Dockerfiles. A clean CI checkout has none of the generated files, but this
+# keeps local builds bit-equivalent and prevents secrets/caches leaking in.
+packages/iphone
+packages/web
+packages/viewer-core
+docs
+node_modules
+**/node_modules
+**/dist
+.hf-cache
+.git
+.env
+.env.*
+**/.env
+**/.env.*
+*.log
+npm-debug.log*
