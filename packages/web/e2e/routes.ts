@@ -15,6 +15,8 @@ export async function serveFixtures(page: Page, previewStatus = 200): Promise<st
   await page.route('**/api/design-catalogue', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: fixture('design-catalogue.json') }),
   )
+  // The embedded player is YouTube's own page and posts its own telemetry; a preview test never reaches the network.
+  await page.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>YouTube</title>' }))
   return nonGet
 }
 

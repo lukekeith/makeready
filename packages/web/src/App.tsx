@@ -5,6 +5,8 @@ import { EndPage } from './viewer/EndPage'
 import { BiblePage, type BibleDocument } from './render/BiblePage'
 import { CoverPage, type CoverDocument } from './render/CoverPage'
 import { TextPage, type TextDocument } from './render/TextPage'
+import { PollPage, type PollDocument } from './render/PollPage'
+import { WritePage, type WriteDocument } from './render/WritePage'
 import { prefetchCaptions } from './render/captions'
 import { VideoPage, type VideoDocument } from './render/VideoPage'
 import { YouTubePage, type YouTubeDocument } from './render/YouTubePage'
@@ -49,7 +51,6 @@ const PreviewPage = observer(function PreviewPage() {
     const width = stageWidth(viewport.width)
     const height = stageHeight({ viewportWidth: viewport.width, viewportHeight: viewport.height, mode })
     const { catalogue } = store
-    // The poll and write renderers arrive with their task; until then each of their pages names its activity.
     const pages: PagerPage[] = [
       ...payload.activities.map((a): PagerPage => {
         const key = a.activityKey
@@ -69,6 +70,8 @@ const PreviewPage = observer(function PreviewPage() {
         if (a.kind === 'youtube') {
           return { key, content: <YouTubePage document={a.document as unknown as YouTubeDocument} youtube={a.youtube} muted={store.muted} /> }
         }
+        if (a.kind === 'poll') return { key, content: <PollPage document={a.document as unknown as PollDocument} /> }
+        if (a.kind === 'write') return { key, content: <WritePage document={a.document as unknown as WriteDocument} /> }
         return { key, content: <div className="viewer-placeholder">{a.title ?? a.kind}</div> }
       }),
       { key: 'end', content: <EndPage lessonTitle={payload.lesson.title ?? 'Preview'} /> },

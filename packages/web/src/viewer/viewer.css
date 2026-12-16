@@ -198,3 +198,67 @@
 .video-presenter {
   text-align: center;
 }
+
+/* Poll and write pages: a prompt and the control, on the page background. Typing and choosing work; nothing is sent. */
+.input-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--space-stack-gap);
+  padding: var(--space-page-margin);
+  box-sizing: border-box;
+}
+
+.input-page-label {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-overline);
+  text-align: center;
+}
+
+.input-page-prompt {
+  margin: 0;
+  font: var(--type-title-card);
+  text-align: center;
+}
+
+.input-page-description {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+  text-align: center;
+}
+
+.poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-meta-gap);
+}
+
+.poll-option {
+  padding: var(--space-button-padding) var(--space-card-padding);
+  border: 1px solid var(--color-layout-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card-background);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+  text-align: left;
+}
+
+.poll-option[aria-checked='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-20);
+}
+
+.write-field {
+  height: 6lh;
+  padding: var(--space-card-padding);
+  border: 1px solid var(--color-layout-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card-background);
+  color: var(--color-input-value);
+  font: var(--type-input);
+  resize: none;
+}
