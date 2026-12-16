@@ -17,6 +17,10 @@ apps:
     role: consumer
     commit: auto        # owner 2026-10-26: builder agents commit iPhone tasks and merge into the branch the work started from, no approval stop (released_artifact still governs compatibility checks)
     released_artifact: true
+  - name: web
+    path: packages/web/
+    role: consumer
+    commit: auto        # member-preview D25 (2026-12-16): the new member web app; its suites and checks arrive with its first task
 
 ticket:
   system: monday.com
