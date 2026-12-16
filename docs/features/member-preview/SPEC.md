@@ -174,7 +174,7 @@ No database schema change (established 2026-12-16): the token is stateless, the 
 | SC2 | ADD | — | C2 | the calendar Preview | planned |
 | SC3 | ADD | — | C3 | the preview payload | planned |
 | SC4 | ADD | — | C4 | captions (D6) | planned |
-| SC5 | ADD | — | C5 | the served catalogue (D10) | planned |
+| SC5 | ADD | — | C5 | the served catalogue (D10) | landed 59249650 (no migration) |
 | SC6 | REMOVE | — | `POST /api/preview-token` | never consumed (D24) | planned |
 
 **Data plan:** nothing stored changes. `design-catalogue.json` is new, committed data.
