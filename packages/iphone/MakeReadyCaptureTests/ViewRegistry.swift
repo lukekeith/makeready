@@ -5378,7 +5378,7 @@ private func ui2C174ThemeCards(kind: String, card: CaptureUI2ThemeSheetCard, ids
             "actions": .array([])
         ]))
         for id in ids {
-            guard let theme = BibleThemeCatalog.theme(id: id) else {
+            guard let theme = MakeReady.BibleThemeCatalog.theme(id: id) else {
                 throw ViewRegistryError.unknownView("component.ui2.C-174: \(id) is not a Bible theme")
             }
             cards[id] = AnyView(FlowThemeCard(state: FlowThemeCard.state(theme, page: page, stock: [], media: [:])))

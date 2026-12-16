@@ -97,6 +97,10 @@ struct CoverEditorScreen: View {
     }
 
     let state: State
+    /// member-preview D11: the design catalogue the page's design is read from — the served one the app holds,
+    /// `DesignCatalogue.builtIn` by default. The Design sheet is the container's, which lists
+    /// `drawableCoverDesigns`; this screen lists none.
+    var catalogue: DesignCatalogue = .builtIn
     /// §3 Callbacks (R-03, R-33): one per action, each a no-op by default. A tool tap calls its
     /// callback and nothing else (OQ-cover-editor-001) — the app's editor presents every panel.
     var onFont: () -> Void = {}
@@ -266,6 +270,7 @@ struct CoverEditorScreen: View {
                     mode: .editor,
                     editingSlot: state.editingSlot
                 ),
+                design: CoverDesign.resolve(id: state.theme.rawValue, in: catalogue),
                 onChangeText: onChangeText,
                 onTapText: onTapText,
                 onTapPage: tapPage,
@@ -1004,7 +1009,7 @@ extension CoverEditorScreen.State {
             .map { .init(imageURL: $0, focal: CGPoint(x: 0.5, y: 0.5)) }
     }
 
-    /// FLAGGED LITERAL — C-173 §4 `CoverDesign.of(.summit)`: the design's wash, #1C2A4A at 82%.
+    /// FLAGGED LITERAL — C-173 §4 `summit`'s design: its wash, #1C2A4A at 82%.
     private static let summitWash = Color(red: 28.0 / 255, green: 42.0 / 255, blue: 74.0 / 255)
 
     /// §3 `summit-idle`: a Summit (line-art) design cover with its default drawing, idle bar. The
@@ -1012,7 +1017,7 @@ extension CoverEditorScreen.State {
     static let summitIdle = sample {
         $0.theme = .summit
         $0.background.wash = .init(color: summitWash, opacity: 0.82)
-        $0.lineArt = CoverDesign.of(.summit).lineArt.map { [$0.item] } ?? []
+        $0.lineArt = CoverDesign.resolve(id: CoverTheme.summit.rawValue, in: .builtIn).lineArt.map { [$0.item] } ?? []
     }
 
     /// `summit-idle` with one §3 state's differences applied.
@@ -1053,7 +1058,7 @@ extension CoverEditorScreen.State {
     /// §3 `placed-drawing`: a non-line-art design (`middle`) with a placed drawing — the library's
     /// Mountain, 200 wu wide (an `object` drawing's placed width, D12), white.
     static let placedDrawing = sample {
-        $0.lineArt = CoverDesign.of(.summit).lineArt.map {
+        $0.lineArt = CoverDesign.resolve(id: CoverTheme.summit.rawValue, in: .builtIn).lineArt.map {
             [LineArtLayer.Item(id: "placed-1", name: $0.item.name, w: $0.item.w, h: $0.item.h, strokes: $0.item.strokes,
                    color: "#FFFFFF", tones: [], center: CGPoint(x: 220, y: 300), width: 200, rotation: 0)]
         } ?? []

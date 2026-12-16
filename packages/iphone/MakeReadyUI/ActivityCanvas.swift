@@ -152,6 +152,9 @@ struct ActivityCanvas<Content: View>: View {
     /// italic, the tier's case and line height. nil (the default) or an unknown id draws nothing
     /// extra, so other users are unchanged.
     let textTheme: (id: String, tier: TextTheme.Tier)?
+    /// §4 (member-preview D11) — the design catalogue `textTheme`'s id is read from: the served one the caller
+    /// holds, `DesignCatalogue.builtIn` by default.
+    let catalogue: DesignCatalogue
     /// §4 (text-themes D19) — the page places its objects: no width handles (scale), no centre or
     /// snap guides, no delete target and no autoscroll, whatever `mode` says; an empty-canvas tap
     /// is still reported. Move and rotate are the host's or C-092's, which the host turns off.
@@ -274,6 +277,7 @@ struct ActivityCanvas<Content: View>: View {
         scrolls: Bool = true,
         restAtInsetTop: Bool = false,
         textTheme: (id: String, tier: TextTheme.Tier)? = nil,
+        catalogue: DesignCatalogue = .builtIn,
         placementLocked: Bool = false,
         lineArt: [LineArtLayer.Item] = [],
         selectedLineArtID: String? = nil,
@@ -304,6 +308,7 @@ struct ActivityCanvas<Content: View>: View {
         self.scrolls = scrolls
         self.restAtInsetTop = restAtInsetTop
         self.textTheme = textTheme
+        self.catalogue = catalogue
         self.placementLocked = placementLocked
         self.lineArt = lineArt
         self.selectedLineArtID = selectedLineArtID
@@ -577,9 +582,9 @@ struct ActivityCanvas<Content: View>: View {
         mode == .idle || mode == .editing || mode == .highlighting || (placementLocked && mode == .manipulating)
     }
 
-    /// §4 `textTheme`: the catalogue entry for a known id; nil for none or an unknown id (D10).
+    /// §4 `textTheme`: `catalogue`'s entry for a known id; nil for none or an unknown id (D10, member-preview D11).
     private var resolvedTheme: (theme: TextTheme, tier: TextTheme.Tier)? {
-        guard let textTheme, let theme = TextTheme.named(textTheme.id) else { return nil }
+        guard let textTheme, let theme = TextTheme.named(textTheme.id, in: catalogue) else { return nil }
         return (theme, textTheme.tier)
     }
 
