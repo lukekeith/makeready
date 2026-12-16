@@ -360,6 +360,7 @@ struct UI2Shell: View {
             ActivitiesEditorContainer(recordingIn: lessonId, versionId: versionId)  // video-recorder D18
         case let .activityViewer(lessonVersionId, activityId, scheduledDate):
             ActivityViewerContainer(lessonVersionId: lessonVersionId, activityId: activityId, scheduledDate: scheduledDate)  // text-activity D39
+        case let .lessonPreview(source): LessonPreviewHost(source: source)  // member-preview D44
         case let .chooseActivityBackground(activityId): MediaHomeContainer(mode: .pickActivityBackground(activityId: activityId))  // D40
         // bible-verse-picker D2: the four picker pages.
         case let .bibleBooks(flowId): BibleBooksContainer(flowId: flowId)

@@ -95,6 +95,55 @@ final class StudyProgramHomeContainerTests: XCTestCase {
         XCTAssertEqual(StudyProgramHomeContainer.LessonMenuChoice(rawValue: rows[1].label), .editLesson)
     }
 
+    // MARK: member-preview D2, D8, D33 — the chevron's Preview lesson row
+
+    private func previewLesson(draft: String?, published: String? = nil, activities: Int = 2) -> Lesson {
+        let rows = (0..<activities).map { n in
+            #"{"id":"a\#(n)","activityKey":"k\#(n)","position":\#(activities - n),"kind":"text","title":"T","document":{"schemaVersion":1,"kind":"text"}}"#
+        }
+        let acts = rows.map { try! JSONDecoder.apiDecoder.decode(ActivitySummary.self, from: Data($0.utf8)) }
+        var lesson = Lesson(id: "L1", position: 1, title: "T", activities: acts)
+        lesson.draftVersionId = draft
+        lesson.publishedVersionId = published
+        return lesson
+    }
+
+    func testChevronPreviewIsFirstWithTheEyeGlyph() {
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, lesson: previewLesson(draft: "D1"))
+        XCTAssertEqual(rows.map(\.label), ["Preview lesson", "Add activity", "Edit lesson", "Delete lesson"])
+        XCTAssertEqual(rows.first?.glyph, "eye")
+        XCTAssertEqual(StudyProgramHomeContainer.LessonMenuChoice(rawValue: rows[0].label), .previewLesson)
+    }
+
+    func testChevronPreviewShowsForAPublishedOnlyLesson() {
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, lesson: previewLesson(draft: nil, published: "P1"))
+        XCTAssertEqual(rows.first?.label, "Preview lesson")
+    }
+
+    func testChevronPreviewHiddenWithNoVersion() {
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, lesson: previewLesson(draft: nil))
+        XCTAssertFalse(rows.contains { $0.label == "Preview lesson" })
+    }
+
+    func testChevronPreviewRoutesByEnvironment() {
+        let withDraft = previewLesson(draft: "D1", published: "P1")
+        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: withDraft, environment: .local),
+                       .lessonPreview(source: .lesson(id: "L1")))
+        // Off Local: the native viewer on the draft, at the lesson's first activity by position.
+        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: withDraft, environment: .staging),
+                       .activityViewer(lessonVersionId: "D1", activityId: "a1"))
+        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: nil, published: "P1"), environment: .production),
+                       .activityViewer(lessonVersionId: "P1", activityId: "a1"))
+    }
+
+    func testChevronPreviewWithNoVersionHasNoDestination() {
+        XCTAssertNil(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: nil), environment: .local))
+    }
+
+    func testNativePreviewOfALessonWithNoActivitiesHasNoDestination() {
+        XCTAssertNil(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: "D1", activities: 0), environment: .staging))
+    }
+
     /// lesson-polish D5: a lesson's sort icon is enabled from 2 activities, per lesson in position order.
     func testALessonSortsFromTwoActivities() {
         func lesson(_ position: Int, _ activities: Int) -> Lesson {

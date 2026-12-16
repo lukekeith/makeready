@@ -15,7 +15,7 @@ struct LessonPreviewToken: Decodable, Equatable {
 }
 
 /// What a preview is minted for: a lesson (C1, the chevron row) or a scheduled lesson (C2, the calendar row).
-enum LessonPreviewSource: Equatable {
+enum LessonPreviewSource: Hashable {
     case lesson(id: String)
     case scheduledLesson(id: String)
 

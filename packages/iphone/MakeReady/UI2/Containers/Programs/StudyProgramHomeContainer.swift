@@ -149,7 +149,7 @@ struct StudyProgramHomeContainer: View {
                             guard lessonTapsAllowed else { return }
                             guard let lessonId = Self.lessonID(at: index, in: AppState.shared.lessonsFor(programId: programId)) else { return }
                             heldLessonId = lessonId
-                            lessonMenuRows = Self.lessonMenuRows(lessonCount: state.lessonCount)
+                            lessonMenuRows = Self.lessonMenuRows(lessonCount: state.lessonCount, lesson: AppState.shared.lessons[lessonId])
                             lessonMenuOpen = true
                         },
                         // activity-slide-menu: touch-and-hold a slide → Edit · Duplicate · Delete.
@@ -487,6 +487,12 @@ struct StudyProgramHomeContainer: View {
         guard let choice = pendingLessonChoice else { heldLessonId = nil; return }
         pendingLessonChoice = nil
         switch choice {
+        case .previewLesson:
+            if let lesson = heldLessonId.flatMap({ AppState.shared.lessons[$0] }),
+               let destination = Self.previewDestination(for: lesson, environment: AppConfiguration.selectedEnvironment) {
+                navigator.push(destination)
+            }
+            heldLessonId = nil
         case .addActivity:
             if let lessonId = heldLessonId { navigator.push(.activityNew(programId: programId, lessonId: lessonId)) }
             heldLessonId = nil
@@ -546,19 +552,39 @@ struct StudyProgramHomeContainer: View {
 
     /// D4/D16: the chevron menu's choices, by row label.
     enum LessonMenuChoice: String {
+        case previewLesson = "Preview lesson"
         case addActivity = "Add activity"
         case editLesson = "Edit lesson"
         case deleteLesson = "Delete lesson"
     }
 
     /// D4/D16, lesson-polish D6: Add activity, Edit lesson, then Delete lesson unless it is the only lesson.
-    static func lessonMenuRows(lessonCount: Int) -> [ActionMenuOverlay.ActionItem] {
-        var rows = [ActionMenuOverlay.ActionItem(glyph: "add-large-carbon", label: LessonMenuChoice.addActivity.rawValue),
-                    ActionMenuOverlay.ActionItem(glyph: "edit", label: LessonMenuChoice.editLesson.rawValue)]
+    /// member-preview D2, D33, P16: Preview lesson (eye) comes first when `lesson` has a draft or a published version.
+    static func lessonMenuRows(lessonCount: Int, lesson: Lesson? = nil) -> [ActionMenuOverlay.ActionItem] {
+        var rows: [ActionMenuOverlay.ActionItem] = []
+        if let lesson, previewVersionId(of: lesson) != nil {
+            rows.append(.init(glyph: "eye", label: LessonMenuChoice.previewLesson.rawValue))
+        }
+        rows.append(.init(glyph: "add-large-carbon", label: LessonMenuChoice.addActivity.rawValue))
+        rows.append(.init(glyph: "edit", label: LessonMenuChoice.editLesson.rawValue))
         if lessonCount > 1 {
             rows.append(.init(glyph: "trash-2", label: LessonMenuChoice.deleteLesson.rawValue, tone: .destructive))
         }
         return rows
+    }
+
+    /// member-preview D2: the version a preview shows — the program draft, else the latest published one.
+    static func previewVersionId(of lesson: Lesson) -> String? {
+        lesson.draftVersionId ?? lesson.publishedVersionId
+    }
+
+    /// member-preview D8: where Preview lesson goes. On Local the web viewer (C1); elsewhere the native viewer on the
+    /// lesson's first activity (never creating a draft). Nil when the lesson has no version, or no activity to open.
+    static func previewDestination(for lesson: Lesson, environment: AppConfiguration.SelectedEnvironment) -> UI2Destination? {
+        guard let versionId = previewVersionId(of: lesson) else { return nil }
+        if AppConfiguration.webLessonPreview(for: environment) { return .lessonPreview(source: .lesson(id: lesson.id)) }
+        guard let first = lesson.activities.min(by: { $0.position < $1.position }) else { return nil }
+        return .activityViewer(lessonVersionId: versionId, activityId: first.id)
     }
 
     /// program-day-rail-sticky: the menu's title — "Day 15 · It is evident", or "Day 15" alone when
