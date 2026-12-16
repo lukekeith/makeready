@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prebuild": "npm run build --prefix ../document",
+    "pretest": "npm run build --prefix ../document",
+    "pretypecheck": "npm run build --prefix ../document",
+    "typecheck": "tsc --noEmit",
     "dev": "tsx watch src/index.ts",
     "build": "prisma generate && tsc",
     "build:prod": "prisma generate && tsc && cp -r src/generated dist/ && cp -r public dist/",
@@ -51,6 +55,7 @@
     "queries:generate": "dotenv -- tsx src/scripts/generate-passage-queries.ts"
   },
   "dependencies": {
+    "@makeready/document": "*",
     "@anthropic-ai/sdk": "^0.80.0",
     "@aws-sdk/client-s3": "^3.991.0",
     "@aws-sdk/s3-request-presigner": "^3.991.0",

@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "packages/server"
+    "packages/server",
+    "packages/document"
   ],
   "scripts": {
     "dev:server": "npm run dev --workspace=packages/server",

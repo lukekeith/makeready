@@ -8,6 +8,7 @@ export default defineConfig({
     // test/rate-limit-verification.test.ts is a manual tsx script (no
     // describe/it; fires real HTTP at a running server) — exclude it so vitest
     // doesn't collect it and fail with "No test suite found".
+    include: [...configDefaults.include, '../document/src/**/*.test.ts'],
     exclude: [...configDefaults.exclude, 'test/rate-limit-verification.test.ts'],
     coverage: {
       provider: 'v8',
