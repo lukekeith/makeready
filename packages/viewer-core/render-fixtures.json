@@ -1,0 +1,1991 @@
+[
+  {
+    "name": "one-line-block",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "sans",
+            "id": "a",
+            "size": 32,
+            "text": "Grace and peace",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 392,
+              "x": 220,
+              "y": 300
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 33,
+        "lines": 1
+      },
+      "393": {
+        "height": 34.579999999999998,
+        "lines": 1
+      },
+      "440": {
+        "height": 38.719999999999999,
+        "lines": 1
+      }
+    }
+  },
+  {
+    "name": "wrapping-paragraph",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "serif",
+            "id": "a",
+            "size": 24,
+            "text": "Be strong and courageous. Do not be afraid or terrified because of them, for the Lord your God goes with you; he will never leave you nor forsake you. Hold fast to what is good.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 392,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 140.22,
+        "lines": 5
+      },
+      "393": {
+        "height": 146.94999999999999,
+        "lines": 5
+      },
+      "440": {
+        "height": 164.52000000000001,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "name": "two-stacked-blocks",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "display",
+            "id": "h",
+            "size": 36,
+            "text": "Walk in the light",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 392,
+              "x": 220,
+              "y": 300
+            },
+            "weight": 700
+          },
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "sans",
+            "id": "b",
+            "size": 22,
+            "text": "Be strong and courageous. Do not be afraid or terrified because of them, for the Lord your God goes with you; he will never leave you nor forsake you. Hold fast to what is good.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 392,
+              "x": 220,
+              "y": 520
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 267.23000000000002,
+        "lines": 6
+      },
+      "393": {
+        "height": 280.06,
+        "lines": 6
+      },
+      "440": {
+        "height": 313.55000000000001,
+        "lines": 6
+      }
+    }
+  },
+  {
+    "name": "font-display-400",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "display",
+            "id": "a",
+            "size": 26,
+            "text": "The quick brown fox jumps over the lazy dog, then rests beside the still waters.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 99.719999999999999,
+        "lines": 3
+      },
+      "393": {
+        "height": 104.5,
+        "lines": 3
+      },
+      "440": {
+        "height": 117,
+        "lines": 3
+      }
+    }
+  },
+  {
+    "name": "font-sans-500",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "sans",
+            "id": "a",
+            "size": 26,
+            "text": "The quick brown fox jumps over the lazy dog, then rests beside the still waters.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 500
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 80.430000000000007,
+        "lines": 3
+      },
+      "393": {
+        "height": 84.299999999999997,
+        "lines": 3
+      },
+      "440": {
+        "height": 94.379999999999995,
+        "lines": 3
+      }
+    }
+  },
+  {
+    "name": "font-serif-400",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "serif",
+            "id": "a",
+            "size": 26,
+            "text": "The quick brown fox jumps over the lazy dog, then rests beside the still waters.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 91.140000000000001,
+        "lines": 3
+      },
+      "393": {
+        "height": 95.519999999999996,
+        "lines": 3
+      },
+      "440": {
+        "height": 106.94,
+        "lines": 3
+      }
+    }
+  },
+  {
+    "name": "font-serif-700",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "serif",
+            "id": "a",
+            "size": 26,
+            "text": "The quick brown fox jumps over the lazy dog, then rests beside the still waters.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 91.140000000000001,
+        "lines": 3
+      },
+      "393": {
+        "height": 95.519999999999996,
+        "lines": 3
+      },
+      "440": {
+        "height": 106.94,
+        "lines": 3
+      }
+    }
+  },
+  {
+    "name": "font-mono-400",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "mono",
+            "id": "a",
+            "size": 26,
+            "text": "The quick brown fox jumps over the lazy dog, then rests beside the still waters.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 99.540000000000006,
+        "lines": 4
+      },
+      "393": {
+        "height": 104.31999999999999,
+        "lines": 4
+      },
+      "440": {
+        "height": 116.8,
+        "lines": 4
+      }
+    }
+  },
+  {
+    "name": "font-mono-500",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "mono",
+            "id": "a",
+            "size": 26,
+            "text": "The quick brown fox jumps over the lazy dog, then rests beside the still waters.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 500
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 99.540000000000006,
+        "lines": 4
+      },
+      "393": {
+        "height": 104.31999999999999,
+        "lines": 4
+      },
+      "440": {
+        "height": 116.8,
+        "lines": 4
+      }
+    }
+  },
+  {
+    "name": "font-classic-400",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "classic",
+            "id": "a",
+            "size": 26,
+            "text": "The quick brown fox jumps over the lazy dog, then rests beside the still waters.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 88.609999999999999,
+        "lines": 3
+      },
+      "393": {
+        "height": 92.870000000000005,
+        "lines": 3
+      },
+      "440": {
+        "height": 103.97,
+        "lines": 3
+      }
+    }
+  },
+  {
+    "name": "font-classic-700",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "classic",
+            "id": "a",
+            "size": 26,
+            "text": "The quick brown fox jumps over the lazy dog, then rests beside the still waters.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 88.609999999999999,
+        "lines": 3
+      },
+      "393": {
+        "height": 92.870000000000005,
+        "lines": 3
+      },
+      "440": {
+        "height": 103.97,
+        "lines": 3
+      }
+    }
+  },
+  {
+    "name": "unthemed-line-height-ignored",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "sans",
+            "id": "a",
+            "lineHeight": 2,
+            "size": 28,
+            "text": "Line spacing stored on an unthemed object is ignored, so these three lines sit at the natural leading.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 392,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 115.5,
+        "lines": 4
+      },
+      "393": {
+        "height": 121.04000000000001,
+        "lines": 4
+      },
+      "440": {
+        "height": 135.52000000000001,
+        "lines": 4
+      }
+    }
+  },
+  {
+    "name": "unthemed-tracking-ignored",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "sans",
+            "id": "a",
+            "size": 28,
+            "text": "Tracking is decoded and never applied by the canvas, so this wraps as plain text does.",
+            "tracking": 8,
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 392,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 115.5,
+        "lines": 4
+      },
+      "393": {
+        "height": 121.04000000000001,
+        "lines": 4
+      },
+      "440": {
+        "height": 135.52000000000001,
+        "lines": 4
+      }
+    }
+  },
+  {
+    "name": "unthemed-centered",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#FFFFFF",
+            "font": "sans",
+            "id": "a",
+            "size": 24,
+            "text": "Be strong and courageous. Do not be afraid or terrified because of them, for the Lord your God goes with you; he will never leave you nor forsake you. Hold fast to what is good.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 392,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 148.5,
+        "lines": 6
+      },
+      "393": {
+        "height": 155.62,
+        "lines": 6
+      },
+      "440": {
+        "height": 174.22999999999999,
+        "lines": 6
+      }
+    }
+  },
+  {
+    "name": "themed-short-line-height-118",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#2A2620",
+            "font": "serif",
+            "id": "a",
+            "size": 35.826972010178118,
+            "text": "Choose today whom you will serve.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "paper"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 83.730000000000004,
+        "lines": 2
+      },
+      "393": {
+        "height": 87.739999999999995,
+        "lines": 2
+      },
+      "440": {
+        "height": 98.239999999999995,
+        "lines": 2
+      }
+    }
+  },
+  {
+    "name": "themed-medium-line-height-135",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#2A2620",
+            "font": "serif",
+            "id": "a",
+            "size": 23.511450381679388,
+            "text": "Therefore, since we are surrounded by such a great cloud of witnesses, let us throw off everything that hinders and the sin that so easily entangles. And let us run with perseverance the race marked out for us, fixing our eyes on Jesus, the pioneer and perfecter of faith.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "paper"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 247.25,
+        "lines": 9
+      },
+      "393": {
+        "height": 259.12,
+        "lines": 9
+      },
+      "440": {
+        "height": 290.11000000000001,
+        "lines": 9
+      }
+    }
+  },
+  {
+    "name": "themed-long-top-anchor",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#2A2620",
+            "font": "serif",
+            "id": "a",
+            "size": 19.033078880407125,
+            "text": "Therefore, since we are surrounded by such a great cloud of witnesses, let us throw off everything that hinders and the sin that so easily entangles. And let us run with perseverance the race marked out for us, fixing our eyes on Jesus, the pioneer and perfecter of faith. For the joy set before him he endured the cross, scorning its shame, and sat down at the right hand of the throne of God. Consider him who endured such opposition from sinners, so that you will not grow weary and lose heart. In your struggle against sin, you have not yet resisted to the point of shedding your blood.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 500
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "top"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "paper"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 355.82999999999998,
+        "lines": 16
+      },
+      "393": {
+        "height": 372.91000000000003,
+        "lines": 16
+      },
+      "440": {
+        "height": 417.50999999999999,
+        "lines": 16
+      }
+    }
+  },
+  {
+    "name": "themed-case-upper",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "display",
+            "id": "a",
+            "size": 38.066157760814249,
+            "text": "Choose today whom you will serve.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "sunday"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 145.99000000000001,
+        "lines": 3
+      },
+      "393": {
+        "height": 153,
+        "lines": 3
+      },
+      "440": {
+        "height": 171.30000000000001,
+        "lines": 3
+      }
+    }
+  },
+  {
+    "name": "themed-case-lower",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#1A1712",
+            "font": "display",
+            "id": "a",
+            "size": 49.262086513994909,
+            "text": "Choose Today Whom You Will Serve, For It Is The LORD.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "citrus"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 251.91,
+        "lines": 4
+      },
+      "393": {
+        "height": 264,
+        "lines": 4
+      },
+      "440": {
+        "height": 295.57999999999998,
+        "lines": 4
+      }
+    }
+  },
+  {
+    "name": "themed-case-ignored-above-short",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "display",
+            "id": "a",
+            "size": 23.511450381679388,
+            "text": "Therefore, since we are surrounded by such a great cloud of witnesses, let us throw off everything that hinders and the sin that so easily entangles. And let us run with perseverance the race marked out for us, fixing our eyes on Jesus, the pioneer and perfecter of faith.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "sunday"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 300.57999999999998,
+        "lines": 10
+      },
+      "393": {
+        "height": 315,
+        "lines": 10
+      },
+      "440": {
+        "height": 352.68000000000001,
+        "lines": 10
+      }
+    }
+  },
+  {
+    "name": "themed-italic",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#1F3326",
+            "font": "classic",
+            "id": "a",
+            "size": 40.305343511450381,
+            "text": "Choose today whom you will serve.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "sage"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 91.579999999999998,
+        "lines": 2
+      },
+      "393": {
+        "height": 95.980000000000004,
+        "lines": 2
+      },
+      "440": {
+        "height": 107.45,
+        "lines": 2
+      }
+    }
+  },
+  {
+    "name": "themed-italic-bold-classic",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#FFFFFF",
+            "font": "classic",
+            "id": "a",
+            "size": 40.305343511450381,
+            "text": "Choose today whom you will serve.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 360,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "stillwater"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 91.579999999999998,
+        "lines": 2
+      },
+      "393": {
+        "height": 95.980000000000004,
+        "lines": 2
+      },
+      "440": {
+        "height": 107.45,
+        "lines": 2
+      }
+    }
+  },
+  {
+    "name": "decoration-rule",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#2A2620",
+            "font": "serif",
+            "id": "a",
+            "size": 35.826972010178118,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 377.30279898218828,
+              "x": 220,
+              "y": 493.67430025445287
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "paper"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 209.31,
+        "lines": 5
+      },
+      "393": {
+        "height": 219.36000000000001,
+        "lines": 5
+      },
+      "440": {
+        "height": 245.59,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "name": "decoration-side",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#E9ECF5",
+            "font": "display",
+            "id": "a",
+            "size": 38.066157760814249,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 377.30279898218828,
+              "x": 220,
+              "y": 481.35877862595419
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "midnight"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 243.31999999999999,
+        "lines": 5
+      },
+      "393": {
+        "height": 255,
+        "lines": 5
+      },
+      "440": {
+        "height": 285.5,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "name": "decoration-frame",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#1F3326",
+            "font": "classic",
+            "id": "a",
+            "size": 40.305343511450381,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 350.43256997455472,
+              "x": 220,
+              "y": 478
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "sage"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 228.94999999999999,
+        "lines": 5
+      },
+      "393": {
+        "height": 239.94,
+        "lines": 5
+      },
+      "440": {
+        "height": 268.63999999999999,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "name": "decoration-dots",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#1A1712",
+            "font": "display",
+            "id": "a",
+            "size": 49.262086513994909,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 377.30279898218828,
+              "x": 220,
+              "y": 481.35877862595419
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "citrus"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 440.83999999999997,
+        "lines": 7
+      },
+      "393": {
+        "height": 462,
+        "lines": 7
+      },
+      "440": {
+        "height": 517.25999999999999,
+        "lines": 7
+      }
+    }
+  },
+  {
+    "name": "decoration-ring",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#FFFFFF",
+            "font": "display",
+            "id": "a",
+            "size": 40.305343511450381,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 377.30279898218828,
+              "x": 220,
+              "y": 481.35877862595419
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "coral"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 309.16000000000003,
+        "lines": 6
+      },
+      "393": {
+        "height": 324,
+        "lines": 6
+      },
+      "440": {
+        "height": 362.75,
+        "lines": 6
+      }
+    }
+  },
+  {
+    "name": "decoration-ruled",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#1F2A44",
+            "font": "mono",
+            "id": "a",
+            "size": 31.348600508905854,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 359.38931297709922,
+              "x": 228.95674300254453,
+              "y": 481.35877862595419
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "notebook"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 156.11000000000001,
+        "lines": 5
+      },
+      "393": {
+        "height": 163.61000000000001,
+        "lines": 5
+      },
+      "440": {
+        "height": 183.16999999999999,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "name": "decoration-quote",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#5A1A2C",
+            "font": "classic",
+            "id": "a",
+            "size": 38.066157760814249,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 377.30279898218828,
+              "x": 220,
+              "y": 481.35877862595419
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "blush"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 216.22999999999999,
+        "lines": 5
+      },
+      "393": {
+        "height": 226.61000000000001,
+        "lines": 5
+      },
+      "440": {
+        "height": 253.71000000000001,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "name": "decoration-panel",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "sans",
+            "id": "a",
+            "size": 33.587786259541986,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 328.04071246819336,
+              "x": 220,
+              "y": 481.35877862595419
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "slate"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 173.18000000000001,
+        "lines": 5
+      },
+      "393": {
+        "height": 181.49000000000001,
+        "lines": 5
+      },
+      "440": {
+        "height": 203.19999999999999,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "name": "decoration-tab",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "display",
+            "id": "a",
+            "size": 38.066157760814249,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 377.30279898218828,
+              "x": 220,
+              "y": 493.67430025445287
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "sunday"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 291.99000000000001,
+        "lines": 6
+      },
+      "393": {
+        "height": 306,
+        "lines": 6
+      },
+      "440": {
+        "height": 342.60000000000002,
+        "lines": 6
+      }
+    }
+  },
+  {
+    "name": "decoration-corners",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#FFFFFF",
+            "font": "serif",
+            "id": "a",
+            "size": 35.826972010178118,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 350.43256997455472,
+              "x": 220,
+              "y": 478
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "nightwatch"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 209.31,
+        "lines": 5
+      },
+      "393": {
+        "height": 219.36000000000001,
+        "lines": 5
+      },
+      "440": {
+        "height": 245.59,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "name": "decoration-split",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#F3EAD6",
+            "font": "serif",
+            "id": "a",
+            "size": 31.348600508905854,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 377.30279898218828,
+              "x": 220,
+              "y": 632.41424936386761
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "meadow"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 146.52000000000001,
+        "lines": 4
+      },
+      "393": {
+        "height": 153.55000000000001,
+        "lines": 4
+      },
+      "440": {
+        "height": 171.91999999999999,
+        "lines": 4
+      }
+    }
+  },
+  {
+    "name": "decoration-arch",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#2A2620",
+            "font": "classic",
+            "id": "a",
+            "size": 31.348600508905854,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 377.30279898218828,
+              "x": 220,
+              "y": 630.26463104325694
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "window"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 142.46000000000001,
+        "lines": 4
+      },
+      "393": {
+        "height": 149.30000000000001,
+        "lines": 4
+      },
+      "440": {
+        "height": 167.15000000000001,
+        "lines": 4
+      }
+    }
+  },
+  {
+    "name": "decoration-cross",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "center",
+            "color": "#FFFFFF",
+            "font": "serif",
+            "id": "a",
+            "size": 38.066157760814249,
+            "text": "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures.",
+            "transform": {
+              "rotation": 0,
+              "scale": 1,
+              "width": 377.30279898218828,
+              "x": 220,
+              "y": 504.87022900763361
+            },
+            "weight": 700
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1,
+      "theme": {
+        "id": "forest"
+      }
+    },
+    "expect": {
+      "375": {
+        "height": 222.40000000000001,
+        "lines": 5
+      },
+      "393": {
+        "height": 233.06999999999999,
+        "lines": 5
+      },
+      "440": {
+        "height": 260.94,
+        "lines": 5
+      }
+    }
+  },
+  {
+    "name": "rotated-and-scaled-block",
+    "document": {
+      "background": {
+        "color": "#1B1F4A"
+      },
+      "chrome": {
+        "topAction": "none"
+      },
+      "content": {
+        "objects": [
+          {
+            "alignment": "left",
+            "color": "#FFFFFF",
+            "font": "sans",
+            "id": "a",
+            "size": 24,
+            "text": "Scaled and turned, the box is measured by its rotated extent.",
+            "transform": {
+              "rotation": 12,
+              "scale": 1.25,
+              "width": 300,
+              "x": 220,
+              "y": 400
+            },
+            "weight": 400
+          }
+        ],
+        "type": "canvas",
+        "verticalAnchor": "center"
+      },
+      "fallback": {
+        "body": "Fixture",
+        "title": "Fixture"
+      },
+      "kind": "text",
+      "schemaVersion": 1
+    },
+    "expect": {
+      "375": {
+        "height": 157.22999999999999,
+        "lines": 3
+      },
+      "393": {
+        "height": 164.78,
+        "lines": 3
+      },
+      "440": {
+        "height": 184.47999999999999,
+        "lines": 3
+      }
+    }
+  }
+]

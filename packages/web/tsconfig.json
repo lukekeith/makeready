@@ -10,7 +10,8 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    "paths": { "@makeready/document": ["../document/src/index.ts"] }
   },
   "include": ["src", "vitest.config.ts", "../viewer-core/src"]
 }
