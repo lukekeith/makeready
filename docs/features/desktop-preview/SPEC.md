@@ -166,9 +166,9 @@ No schema change (established 2026-12-16).
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | — | C12, C13, C14 session preview and captions routes | desktop viewing by session (D1, D3) | planned |
-| SC2 | ADD | — | C15 desktop-link routes | the app gets an environment-correct link (D10, D13) | planned |
-| SC3 | EDIT | — | C16 `/auth/google` takes `return`; the callback's `desktop:` branch; the strategy's no-create branch | the return path, and no accounts from desktop links (D7, D8) | planned |
+| SC1 | ADD | — | C12, C13, C14 session preview and captions routes | desktop viewing by session (D1, D3) | landed — no migration (fbe558b) |
+| SC2 | ADD | — | C15 desktop-link routes | the app gets an environment-correct link (D10, D13) | landed — no migration (fbe558b) |
+| SC3 | EDIT | — | C16 `/auth/google` takes `return`; the callback's `desktop:` branch; the strategy's no-create branch | the return path, and no accounts from desktop links (D7, D8) | landed — no migration (fbe558b) |
 
 **Data plan:** nothing stored changes. D7 means a desktop sign-in writes only a session row, which the
 session store already does for every sign-in.
