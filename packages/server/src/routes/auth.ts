@@ -10,6 +10,13 @@ import { linkMemberViaGoogle, getLinkedUser } from '../services/account-linking.
 import { createVerifyService } from '../services/twilio.js'
 import { canAccessIosApp } from '../services/permission.js'
 import {
+  desktopCallbackUrl,
+  desktopPathFromState,
+  desktopRedirect,
+  desktopState,
+  validReturnPath,
+} from '../services/desktop-sign-in.js'
+import {
   fixtureGateOpen,
   fixtureBodySchema,
   FIXTURE_LOGIN_EMAILS,
@@ -54,15 +61,21 @@ const accountLinkTokens = new Map<string, { memberId: string, expiresAt: number 
  */
 router.get('/google', (req, res, next) => {
   const platform = req.query.platform as string
-  const state = platform === 'ios' ? 'platform:ios' : 'platform:web'
+  // A valid `return` makes this a desktop viewer sign-in (D8); anything else is today's sign-in
+  const desktopPath = platform === 'ios' ? null : validReturnPath(req.query.return)
+  const state = desktopPath ? desktopState(desktopPath) : platform === 'ios' ? 'platform:ios' : 'platform:web'
 
   // Log OAuth initiation (fire and forget)
   logSuccess(ActivityTypes.AUTH.GOOGLE_LOGIN_INITIATED, req, { platform })
 
-  passport.authenticate('google', {
-    scope: ['profile', 'email'],
-    state: state
-  })(req, res, next)
+  const options: Record<string, unknown> = { scope: ['profile', 'email'], state }
+  if (desktopPath) {
+    const callbackURL = desktopCallbackUrl()
+    if (callbackURL) options.callbackURL = callbackURL
+    if (req.query.account === 'choose') options.prompt = 'select_account'
+  }
+
+  passport.authenticate('google', options)(req, res, next)
 })
 
 // Temporary storage for auth codes (in production, use Redis)
@@ -106,6 +119,10 @@ router.get(
     console.log('🔵 OAuth callback received')
     console.log('   Query:', req.query)
 
+    // A desktop sign-in the visitor cancelled at Google returns to the bare path (D17)
+    const desktopPath = desktopPathFromState(req.query.state)
+    if (desktopPath && req.query.error) return res.redirect(desktopRedirect(desktopPath))
+
     // IMPORTANT: Preserve memberId before OAuth login, as req.logIn() regenerates the session
     // This is needed for profile-linking flow where member is already authenticated
     const preservedMemberId = req.session.memberId
@@ -113,12 +130,17 @@ router.get(
       console.log('   Preserving memberId for profile linking:', preservedMemberId)
     }
 
-    passport.authenticate('google', { failureRedirect: `${process.env.CLIENT_URL}/login` }, (err: any, user: any, info: any) => {
+    const authOptions: Record<string, unknown> = { failureRedirect: `${process.env.CLIENT_URL}/login` }
+    const desktopCallback = desktopPath ? desktopCallbackUrl() : undefined
+    if (desktopCallback) authOptions.callbackURL = desktopCallback
+
+    passport.authenticate('google', authOptions, (err: any, user: any, info: any) => {
       if (err) {
         console.error('❌ Passport authentication error:', err)
         logFailure(ActivityTypes.AUTH.GOOGLE_LOGIN_FAILED, req, {
           errorMessage: err.message,
         })
+        if (desktopPath) return res.redirect(desktopRedirect(desktopPath, { leadersOnly: true }))
         return res.status(500).json({ error: 'Authentication failed', details: err.message })
       }
       if (!user) {
@@ -126,6 +148,7 @@ router.get(
         logFailure(ActivityTypes.AUTH.GOOGLE_CALLBACK_ERROR, req, {
           errorMessage: info?.message || 'No user returned',
         })
+        if (desktopPath) return res.redirect(desktopRedirect(desktopPath, { leadersOnly: true }))
         return res.redirect(`${process.env.CLIENT_URL}/login`)
       }
       req.logIn(user, (loginErr) => {
@@ -310,6 +333,21 @@ router.get(
       req.session.linkedMemberId = memberId
 
       return res.redirect(`${process.env.CLIENT_URL}/member/home?account_linked=true`)
+    }
+
+    // Desktop viewer sign-in: leaders only, and no memberId is set (D5, D7)
+    const desktopPath = desktopPathFromState(state)
+    if (desktopPath) {
+      if (await canAccessIosApp(user.id)) {
+        logSuccess(ActivityTypes.AUTH.GOOGLE_LOGIN_SUCCESS, req, {
+          userId: user.id,
+          userEmail: user.email,
+          platform: 'web',
+        })
+        return res.redirect(desktopRedirect(desktopPath))
+      }
+      await new Promise((resolve) => req.logout(() => resolve(undefined)))
+      return res.redirect(desktopRedirect(desktopPath, { leadersOnly: true }))
     }
 
     const platform = state === 'platform:ios' ? 'ios' : 'web'
