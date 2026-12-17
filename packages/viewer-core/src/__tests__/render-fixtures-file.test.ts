@@ -16,7 +16,8 @@ describe('render-fixtures.json', () => {
     }
   })
 
-  it('the file is what measure-canvas.swift writes', { timeout: 180_000 }, () => {
+  // The script measures with CoreText, which only macOS has: the Mac gates run it; Linux CI (preview-hosting D7) skips it.
+  it.skipIf(process.platform !== 'darwin')('the file is what measure-canvas.swift writes', { timeout: 180_000 }, () => {
     const out = execFileSync('swift', ['scripts/measure-canvas.swift', '--check'], { cwd: '../viewer-core' })
     expect(out.toString()).toContain('render-fixtures.json up to date')
   })
