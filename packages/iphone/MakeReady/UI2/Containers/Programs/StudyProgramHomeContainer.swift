@@ -494,6 +494,11 @@ struct StudyProgramHomeContainer: View {
                 navigator.push(destination)
             }
             heldLessonId = nil
+        case .copyDesktopLink:
+            // F14: the id is captured before the async copy, and again in its retry.
+            let lessonId = heldLessonId
+            heldLessonId = nil
+            if let lessonId { Task { await copyDesktopLink(lessonId) } }
         case .addActivity:
             if let lessonId = heldLessonId { navigator.push(.activityNew(programId: programId, lessonId: lessonId)) }
             heldLessonId = nil
@@ -541,6 +546,22 @@ struct StudyProgramHomeContainer: View {
         }
     }
 
+    /// desktop-preview D10: C15 → pasteboard → "Link copied". A 401 signs out with no banner; any other failure
+    /// surfaces "Couldn't copy the link" with Retry.
+    @MainActor
+    private func copyDesktopLink(_ lessonId: String) async {
+        let actions = LessonPreviewActions(onUnauthorized: { await signOut() })
+        await UI2LinkCopy.run(
+            fetch: { try await actions.desktopLink(for: .lesson(id: lessonId)) },
+            write: UI2LinkCopy.write,
+            showToast: navigator.showToast,
+            report: { error in
+                AppState.shared.recordError(error, context: "StudyProgramHomeContainer.copyDesktopLink", surface: true,
+                                            friendlyMessage: UI2LinkCopy.failedMessage,
+                                            retry: { Task { await copyDesktopLink(lessonId) } })
+            })
+    }
+
     /// ui2-shell D27: a 401 ends the session; UI2Root then shows Login.
     @MainActor
     private func signOut() async {
@@ -554,6 +575,7 @@ struct StudyProgramHomeContainer: View {
     /// D4/D16: the chevron menu's choices, by row label.
     enum LessonMenuChoice: String {
         case previewLesson = "Preview lesson"
+        case copyDesktopLink = "Copy desktop link"
         case addActivity = "Add activity"
         case editLesson = "Edit lesson"
         case deleteLesson = "Delete lesson"
@@ -565,6 +587,7 @@ struct StudyProgramHomeContainer: View {
         var rows: [ActionMenuOverlay.ActionItem] = []
         if let lesson, previewVersionId(of: lesson) != nil {
             rows.append(.init(glyph: "eye", label: LessonMenuChoice.previewLesson.rawValue))
+            rows.append(.init(glyph: "copy", label: LessonMenuChoice.copyDesktopLink.rawValue))
         }
         rows.append(.init(glyph: "add-large-carbon", label: LessonMenuChoice.addActivity.rawValue))
         rows.append(.init(glyph: "edit", label: LessonMenuChoice.editLesson.rawValue))
