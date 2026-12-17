@@ -29,6 +29,6 @@ final class LineArtDesignTests: XCTestCase {
     func testDefaultPlacementsCarryTheLibraryKind() {
         let expected: [CoverTheme: String] = [.summit: "object", .doorway: "object", .northstar: "object",
                                               .stillwaters: "edge", .pathway: "edge", .vine: "edge"]
-        for (theme, kind) in expected { XCTAssertEqual(LineArtMapper.placement(defaultOf: theme)?.kind, kind, "\(theme)") }
+        for (theme, kind) in expected { XCTAssertEqual(LineArtMapper.placement(defaultOf: theme, in: .builtIn)?.kind, kind, "\(theme)") }
     }
 }

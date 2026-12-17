@@ -28,6 +28,7 @@ const safeEnv = {
   SESSION_SECRET: 'verifier-only', TEST_VERIFICATION_CODES: '123456,000000', EMBEDDINGS_WARMUP: 'false', SEMANTIC_EXPANSION_ENABLED: 'false',
   ANTHROPIC_API_KEY: '', API_BIBLE_KEY: '', CLOUDFLARE_API_TOKEN: '', APNS_KEY_ID: '', APNS_KEY_PATH: '', APNS_TEAM_ID: '',
   TWILIO_ACCOUNT_SID: '', TWILIO_AUTH_TOKEN: '', TWILIO_VERIFY_SERVICE_ID: '', TWILIO_PHONE_NUMBER: '', TWILIO_MESSAGING_SERVICE_SID: '',
+  PREVIEW_TOKEN_SECRET: process.env.PREVIEW_TOKEN_SECRET ?? '', MEMBER_APP_PORT: process.env.MEMBER_APP_PORT ?? '', MEMBER_APP_URL: process.env.MEMBER_APP_URL ?? '',
   R2_ENDPOINT: 'http://127.0.0.1:1', R2_ACCOUNT_ID: 'verifier', R2_ACCESS_KEY_ID: 'verifier', R2_SECRET_ACCESS_KEY: 'verifier', R2_BUCKET_NAME: 'verifier', R2_PUBLIC_URL: 'http://127.0.0.1:1/verifier',
 }
 
@@ -36,6 +37,9 @@ if (mode === 'setup') {
   noServerEnv()
   const env = { ...process.env, ...safeEnv, NODE_ENV: 'development', DATABASE_URL: 'postgresql://postgres:postgres@localhost:5434/postgres', DIRECT_URL: 'postgresql://postgres:postgres@localhost:5434/postgres' }
   run('npm', ['ci'], root, env)
+  run('npm', ['run', 'build'], join(root, 'packages/document'), env)
+  // D40, F14: the web app's Playwright projects.
+  run('npx', ['--no-install', 'playwright', 'install', 'webkit', 'chromium'], root, env)
   run('npx', ['--no-install', 'prisma', 'generate'], join(root, 'packages/server'), env)
 } else if (mode === 'db-prepare') {
   noServerEnv()

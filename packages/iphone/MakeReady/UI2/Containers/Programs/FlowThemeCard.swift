@@ -20,6 +20,8 @@ struct FlowThemeCard: View {
         let style: FlowThemeStyle?
         /// theme-artwork D14: the theme's default drawing — the card's copy carries none of the page's own drawings.
         var lineArt: [LineArtLayer.Item] = []
+        /// member-preview D11: the catalogue the card was built from.
+        var catalogue: DesignCatalogue
     }
 
     let state: State?
@@ -47,7 +49,7 @@ struct FlowThemeCard: View {
     /// The theme's layers under the page's blocks at the stack's frames; a citation draws as the theme styles it, and the
     /// band's citation draws in the band alone (D4, D9).
     private static func page(of state: State) -> some View {
-        let objects = ActivityThumbnail.objects(for: state.document)
+        let objects = ActivityThumbnail.objects(for: state.document, in: state.catalogue)
         let frames = BibleScripture.stackObjects(of: state.document).map(\.object)
         let citations = ActivityThumbnail.flowCitationPositions(of: state.document)
         let band = state.style?.citePlacement == .band ? citations.first : nil
@@ -101,12 +103,15 @@ struct FlowThemeCard: View {
     /// `media` resolves the copy's image to its url.
     @MainActor
     static func state(_ theme: BibleTheme?, page: ActivityDocument, stock: [StockPhoto],
-                      media: [String: MediaMapEntry]) -> State {
-        let applied = theme ?? BibleThemeCatalog.theme(id: "blank")
+                      media: [String: MediaMapEntry], catalogue: DesignCatalogue? = nil) -> State {
+        // nil = the served catalogue, resolved here on the main actor (a default argument is evaluated nonisolated).
+        let catalogue = catalogue ?? AppState.shared.designCatalogue
+        let applied = theme ?? BibleTheme.named("blank", in: catalogue)
         let copy = cardPage(page)
-        let document = applied.map { BibleTheming.apply($0, to: copy, stock: stock) } ?? copy
+        let document = applied.map { BibleTheming.apply($0, to: copy, stock: stock, in: catalogue) } ?? copy
         return State(document: document, background: ActivityViewerMapper.coverBackground(document.background, media: media),
-                     style: ActivitiesEditorMapper.flowTheme(for: document), lineArt: LineArtMapper.items(for: document))
+                     style: ActivitiesEditorMapper.flowTheme(for: document, in: catalogue),
+                     lineArt: LineArtMapper.items(for: document, in: catalogue), catalogue: catalogue)
     }
 
     /// theme-artwork D14: the page a card draws from — a copy without `content.lineArt`, so the card shows the theme's

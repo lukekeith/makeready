@@ -3,14 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "packages/server"
+    "packages/server",
+    "packages/document",
+    "packages/viewer-core",
+    "packages/web"
   ],
   "scripts": {
     "dev:server": "npm run dev --workspace=packages/server",
     "build": "npm run build --workspaces",
     "build:server": "npm run build --workspace=packages/server",
-    "test": "npm run test --workspaces",
-    "lint": "npm run lint --workspaces",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
     "ios:build-check": "./scripts/ios-build-check.sh",
     "clean": "rm -rf node_modules packages/server/node_modules packages/server/dist",
     "postinstall": "node scripts/restore-workspace-deps.mjs"

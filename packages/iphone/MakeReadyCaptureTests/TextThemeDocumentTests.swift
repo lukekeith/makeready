@@ -41,7 +41,7 @@ final class TextThemeDocumentTests: XCTestCase {
 
     func testApplyOnEmptyPageAddsTheThemeBox() {
         let paper = TextTheme.named("paper")!
-        let out = TextThemeDocument.apply(paper, to: emptyTextDocument(), stock: stock, measure: flat)
+        let out = TextThemeDocument.apply(paper, to: emptyTextDocument(), stock: stock, measure: flat, in: .builtIn)
         XCTAssertEqual(out.textObjects.count, 1)
         XCTAssertEqual(out.textObjects[0].text, "")
         XCTAssertEqual(out.textObjects[0].font, paper.font)
@@ -50,13 +50,13 @@ final class TextThemeDocumentTests: XCTestCase {
     }
 
     func testApplyKeepsObjectCount() {
-        let out = TextThemeDocument.apply(TextTheme.named("paper")!, to: textDocument(objectText: "Hi"), stock: stock, measure: flat)
+        let out = TextThemeDocument.apply(TextTheme.named("paper")!, to: textDocument(objectText: "Hi"), stock: stock, measure: flat, in: .builtIn)
         XCTAssertEqual(out.textObjects.count, 1)
         XCTAssertEqual(out.textObjects[0].text, "Hi")
     }
 
     func testBlankSlateOnEmptyPageAddsOnePlainBox() {
-        let out = TextThemeDocument.blankSlate(emptyTextDocument(), measure: flat)
+        let out = TextThemeDocument.blankSlate(emptyTextDocument(), measure: flat, in: .builtIn)
         XCTAssertEqual(out.textObjects.count, 1)
         XCTAssertEqual(out.textObjects[0].text, "")
         XCTAssertEqual(out.textObjects[0].font, TextThemeEngine.blankSlate.font)
@@ -65,7 +65,7 @@ final class TextThemeDocumentTests: XCTestCase {
 
     func testApplyPaper() {
         var doc = textDocument(objectText: "Short", rotation: 14, scale: 1.4, x: 300)
-        doc = TextThemeDocument.apply(TextTheme.named("paper")!, to: doc, stock: [], measure: flat)
+        doc = TextThemeDocument.apply(TextTheme.named("paper")!, to: doc, stock: [], measure: flat, in: .builtIn)
         let o = doc.textObjects[0]
         XCTAssertEqual(doc.themeId, "paper"); XCTAssertEqual(o.font, "serif"); XCTAssertEqual(o.weight, 700)
         XCTAssertEqual(o.transform.x, 220, accuracy: 0.01); XCTAssertEqual(o.transform.rotation, 0); XCTAssertEqual(o.transform.scale, 1)
@@ -76,7 +76,7 @@ final class TextThemeDocumentTests: XCTestCase {
 
     func testPhotoThemeKeepsOwnImage() {
         let doc = textDocument(objectText: "Hi", imageMediaId: "leader-photo")
-        let out = TextThemeDocument.apply(TextTheme.named("summit")!, to: doc, stock: stock, measure: flat)
+        let out = TextThemeDocument.apply(TextTheme.named("summit")!, to: doc, stock: stock, measure: flat, in: .builtIn)
         XCTAssertEqual(out.background.image?.mediaId, "leader-photo"); XCTAssertEqual(out.background.wash?.opacity, 0.45)
         XCTAssertEqual(out.background.wash?.color, "#000000")
     }
@@ -84,36 +84,36 @@ final class TextThemeDocumentTests: XCTestCase {
     func testPhotoThemeSetsStarterOverAStockImage() {
         let doc = textDocument(objectText: "Hi", imageMediaId: "m-river")
         XCTAssertTrue(TextThemeDocument.isStockImage(doc, stock: stock))
-        let out = TextThemeDocument.apply(TextTheme.named("summit")!, to: doc, stock: stock, measure: flat)
+        let out = TextThemeDocument.apply(TextTheme.named("summit")!, to: doc, stock: stock, measure: flat, in: .builtIn)
         XCTAssertEqual(out.background.image?.mediaId, "m-ridge")
     }
 
     func testMeadowHasNoWash() {
-        let out = TextThemeDocument.apply(TextTheme.named("meadow")!, to: textDocument(objectText: "Hi"), stock: stock, measure: flat)
+        let out = TextThemeDocument.apply(TextTheme.named("meadow")!, to: textDocument(objectText: "Hi"), stock: stock, measure: flat, in: .builtIn)
         XCTAssertNil(out.background.wash); XCTAssertEqual(out.background.color, "#13261A")
     }
 
     func testTintWritesWash() {
-        let out = TextThemeDocument.apply(TextTheme.named("violethour")!, to: textDocument(objectText: "Hi"), stock: stock, measure: flat)
+        let out = TextThemeDocument.apply(TextTheme.named("violethour")!, to: textDocument(objectText: "Hi"), stock: stock, measure: flat, in: .builtIn)
         XCTAssertEqual(out.background.wash?.color, "#34228C"); XCTAssertEqual(out.background.wash?.opacity, 0.80)
         XCTAssertEqual(out.background.image?.mediaId, "m-ridge")
     }
 
     func testWindowWritesItsGroundAndLake() {
-        let out = TextThemeDocument.apply(TextTheme.named("window")!, to: textDocument(objectText: "Hi"), stock: stock, measure: flat)
+        let out = TextThemeDocument.apply(TextTheme.named("window")!, to: textDocument(objectText: "Hi"), stock: stock, measure: flat, in: .builtIn)
         XCTAssertEqual(out.background.color, "#EFE7DA"); XCTAssertEqual(out.background.image?.mediaId, "m-lake")
     }
 
     func testAuroraGradient() {
-        let out = TextThemeDocument.apply(TextTheme.named("aurora")!, to: textDocument(objectText: "Hi"), stock: [], measure: flat)
+        let out = TextThemeDocument.apply(TextTheme.named("aurora")!, to: textDocument(objectText: "Hi"), stock: [], measure: flat, in: .builtIn)
         XCTAssertEqual(out.background.gradient?.base, "#0B1026"); XCTAssertEqual(out.background.gradient?.blobs.count, 2)
         XCTAssertNil(out.background.image)
     }
 
     func testBlankSlate() {
-        var doc = TextThemeDocument.apply(TextTheme.named("coral")!, to: textDocument(objectText: "Hi"), stock: [], measure: flat)
+        var doc = TextThemeDocument.apply(TextTheme.named("coral")!, to: textDocument(objectText: "Hi"), stock: [], measure: flat, in: .builtIn)
         doc.textObjects[0].themeOverrides = ["size"]
-        doc = TextThemeDocument.blankSlate(doc)
+        doc = TextThemeDocument.blankSlate(doc, in: .builtIn)
         let o = doc.textObjects[0]
         XCTAssertNil(doc.themeId); XCTAssertNil(doc.raw[path: ["theme"]])
         XCTAssertEqual(o.font, "sans"); XCTAssertEqual(o.weight, 400); XCTAssertEqual(o.size, 20.2, accuracy: 0.01)
@@ -123,23 +123,23 @@ final class TextThemeDocumentTests: XCTestCase {
     }
 
     func testReresolveWritesTheResolvedStyles() {
-        var doc = TextThemeDocument.apply(TextTheme.named("paper")!, to: textDocument(objectText: "Short"), stock: [], measure: flat)
+        var doc = TextThemeDocument.apply(TextTheme.named("paper")!, to: textDocument(objectText: "Short"), stock: [], measure: flat, in: .builtIn)
         doc.textObjects[0].themeOverrides = ["color"]
         doc.textObjects[0].color = "#FF0000"
         doc.textObjects[0].text = String(repeating: "a", count: 400)
-        let out = TextThemeDocument.reresolve(doc, measure: flat)
+        let out = TextThemeDocument.reresolve(doc, measure: flat, in: .builtIn)
         XCTAssertEqual(out.textObjects[0].color, "#FF0000"); XCTAssertEqual(out.textObjects[0].alignment, "left")
         XCTAssertEqual(out.raw[path: ["content", "verticalAnchor"]], .string("top"))
     }
 
     func testUnknownIdUntouched() {
         var doc = textDocument(objectText: String(repeating: "a", count: 400)); doc.themeId = "harvest-moon"
-        XCTAssertEqual(TextThemeDocument.reresolve(doc, measure: flat), doc)
+        XCTAssertEqual(TextThemeDocument.reresolve(doc, measure: flat, in: .builtIn), doc)
     }
 
     func testBiblePageUnaffected() {
         let bible = bibleDocument()
-        XCTAssertEqual(TextThemeDocument.reresolve(bible, measure: flat), bible)
+        XCTAssertEqual(TextThemeDocument.reresolve(bible, measure: flat, in: .builtIn), bible)
     }
 
     /// A text page with several canvas objects, each carrying overrides.
@@ -160,7 +160,7 @@ final class TextThemeDocumentTests: XCTestCase {
     }
 
     func testBlankSlateStacksSeveralObjects() {
-        let out = TextThemeDocument.blankSlate(multiDocument(["a", "b", "c"]), measure: flat)
+        let out = TextThemeDocument.blankSlate(multiDocument(["a", "b", "c"]), measure: flat, in: .builtIn)
         let gap = 12 * TextTheme.wu(1)
         let ys = out.textObjects.map { CGFloat($0.transform.y) }
         XCTAssertEqual(ys[1] - ys[0], 40 + gap, accuracy: 0.01); XCTAssertEqual(ys[2] - ys[1], 40 + gap, accuracy: 0.01)
@@ -173,19 +173,19 @@ final class TextThemeDocumentTests: XCTestCase {
     func testApplyClearsThemeOverrides() {
         let seeded = multiDocument(["a", "b"])
         XCTAssertEqual(seeded.textObjects[0].themeOverrides, ["size", "color"])
-        let out = TextThemeDocument.apply(TextTheme.named("paper")!, to: seeded, stock: [], measure: flat)
+        let out = TextThemeDocument.apply(TextTheme.named("paper")!, to: seeded, stock: [], measure: flat, in: .builtIn)
         XCTAssertTrue(out.textObjects.allSatisfy { $0.themeOverrides.isEmpty })
         XCTAssertNil(out.raw[path: ["content", "objects", 0, "themeOverrides"]])
     }
 
     func testReresolvePinsAnOverriddenSizeAndRewritesTheRest() {
-        var doc = TextThemeDocument.apply(TextTheme.named("paper")!, to: textDocument(objectText: "Short"), stock: [], measure: flat)
+        var doc = TextThemeDocument.apply(TextTheme.named("paper")!, to: textDocument(objectText: "Short"), stock: [], measure: flat, in: .builtIn)
         doc.textObjects[0].text = String(repeating: "a", count: 400)
         doc.textObjects[0].font = "mono"; doc.textObjects[0].size = 33; doc.textObjects[0].themeOverrides = ["size"]
-        let pinned = TextThemeDocument.reresolve(doc, measure: flat).textObjects[0]
+        let pinned = TextThemeDocument.reresolve(doc, measure: flat, in: .builtIn).textObjects[0]
         XCTAssertEqual(pinned.size, 33); XCTAssertEqual(pinned.font, "serif")
         doc.textObjects[0].themeOverrides = []
-        let free = TextThemeDocument.reresolve(doc, measure: flat).textObjects[0]
+        let free = TextThemeDocument.reresolve(doc, measure: flat, in: .builtIn).textObjects[0]
         XCTAssertNotEqual(free.size, 33); XCTAssertEqual(free.font, "serif")
     }
 
@@ -194,8 +194,8 @@ final class TextThemeDocumentTests: XCTestCase {
         raw[path: ["kind"]] = .string("bible")
         let bible = ActivityDocument(raw: raw)
         var themed = bible; themed.themeId = "paper"
-        XCTAssertEqual(TextThemeDocument.apply(TextTheme.named("paper")!, to: bible, stock: [], measure: flat), bible)
-        XCTAssertEqual(TextThemeDocument.blankSlate(bible, measure: flat), bible)
-        XCTAssertEqual(TextThemeDocument.reresolve(themed, measure: flat), themed)
+        XCTAssertEqual(TextThemeDocument.apply(TextTheme.named("paper")!, to: bible, stock: [], measure: flat, in: .builtIn), bible)
+        XCTAssertEqual(TextThemeDocument.blankSlate(bible, measure: flat, in: .builtIn), bible)
+        XCTAssertEqual(TextThemeDocument.reresolve(themed, measure: flat, in: .builtIn), themed)
     }
 }

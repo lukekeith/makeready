@@ -13,7 +13,7 @@ final class LessonPageImagesTests: XCTestCase {
     private static let run = UUID().uuidString
 
     private func cached(_ activity: ActivitySummary) -> Bool {
-        let key = ActivityThumbnail.key(for: activity, width: ActivityThumbnail.pageWidth)
+        let key = ActivityThumbnail.key(in: .builtIn, for: activity, width: ActivityThumbnail.pageWidth)
         return URL(string: key).flatMap { Ui2ImageCache.shared.image(for: $0) } != nil
     }
 
@@ -21,20 +21,20 @@ final class LessonPageImagesTests: XCTestCase {
         let a = summary("a"), b = summary("b"), c = summary("c"), images = LessonPageImages()
         var landed = 0
         _ = await ActivityThumbnail.seed([a], media: [:])
-        await images.show([a, b], media: [:], onLanded: { landed += 1 })
+        await images.show([a, b], media: [:], catalogue: .builtIn, onLanded: { landed += 1 })
         XCTAssertEqual([cached(a), cached(b), cached(c)], [true, true, false])
         XCTAssertEqual(landed, 2)
-        await images.show([b, c], media: [:], onLanded: { landed += 1 })
+        await images.show([b, c], media: [:], catalogue: .builtIn, onLanded: { landed += 1 })
         XCTAssertEqual([cached(a), cached(b), cached(c)], [false, true, true])
         XCTAssertEqual(landed, 3)
         images.clear()
         XCTAssertEqual([cached(a), cached(b), cached(c)], [false, false, false])
-        XCTAssertNotNil(Ui2ImageCache.shared.image(for: URL(string: ActivityThumbnail.key(for: a))!))
+        XCTAssertNotNil(Ui2ImageCache.shared.image(for: URL(string: ActivityThumbnail.key(in: .builtIn, for: a))!))
     }
 
     func testAPageDrawnAfterClosingIsDropped() async {
         let a = summary("late"), images = LessonPageImages()
-        await images.show([a], media: [:], seed: { activity in
+        await images.show([a], media: [:], catalogue: .builtIn, seed: { activity in
             let landed = await ActivityThumbnail.seed([activity], media: [:], width: ActivityThumbnail.pageWidth)
             images.clear()
             return landed
@@ -48,7 +48,7 @@ final class LessonPageImagesTests: XCTestCase {
         var ranBetween = [Bool]()
         var otherWork = false
         let other = Task { @MainActor in otherWork = true }
-        await images.show([a, b, c], media: [:], seed: { _ in
+        await images.show([a, b, c], media: [:], catalogue: .builtIn, seed: { _ in
             ranBetween.append(otherWork)
             otherWork = false
             Task { @MainActor in otherWork = true }
@@ -64,7 +64,7 @@ final class LessonPageImagesTests: XCTestCase {
         var drawn = [String]()
         var task: Task<Void, Never>?
         task = Task { @MainActor in
-            await images.show([a, b, c], media: [:], seed: { activity in
+            await images.show([a, b, c], media: [:], catalogue: .builtIn, seed: { activity in
                 drawn.append(activity.id)
                 task?.cancel()
                 return false

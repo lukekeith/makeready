@@ -21,12 +21,12 @@ final class StudyProgramHomeContainerTests: XCTestCase {
         }
         let lesson = Lesson(id: "l1", position: 1, title: "A",
                             activities: [summary("a2", 1, "Second"), summary("a1", 0, "First")])
-        let s = ActivityNewMapper.state(lesson: lesson)
+        let s = ActivityNewMapper.state(lesson: lesson, catalogue: .builtIn)
         XCTAssertEqual(s.slideIDs, ["a1", "a2", "placeholder"])
         XCTAssertEqual(s.slideLabels, ["First", "Second", "New activity"])
         // The existing chips carry their screenshots (the program-home rail's rule); the placeholder has none.
-        XCTAssertEqual(s.slideImages, [ActivityThumbnail.key(for: lesson.activities[1]),
-                                       ActivityThumbnail.key(for: lesson.activities[0]), ""])
+        XCTAssertEqual(s.slideImages, [ActivityThumbnail.key(in: .builtIn, for: lesson.activities[1]),
+                                       ActivityThumbnail.key(in: .builtIn, for: lesson.activities[0]), ""])
         XCTAssertEqual(s.activeID, "placeholder")
         XCTAssertEqual(s.pendingType, "")
         XCTAssertFalse(s.createFailed)
@@ -34,7 +34,7 @@ final class StudyProgramHomeContainerTests: XCTestCase {
 
     /// D17: a lesson missing from AppState shows the placeholder alone.
     func testActivityNewWithoutTheLessonShowsThePlaceholderAlone() {
-        let s = ActivityNewMapper.state(lesson: nil)
+        let s = ActivityNewMapper.state(lesson: nil, catalogue: .builtIn)
         XCTAssertEqual(s.slideIDs, ["placeholder"])
         XCTAssertEqual(s.slideLabels, ["New activity"])
     }
@@ -48,7 +48,7 @@ final class StudyProgramHomeContainerTests: XCTestCase {
     }
 
     func testImageURLsSkipEmpties() {
-        var s = StudyProgramHomeMapper.state(.init(name: "", program: nil, lessons: [], enrollments: [], failed: false, activeDay: 1),
+        var s = StudyProgramHomeMapper.state(.init(name: "", program: nil, lessons: [], enrollments: [], failed: false, activeDay: 1, catalogue: .builtIn),
                                              timeZone: .current)
         s.coverURL = "https://c"
         s.lessonSlideImages = [["https://s", ""]]
@@ -64,7 +64,7 @@ final class StudyProgramHomeContainerTests: XCTestCase {
         }
         let program: StudyProgram = decode(#"{"id":"p1","title":"Walk","createdAt":"2026-10-28T00:00:00Z","updatedAt":"2026-10-28T00:00:00Z"}"#)
         func shows(_ program: StudyProgram?, _ lessons: [Lesson]) -> Bool {
-            StudyProgramHomeMapper.state(.init(name: "", program: program, lessons: lessons, enrollments: [], failed: false, activeDay: 1),
+            StudyProgramHomeMapper.state(.init(name: "", program: program, lessons: lessons, enrollments: [], failed: false, activeDay: 1, catalogue: .builtIn),
                                          timeZone: .current).showsSortLessons
         }
         let two = [lesson("l1", position: 1), lesson("l2", position: 2)]
@@ -73,7 +73,7 @@ final class StudyProgramHomeContainerTests: XCTestCase {
 
     /// D12: the closures d2m delivered are the names the container calls.
     func testProgramPageTakesBothLessonClosures() {
-        let state = StudyProgramHomeMapper.state(.init(name: "", program: nil, lessons: [], enrollments: [], failed: false, activeDay: 1),
+        let state = StudyProgramHomeMapper.state(.init(name: "", program: nil, lessons: [], enrollments: [], failed: false, activeDay: 1, catalogue: .builtIn),
                                                  timeZone: .current)
         _ = StudyProgramHomeScreen(state: state, onAddActivity: { _ in }, onOpenLessonMenu: { _ in })
     }
@@ -95,6 +95,55 @@ final class StudyProgramHomeContainerTests: XCTestCase {
         XCTAssertEqual(StudyProgramHomeContainer.LessonMenuChoice(rawValue: rows[1].label), .editLesson)
     }
 
+    // MARK: member-preview D2, D8, D33 — the chevron's Preview lesson row
+
+    private func previewLesson(draft: String?, published: String? = nil, activities: Int = 2) -> Lesson {
+        let rows = (0..<activities).map { n in
+            #"{"id":"a\#(n)","activityKey":"k\#(n)","position":\#(activities - n),"kind":"text","title":"T","document":{"schemaVersion":1,"kind":"text"}}"#
+        }
+        let acts = rows.map { try! JSONDecoder.apiDecoder.decode(ActivitySummary.self, from: Data($0.utf8)) }
+        var lesson = Lesson(id: "L1", position: 1, title: "T", activities: acts)
+        lesson.draftVersionId = draft
+        lesson.publishedVersionId = published
+        return lesson
+    }
+
+    func testChevronPreviewIsFirstWithTheEyeGlyph() {
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, lesson: previewLesson(draft: "D1"))
+        XCTAssertEqual(rows.map(\.label), ["Preview lesson", "Add activity", "Edit lesson", "Delete lesson"])
+        XCTAssertEqual(rows.first?.glyph, "eye")
+        XCTAssertEqual(StudyProgramHomeContainer.LessonMenuChoice(rawValue: rows[0].label), .previewLesson)
+    }
+
+    func testChevronPreviewShowsForAPublishedOnlyLesson() {
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, lesson: previewLesson(draft: nil, published: "P1"))
+        XCTAssertEqual(rows.first?.label, "Preview lesson")
+    }
+
+    func testChevronPreviewHiddenWithNoVersion() {
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, lesson: previewLesson(draft: nil))
+        XCTAssertFalse(rows.contains { $0.label == "Preview lesson" })
+    }
+
+    func testChevronPreviewRoutesByEnvironment() {
+        let withDraft = previewLesson(draft: "D1", published: "P1")
+        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: withDraft, environment: .local),
+                       .lessonPreview(source: .lesson(id: "L1")))
+        // Off Local: the native viewer on the draft, at the lesson's first activity by position.
+        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: withDraft, environment: .staging),
+                       .activityViewer(lessonVersionId: "D1", activityId: "a1"))
+        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: nil, published: "P1"), environment: .production),
+                       .activityViewer(lessonVersionId: "P1", activityId: "a1"))
+    }
+
+    func testChevronPreviewWithNoVersionHasNoDestination() {
+        XCTAssertNil(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: nil), environment: .local))
+    }
+
+    func testNativePreviewOfALessonWithNoActivitiesHasNoDestination() {
+        XCTAssertNil(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: "D1", activities: 0), environment: .staging))
+    }
+
     /// lesson-polish D5: a lesson's sort icon is enabled from 2 activities, per lesson in position order.
     func testALessonSortsFromTwoActivities() {
         func lesson(_ position: Int, _ activities: Int) -> Lesson {
@@ -107,7 +156,7 @@ final class StudyProgramHomeContainerTests: XCTestCase {
         }
         let state = StudyProgramHomeMapper.state(.init(name: "", program: StudyProgram(id: "p1", name: "Walk"),
                                                        lessons: [lesson(3, 2), lesson(1, 0), lesson(2, 1), lesson(4, 3)],
-                                                       enrollments: [], failed: false, activeDay: 1), timeZone: .current)
+                                                       enrollments: [], failed: false, activeDay: 1, catalogue: .builtIn), timeZone: .current)
         XCTAssertEqual(state.lessonSortEnabled, [false, false, true, true])
     }
 

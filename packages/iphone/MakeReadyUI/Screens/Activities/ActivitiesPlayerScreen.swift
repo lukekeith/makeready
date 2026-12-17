@@ -41,6 +41,9 @@ struct ActivitiesPlayerScreen: View {
         var anchor: Int
         /// Points; positive moves toward the next page. 0 at rest.
         var drag: Double
+        /// R6/P5: the long-page bounce, in points. Positive moves the anchor page up (toward the next page), as `drag`
+        /// does; only the anchor page moves, as one piece with its pinned action. `drag` stays 0 during a bounce.
+        var overshoot: Double = 0
         /// C-133 `activePage` — the page on the viewport's midline; C-133 `morphProgress`.
         var activePage: Int
         var morphProgress: Double
@@ -208,6 +211,9 @@ struct ActivitiesPlayerScreen: View {
     }
 
     let state: State
+    /// member-preview D11: the design catalogue the canvases read their text theme from; the served one
+    /// from the host, the built-in one by default.
+    let catalogue: DesignCatalogue
     /// §2 `video`: the host's player in C-135's slot, per lesson index.
     let videoSlot: (Int) -> AnyView
     /// §2 `youtube`: the host's YouTube player in the page's slot, per lesson index.
@@ -245,6 +251,7 @@ struct ActivitiesPlayerScreen: View {
 
     init<PollPage: View, WritePage: View>(
         state: State,
+        catalogue: DesignCatalogue = .builtIn,
         videoSlot: @escaping (Int) -> AnyView = { _ in Self.slotStandIn },
         youtubeSlot: @escaping (Int) -> AnyView = { _ in Self.slotStandIn },
         onClose: @escaping () -> Void = {},
@@ -264,6 +271,7 @@ struct ActivitiesPlayerScreen: View {
         @ViewBuilder writePage: @escaping (Int) -> WritePage = { _ in EmptyView() }
     ) {
         self.state = state
+        self.catalogue = catalogue
         self.videoSlot = videoSlot
         self.youtubeSlot = youtubeSlot
         self.onClose = onClose
@@ -337,7 +345,8 @@ struct ActivitiesPlayerScreen: View {
                         .frame(width: width, height: height)
                         .clipped()
                         // §2 The stack: the anchor's top at −drag, a neighbour one viewport away.
-                        .offset(y: CGFloat(page.index - state.anchor) * height - CGFloat(state.drag))
+                        .offset(y: CGFloat(page.index - state.anchor) * height - CGFloat(state.drag)
+                            - (page.index == state.anchor ? CGFloat(state.overshoot) : 0))
                         // §3 Accessibility: "Activity n of N", mounted pages only, lesson order.
                         .accessibilityElement(children: .contain)
                         .accessibilityLabel("Activity \(page.index + 1) of \(state.pageCount)")
@@ -470,6 +479,7 @@ struct ActivitiesPlayerScreen: View {
             scrollOffset: CGFloat(page.inner),
             // §59 (D8, D13, D20): the theme's decorations, italic, case and line height.
             textTheme: page.themeId.flatMap { id in page.themeTier.map { (id, $0) } },
+            catalogue: catalogue,
             // activities-editor §64 (D7, D20): the drawings under the texts; never tappable.
             // §65.2: a Bible page's are drawn inside its content instead, so C-091 gets none.
             lineArt: page.kind == .bible ? [] : page.lineArt

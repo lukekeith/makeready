@@ -16,6 +16,8 @@ enum StudyProgramHomeMapper {
         var activeDay: Int
         /// The media the lessons' documents name (`AppState.mediaMap`), for the rail thumbnails.
         var media: [String: MediaMapEntry] = [:]
+        /// The design catalogue the thumbnails' keys name (member-preview D11).
+        var catalogue: DesignCatalogue
     }
 
     static func state(_ input: Input, timeZone: TimeZone) -> StudyProgramHomeScreen.State {
@@ -45,7 +47,7 @@ enum StudyProgramHomeMapper {
             lessonTitles: lessons.map { $0.title ?? "" },
             lessonDurations: lessons.map { lessonDuration(minutes(fromSeconds: $0.estimatedSeconds)) },
             lessonSlideImages: lessons.map { lesson in
-                lesson.activities.sorted { $0.position < $1.position }.map { slideImage($0, media: input.media, lessonTitle: lesson.title, day: lesson.position) }
+                lesson.activities.sorted { $0.position < $1.position }.map { slideImage($0, media: input.media, lessonTitle: lesson.title, day: lesson.position, in: input.catalogue) }
             },
             lessonSlideLabels: lessons.map { $0.activities.sorted { $0.position < $1.position }.map(\.title) },
             // activity-slide-type-icon (owner 2026-11-09): a picture-less slide shows its kind's C-086 glyph, and
@@ -85,9 +87,10 @@ enum StudyProgramHomeMapper {
     /// poster, else a YouTube clip's thumbnail; "" = the themed placeholder.
     /// A cover's key also carries the lesson's title and day (lesson-cover D20).
     static func slideImage(_ activity: ActivitySummary, media: [String: MediaMapEntry],
-                           lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil) -> String {
-        let rendered = ActivityThumbnail.key(for: activity, lessonTitle: lessonTitle, day: day,
-                                             dateLine: date.flatMap { ActivityThumbnail.coverDateLine(activity, day: day, date: $0) })
+                           lessonTitle: String? = nil, day: Int? = nil, date: Date? = nil,
+                           in catalogue: DesignCatalogue) -> String {
+        let rendered = ActivityThumbnail.key(in: catalogue, for: activity, lessonTitle: lessonTitle, day: day,
+                                             dateLine: date.flatMap { ActivityThumbnail.coverDateLine(activity, day: day, date: $0, in: catalogue) })
         if !rendered.isEmpty { return rendered }
         switch activity.document.renderable {
         case .video(let video):

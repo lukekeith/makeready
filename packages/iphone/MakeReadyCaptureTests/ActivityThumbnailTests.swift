@@ -19,14 +19,14 @@ final class ActivityThumbnailTests: XCTestCase {
     /// F13: the rail slide draws the scripture as the player does — verse numbers from `startNumber`, highlights kept,
     /// and no reference line of C-092's own (D10: the citation object is the only one).
     func testABibleThumbnailKeepsVerseNumbersAndHighlights() {
-        let o = ActivityThumbnail.objects(for: Self.bibleDoc)[0]
+        let o = ActivityThumbnail.objects(for: Self.bibleDoc, in: .builtIn)[0]
         XCTAssertEqual(o.listStyle, .bibleVerse); XCTAssertEqual(o.startNumber, 16); XCTAssertEqual(o.highlights.count, 1)
         XCTAssertNil(o.reference)
     }
 
     /// D5, D30: the rail slide draws the page's blocks where the stack puts them, in their own style.
     func testABibleThumbnailDrawsTheStack() {
-        let objects = ActivityThumbnail.objects(for: BibleEditorTests.bibleDoc)
+        let objects = ActivityThumbnail.objects(for: BibleEditorTests.bibleDoc, in: .builtIn)
         XCTAssertEqual(objects.count, 2)
         XCTAssertEqual(objects.map(\.pageLaidOut), [true, true])
         XCTAssertEqual(objects.map(\.transform.width), [376, 376])
@@ -38,14 +38,14 @@ final class ActivityThumbnailTests: XCTestCase {
 
     /// bible-themes F7: a themed Bible page's slide carries the theme's style; unthemed, unknown or non-flow carries none.
     func testAThemedBibleThumbnailCarriesTheStyle() {
-        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: BibleEditorTests.bibleDoc)
-        let style = try! XCTUnwrap(ActivityThumbnail.flowThemeStyle(of: themed))
-        XCTAssertEqual(style.quoteMarks, ActivitiesEditorMapper.flowTheme(for: themed)?.quoteMarks)
-        XCTAssertEqual(style.verseStyle, ActivitiesEditorMapper.flowTheme(for: themed)?.verseStyle)
-        XCTAssertNil(ActivityThumbnail.flowThemeStyle(of: BibleEditorTests.bibleDoc))
+        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: BibleEditorTests.bibleDoc, in: .builtIn)
+        let style = try! XCTUnwrap(ActivityThumbnail.flowThemeStyle(of: themed, in: .builtIn))
+        XCTAssertEqual(style.quoteMarks, ActivitiesEditorMapper.flowTheme(for: themed, in: .builtIn)?.quoteMarks)
+        XCTAssertEqual(style.verseStyle, ActivitiesEditorMapper.flowTheme(for: themed, in: .builtIn)?.verseStyle)
+        XCTAssertNil(ActivityThumbnail.flowThemeStyle(of: BibleEditorTests.bibleDoc, in: .builtIn))
         let unknown = themed.updating { $0[path: ["theme", "id"]] = .string("future-theme") }
-        XCTAssertNil(ActivityThumbnail.flowThemeStyle(of: unknown))
-        XCTAssertNil(ActivityThumbnail.flowThemeStyle(of: Self.bibleDoc))
+        XCTAssertNil(ActivityThumbnail.flowThemeStyle(of: unknown, in: .builtIn))
+        XCTAssertNil(ActivityThumbnail.flowThemeStyle(of: Self.bibleDoc, in: .builtIn))
     }
 
     /// D30: a tall page's thumbnail is still the top 440x956, drawn at the slide's size.
@@ -56,26 +56,26 @@ final class ActivityThumbnailTests: XCTestCase {
     }
 
     func testCanvasKindsGetAKeyAndOtherKindsDoNot() {
-        XCTAssertTrue(ActivityThumbnail.key(for: summary("a")).hasPrefix("activity-thumbnail://"))
-        XCTAssertFalse(ActivityThumbnail.key(for: summary("a", kind: "bible")).isEmpty)
+        XCTAssertTrue(ActivityThumbnail.key(in: .builtIn, for: summary("a")).hasPrefix("activity-thumbnail://"))
+        XCTAssertFalse(ActivityThumbnail.key(in: .builtIn, for: summary("a", kind: "bible")).isEmpty)
         let video = try! JSONDecoder.apiDecoder.decode(ActivitySummary.self, from: Data(
             ##"{"id":"v","activityKey":"k","position":0,"kind":"video","title":"V","document":{"schemaVersion":1,"kind":"video","content":{"videoId":"x"}}}"##.utf8))
-        XCTAssertEqual(ActivityThumbnail.key(for: video), "")
+        XCTAssertEqual(ActivityThumbnail.key(in: .builtIn, for: video), "")
     }
 
     func testTheKeyChangesWithTheDocument() {
-        XCTAssertEqual(ActivityThumbnail.key(for: summary("a")), ActivityThumbnail.key(for: summary("a")))
-        XCTAssertNotEqual(ActivityThumbnail.key(for: summary("a")), ActivityThumbnail.key(for: summary("a", text: "Changed")))
+        XCTAssertEqual(ActivityThumbnail.key(in: .builtIn, for: summary("a")), ActivityThumbnail.key(in: .builtIn, for: summary("a")))
+        XCTAssertNotEqual(ActivityThumbnail.key(in: .builtIn, for: summary("a")), ActivityThumbnail.key(in: .builtIn, for: summary("a", text: "Changed")))
     }
 
     func testTheMapperPutsTheRenderedKeyInTheRailForCanvasKinds() {
         let activity = summary("a")
-        XCTAssertEqual(StudyProgramHomeMapper.slideImage(activity, media: [:]), ActivityThumbnail.key(for: activity))
+        XCTAssertEqual(StudyProgramHomeMapper.slideImage(activity, media: [:], in: .builtIn), ActivityThumbnail.key(in: .builtIn, for: activity))
     }
 
     func testSeedRendersTheSlideIntoTheCacheOnce() async throws {
         let activity = summary("seeded-\(UUID().uuidString)")
-        let url = try XCTUnwrap(URL(string: ActivityThumbnail.key(for: activity)))
+        let url = try XCTUnwrap(URL(string: ActivityThumbnail.key(in: .builtIn, for: activity)))
         XCTAssertNil(Ui2ImageCache.shared.image(for: url))
         let first = await ActivityThumbnail.seed([activity], media: [:])
         XCTAssertTrue(first)
@@ -90,8 +90,8 @@ final class ActivityThumbnailTests: XCTestCase {
     /// D9, D20: the overlay's 220 pt render has its own key and size, so it never replaces a rail image.
     func testTheOverlaysRenderHasItsOwnKeyAndSize() async throws {
         let activity = summary("wide-\(UUID().uuidString)")
-        let rail = ActivityThumbnail.key(for: activity), page = ActivityThumbnail.key(for: activity, width: ActivityThumbnail.pageWidth)
-        XCTAssertEqual(rail, ActivityThumbnail.key(for: activity, width: 112))
+        let rail = ActivityThumbnail.key(in: .builtIn, for: activity), page = ActivityThumbnail.key(in: .builtIn, for: activity, width: ActivityThumbnail.pageWidth)
+        XCTAssertEqual(rail, ActivityThumbnail.key(in: .builtIn, for: activity, width: 112))
         XCTAssertFalse(rail.contains("w="))
         XCTAssertNotEqual(rail, page)
         _ = await ActivityThumbnail.seed([activity], media: [:], width: ActivityThumbnail.pageWidth)
@@ -112,7 +112,7 @@ final class ActivityThumbnailTests: XCTestCase {
 
     func testAFailedOrCancelledBackgroundFetchCachesNothing() async throws {
         let activity = summary("fail-\(UUID().uuidString)", imageId: "m1")
-        let url = try XCTUnwrap(URL(string: ActivityThumbnail.key(for: activity)))
+        let url = try XCTUnwrap(URL(string: ActivityThumbnail.key(in: .builtIn, for: activity)))
         let media = ["m1": MediaMapEntry(url: "https://cdn/m1.jpg", width: nil, height: nil, kind: "image", playbackUrl: nil,
                                          posterUrl: nil, durationSeconds: nil, uploaderName: nil)]
         let failed = await ActivityThumbnail.seed([activity], media: media, fetch: { _, _ in throw Offline() })
@@ -146,7 +146,7 @@ final class ActivityThumbnailTests: XCTestCase {
 
     /// Slides cached by an earlier render (the old cropped 33×44) get a new key, so they draw again.
     func testTheKeyCarriesTheRenderVersion() {
-        XCTAssertTrue(ActivityThumbnail.key(for: summary("a")).contains("r=\(ActivityThumbnail.renderVersion)"))
+        XCTAssertTrue(ActivityThumbnail.key(in: .builtIn, for: summary("a")).contains("r=\(ActivityThumbnail.renderVersion)"))
         XCTAssertGreaterThanOrEqual(ActivityThumbnail.renderVersion, 2)
     }
 
@@ -162,9 +162,9 @@ final class ActivityThumbnailTests: XCTestCase {
         let edited = PollContent(question: "Q2", options: [PollContent.PollOption(id: "a", label: "A")])
         XCTAssertEqual(ActivityThumbnail.kind(for: pollSummary(.empty)), .poll)
         XCTAssertEqual(ActivityThumbnail.kind(for: pollSummary(filled)), .poll)
-        XCTAssertFalse(ActivityThumbnail.key(for: pollSummary(.empty)).isEmpty)
-        XCTAssertFalse(ActivityThumbnail.key(for: pollSummary(filled)).isEmpty)
-        XCTAssertNotEqual(ActivityThumbnail.key(for: pollSummary(filled)), ActivityThumbnail.key(for: pollSummary(edited)))
+        XCTAssertFalse(ActivityThumbnail.key(in: .builtIn, for: pollSummary(.empty)).isEmpty)
+        XCTAssertFalse(ActivityThumbnail.key(in: .builtIn, for: pollSummary(filled)).isEmpty)
+        XCTAssertNotEqual(ActivityThumbnail.key(in: .builtIn, for: pollSummary(filled)), ActivityThumbnail.key(in: .builtIn, for: pollSummary(edited)))
     }
 
     /// Owner 2026-12-03: a filled poll renders (C-163 at the slide's size), as an empty one does.
@@ -201,7 +201,7 @@ final class ActivityThumbnailTests: XCTestCase {
     /// write-activity D19: a write's slide is its write page; `renderVersion` is 12 (theme-artwork D18; 10 since themed pages drew, text-themes D20).
     func testWriteSlideKindAndKey() {
         XCTAssertEqual(ActivityThumbnail.kind(for: writeSummary(title: "T")), .write)
-        XCTAssertFalse(ActivityThumbnail.key(for: writeSummary(title: "T")).isEmpty)
+        XCTAssertFalse(ActivityThumbnail.key(in: .builtIn, for: writeSummary(title: "T")).isEmpty)
         XCTAssertEqual(ActivityThumbnail.renderVersion, 12)
     }
 
@@ -233,9 +233,9 @@ final class ActivityThumbnailTests: XCTestCase {
         let bare = summary(kind: "youtube", videoId: "G-2e9mMf7E8", youtube: nil)
         let healed = summary(kind: "youtube", videoId: "G-2e9mMf7E8", youtube: .genesis(cover: "https://cdn/c.jpg"))
         XCTAssertEqual(ActivityThumbnail.kind(for: bare), .youtube)
-        XCTAssertFalse(ActivityThumbnail.key(for: bare).isEmpty)
-        XCTAssertNotEqual(ActivityThumbnail.key(for: bare), ActivityThumbnail.key(for: healed))
-        XCTAssertTrue(ActivityThumbnail.key(for: bare).contains("r=8"))
+        XCTAssertFalse(ActivityThumbnail.key(in: .builtIn, for: bare).isEmpty)
+        XCTAssertNotEqual(ActivityThumbnail.key(in: .builtIn, for: bare), ActivityThumbnail.key(in: .builtIn, for: healed))
+        XCTAssertTrue(ActivityThumbnail.key(in: .builtIn, for: bare).contains("r=8"))
     }
 
     // MARK: Cover (lesson-cover D20)
@@ -243,17 +243,17 @@ final class ActivityThumbnailTests: XCTestCase {
     func testTheCoverKeyChangesWithTitleAndDay() {
         let s = summary(kind: "cover", document: .cover())
         XCTAssertEqual(ActivityThumbnail.kind(for: s), .cover)
-        let k = ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2)
-        XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Mercy", day: 2))
-        XCTAssertNotEqual(k, ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 3))
+        let k = ActivityThumbnail.key(in: .builtIn, for: s, lessonTitle: "Grace", day: 2)
+        XCTAssertNotEqual(k, ActivityThumbnail.key(in: .builtIn, for: s, lessonTitle: "Mercy", day: 2))
+        XCTAssertNotEqual(k, ActivityThumbnail.key(in: .builtIn, for: s, lessonTitle: "Grace", day: 3))
         XCTAssertTrue(k.contains("r=12"))
     }
 
     /// D20d: the resolved date line is part of a cover's key.
     func testCoverThumbnailKeyCarriesDateLine() {
         let coverSummary = summary(kind: "cover", document: .cover())
-        let a = ActivityThumbnail.key(for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 5")
-        let b = ActivityThumbnail.key(for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 6")
+        let a = ActivityThumbnail.key(in: .builtIn, for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 5")
+        let b = ActivityThumbnail.key(in: .builtIn, for: coverSummary, lessonTitle: "T", day: 1, dateLine: "Jun 6")
         XCTAssertNotEqual(a, b)
         XCTAssertTrue(a.contains("r=12"))
     }
@@ -270,15 +270,15 @@ final class ActivityThumbnailTests: XCTestCase {
                                 document: .cover())
         let landed = await ActivityThumbnail.seed([s], media: [:], lessonTitle: "Seeded Grace", day: 7, cache: cache)
         XCTAssertTrue(landed)
-        XCTAssertNotNil(cache.image(for: URL(string: ActivityThumbnail.key(for: s, lessonTitle: "Seeded Grace", day: 7))!))
-        XCTAssertNil(cache.image(for: URL(string: ActivityThumbnail.key(for: s, lessonTitle: "Seeded Grace", day: 8))!))
+        XCTAssertNotNil(cache.image(for: URL(string: ActivityThumbnail.key(in: .builtIn, for: s, lessonTitle: "Seeded Grace", day: 7))!))
+        XCTAssertNil(cache.image(for: URL(string: ActivityThumbnail.key(in: .builtIn, for: s, lessonTitle: "Seeded Grace", day: 8))!))
     }
 
     func testTheSlideImageOfACoverCarriesTitleAndDay() {
         let s = ActivitySummary(id: "cover-slide", activityKey: "k", position: 0, kind: "cover", title: "Cover sheet",
                                 document: .cover())
-        XCTAssertEqual(StudyProgramHomeMapper.slideImage(s, media: [:], lessonTitle: "Grace", day: 2),
-                       ActivityThumbnail.key(for: s, lessonTitle: "Grace", day: 2))
+        XCTAssertEqual(StudyProgramHomeMapper.slideImage(s, media: [:], lessonTitle: "Grace", day: 2, in: .builtIn),
+                       ActivityThumbnail.key(in: .builtIn, for: s, lessonTitle: "Grace", day: 2))
     }
 
     private var coverContent: CoverContent { CoverContent(theme: .middle, eyebrowText: nil, subtitleText: "") }
@@ -292,8 +292,8 @@ final class ActivityThumbnailTests: XCTestCase {
     func testAFlowPageHasACanvasThumbnail() {
         let summary = summary(kind: "bible", document: ActivityViewerMapperTests.flowDoc)
         XCTAssertEqual(ActivityThumbnail.kind(for: summary), .canvas)
-        XCTAssertTrue(ActivityThumbnail.key(for: summary).contains("r=8"))
-        XCTAssertEqual(ActivityThumbnail.objects(for: ActivityViewerMapperTests.flowDoc).map(\.text),
+        XCTAssertTrue(ActivityThumbnail.key(in: .builtIn, for: summary).contains("r=8"))
+        XCTAssertEqual(ActivityThumbnail.objects(for: ActivityViewerMapperTests.flowDoc, in: .builtIn).map(\.text),
                        ["John 3:16", ActivityViewerMapperTests.v16, "A thought"])
     }
 
@@ -315,7 +315,7 @@ final class ActivityThumbnailTests: XCTestCase {
         let s = summary(kind: "youtube", videoId: "G-2e9mMf7E8", youtube: nil)
         let landed = await ActivityThumbnail.seed([s], media: [:], fetch: { _, _ in throw URLError(.badServerResponse) }, cache: cache)
         XCTAssertFalse(landed)
-        XCTAssertNil(cache.image(for: URL(string: ActivityThumbnail.key(for: s))!))
+        XCTAssertNil(cache.image(for: URL(string: ActivityThumbnail.key(in: .builtIn, for: s))!))
     }
 
     // MARK: text-themes D20: a themed page's slide
@@ -334,10 +334,10 @@ final class ActivityThumbnailTests: XCTestCase {
 
     /// D13, D20: a themed slide draws its text in the tier's style; an unknown id or an unthemed page draws none.
     func testThemedObjectsCarryTheTiersStyle() {
-        let themed = ActivityThumbnail.objects(for: ActivityDocumentFixture.text(objectText: "Short", themeId: "paper"))
+        let themed = ActivityThumbnail.objects(for: ActivityDocumentFixture.text(objectText: "Short", themeId: "paper"), in: .builtIn)
         XCTAssertEqual(themed[0].theme?.lineHeight, 1.18)
-        XCTAssertNil(ActivityThumbnail.objects(for: ActivityDocumentFixture.text(objectText: "Short", themeId: "harvest-moon"))[0].theme)
-        XCTAssertNil(ActivityThumbnail.objects(for: ActivityDocumentFixture.text(objectText: "Short"))[0].theme)
+        XCTAssertNil(ActivityThumbnail.objects(for: ActivityDocumentFixture.text(objectText: "Short", themeId: "harvest-moon"), in: .builtIn)[0].theme)
+        XCTAssertNil(ActivityThumbnail.objects(for: ActivityDocumentFixture.text(objectText: "Short"), in: .builtIn)[0].theme)
     }
 
     /// A themed page renders at the slide's size.
@@ -351,6 +351,6 @@ final class ActivityThumbnailTests: XCTestCase {
 extension ActivityThumbnail {
     /// Test-only: the rail key of a `text` activity holding `doc`.
     static func cacheKey(_ doc: ActivityDocument) -> String {
-        key(for: ActivitySummary(id: "t1", activityKey: "k", position: 0, kind: "text", title: "T", document: doc))
+        key(in: .builtIn, for: ActivitySummary(id: "t1", activityKey: "k", position: 0, kind: "text", title: "T", document: doc))
     }
 }

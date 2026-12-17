@@ -11,23 +11,33 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl \
  && rm -rf /var/lib/apt/lists/*
 
-# Install dependencies first (for better caching)
-COPY package*.json ./
-RUN npm install
+# Build context is the REPO ROOT (`docker build -f packages/server/Dockerfile .`): the server
+# depends on the workspace package @makeready/document, installed from the root lockfile.
+# Install dependencies first (for better caching): only the manifests, the lockfile and the
+# root postinstall hook it runs.
+COPY package.json package-lock.json ./
+COPY scripts/restore-workspace-deps.mjs ./scripts/
+COPY packages/server/package.json ./packages/server/
+COPY packages/document/package.json ./packages/document/
+RUN npm ci -w packages/server -w packages/document
 
 # Copy prisma schema and generate client
-COPY prisma ./prisma/
-RUN npx prisma generate
+COPY packages/server/prisma ./packages/server/prisma/
+RUN cd packages/server && npx prisma generate
 
-# Copy source code and build
-COPY . .
-RUN npm run build:only
+# Build the shared package first: the server's tsc and its runtime resolve it from dist
+COPY packages/document ./packages/document
+RUN npm run build -w packages/document
+
+# Copy server source code and build
+COPY packages/server ./packages/server
+RUN npm run build:only -w packages/server
 
 # Bake the embedding model into the image (Railway filesystem is ephemeral —
 # downloading from HuggingFace at runtime would repeat on every restart).
 # Also smoke-tests that onnxruntime inference works on this image.
 ENV HF_CACHE_DIR=/app/.hf-cache
-RUN node dist/scripts/prefetch-model.js
+RUN cd packages/server && node dist/scripts/prefetch-model.js
 
 # Download Atlas CLI (linux-amd64) for runtime migrations
 RUN apt-get update \
@@ -47,34 +57,45 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ffmpeg openssl \
  && rm -rf /var/lib/apt/lists/*
 
-# Copy package files
-COPY --from=builder /app/package*.json ./
+# Copy package files (the same manifests the builder installed from)
+COPY --from=builder /app/package.json /app/package-lock.json ./
+COPY --from=builder /app/scripts/restore-workspace-deps.mjs ./scripts/
+COPY --from=builder /app/packages/server/package.json ./packages/server/
+COPY --from=builder /app/packages/document/package.json ./packages/document/
 
 # Install only production dependencies
-RUN npm install --omit=dev
+RUN npm ci --omit=dev -w packages/server -w packages/document
 
-# Copy built application and prisma client
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/prisma ./prisma
+# The shared package, built: node resolves @makeready/document through the workspace symlink
+COPY --from=builder /app/packages/document/dist ./packages/document/dist
+
+# Prisma's generated client lives in the (hoisted) root node_modules
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder /app/src/generated ./dist/generated
+
+# The server runs from its own folder
+WORKDIR /app/packages/server
+
+# Copy built application and prisma schema
+COPY --from=builder /app/packages/server/dist ./dist
+COPY --from=builder /app/packages/server/prisma ./prisma
+COPY --from=builder /app/packages/server/src/generated ./dist/generated
 
 # Copy public folder if it exists
-COPY --from=builder /app/public ./public
+COPY --from=builder /app/packages/server/public ./public
 
 # Copy theme files for the loader and static serving
-COPY --from=builder /app/themes ./themes
+COPY --from=builder /app/packages/server/themes ./themes
 
 # Copy the line-art library file (read at runtime, never bundled)
-COPY --from=builder /app/data ./data
+COPY --from=builder /app/packages/server/data ./data
 
 # Copy pre-downloaded embedding model weights
-COPY --from=builder /app/.hf-cache ./.hf-cache
+COPY --from=builder /app/.hf-cache /app/.hf-cache
 ENV HF_CACHE_DIR=/app/.hf-cache
 
 # Copy Atlas migration files + binary so deploys can apply pending migrations
-COPY --from=builder /app/atlas ./atlas
+COPY --from=builder /app/packages/server/atlas ./atlas
 COPY --from=builder /app/bin/atlas ./bin/atlas
 
 # Set environment variables

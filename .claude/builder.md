@@ -17,6 +17,10 @@ apps:
     role: consumer
     commit: auto        # owner 2026-10-26: builder agents commit iPhone tasks and merge into the branch the work started from, no approval stop (released_artifact still governs compatibility checks)
     released_artifact: true
+  - name: web
+    path: packages/web/
+    role: consumer
+    commit: auto        # member-preview D25 (2026-12-16): the new member web app; its gates are the guarded web-*/viewer-core-types checks (F10)
 
 ticket:
   system: monday.com
@@ -35,11 +39,11 @@ agent_walk:
   copy: packages/server/bin/atlas, .mcp.json, scripts/builder-verify.mjs
   setup: npm ci && (cd packages/server && npx prisma generate)
   sync: npm ci && (cd packages/server && npx prisma generate)
-  env: PORT=3110 NODE_ENV=development DATABASE_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" DIRECT_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" CLIENT_URL="http://localhost:8102" API_URL="http://localhost:3110" TEST_VERIFICATION_CODES="123456,000000" GOOGLE_CLIENT_ID="walk-unconfigured" GOOGLE_CLIENT_SECRET="walk-unconfigured" GOOGLE_CALLBACK_URL="http://localhost:3110/auth/google/callback" SESSION_SECRET="walk-session-secret" R2_ENDPOINT="http://localhost:9010" R2_ACCOUNT_ID="walk" R2_ACCESS_KEY_ID="walk" R2_SECRET_ACCESS_KEY="walk" R2_BUCKET_NAME="makeready-walk" R2_PUBLIC_URL="http://localhost:9010/makeready-walk"
+  env: PORT=3110 NODE_ENV=development DATABASE_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" DIRECT_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" CLIENT_URL="http://localhost:8102" API_URL="http://localhost:3110" TEST_VERIFICATION_CODES="123456,000000" GOOGLE_CLIENT_ID="walk-unconfigured" GOOGLE_CLIENT_SECRET="walk-unconfigured" GOOGLE_CALLBACK_URL="http://localhost:3110/auth/google/callback" SESSION_SECRET="walk-session-secret" R2_ENDPOINT="http://localhost:9010" R2_ACCOUNT_ID="walk" R2_ACCESS_KEY_ID="walk" R2_SECRET_ACCESS_KEY="walk" R2_BUCKET_NAME="makeready-walk" R2_PUBLIC_URL="http://localhost:9010/makeready-walk" MEMBER_APP_PORT=5190
   reset: docker compose -p makeready up -d --force-recreate s3mock && for i in $(seq 1 60); do curl -sf -o /dev/null localhost:9010 && break; sleep 1; done && curl -sf -o /dev/null localhost:9010 && docker exec makeready-postgres dropdb -U postgres --if-exists --force makeready_walk && docker exec makeready-postgres createdb -U postgres makeready_walk && (cd packages/server && npm run migrate:apply && npm run db:seed) && if [ -f packages/server/fixtures/index.ts ]; then (cd packages/server && env NODE_ENV=development DATABASE_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" DIRECT_URL="postgresql://postgres:postgres@localhost:5434/makeready_walk" npm run fixtures:reset); fi
-  start: mkdir -p .builder && cd packages/server && exec npx tsx src/index.ts > ../../.builder/walk-server.log 2>&1
-  smoke: curl -sf -A 'Mozilla/5.0' localhost:3110/health && curl -sf -o /dev/null localhost:9010
-  stop: lsof -ti tcp:3110 -sTCP:LISTEN | xargs kill 2>/dev/null; for u in $(xcrun simctl list devices | sed -n 's/.*builder-walk-[^ ]* (\([0-9A-F-]*\)).*/\1/p'); do xcrun simctl shutdown "$u" 2>/dev/null; xcrun simctl delete "$u"; done; exit 0
+  start: mkdir -p .builder && { [ ! -f packages/web/vite.config.ts ] || (cd packages/web && MEMBER_API_TARGET=http://127.0.0.1:3110 npx --no-install vite --host --port 5190 > ../../.builder/walk-web.log 2>&1 &); } && cd packages/server && exec npx tsx src/index.ts > ../../.builder/walk-server.log 2>&1
+  smoke: curl -sf -A 'Mozilla/5.0' localhost:3110/health && curl -sf -o /dev/null localhost:9010 && { [ ! -f packages/web/vite.config.ts ] || curl -sf -o /dev/null localhost:5190; }
+  stop: lsof -ti tcp:5190 -sTCP:LISTEN | xargs kill 2>/dev/null; lsof -ti tcp:3110 -sTCP:LISTEN | xargs kill 2>/dev/null; for u in $(xcrun simctl list devices | sed -n 's/.*builder-walk-[^ ]* (\([0-9A-F-]*\)).*/\1/p'); do xcrun simctl shutdown "$u" 2>/dev/null; xcrun simctl delete "$u"; done; exit 0
 verify:
   workers: 2
   timeout: 30m
@@ -66,6 +70,12 @@ verify:
     server-fixture-types: { cwd: packages/server, run: npx --no-install tsc --noEmit -p fixtures, needs: [verify-safe], tiers: [commit, phase, merge] }
     server-schema: { cwd: packages/server, run: "npm run schema:validate", needs: [verify-safe], tiers: [phase, merge] }
     iphone-swiftlint: { cwd: packages/iphone, run: node ../../scripts/builder-verify.mjs swiftlint, compare: lines, needs: [verify-safe], tiers: [phase, merge] }
+    web-vitest: { run: "[ ! -f packages/web/vitest.config.ts ] || (cd packages/web && npx --no-install vitest run)", needs: [verify-safe], tiers: [commit, phase, merge] }
+    web-types: { run: "[ ! -f packages/web/tsconfig.json ] || (cd packages/web && npx --no-install tsc --noEmit)", needs: [verify-safe], tiers: [commit, phase, merge] }
+    viewer-core-types: { run: "[ ! -f packages/viewer-core/tsconfig.json ] || (cd packages/viewer-core && npx --no-install tsc --noEmit)", needs: [verify-safe], tiers: [commit, phase, merge] }
+    web-chrome-tokens: { run: "[ ! -f packages/web/scripts/check-chrome-tokens.mjs ] || (cd packages/web && node scripts/check-chrome-tokens.mjs)", needs: [verify-safe], tiers: [commit, phase, merge] }
+    web-build: { run: "[ ! -f packages/web/vite.config.ts ] || (cd packages/web && npm run build)", needs: [verify-safe], tiers: [phase, merge] }
+    web-playwright: { run: "[ ! -f packages/web/playwright.config.ts ] || (cd packages/web && npx --no-install playwright test)", needs: [verify-safe], tiers: [phase, merge] }
 ---
 
 # MakeReady — builder config

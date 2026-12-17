@@ -6,7 +6,7 @@ import XCTest
 final class ActivitiesEditorMapperTests: XCTestCase {
 
     func testFlagsOffAndFontsMapped() {
-        let s = ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a")
+        let s = ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a", catalogue: .builtIn)
         XCTAssertEqual([s.showsHighlightTool, s.showsEffectsTool, s.showsEyedropper], [false, false, false])
         // The screen takes the document's font KEYS and draws them as Poppins / Inter / Source Serif 4 /
         // Courier Prime itself (ActivitiesEditorScreen.font(_:)); a family name there would draw as sans.
@@ -22,17 +22,17 @@ final class ActivitiesEditorMapperTests: XCTestCase {
 
     /// text-themes D18: the page state carries the gate — on for a canvas text page, off for a Bible page.
     func testPageStateShowsThemeToolOnTextCanvas() {
-        XCTAssertTrue(ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a").showsThemeTool)
+        XCTAssertTrue(ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a", catalogue: .builtIn).showsThemeTool)
         XCTAssertFalse(ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a",
-                                                    kind: "bible").showsThemeTool)
+                                                    kind: "bible", catalogue: .builtIn).showsThemeTool)
     }
 
     /// poll-activity D18: a poll slide hosts the container's poll page, not a canvas.
     func testPollSlideMapsToPollCanvas() {
         let doc = ActivityDocument.poll(.empty, background: "#0E4A4D")
-        let state = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "poll")
+        let state = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "poll", catalogue: .builtIn)
         XCTAssertEqual(state.canvasContent, "poll")
-        XCTAssertEqual(ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a").canvasContent, "activity")
+        XCTAssertEqual(ActivitiesEditorMapper.state(document: .fixtureTwoObjects, media: [:], slides: [], activeID: "a", catalogue: .builtIn).canvasContent, "activity")
         XCTAssertTrue(ActivitiesEditorMapper.isPoll(doc))
         XCTAssertFalse(ActivitiesEditorMapper.isPoll(.fixtureTwoObjects))
     }
@@ -40,7 +40,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
     /// write-activity D3, D15: a write slide hosts the container's write page — its own canvas kind, never `readOnly`, never `poll`.
     func testWriteSlideMapsToWriteCanvas() {
         let doc = ActivityDocument.write(WriteContent(title: "T"), background: "#FFFFFF")
-        let state = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "write")
+        let state = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "write", catalogue: .builtIn)
         XCTAssertEqual(state.canvasContent, "write")
         XCTAssertTrue(ActivitiesEditorMapper.isWrite(doc))
         XCTAssertFalse(ActivitiesEditorMapper.isPoll(doc))
@@ -57,7 +57,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         ]
         for doc in docs {
             XCTAssertTrue(ActivitiesEditorMapper.isWrite(doc))
-            XCTAssertEqual(ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "write").canvasContent, "write")
+            XCTAssertEqual(ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "write", catalogue: .builtIn).canvasContent, "write")
         }
     }
 
@@ -65,12 +65,12 @@ final class ActivitiesEditorMapperTests: XCTestCase {
 
     /// D18: an unknown font key renders as `sans`.
     func testAnUnknownFontKeyRendersAsSans() {
-        let s = ActivitiesEditorMapper.state(document: .fixtureUnknownFont, media: [:], slides: [], activeID: "a")
+        let s = ActivitiesEditorMapper.state(document: .fixtureUnknownFont, media: [:], slides: [], activeID: "a", catalogue: .builtIn)
         XCTAssertEqual(s.objectFonts, ["sans"])
     }
 
     func testAnEditPatchesOnlyItsFields() throws {
-        let out = ActivitiesEditorMapper.apply(.fixture(index: 0, color: "#FF0000"), to: .fixtureTwoObjectsWithFutureFields)
+        let out = ActivitiesEditorMapper.apply(.fixture(index: 0, color: "#FF0000"), to: .fixtureTwoObjectsWithFutureFields, in: .builtIn)
         let json = try out.jsonObject()
         XCTAssertEqual(json.objects[0]["color"] as? String, "#FF0000")
         XCTAssertEqual(json.objects[0]["glow"] as? String, "soft")
@@ -80,7 +80,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
     /// D33: a transform edit writes x, y, scale and rotation and keeps the layout width.
     func testATransformEditKeepsTheWidth() throws {
         let edit = ActivitiesEditorScreen.ObjectEdit(index: 1, transform: .init(x: 100, y: 200, scale: 1.5, rotation: -8))
-        let json = try ActivitiesEditorMapper.apply(edit, to: .fixtureTwoObjectsWithFutureFields).jsonObject()
+        let json = try ActivitiesEditorMapper.apply(edit, to: .fixtureTwoObjectsWithFutureFields, in: .builtIn).jsonObject()
         let transform = try XCTUnwrap(json.objects[1]["transform"] as? [String: Any])
         XCTAssertEqual(transform["x"] as? Double, 100)
         XCTAssertEqual(transform["y"] as? Double, 200)
@@ -105,7 +105,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         }
         let media = ["m1": MediaMapEntry(url: "https://img/m1.jpg", width: nil, height: nil, kind: "image", playbackUrl: nil,
                                          posterUrl: nil, durationSeconds: nil, uploaderName: nil)]
-        let s = ActivitiesEditorMapper.state(document: doc, media: media, slides: [], activeID: "a")
+        let s = ActivitiesEditorMapper.state(document: doc, media: media, slides: [], activeID: "a", catalogue: .builtIn)
         XCTAssertEqual(s.pageColorHex, "#0E4A4D")
         XCTAssertEqual(s.pageImageURL, "https://img/m1.jpg")
         XCTAssertEqual([s.pageImageFocalX, s.pageImageFocalY], [0.2, 0.7])
@@ -171,7 +171,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
                                        "background": .object(["color": .string("#000000")]),
                                        "content": .object(["type": .string("youtube"), "youtubeVideoId": .string("abc")])])),
                                    estimatedSeconds: nil)
-        let images = ActivitiesEditorMapper.slideImages([text, clip], media: [:])
+        let images = ActivitiesEditorMapper.slideImages([text, clip], media: [:], in: .builtIn)
         XCTAssertEqual(images.count, 2)
         XCTAssertTrue(images[0].hasPrefix("activity-thumbnail://"))   // lesson order: position 0 first; a youtube chip is its page (D19)
         XCTAssertTrue(images[1].hasPrefix("activity-thumbnail://"))
@@ -197,7 +197,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
                 ])
             ])
         ]))
-        let s = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "bible")
+        let s = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a", kind: "bible", catalogue: .builtIn)
         let frames = try XCTUnwrap(BibleScripture.stack(of: doc)).frames.map { CGRect(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
         XCTAssertEqual(s.blocks, [
             .init(id: "t", kind: "text", text: "Grace", font: "sans", weight: 700, size: 20, lineHeight: nil, color: "#FFCC00",
@@ -220,49 +220,49 @@ final class ActivitiesEditorMapperTests: XCTestCase {
 
     func testALightSolidBackgroundGetsDarkIcons() {
         func solid(_ hex: String) -> ActivityBackground { ActivityBackground(color: hex, image: nil, wash: nil, motion: nil) }
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: solid("#FFFFFF")), .dark)
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: solid("#FFF4B0")), .dark)
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: solid("#0D101A")), .light)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: solid("#FFFFFF"), in: .builtIn), .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: solid("#FFF4B0"), in: .builtIn), .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: solid("#0D101A"), in: .builtIn), .light)
     }
 
     func testAGradientUsesTheMeanOfItsStops() {
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: gradient("#FFFFFF", ["#EEEEEE"])), .dark)
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: gradient("#000000", ["#333333"])), .light)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: gradient("#FFFFFF", ["#EEEEEE"]), in: .builtIn), .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: gradient("#000000", ["#333333"]), in: .builtIn), .light)
     }
 
     func testAHiddenGradientReadsAsItsSolidColour() {
         var background = gradient("#000000", ["#111111"])
         background.color = "#FFFFFF"
         background.gradient?.hidden = true
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: background), .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: background, in: .builtIn), .dark)
     }
 
     func testAnImageOrNoBackgroundKeepsLightIcons() {
         let image = ActivityBackground(color: "#FFFFFF", image: .init(mediaId: "m1", focal: nil), wash: nil, motion: nil)
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: image), .light)
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: nil), .light)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: image, in: .builtIn), .light)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: nil, in: .builtIn), .light)
     }
 
     func testAWindowThemeIsTonedFromItsPageColourNotItsPhoto() {
         let window = ActivityBackground(color: "#EFE7DA", image: .init(mediaId: "m1", focal: nil), wash: nil, motion: nil)
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: window, themeId: "window"), .dark)
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: window, themeId: "summit"), .light)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: window, themeId: "window", in: .builtIn), .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: window, themeId: "summit", in: .builtIn), .light)
     }
 
     func testAnOpaqueWashTonesThePhotoPage() {
         func washed(_ hex: String, _ opacity: Double) -> ActivityBackground {
             ActivityBackground(color: "#000000", image: .init(mediaId: "m1", focal: nil), wash: .init(color: hex, opacity: opacity), motion: nil)
         }
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: washed("#FFFFFF", 0.8)), .dark)
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: washed("#FFFFFF", 0.3)), .light)
-        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: washed("#0A4654", 0.8)), .light)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: washed("#FFFFFF", 0.8), in: .builtIn), .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: washed("#FFFFFF", 0.3), in: .builtIn), .light)
+        XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(for: washed("#0A4654", 0.8), in: .builtIn), .light)
     }
 
     func testTheStateCarriesTheToneForTextAndBibleOnly() {
         let white = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["background"]] = .object(["color": .string("#FFFFFF")]) }
-        XCTAssertEqual(ActivitiesEditorMapper.state(document: white, media: [:], slides: [], activeID: "a").toolbarTone, .dark)
-        XCTAssertEqual(ActivitiesEditorMapper.state(document: white, media: [:], slides: [], activeID: "a", kind: "bible").toolbarTone, .dark)
-        XCTAssertEqual(ActivitiesEditorMapper.state(document: white, media: [:], slides: [], activeID: "a", kind: "video").toolbarTone, .light)
+        XCTAssertEqual(ActivitiesEditorMapper.state(document: white, media: [:], slides: [], activeID: "a", catalogue: .builtIn).toolbarTone, .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.state(document: white, media: [:], slides: [], activeID: "a", kind: "bible", catalogue: .builtIn).toolbarTone, .dark)
+        XCTAssertEqual(ActivitiesEditorMapper.state(document: white, media: [:], slides: [], activeID: "a", kind: "video", catalogue: .builtIn).toolbarTone, .light)
     }
 
     // MARK: - text-activity-v2: the Background rail's state (D13, D14, D22)
@@ -270,7 +270,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
     func testStateDerivesTheBackgroundRail() throws {
         var rng = SeededRandom(seed: 10)
         let doc = ActivityNewContainer.textDocument(title: "T", palette: nil, rng: &rng)
-        let base = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a1")
+        let base = ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "a1", catalogue: .builtIn)
         let rail = ActivitiesEditorMapper.withBackgroundRail(base, document: doc)
         XCTAssertEqual(rail.backgroundOption, "gradient")
         XCTAssertEqual(rail.gradient?.blobs.count, 4)
@@ -419,15 +419,15 @@ final class ActivitiesEditorMapperTests: XCTestCase {
     /// D7, D11: on a themed page an edit adds its keys to the object's list, keeping the ones already there.
     func testAThemedEditAddsItsKeysToTheObjectsOverrides() {
         let themed = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["theme", "id"]] = .string("harvest-moon") }
-        var doc = ActivitiesEditorMapper.apply(.init(index: 1, size: 30), to: themed)
-        doc = ActivitiesEditorMapper.apply(.init(index: 1, color: "#FF0000"), to: doc)
+        var doc = ActivitiesEditorMapper.apply(.init(index: 1, size: 30), to: themed, in: .builtIn)
+        doc = ActivitiesEditorMapper.apply(.init(index: 1, color: "#FF0000"), to: doc, in: .builtIn)
         XCTAssertEqual(doc.textObjects[1].themeOverrides, ["size", "color"])
         XCTAssertEqual(doc.textObjects[0].themeOverrides, [])
     }
 
     /// D11: an unthemed page records no overrides.
     func testAnUnthemedEditRecordsNoOverrides() {
-        let doc = ActivitiesEditorMapper.apply(.init(index: 0, size: 30), to: .fixtureTwoObjects)
+        let doc = ActivitiesEditorMapper.apply(.init(index: 0, size: 30), to: .fixtureTwoObjects, in: .builtIn)
         XCTAssertEqual(doc.textObjects[0].themeOverrides, [])
         XCTAssertNil(doc.raw[path: ["content", "objects", 0, "themeOverrides"]])
     }
@@ -436,17 +436,17 @@ final class ActivitiesEditorMapperTests: XCTestCase {
     func testAThemedPageIgnoresPlacementEdits() {
         let themed = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["theme", "id"]] = .string("harvest-moon") }
         let move = ActivitiesEditorScreen.ObjectEdit(index: 0, width: 200, transform: .init(x: 10, y: 10, scale: 2, rotation: 30))
-        XCTAssertEqual(ActivitiesEditorMapper.apply(move, to: themed), themed)
-        XCTAssertEqual(ActivitiesEditorMapper.apply(move, to: .fixtureTwoObjects).textObjects[0].transform.x, 10)
+        XCTAssertEqual(ActivitiesEditorMapper.apply(move, to: themed, in: .builtIn), themed)
+        XCTAssertEqual(ActivitiesEditorMapper.apply(move, to: .fixtureTwoObjects, in: .builtIn).textObjects[0].transform.x, 10)
     }
 
     /// D12 ruling (final review): a style edit that changes the measured height re-places the stack inside the zone, so
     /// a size override on the first object pushes the second below it with the theme's gap.
     func testASizeOverrideOnAThemedPageReplacesTheStack() throws {
         let paper = try XCTUnwrap(TextTheme.named("paper"))
-        let applied = TextThemeDocument.apply(paper, to: .fixtureTwoObjects, stock: [])
-        let edited = ActivitiesEditorMapper.apply(.init(index: 0, size: 60), to: applied)
-        let tier = try XCTUnwrap(TextThemeEngine.drawTier(edited))
+        let applied = TextThemeDocument.apply(paper, to: .fixtureTwoObjects, stock: [], in: .builtIn)
+        let edited = ActivitiesEditorMapper.apply(.init(index: 0, size: 60), to: applied, in: .builtIn)
+        let tier = try XCTUnwrap(TextThemeEngine.drawTier(edited, in: .builtIn))
         let objects = edited.textObjects
         func height(_ o: TextObject) -> CGFloat {
             TextThemeEngine.measureWithUIKit(o.text, o.font, o.weight, CGFloat(o.size), paper.lineHeight(tier), CGFloat(o.transform.width))
@@ -461,23 +461,23 @@ final class ActivitiesEditorMapperTests: XCTestCase {
     /// D12: a colour override changes no height, so placement stays as stored.
     func testAColourOverrideOnAThemedPageKeepsPlacement() throws {
         let paper = try XCTUnwrap(TextTheme.named("paper"))
-        let applied = TextThemeDocument.apply(paper, to: .fixtureTwoObjects, stock: [])
+        let applied = TextThemeDocument.apply(paper, to: .fixtureTwoObjects, stock: [], in: .builtIn)
         let moved = applied.updating { $0[path: ["content", "objects", 1, "transform", "y"]] = .number(777) }
-        let edited = ActivitiesEditorMapper.apply(.init(index: 0, color: "#FF0000"), to: moved)
+        let edited = ActivitiesEditorMapper.apply(.init(index: 0, color: "#FF0000"), to: moved, in: .builtIn)
         XCTAssertEqual(edited.textObjects[1].transform.y, 777)
     }
 
     /// D10: a style edit on a page of an unknown theme id re-places nothing.
     func testASizeOverrideOnAnUnknownThemeKeepsPlacement() {
         let unknown = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["theme", "id"]] = .string("harvest-moon") }
-        let edited = ActivitiesEditorMapper.apply(.init(index: 0, size: 60), to: unknown)
+        let edited = ActivitiesEditorMapper.apply(.init(index: 0, size: 60), to: unknown, in: .builtIn)
         XCTAssertEqual(edited.textObjects.map(\.transform), unknown.textObjects.map(\.transform))
     }
 
     /// D19: the state locks placement on a text page with any theme id, known or not, and never on a Bible page.
     func testPlacementLockedFollowsTheThemeId() {
         func locked(_ doc: ActivityDocument, kind: String = "text") -> Bool {
-            ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "", kind: kind).placementLocked
+            ActivitiesEditorMapper.state(document: doc, media: [:], slides: [], activeID: "", kind: kind, catalogue: .builtIn).placementLocked
         }
         let unknown = ActivityDocument.fixtureTwoObjects.updating { $0[path: ["theme", "id"]] = .string("harvest-moon") }
         XCTAssertTrue(locked(unknown))
@@ -490,7 +490,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         let doc = ActivityDocumentFixture.text(objectText: String(repeating: "a", count: 400), themeId: "paper", verticalAnchor: "top")
         let s = ActivitiesEditorMapper.pageState(doc)
         XCTAssertEqual(s.themeId, "paper"); XCTAssertEqual(s.themeTier, .long); XCTAssertEqual(s.verticalAnchor, .top)
-        XCTAssertNil(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "x", themeId: "harvest-moon")))
+        XCTAssertNil(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "x", themeId: "harvest-moon"), in: .builtIn))
     }
 
     /// text-edit-in-place D5, D6: a themed page's state carries the theme's demo line as its placeholder; unthemed has none.
@@ -502,10 +502,10 @@ final class ActivitiesEditorMapperTests: XCTestCase {
 
     /// D20: the drawn tier is the stored anchor's (`top` → long) or else the count's — the page is never re-resolved.
     func testTheDrawnTierFollowsTheStoredAnchorThenTheCount() {
-        XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper", verticalAnchor: "top")), .long)
-        XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper")), .short)
-        XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: String(repeating: "a", count: 200), themeId: "paper")), .medium)
-        XCTAssertNil(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short")))
+        XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper", verticalAnchor: "top"), in: .builtIn), .long)
+        XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short", themeId: "paper"), in: .builtIn), .short)
+        XCTAssertEqual(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: String(repeating: "a", count: 200), themeId: "paper"), in: .builtIn), .medium)
+        XCTAssertNil(TextThemeEngine.drawTier(ActivityDocumentFixture.text(objectText: "Short"), in: .builtIn))
     }
 
     /// D17, D12: ten short lines that overflowed the short tier were stored at the medium size; the page draws the tier
@@ -515,10 +515,10 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         let paper = TextTheme.named("paper")!
         // The short size overflows the zone; the medium size fits.
         let overflowsShort: TextThemeEngine.Measure = { _, _, _, size, _, _ in size >= paper.size(.short) ? 2000 : 100 }
-        let applied = TextThemeDocument.apply(paper, to: ActivityDocumentFixture.text(objectText: lines), stock: [], measure: overflowsShort)
+        let applied = TextThemeDocument.apply(paper, to: ActivityDocumentFixture.text(objectText: lines), stock: [], measure: overflowsShort, in: .builtIn)
         XCTAssertEqual(TextThemeEngine.tier(forCount: TextThemeEngine.characterCount([lines])), .short)
         XCTAssertEqual(applied.textObjects[0].size, Double(paper.size(.medium)))
-        XCTAssertEqual(TextThemeEngine.drawTier(applied), .medium)
+        XCTAssertEqual(TextThemeEngine.drawTier(applied, in: .builtIn), .medium)
     }
 
     /// D11: a size the leader set by hand says nothing about the tier — the page draws the count's.
@@ -527,7 +527,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
             raw[path: ["content", "objects", .index(0), "size"]] = .number(21)
             raw[path: ["content", "objects", .index(0), "themeOverrides"]] = .array([.string("size")])
         }
-        XCTAssertEqual(TextThemeEngine.drawTier(doc), .short)
+        XCTAssertEqual(TextThemeEngine.drawTier(doc, in: .builtIn), .short)
     }
 
     /// D10, D20: an unknown id is carried with no tier (no decorations); an unthemed page carries neither.
@@ -541,7 +541,7 @@ final class ActivitiesEditorMapperTests: XCTestCase {
     /// D20: a Bible page with a theme id draws nothing from it.
     func testABiblePageCarriesNoTheme() {
         let s = ActivitiesEditorMapper.state(document: ActivityDocumentFixture.text(objectText: "x", themeId: "paper"),
-                                             media: [:], slides: [], activeID: "", kind: "bible")
+                                             media: [:], slides: [], activeID: "", kind: "bible", catalogue: .builtIn)
         XCTAssertNil(s.themeId); XCTAssertNil(s.themeTier)
     }
 }
@@ -575,7 +575,7 @@ enum ActivityDocumentFixture {
 extension ActivitiesEditorMapper {
     /// Test-only: a `text` page's Idle state with no media and no rail.
     static func pageState(_ doc: ActivityDocument) -> ActivitiesEditorScreen.State {
-        state(document: doc, media: [:], slides: [], activeID: "")
+        state(document: doc, media: [:], slides: [], activeID: "", catalogue: .builtIn)
     }
 }
 

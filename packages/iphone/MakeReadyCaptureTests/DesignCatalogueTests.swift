@@ -1,0 +1,191 @@
+import XCTest
+@testable import MakeReady
+
+/// member-preview D10, D11, D19, D36: C5 decodes into `AppState.designCatalogue`, cache-first, in its own disk file;
+/// offline leaves the built-in catalogue; a value this build can't draw is flagged, not dropped.
+@MainActor
+final class DesignCatalogueTests: XCTestCase {
+
+    private var directory: URL!
+
+    override func setUpWithError() throws {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent("design-catalogue-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private var cache: DesignCatalogueCache { DesignCatalogueCache(directory: directory) }
+
+    /// The committed catalogue file, the way C5 serves it: `version` is the hash the ETag carries.
+    private static func servedFile(version: String, mutate: (inout [String: Any]) -> Void = { _ in }) throws -> Data {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("server/data/design-catalogue.json")
+        var body = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        body["version"] = version
+        mutate(&body)
+        return try JSONSerialization.data(withJSONObject: body)
+    }
+
+    private func stub(json: Data) -> StubAPIClient {
+        let api = StubAPIClient()
+        api.stub("GET", "/api/design-catalogue", json: String(decoding: json, as: UTF8.self))
+        return api
+    }
+
+    private func actions(_ api: StubAPIClient, _ state: AppState) -> DesignCatalogueActions {
+        DesignCatalogueActions(api: api, state: state, cache: cache, environment: .local)
+    }
+
+    func testDecodesC5AndReplacesBuiltIn() async throws {
+        let s = AppState()
+        await actions(stub(json: try Self.servedFile(version: "abc")), s).load()
+        XCTAssertEqual(s.designCatalogue.version, "abc")
+        XCTAssertEqual(try cache.read(environment: .local)?.version, "abc")
+        XCTAssertEqual(s.designCatalogue.textThemes.count, 24)
+    }
+
+    func testOfflineFallsBackToBuiltIn() async {
+        let api = StubAPIClient()
+        api.errorToThrow = URLError(.notConnectedToInternet)
+        let s = AppState()
+        await actions(api, s).load()
+        XCTAssertEqual(s.designCatalogue.textThemes.map(\.id), DesignCatalogue.builtIn.textThemes.map(\.id))
+        XCTAssertEqual(s.designCatalogue.version, DesignCatalogue.builtInVersion)
+        XCTAssertNil(s.activeSurfacedError, "no top banner for a background load")
+        XCTAssertEqual(api.ifNoneMatchSent, [nil])
+    }
+
+    func test304KeepsCachedCopy() async throws {
+        var v1 = DesignCatalogue.builtIn
+        v1.version = "v1"
+        try cache.write(v1, environment: .local)
+        let api = StubAPIClient()
+        api.stub("GET", "/api/design-catalogue", status: 304, json: "")
+        let s = AppState()
+        await actions(api, s).load()
+        XCTAssertEqual(s.designCatalogue.version, "v1")
+        XCTAssertEqual(try cache.read(environment: .local)?.version, "v1")
+        XCTAssertEqual(api.ifNoneMatchSent, ["\"v1\""])
+    }
+
+    func testCachedCopyIsInStateWhenTheRequestFails() async throws {
+        var v1 = DesignCatalogue.builtIn
+        v1.version = "v1"
+        try cache.write(v1, environment: .local)
+        let api = StubAPIClient()
+        api.errorToThrow = URLError(.notConnectedToInternet)
+        let s = AppState()
+        await actions(api, s).load()
+        XCTAssertEqual(s.designCatalogue.version, "v1")
+    }
+
+    func testServed200ReplacesTheCachedCopyOnDisk() async throws {
+        var v1 = DesignCatalogue.builtIn
+        v1.version = "v1"
+        try cache.write(v1, environment: .local)
+        let s = AppState()
+        await actions(stub(json: try Self.servedFile(version: "v2")), s).load()
+        XCTAssertEqual(s.designCatalogue.version, "v2")
+        XCTAssertEqual(try cache.read(environment: .local)?.version, "v2")
+    }
+
+    func testCacheIsPerEnvironment() throws {
+        try cache.write(DesignCatalogue.builtIn, environment: .local)
+        XCTAssertNil(try cache.read(environment: .production))
+    }
+
+    func testCacheSurvivesPersistedStateVersionBump() throws {
+        var v1 = DesignCatalogue.builtIn
+        v1.version = "v1"
+        try cache.write(v1, environment: .local)
+        // A state file of another schema version is discarded whole by `StatePersistence.load()`.
+        let stateFile = directory.appendingPathComponent("app_state_local.json")
+        try Data(#"{"schemaVersion":\#(PersistedState.currentSchemaVersion - 1)}"#.utf8).write(to: stateFile)
+        XCTAssertNil(StatePersistence(fileURL: stateFile).load())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stateFile.path))
+        XCTAssertEqual(try cache.read(environment: .local)?.version, "v1")
+    }
+
+    func testUnknownDecorationIsNotDrawable() throws {
+        let data = try Self.servedFile(version: "abc") { body in
+            var themes = body["textThemes"] as? [[String: Any]] ?? []
+            var added = themes[0]
+            added["id"] = "t-new"
+            added["decorations"] = [["kind": "sparkle"]]
+            themes.append(added)
+            body["textThemes"] = themes
+        }
+        let c = try JSONDecoder().decode(DesignCatalogue.self, from: data)
+        XCTAssertFalse(c.textThemes.first { $0.id == "t-new" }!.drawable)
+        XCTAssertEqual(c.textThemes.count, 25, "an unknown value still decodes")
+        XCTAssertEqual(c.drawableTextThemes.count, 24, "and is left out of a picker")
+    }
+
+    func testUnknownBibleVerseCiteBackgroundAndLineArtAreNotDrawable() throws {
+        let data = try Self.servedFile(version: "abc") { body in
+            var themes = body["bibleThemes"] as? [[String: Any]] ?? []
+            func variant(_ id: String, _ change: (inout [String: Any]) -> Void) {
+                var t = themes[0]
+                t["id"] = id
+                change(&t)
+                themes.append(t)
+            }
+            variant("verse") { $0["verse"] = "confetti" }
+            variant("cite") { $0["cite"] = "floating" }
+            variant("bg") { $0["background"] = ["kind": "video"] }
+            variant("art") { t in
+                var art = (themes.first { $0["lineArt"] is [String: Any] }?["lineArt"] as? [String: Any]) ?? [:]
+                art["artKey"] = "no-such-drawing"
+                t["lineArt"] = art
+            }
+            body["bibleThemes"] = themes
+        }
+        let c = try JSONDecoder().decode(DesignCatalogue.self, from: data)
+        for id in ["verse", "cite", "bg", "art"] {
+            XCTAssertFalse(c.bibleThemes.first { $0.id == id }!.drawable, id)
+        }
+        XCTAssertEqual(c.drawableBibleThemes.count, 24)
+    }
+
+    func testUnknownCoverFamilyIsNotDrawable() throws {
+        let data = try Self.servedFile(version: "abc") { body in
+            var designs = body["coverDesigns"] as? [[String: Any]] ?? []
+            var added = designs[0]
+            added["id"] = "hologram"
+            added["family"] = "hologram"
+            designs.append(added)
+            body["coverDesigns"] = designs
+        }
+        let c = try JSONDecoder().decode(DesignCatalogue.self, from: data)
+        XCTAssertFalse(c.coverDesigns.first { $0.id == "hologram" }!.drawable)
+        XCTAssertEqual(c.drawableCoverDesigns.count, 24)
+    }
+
+    /// The committed file and today's Swift catalogues describe the same set, and this build draws all of it.
+    func testBuiltInMatchesTheServedFileAndEveryEntryIsDrawable() throws {
+        let served = try JSONDecoder().decode(DesignCatalogue.self, from: Self.servedFile(version: "abc"))
+        XCTAssertEqual(served.textThemes.map(\.id), DesignCatalogue.builtIn.textThemes.map(\.id))
+        XCTAssertEqual(served.coverDesigns.map(\.id), DesignCatalogue.builtIn.coverDesigns.map(\.id))
+        XCTAssertEqual(served.bibleThemes.map(\.id), DesignCatalogue.builtIn.bibleThemes.map(\.id).filter { $0 != "blank" })
+        XCTAssertEqual(served.drawableTextThemes.count, served.textThemes.count)
+        XCTAssertEqual(served.drawableBibleThemes.count, served.bibleThemes.count)
+        XCTAssertEqual(served.drawableCoverDesigns.count, served.coverDesigns.count)
+        XCTAssertEqual(DesignCatalogue.builtIn.drawableTextThemes.count, DesignCatalogue.builtIn.textThemes.count)
+        XCTAssertEqual(DesignCatalogue.builtIn.drawableBibleThemes.count, DesignCatalogue.builtIn.bibleThemes.count)
+        XCTAssertEqual(DesignCatalogue.builtIn.drawableCoverDesigns.count, DesignCatalogue.builtIn.coverDesigns.count)
+        for (builtIn, file) in zip(DesignCatalogue.builtIn.textThemes, served.textThemes) {
+            XCTAssertEqual(builtIn.ink, file.ink, builtIn.id)
+            XCTAssertEqual(builtIn.lineArt?.artKey, file.lineArt?.artKey, builtIn.id)
+        }
+    }
+
+    func testCatalogueRoundTripsThroughTheCacheFile() throws {
+        let served = try JSONDecoder().decode(DesignCatalogue.self, from: Self.servedFile(version: "abc"))
+        try cache.write(served, environment: .staging)
+        XCTAssertEqual(try cache.read(environment: .staging), served)
+    }
+}

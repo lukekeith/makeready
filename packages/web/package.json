@@ -1,0 +1,32 @@
+{
+  "name": "@makeready/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check:chrome": "node scripts/check-chrome-tokens.mjs"
+  },
+  "dependencies": {
+    "@makeready/document": "*",
+    "@makeready/viewer-core": "*",
+    "hls.js": "^1.5.17",
+    "mobx": "^6.13.5",
+    "mobx-react-lite": "^4.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "happy-dom": "*",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

@@ -68,13 +68,13 @@ struct CoverTheme: RawRepresentable, Hashable {
 /// (`docs/features/lesson-themes/design-proof.html` §Covers, 393 wide) × 440/393; `middle` and
 /// `center` keep today's wu values.
 struct CoverDesign {
-    /// §2 — the five families.
-    enum Family {
+    /// §2 — the five families. Raw values are the served catalogue's (member-preview D11).
+    enum Family: String {
         case fullPhoto, photoShape, colourised, solid, lineArt
     }
 
-    /// §4 — where a slot sits on the page.
-    enum Anchor {
+    /// §4 — where a slot sits on the page. Raw values are the served catalogue's (member-preview D11).
+    enum Anchor: String {
         case top, centre, bottom
     }
 
@@ -344,6 +344,57 @@ struct CoverDesign {
     // swiftlint:enable function_body_length
 }
 
+// MARK: - Data (member-preview D11)
+
+extension CoverDesign {
+    /// member-preview D11: the design `id` in a served (or the built-in) catalogue. An id the catalogue does not
+    /// hold, or a family this build cannot draw, gets `middle` (D22) — the catalogue's, else the built-in one. A line
+    /// art this build cannot draw is only dropped from the design (`init(entry:)`), never the whole design.
+    static func resolve(id: String, in designs: DesignCatalogue) -> CoverDesign {
+        if let entry = designs.coverDesigns.first(where: { $0.id == id }),
+           let design = CoverDesign(entry: entry) {
+            return design
+        }
+        if let middle = designs.coverDesigns.first(where: { $0.id == CoverTheme.middle.rawValue }),
+           let design = CoverDesign(entry: middle) {
+            return design
+        }
+        return of(.middle)
+    }
+
+    /// A catalogue entry as a design; nil for a family this build cannot draw (D11).
+    init?(entry: DesignCatalogue.CoverDesignEntry) {
+        guard let family = Family(rawValue: entry.family) else { return nil }
+        func slot(_ slot: DesignCatalogue.CoverSlot) -> SlotStyle {
+            SlotStyle(font: slot.font, weight: Self.weight(wire: slot.weight), italic: slot.italic,
+                      size: CGFloat(slot.size), color: slot.color, uppercase: slot.uppercase,
+                      anchor: Anchor(rawValue: slot.anchor) ?? .centre, lineHeight: slot.lineHeight.map { CGFloat($0) })
+        }
+        self.init(
+            family: family, eyebrow: slot(entry.eyebrow), title: slot(entry.title), subtitle: slot(entry.subtitle),
+            wash: entry.wash.map { ($0.color, $0.opacity) }, starterStockId: entry.starterStockId,
+            solidColor: entry.solidColor, baseColor: entry.baseColor,
+            lineArt: entry.lineArt.flatMap { DesignCatalogue.Known.drawable($0) ? ($0.artKey, $0.item) : nil })
+    }
+
+    /// The served weight (400 · 500 · 700) of a slot weight, and back; any other number reads as the nearest.
+    static func wireWeight(_ weight: CanvasTextObject.Weight) -> Int {
+        switch weight {
+        case .regular: return 400
+        case .medium: return 500
+        case .bold: return 700
+        }
+    }
+
+    static func weight(wire: Int) -> CanvasTextObject.Weight {
+        switch wire {
+        case ..<450: return .regular
+        case ..<600: return .medium
+        default: return .bold
+        }
+    }
+}
+
 /// C-173 CoverPage — the lesson cover page, drawn by one of the 24 catalogue `CoverDesign`s (any
 /// other id as `middle`, D22).
 ///
@@ -470,16 +521,22 @@ struct CoverPage: View {
     /// effect; defaulted to a no-op.
     var onTextFrames: (TextFrames) -> Void = { _ in }
 
+    /// §4 `design` (member-preview D11): the recipe this page draws — the caller's, resolved from the catalogue it
+    /// reads; defaults to `state.theme` in `DesignCatalogue.builtIn`.
+    let design: CoverDesign
+
     /// Which of §2's layers this copy of the page draws: all of them, or — around placed line art
     /// on a design with shapes — the shapes pass under the drawings and the texts pass over them.
     private var layer: CoverLayer = .all
 
     init(state: State,
+         design: CoverDesign? = nil,
          onChangeText: @escaping (Slot, String) -> Void = { _, _ in },
          onTapText: @escaping (Slot) -> Void = { _ in },
          onTapPage: @escaping () -> Void = {},
          onTextFrames: @escaping (TextFrames) -> Void = { _ in }) {
         self.state = state
+        self.design = design ?? CoverDesign.resolve(id: state.theme.rawValue, in: .builtIn)
         self.onChangeText = onChangeText
         self.onTapText = onTapText
         self.onTapPage = onTapPage
@@ -509,8 +566,6 @@ struct CoverPage: View {
         let text: String
         let isPlaceholder: Bool
     }
-
-    private var design: CoverDesign { CoverDesign.of(state.theme) }
 
     /// D14 shorthand: a proof value in wu.
     private func u(_ proof: CGFloat) -> CGFloat { CoverDesign.wu(proof) }

@@ -54,7 +54,7 @@ describe('line art library file', () => {
   })
 
   it('the production image and the dev container carry data/', () => {
-    expect(readFileSync(resolve(__dirname, '../../../Dockerfile'), 'utf8')).toMatch(/COPY --from=builder \/app\/data \.\/data/)
-    expect(readFileSync(resolve(__dirname, '../../../../../docker-compose.yml'), 'utf8')).toMatch(/\.\/packages\/server\/data:\/app\/data/)
+    expect(readFileSync(resolve(__dirname, '../../../Dockerfile'), 'utf8')).toMatch(/COPY --from=builder \/app\/packages\/server\/data \.\/data/)
+    expect(readFileSync(resolve(__dirname, '../../../../../docker-compose.yml'), 'utf8')).toMatch(/\.\/packages\/server\/data:\/app\/packages\/server\/data/)
   })
 })

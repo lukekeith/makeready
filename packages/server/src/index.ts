@@ -36,6 +36,8 @@ import searchRoutes from './routes/search.js'
 import preferencesRoutes from './routes/preferences.js'
 import programsRoutes from './routes/programs.js'
 import lessonsRoutes from './routes/lessons.js'
+import designCatalogueRoutes from './routes/design-catalogue.js'
+import previewRoutes from './routes/preview.js'
 import lessonVersionsRoutes from './routes/lesson-versions.js'
 import scheduledLessonsRoutes from './routes/scheduled-lessons.js'
 import contentActivitiesRoutes from './routes/content-activities.js'
@@ -248,6 +250,9 @@ app.use('/themes', express.static(themesPath, {
   },
 }))
 
+// The read-only preview payload (member-preview C3): the token is the only credential; no session is read, so it mounts first
+app.use('/api/preview', previewRoutes)
+
 // Session middleware (must be before passport)
 // Uses PostgreSQL for session storage so sessions persist across server restarts
 app.use(
@@ -326,6 +331,9 @@ app.get('/health', async (_req, res) => {
 
 // System status endpoint
 app.use('/api/status', statusRoutes)
+
+// The design catalogue (member-preview C5): public, ETag
+app.use('/api/design-catalogue', designCatalogueRoutes)
 
 // Public beta application routes (Google-authenticated submission, no app access granted)
 app.use('/api/beta', betaRoutes)

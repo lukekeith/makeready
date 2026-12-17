@@ -75,6 +75,7 @@ final class CalendarLessonMenuTests: XCTestCase {
             })
         h.model = CalendarLessonMenu.Model(ops: ops, report: { [unowned h] _ in h.failures += 1 })
         h.model.push = { [unowned h] in h.pushed.append($0) }
+        h.model.webPreview = { false }
         return h
     }
 
@@ -110,6 +111,28 @@ final class CalendarLessonMenuTests: XCTestCase {
         XCTAssertEqual(t.pushed, [.activityViewer(lessonVersionId: "v1", activityId: "a",
                                          scheduledDate: CalendarLessonMenu.Model.scheduledDate(of: lesson()))])
         XCTAssertNotNil(CalendarLessonMenu.Model.scheduledDate(of: lesson()))
+    }
+
+    /// member-preview D8, D16: on Local the web viewer opens on the scheduled lesson (C2), loading nothing natively.
+    func testPreviewOnLocalPushesTheWebViewer() async {
+        let t = make(); t.model.webPreview = { true }
+        await run(t, "Preview lesson")
+        XCTAssertEqual(t.calls, [])
+        XCTAssertEqual(t.pushed, [.lessonPreview(source: .scheduledLesson(id: "s1"))])
+    }
+
+    func testPreviewOnLocalNeedsAScheduledLesson() async {
+        let t = make(); t.model.webPreview = { true }
+        await run(t, "Preview lesson", event: lesson(schedule: nil))
+        XCTAssertTrue(t.pushed.isEmpty)
+    }
+
+    func testPreviewOffLocalStaysNative() async {
+        let t = make(); t.model.webPreview = { false }
+        await run(t, "Preview lesson")
+        XCTAssertEqual(t.calls, ["load v1"])
+        XCTAssertEqual(t.pushed.count, 1)
+        if case .activityViewer = t.pushed[0] {} else { XCTFail("expected the native viewer, got \(t.pushed[0])") }
     }
 
     func testEditPushesTheEditorPinnedToTheReturnedVersion() async {

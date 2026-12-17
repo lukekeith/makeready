@@ -20,14 +20,14 @@ final class LessonPageImages {
 
     /// Draws `activities`, in the order given, and keeps only their pages. `seed` draws one and says whether it
     /// landed; the default is the 220 pt render. `onLanded` runs after each page that landed and is still wanted.
-    func show(_ activities: [ActivitySummary], media: [String: MediaMapEntry], seed: Seed? = nil,
+    func show(_ activities: [ActivitySummary], media: [String: MediaMapEntry], catalogue: DesignCatalogue, seed: Seed? = nil,
               context: @escaping Context = { _ in (nil, nil) }, onLanded: () -> Void) async {
         let seed = seed ?? { activity in
             let lesson = context(activity)
             return await ActivityThumbnail.seed([activity], media: media, width: ActivityThumbnail.pageWidth,
-                                                lessonTitle: lesson.title, day: lesson.day)
+                                                lessonTitle: lesson.title, day: lesson.day, catalogue: catalogue)
         }
-        let urls = activities.map { Self.url(for: $0, lesson: context($0)) }
+        let urls = activities.map { Self.url(for: $0, lesson: context($0), in: catalogue) }
         wanted = Set(urls.compactMap { $0 })
         for url in held.subtracting(wanted) {
             cache.remove(for: url)
@@ -57,8 +57,8 @@ final class LessonPageImages {
         held = []
     }
 
-    private static func url(for activity: ActivitySummary, lesson: (title: String?, day: Int?)) -> URL? {
-        URL(string: ActivityThumbnail.key(for: activity, width: ActivityThumbnail.pageWidth,
+    private static func url(for activity: ActivitySummary, lesson: (title: String?, day: Int?), in catalogue: DesignCatalogue) -> URL? {
+        URL(string: ActivityThumbnail.key(in: catalogue, for: activity, width: ActivityThumbnail.pageWidth,
                                           lessonTitle: lesson.title, day: lesson.day))
     }
 }

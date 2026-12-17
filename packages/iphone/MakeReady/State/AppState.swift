@@ -118,6 +118,11 @@ final class AppState {
     /// persisted — loaded by `LineArtActions.loadLibrary()` and cleared with the session.
     var lineArt: [LineArtDrawing] = []
 
+    /// member-preview D10, D11, D36: the served design catalogue (`GET /api/design-catalogue`) the editor's pickers
+    /// and renderers and the native viewer read. Starts as the built-in catalogue (the offline and first-launch
+    /// fallback); `DesignCatalogueActions.load()` puts the disk copy, then the served one, in its place.
+    var designCatalogue: DesignCatalogue = .builtIn
+
     /// Scheduled lessons: the per-enrollment, dated lessons, each pointing at the lesson version its
     /// group reads. Their activities are the version's rail summaries, written by
     /// `EnrollmentActions.getEnrollmentDetails`.
@@ -1116,6 +1121,7 @@ final class AppState {
         mediaMap = [:]
         stockPhotos = [:]
         lineArt = []
+        designCatalogue = .builtIn
         programEnrollments.clear()
         templates.clear()
         notifications.clear()

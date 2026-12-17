@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseActivityDocument } from '../src/services/activity-document.js'
 import {
-  COVER_ACTIVITY_TITLE, COVER_DESIGNS, coverDocumentForDesign, designNeedsPhoto, newCoverDocument,
+  COVER_ACTIVITY_TITLE, getCoverDesigns, coverDocumentForDesign, designNeedsPhoto, newCoverDocument,
 } from '../src/services/lesson-cover-document.js'
 
 describe('lesson cover document', () => {
@@ -18,7 +18,7 @@ describe('lesson cover document', () => {
 
   it('the catalogue is the 24 iPhone designs in order with their recipes', () => {
     const w = (color: string, opacity: number) => ({ color, opacity })
-    expect(COVER_DESIGNS.map((d) => [d.id, d.family, d.solidColor, d.wash])).toEqual([
+    expect(getCoverDesigns().map((d) => [d.id, d.family, d.solidColor, d.wash])).toEqual([
       ['middle', 'fullPhoto', null, null], ['center', 'fullPhoto', null, null], ['poster', 'fullPhoto', null, null],
       ['viewfinder', 'fullPhoto', null, null], ['whisper', 'fullPhoto', null, null],
       ['band', 'photoShape', null, null], ['split', 'photoShape', null, null], ['arch', 'photoShape', null, null],
@@ -47,7 +47,7 @@ describe('lesson cover document', () => {
   })
 
   it("every design's document passes the cover schema", () => {
-    for (const d of COVER_DESIGNS) {
+    for (const d of getCoverDesigns()) {
       const doc = coverDocumentForDesign({ designId: d.id, mediaId: d.solidColor ? null : '00000000-0000-4000-8000-000000000001', title: 'T' })
       expect(parseActivityDocument(doc, 'cover').ok).toBe(true)
     }

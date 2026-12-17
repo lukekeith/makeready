@@ -1,0 +1,421 @@
+/* The viewer itself: the stage, its pages and the rail. Lesson geometry (01 section 8's measured rail) lives here, not in src/chrome. */
+.viewer-frame {
+  position: relative;
+  margin: 0 auto;
+}
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background: var(--color-layout-background);
+}
+
+.pager-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  will-change: transform;
+}
+
+.viewer-placeholder {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+/* The end page (C-136): the checkmark, title and label centred above the Close button, which sits inside the page margins
+   30 above the bottom safe area. */
+.end-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding: var(--space-page-margin) var(--space-page-margin) calc(env(safe-area-inset-bottom, 0px) + 30px);
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.end-page-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-section-gap);
+}
+
+.end-page-titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-gap);
+}
+
+/* Owner 2026-12-16: a 160 × 160 circle and a checkmark, 2 px strokes in the green of the app's confirmation mark (C-109,
+   color-success), drawn in each time the page arrives (the pager sets
+   `data-active` on the active page): the circle from 12 o'clock, then the check. Each dash is its stroke's length. */
+.end-check {
+  flex: none;
+  overflow: visible;
+}
+
+.end-check-circle {
+  stroke: var(--color-success);
+  stroke-dasharray: 497;
+  stroke-dashoffset: 497;
+}
+
+.end-check-mark {
+  stroke: var(--color-success);
+  stroke-dasharray: 84;
+  stroke-dashoffset: 84;
+}
+
+.pager-page[data-active='true'] .end-check-circle {
+  animation: end-check-draw 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.15s forwards;
+}
+
+.pager-page[data-active='true'] .end-check-mark {
+  animation: end-check-draw 0.35s cubic-bezier(0.33, 1, 0.68, 1) 0.8s forwards;
+}
+
+@keyframes end-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .end-check-circle,
+  .end-check-mark {
+    stroke-dashoffset: 0;
+  }
+
+  .pager-page[data-active='true'] .end-check-circle,
+  .pager-page[data-active='true'] .end-check-mark {
+    animation: none;
+  }
+}
+
+/* C-048 PageActionButton, prominent: the action button every page uses — full width, 44 tall (11 above and below the
+   20 row, inside a 1 px ring), white with a black bold label; the whole button at 0.6 while pressed. */
+.page-action-button {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 11px 16px;
+  border: 1px solid var(--color-text-primary);
+  border-radius: calc(var(--radius-card) + 1px);
+  background: var(--color-text-primary);
+  color: var(--color-black);
+  font: var(--type-page-action-label-lg);
+  letter-spacing: var(--type-page-action-label-lg-tracking);
+  white-space: nowrap;
+}
+
+.page-action-button:active {
+  opacity: 0.6;
+}
+
+.end-page-title {
+  margin: 0;
+  font: var(--type-hero-title);
+}
+
+.end-page-label {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+}
+
+/* C-133 ActivityRail's 23 × 88 frame, its vertical centre at 81 % of the stage, its right edge 28 in — with no pill behind
+   the marks (owner 2026-12-16). The pager paints every mark's place, size and paint each frame (Rail.tsx `paintRail`), so
+   the capsule moves with the stack, in a layer per tone: white marks on a dark ground, black on a light one, each with a
+   faint halo of the other for a busy photo or text passing behind. */
+.rail {
+  position: absolute;
+  top: 81%;
+  right: 28px;
+  width: 23px;
+  height: 88px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.rail-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 1;
+  transition: opacity 0.1s linear;
+}
+
+/* Owner 2026-12-16: after two still seconds the rail fades out; a touch brings it back over 100 ms (Pager `wakeRail`). */
+.rail[data-idle='true'] .rail-layer {
+  opacity: 0;
+  transition: opacity 0.4s ease-out;
+}
+
+.rail-layer[data-tone='light'] {
+  --rail-mark: #fff;
+  --rail-thumb: #000;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.45));
+}
+
+.rail-layer[data-tone='dark'] {
+  --rail-mark: #000;
+  --rail-thumb: #fff;
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.5));
+}
+
+/* Every mark is 4 wide with 2 px corners; its height and opacity come from its distance to the capsule. */
+.rail-slot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 2px;
+  background: var(--rail-mark);
+  opacity: 0;
+  will-change: transform, height, opacity;
+}
+
+/* C-133 §2 Thumb: 4 × 8, the other tone, on the capsule while at rest on a page that scrolls; in over 100 ms, out at once. */
+.rail-thumb {
+  position: absolute;
+  left: 9.5px;
+  width: 4px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--rail-thumb);
+  opacity: 0;
+}
+
+.rail-layer[data-thumb='true'] .rail-thumb {
+  opacity: 1;
+  transition: opacity 0.1s linear;
+}
+
+/* Video and YouTube pages: the player sits on the page background, a presenter line below it. */
+.video-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-stack-gap);
+  padding: var(--space-page-margin);
+  box-sizing: border-box;
+}
+
+.video-stack {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: var(--space-meta-gap);
+}
+
+.video-player {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--color-ink-950);
+}
+
+.video-more {
+  position: relative;
+  align-self: flex-end;
+}
+
+.video-more-button {
+  background: var(--color-scrim);
+}
+
+.video-menu {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-layout-border);
+  border-radius: var(--radius-card);
+  background: var(--color-layout-background);
+  white-space: nowrap;
+}
+
+.video-menu-item {
+  padding: var(--space-button-padding) var(--space-card-padding);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-primary);
+  font: var(--type-body);
+}
+
+.video-processing {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-meta-gap);
+  border-radius: var(--radius-card);
+  background: var(--color-layout-background);
+  text-align: center;
+}
+
+.video-processing-title,
+.video-presenter-name {
+  margin: 0;
+  font: var(--type-body);
+}
+
+.video-processing-body,
+.video-presenter-subtitle {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+}
+
+.video-presenter {
+  text-align: center;
+}
+
+/* Poll and write pages: a prompt and the control, on the page background. Typing and choosing work; nothing is sent. */
+.input-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--space-stack-gap);
+  padding: var(--space-page-margin);
+  box-sizing: border-box;
+}
+
+.input-page-label {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-overline);
+  text-align: center;
+}
+
+.input-page-prompt {
+  margin: 0;
+  font: var(--type-title-card);
+  text-align: center;
+}
+
+.input-page-description {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+  text-align: center;
+}
+
+.poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-meta-gap);
+}
+
+.poll-option {
+  padding: var(--space-button-padding) var(--space-card-padding);
+  border: 1px solid var(--color-layout-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card-background);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+  text-align: left;
+}
+
+.poll-option[aria-checked='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-20);
+}
+
+/* The write page: C-166 as the iPhone draws it (WriteActivityScreen) — top-aligned below the host's close button (the
+   top inset, its 44 circle, then space-section-gap), the title and description, then the caret and placeholder row. */
+.write-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--space-row-gap);
+  padding: calc(env(safe-area-inset-top, 0px) + 44px + var(--space-section-gap)) var(--space-page-margin) var(--space-row-gap);
+  box-sizing: border-box;
+}
+
+/* Everything on the write page, moved up as one while the text reaches the keyboard (WritePage `keyboardShift`). */
+.write-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-row-gap);
+  transition: transform 0.2s ease-out;
+}
+
+.write-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-element-gap);
+}
+
+/* C-166 FL-1: SF Pro Bold 26/32 has no type token. */
+.write-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: 700 26px/32px var(--type-family);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* C-166 FL-2: SF Pro Regular 16/22. */
+.write-description {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: 400 16px/22px var(--type-family);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The notes row: 24 tall, the caret flush against the placeholder. */
+.write-input {
+  display: flex;
+  min-height: 24px;
+  align-items: flex-start;
+}
+
+/* C-166 FL-3: a static 3×24 caret. */
+.write-caret {
+  flex: none;
+  width: 3px;
+  height: 24px;
+  background: var(--color-white-50);
+}
+
+.write-field {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  padding: 2px 0;
+  box-sizing: border-box;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  caret-color: var(--color-white-50);
+  font: var(--type-title-card);
+  resize: none;
+  overflow: hidden;
+}
+
+.write-field::placeholder {
+  color: var(--color-white-20);
+  opacity: 1;
+}
