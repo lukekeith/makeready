@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/lesson-theme-picker
-head: 3c745ef3
+head: 8c4fad01
 ticket: none
-branch: main
+branch: builder/lesson-theme-picker
 pr: none
 apps: server+iphone+web
 contract: open
@@ -14,4 +14,5 @@ target: main
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-17
+agent-walk: on 2026-12-17
