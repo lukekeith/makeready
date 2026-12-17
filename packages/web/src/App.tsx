@@ -11,15 +11,18 @@ import { prefetchCaptions } from './render/captions'
 import { VideoPage, type VideoDocument } from './render/VideoPage'
 import { YouTubePage, type YouTubeDocument } from './render/YouTubePage'
 import { Pager, type PagerPage } from './viewer/Pager'
-import { OPENING_MODE, stageHeight, stageWidth, type HeightMode } from './viewer/stage'
+import { keepWhileEditing, OPENING_MODE, stageHeight, stageWidth, type HeightMode } from './viewer/stage'
 import { Route, Routes, useParams } from 'react-router-dom'
 import { PreviewStore } from './stores/PreviewStore'
+
+/** A field is being edited, so a keyboard may be up. */
+const editing = () => document.activeElement?.matches('textarea, input, [contenteditable]') ?? false
 
 function useViewport() {
   const read = () => ({ width: window.innerWidth, height: window.innerHeight })
   const [size, setSize] = useState(read)
   useEffect(() => {
-    const onResize = () => setSize(read())
+    const onResize = () => setSize((prev) => keepWhileEditing(prev, read(), editing()))
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])

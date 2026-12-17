@@ -8,6 +8,20 @@ export type HeightMode = 'browser' | 'full'
 /** D7 (owner 2026-12-16): the preview opens full screen; the toggle switches to browser height. */
 export const OPENING_MODE: HeightMode = 'full'
 
+export interface ViewportSize {
+  width: number
+  height: number
+}
+
+/**
+ * WKWebView shrinks the page's height to the space above the keyboard. While a field is being edited, a height that only
+ * shrinks is that keyboard, so the stage keeps its size and the keyboard covers the bottom (owner 2026-12-16); any other
+ * change — nothing edited, a taller page, a new width — is taken.
+ */
+export function keepWhileEditing(prev: ViewportSize, next: ViewportSize, editing: boolean): ViewportSize {
+  return editing && next.width === prev.width && next.height < prev.height ? prev : next
+}
+
 export function stageWidth(viewportWidth: number): number {
   return Math.min(viewportWidth, STAGE_MAX_WIDTH)
 }

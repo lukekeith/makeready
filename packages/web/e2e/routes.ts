@@ -31,6 +31,16 @@ const variants: Record<string, { kind: string; theme?: string; edit?: (payload: 
   'video-no-captions': { kind: 'video', edit: (payload) => { delete payload.media['video-1'].captionsUrl } },
   'video-processing': { kind: 'video', edit: (payload) => { Object.assign(payload.media['video-1'], { ready: false }); delete payload.media['video-1'].playbackUrl } },
   youtube: { kind: 'youtube' },
+  // A write page on a dark ground with a description, as the owner's lesson has it.
+  write: {
+    kind: 'write',
+    edit: (payload) => {
+      const write = payload.activities[0]
+      write.document.background = { color: '#174A45' }
+      write.document.content.prompt.text = 'What does it mean to you that God came near?'
+      write.document.content.description = { text: 'Think about one moment this week.' }
+    },
+  },
 }
 
 /** Opens `/preview/t` with C3 serving only the named page (so it is the active one) and C5 the fixture catalogue. */

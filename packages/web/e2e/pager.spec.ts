@@ -59,6 +59,23 @@ test('the preview opens full screen and the toggle switches to browser height an
   expect(await stageHeight(page)).toBe(full)
 })
 
+// Owner 2026-12-16: the end page's checkmark draws in when the page arrives, not before.
+test('the end page draws its checkmark when it arrives', async ({ page }) => {
+  await openFixturePreview(page)
+  const circle = page.locator('.end-check-circle')
+  const offset = () => circle.evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset))
+  expect(await offset()).toBeGreaterThan(400)
+  for (let i = 0; i < pageCount; i++) await swipeUp(page)
+  await expect(page.getByText('End of lesson')).toBeVisible()
+  await expect.poll(offset).toBe(0)
+  await expect.poll(() => page.locator('.end-check-mark').evaluate((el) => parseFloat(getComputedStyle(el).strokeDashoffset))).toBe(0)
+  const button = (await page.getByRole('button', { name: 'Close' }).boundingBox())!
+  const stage = (await page.getByTestId('stage').boundingBox())!
+  expect(button.height).toBe(44)
+  expect(button.width).toBe(stage.width - 32)
+  expect(Math.round(stage.y + stage.height - (button.y + button.height))).toBe(30)
+})
+
 test('the rail follows the active page', async ({ page }) => {
   await openFixturePreview(page)
   await expect(page.getByTestId('rail')).toHaveAttribute('data-active', '0')

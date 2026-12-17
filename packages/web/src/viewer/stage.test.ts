@@ -1,6 +1,6 @@
 import { browserInset } from '@makeready/viewer-core'
 import { describe, expect, it } from 'vitest'
-import { OPENING_MODE, stageHeight, stageScale, stageWidth } from './stage'
+import { keepWhileEditing, OPENING_MODE, stageHeight, stageScale, stageWidth } from './stage'
 
 describe('the opening height (D7, owner 2026-12-16)', () => {
   it('opens full screen; the toggle switches to browser height', () => {
@@ -57,5 +57,19 @@ describe('browserInset', () => {
   it('uses the nearest measured width for any other', () => {
     expect(browserInset(390)).toBe(157)
     expect(browserInset(430)).toBe(160)
+  })
+})
+
+// WKWebView shrinks the page's height to the space above the keyboard; the stage keeps its height while a field is
+// edited, so the keyboard covers the bottom instead of the viewer re-laying out (owner 2026-12-16).
+describe('keepWhileEditing', () => {
+  const full = { width: 440, height: 956 }
+  it('keeps the height when the keyboard takes it while a field is edited', () => {
+    expect(keepWhileEditing(full, { width: 440, height: 568 }, true)).toBe(full)
+  })
+  it('takes the new size when nothing is being edited, when the page grows, or when the width changes', () => {
+    expect(keepWhileEditing(full, { width: 440, height: 568 }, false)).toEqual({ width: 440, height: 568 })
+    expect(keepWhileEditing({ width: 440, height: 568 }, full, true)).toEqual(full)
+    expect(keepWhileEditing(full, { width: 956, height: 300 }, true)).toEqual({ width: 956, height: 300 })
   })
 })

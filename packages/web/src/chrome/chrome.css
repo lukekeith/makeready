@@ -9,6 +9,18 @@ body,
   font: var(--type-body);
 }
 
+/* The page never scrolls (owner 2026-12-16). WKWebView shrinks the page's height to the space above the keyboard and then
+   scrolls the document to reveal the focused field — 404 points on the owner's phone. A fixed body leaves the document
+   nothing to scroll; the stage keeps its height and simply runs on under the keyboard. */
+html {
+  overflow: hidden;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+}
+
 .chrome-stage {
   display: flex;
   flex-direction: column;

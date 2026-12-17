@@ -29,16 +29,94 @@
   color: var(--color-text-secondary);
 }
 
+/* The end page (C-136): the checkmark, title and label centred above the Close button, which sits inside the page margins
+   30 above the bottom safe area. */
 .end-page {
   display: flex;
   height: 100%;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-stack-gap);
-  padding: var(--space-page-margin);
+  padding: var(--space-page-margin) var(--space-page-margin) calc(env(safe-area-inset-bottom, 0px) + 30px);
   box-sizing: border-box;
   text-align: center;
+}
+
+.end-page-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-section-gap);
+}
+
+.end-page-titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack-gap);
+}
+
+/* Owner 2026-12-16: a 160 × 160 circle and a checkmark, 2 px strokes in the green of the app's confirmation mark (C-109,
+   color-success), drawn in each time the page arrives (the pager sets
+   `data-active` on the active page): the circle from 12 o'clock, then the check. Each dash is its stroke's length. */
+.end-check {
+  flex: none;
+  overflow: visible;
+}
+
+.end-check-circle {
+  stroke: var(--color-success);
+  stroke-dasharray: 497;
+  stroke-dashoffset: 497;
+}
+
+.end-check-mark {
+  stroke: var(--color-success);
+  stroke-dasharray: 84;
+  stroke-dashoffset: 84;
+}
+
+.pager-page[data-active='true'] .end-check-circle {
+  animation: end-check-draw 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.15s forwards;
+}
+
+.pager-page[data-active='true'] .end-check-mark {
+  animation: end-check-draw 0.35s cubic-bezier(0.33, 1, 0.68, 1) 0.8s forwards;
+}
+
+@keyframes end-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .end-check-circle,
+  .end-check-mark {
+    stroke-dashoffset: 0;
+  }
+
+  .pager-page[data-active='true'] .end-check-circle,
+  .pager-page[data-active='true'] .end-check-mark {
+    animation: none;
+  }
+}
+
+/* C-048 PageActionButton, prominent: the action button every page uses — full width, 44 tall (11 above and below the
+   20 row, inside a 1 px ring), white with a black bold label; the whole button at 0.6 while pressed. */
+.page-action-button {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 11px 16px;
+  border: 1px solid var(--color-text-primary);
+  border-radius: calc(var(--radius-card) + 1px);
+  background: var(--color-text-primary);
+  color: var(--color-black);
+  font: var(--type-page-action-label-lg);
+  letter-spacing: var(--type-page-action-label-lg-tracking);
+  white-space: nowrap;
+}
+
+.page-action-button:active {
+  opacity: 0.6;
 }
 
 .end-page-title {
@@ -271,6 +349,14 @@
   gap: var(--space-row-gap);
   padding: calc(env(safe-area-inset-top, 0px) + 44px + var(--space-section-gap)) var(--space-page-margin) var(--space-row-gap);
   box-sizing: border-box;
+}
+
+/* Everything on the write page, moved up as one while the text reaches the keyboard (WritePage `keyboardShift`). */
+.write-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-row-gap);
+  transition: transform 0.2s ease-out;
 }
 
 .write-prompt {

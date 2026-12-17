@@ -15,6 +15,9 @@ const idleFrames = 8
 const railIdleAfterMs = 2000
 const velocityWindowMs = 80
 const interactive = 'button, a, input, textarea, select'
+const editable = 'textarea, input, [contenteditable]'
+/** A touch that moves less than this is a tap, not a swipe. */
+const tapSlop = 10
 
 /**
  * The hand-built pager. `createEngine` owns every position; this component only feeds it pointer events and clock
@@ -38,6 +41,8 @@ export function Pager({ width, height, pages, railPages = pages.length, photoCol
   const samples = useRef<{ t: number; y: number }[]>([])
   const lastY = useRef(0)
   const dragging = useRef(false)
+  /** Where the current touch landed, and whether it has moved far enough to be a swipe. */
+  const touch = useRef<{ x: number; y: number; target: Element; moved: boolean } | null>(null)
   /** Each page's mark tone behind the rail, read from the page as drawn (`sampleGround`). */
   const tones = useRef<Tone[]>([])
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -69,6 +74,9 @@ export function Pager({ width, height, pages, railPages = pages.length, photoCol
       if (!el) return
       const near = Math.abs(i - s.anchor) <= 1
       el.style.visibility = near ? 'visible' : 'hidden'
+      // The active page is marked, so a page can play its arrival (the end page's checkmark) each time it is reached.
+      const active = String(i === s.activeIndex)
+      if (el.dataset.active !== active) el.dataset.active = active
       const y = (i - s.anchor) * height - s.drag - (s.inner[i] ?? 0) - (i === s.anchor ? s.overshoot : 0)
       el.style.transform = `translate3d(0, ${y}px, 0)`
     })
@@ -172,6 +180,7 @@ export function Pager({ width, height, pages, railPages = pages.length, photoCol
     // A control keeps its own press: capturing the pointer would retarget its click to the stage.
     if ((e.target as Element).closest(interactive)) return
     stageRef.current?.setPointerCapture(e.pointerId)
+    touch.current = { x: e.clientX, y: e.clientY, target: e.target as Element, moved: false }
     stop()
     engineRef.current.begin()
     dragging.current = true
@@ -182,6 +191,13 @@ export function Pager({ width, height, pages, railPages = pages.length, photoCol
 
   const onPointerMove = (e: React.PointerEvent) => {
     if (!dragging.current || !engineRef.current) return
+    const t = touch.current
+    if (t && !t.moved && Math.hypot(e.clientX - t.x, e.clientY - t.y) > tapSlop) {
+      t.moved = true
+      // A swipe leaves the page: the keyboard goes with it.
+      const active = document.activeElement
+      if (active instanceof HTMLElement && active.matches(editable) && stageRef.current?.contains(active)) active.blur()
+    }
     engineRef.current.move(lastY.current - e.clientY)
     lastY.current = e.clientY
     samples.current = [...samples.current.filter((s) => e.timeStamp - s.t <= velocityWindowMs), { t: e.timeStamp, y: e.clientY }]
@@ -198,6 +214,41 @@ export function Pager({ width, height, pages, railPages = pages.length, photoCol
     run()
   }
 
+  /**
+   * A tap on a page that takes typing (`data-tap-focus`, the write page) puts the caret at the end of its field. It runs on
+   * the click, the gesture iOS raises the keyboard for; the stage holds the pointer, so the tap's own target is the one
+   * the touch landed on.
+   */
+  const onClick = () => {
+    const t = touch.current
+    touch.current = null
+    if (!t || t.moved) return
+    const field = t.target.closest('[data-tap-focus]')?.querySelector<HTMLTextAreaElement | HTMLInputElement>('textarea, input')
+    if (!field) return
+    field.focus({ preventScroll: true })
+    const end = field.value.length
+    field.setSelectionRange(end, end)
+  }
+
+  // Nothing in the viewer scrolls natively — pages move by transform — so a native scroll offset is WebKit revealing a
+  // focused field, and is put back at once (owner 2026-12-16: the keyboard covers the page, it never pushes it).
+  useEffect(() => {
+    const onScroll = (e: Event) => {
+      const target = e.target
+      if (target === document) {
+        if (window.scrollX || window.scrollY) window.scrollTo(0, 0)
+        return
+      }
+      if (!(target instanceof HTMLElement) || target.matches(editable) || !stageRef.current?.contains(target)) return
+      if (target.scrollTop || target.scrollLeft) {
+        target.scrollTop = 0
+        target.scrollLeft = 0
+      }
+    }
+    document.addEventListener('scroll', onScroll, true)
+    return () => document.removeEventListener('scroll', onScroll, true)
+  }, [])
+
   return (
     <div
       ref={stageRef}
@@ -209,6 +260,7 @@ export function Pager({ width, height, pages, railPages = pages.length, photoCol
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      onClick={onClick}
     >
       {pages.map((page, i) => (
         <div key={page.key} ref={(el) => { pageEls.current[i] = el }} className="pager-page" style={{ height: heights[i] }}>

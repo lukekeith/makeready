@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { WritePage, type WriteDocument } from './WritePage'
+import { keyboardShift, WritePage, type WriteDocument } from './WritePage'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const css = readFileSync(join(here, '../viewer/viewer.css'), 'utf8')
@@ -69,5 +69,16 @@ describe('the write page (C-166)', () => {
 describe('the page viewport', () => {
   it('never zooms in on a focused field', () => {
     expect(html).toMatch(/name="viewport"[^>]*maximum-scale=1/)
+  })
+})
+
+// Owner 2026-12-16: the page moves up only as the text reaches the keyboard, by just enough to keep it above.
+describe('keyboardShift', () => {
+  it('is 0 while the field ends above the visible bottom, less the margin', () => {
+    expect(keyboardShift({ fieldBottom: 250, visibleBottom: 568, margin: 16 })).toBe(0)
+    expect(keyboardShift({ fieldBottom: 552, visibleBottom: 568, margin: 16 })).toBe(0)
+  })
+  it('is how far the field has grown past it', () => {
+    expect(keyboardShift({ fieldBottom: 600, visibleBottom: 568, margin: 16 })).toBe(48)
   })
 })
