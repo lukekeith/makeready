@@ -1,8 +1,9 @@
 /** lesson-covers-everywhere Task 1: the cover document module and the design catalogue (D1, D6, D12). */
 import { describe, expect, it } from 'vitest'
+import { getLessonTheme } from '../src/services/design-catalogue.service.js'
 import { parseActivityDocument } from '../src/services/activity-document.js'
 import {
-  COVER_ACTIVITY_TITLE, getCoverDesigns, coverDocumentForDesign, designNeedsPhoto, newCoverDocument,
+  COVER_ACTIVITY_TITLE, getCoverDesigns, coverDocumentForDesign, coverDocumentForLessonTheme, designNeedsPhoto, newCoverDocument,
 } from '../src/services/lesson-cover-document.js'
 
 describe('lesson cover document', () => {
@@ -56,5 +57,17 @@ describe('lesson cover document', () => {
       const doc = coverDocumentForDesign({ designId: d.id, mediaId: d.solidColor ? null : '00000000-0000-4000-8000-000000000001', title: 'T' })
       expect(parseActivityDocument(doc, 'cover').ok).toBe(true)
     }
+  })
+
+  it("the themed cover follows the proof's rules", () => {
+    const make = (id: string, mediaId: string | null) => coverDocumentForLessonTheme({ theme: getLessonTheme(id)!, mediaId, title: 'Psalm 1' })
+    const image = (mediaId: string) => ({ mediaId, focal: { x: 0.5, y: 0.5 } })
+    expect([make('garden', null).content.theme, make('garden', null).background]).toEqual(['vine', { color: '#1A3A2C' }])   // solid, toned
+    expect(make('communion', 'm8').background).toEqual({ color: '#3A1220' })                                              // solid, no tone → base
+    expect(make('campfire', 'm5').background).toEqual({ color: '#1C1C1E', image: image('m5'), wash: { color: '#3A2414', opacity: 0.78 } })
+    const evergreen = make('evergreen', 'm2')
+    expect(evergreen.background).toEqual({ color: '#1C1C1E', image: image('m2'), wash: { color: '#16402C', opacity: 0.8 } })
+    expect(make('evergreen', null).background).toEqual({ color: '#1F3B2F' })                                              // photo missing
+    expect([(evergreen as any).lessonTheme, evergreen.fallback.title, parseActivityDocument(evergreen, 'cover').ok]).toEqual(['evergreen', 'Psalm 1', true])
   })
 })

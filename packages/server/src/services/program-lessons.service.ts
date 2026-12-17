@@ -12,7 +12,9 @@ import { prisma } from '../lib/prisma.js'
 import { documentMediaRefs, estimateDocumentSeconds } from './activity-document.js'
 import { ContentError } from './content-errors.js'
 import { buildMediaMap, syncActivityMediaUsage, type MediaMap } from './content-media.service.js'
-import { COVER_ACTIVITY_TITLE, newCoverDocument } from './lesson-cover-document.js'
+import { getLessonTheme } from './design-catalogue.service.js'
+import { COVER_ACTIVITY_TITLE, coverDocumentForLessonTheme, newCoverDocument } from './lesson-cover-document.js'
+import { findStockBackground } from './stock-photos.js'
 import { coverFallback, getOrCreateDraft, resolveLessonAccess, withDraftLock } from './lesson-version.service.js'
 import { activityResponseCounts } from './write-responses.js'
 import { sumEstimatedSeconds } from './lesson-estimate.service.js'
@@ -207,16 +209,20 @@ function starterActivities(template: TemplateWithActivities | null): { title: st
 /**
  * Appends `count` lessons to the program from position `after + 1`, each with draft number 1 titled by the
  * template and holding a cover at position 0 (lesson-covers-everywhere D1) then one activity per starter
- * activity (SC6, new `activityKey`s).
+ * activity (SC6, new `activityKey`s). A themed lesson (lesson-theme-picker D38) stores its `theme` and gets the cover
+ * `themed.cover` builds in place of the plain one; the starter pages stay as the template has them (D22).
  */
-async function createLessonsFromTemplate(tx: Tx, programId: string, after: number, count: number, template: TemplateWithActivities | null): Promise<string[]> {
+async function createLessonsFromTemplate(
+  tx: Tx, programId: string, after: number, count: number, template: TemplateWithActivities | null,
+  themed?: { theme: string; cover: (title: string | null) => unknown },
+): Promise<string[]> {
   if (count <= 0) return []
   const starters = starterActivities(template)
   const estimates = starters.map((s) => estimateDocumentSeconds(s.document))
   const estimatedSeconds = sumEstimatedSeconds([COVER_ESTIMATED_SECONDS, ...estimates].map((e) => ({ estimatedSeconds: e })))
   const lessons = Array.from({ length: count }, (_, i) => ({ id: randomUUID(), versionId: randomUUID(), position: after + i + 1 }))
 
-  await tx.lesson.createMany({ data: lessons.map((l) => ({ id: l.id, programId, position: l.position })) })
+  await tx.lesson.createMany({ data: lessons.map((l) => ({ id: l.id, programId, position: l.position, ...(themed ? { theme: themed.theme } : {}) })) })
   await tx.lessonVersion.createMany({
     data: lessons.map((l) => ({ id: l.versionId, lessonId: l.id, number: 1, status: 'DRAFT' as const, title: template?.name ?? null, estimatedSeconds })),
   })
@@ -227,7 +233,7 @@ async function createLessonsFromTemplate(tx: Tx, programId: string, after: numbe
       position: 0,
       kind: 'cover',
       title: COVER_ACTIVITY_TITLE,
-      document: newCoverDocument(template?.name ?? null) as Prisma.InputJsonValue,
+      document: (themed ? themed.cover(template?.name ?? null) : newCoverDocument(template?.name ?? null)) as Prisma.InputJsonValue,
       estimatedSeconds: COVER_ESTIMATED_SECONDS,
     },
     ...starters.map((s, index) => ({
@@ -288,14 +294,24 @@ async function oneLesson(db: Tx, lessonId: string) {
 }
 
 /** Appends a lesson (position = live count + 1) with a draft numbered 1, holding the program template's starter activities. */
-export async function createLesson(userId: string, programId: string, body: { title?: string | null }) {
+export async function createLesson(userId: string, programId: string, body: { title?: string | null; theme?: string | null }) {
+  // Access first (404), then the theme (400) — only a non-null theme reads the catalogue (D28, D3).
+  if (!(await resolveProgramAccess(prisma, userId, programId))) throw notFound()
+  let themed: { theme: string; cover: (title: string | null) => unknown } | undefined
+  if (body.theme != null) {
+    const theme = getLessonTheme(body.theme)
+    if (!theme) throw new ContentError(400, 'VALIDATION', 'Unknown lesson theme')
+    // D36: the starter photo resolves before the transaction opens; a missing one leaves the cover on its solid ground.
+    const mediaId = theme.cover.stockId ? ((await findStockBackground(theme.cover.stockId))?.id ?? null) : null
+    themed = { theme: theme.id, cover: (title) => coverDocumentForLessonTheme({ theme, mediaId, title }) }
+  }
   return prisma.$transaction(async (tx) => {
     if (!(await resolveProgramAccess(tx, userId, programId))) throw notFound()
     await lockProgram(tx, programId)
     const program = await tx.studyProgram.findUniqueOrThrow({ where: { id: programId } })
     const template = await programTemplate(tx, program.templateId)
     const last = await tx.lesson.aggregate({ where: liveLessons(programId), _max: { position: true } })
-    const [lessonId] = await createLessonsFromTemplate(tx, programId, last._max.position ?? 0, 1, template)
+    const [lessonId] = await createLessonsFromTemplate(tx, programId, last._max.position ?? 0, 1, template, themed)
     if (body.title != null) {
       await tx.lessonVersion.updateMany({ where: { lessonId, status: 'DRAFT' }, data: { title: body.title } })
       // D1: the cover's fallback follows the title just applied, in the same transaction.
