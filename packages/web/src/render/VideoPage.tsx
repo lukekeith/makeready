@@ -27,8 +27,11 @@ const ON_STAGE = 0.5
 /** C-135 §2 accessibility: VoiceOver's increment and decrement move the position by this much. */
 const STEP = 0.05
 
-/** D39: native HLS where the browser plays it, else hls.js loaded only then. Returns a cleanup. */
-function attachSource(video: HTMLVideoElement, url: string): () => void {
+/**
+ * D39: native HLS where the browser plays it, else hls.js loaded only then. Returns a cleanup. A stream that can't load
+ * reaches `onFail`: the <video> element's own `error` event for native HLS, hls.js's fatal error otherwise.
+ */
+function attachSource(video: HTMLVideoElement, url: string, onFail: () => void): () => void {
   if (video.canPlayType(HLS_MIME)) {
     video.src = url
     return () => { video.removeAttribute('src'); video.load() }
@@ -36,8 +39,10 @@ function attachSource(video: HTMLVideoElement, url: string): () => void {
   let destroy = () => {}
   let cancelled = false
   void import('hls.js').then(({ default: Hls }) => {
-    if (cancelled || !Hls.isSupported()) return
+    if (cancelled) return
+    if (!Hls.isSupported()) { onFail(); return }
     const hls = new Hls()
+    hls.on(Hls.Events.ERROR, (_event, data) => { if (data.fatal) onFail() })
     hls.loadSource(url)
     hls.attachMedia(video)
     destroy = () => hls.destroy()
@@ -92,14 +97,25 @@ export function VideoPage({ document, media, captions, muted }: { document: Vide
   const [buffering, setBuffering] = useState(false)
   const [current, setCurrent] = useState(0)
   const [duration, setDuration] = useState<number>(entry?.durationSeconds ?? 0)
+  /** The stream wouldn't load (owner walk 2026-12-17: staging's fixture videos 404). The play button tries again. */
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const playOnAttach = useRef(false)
 
   // The device's captions choice, read once mounted (storage isn't there while rendering on the server).
   useEffect(() => { setCaptionsOn(loadCaptionsChoice()) }, [])
 
   useEffect(() => {
     const video = videoRef.current
-    return video && playbackUrl ? attachSource(video, playbackUrl) : undefined
-  }, [playbackUrl])
+    if (!video || !playbackUrl) return undefined
+    setFailed(false)
+    const detach = attachSource(video, playbackUrl, () => { setFailed(true); setBuffering(false); setPlaying(false) })
+    if (playOnAttach.current) {
+      playOnAttach.current = false
+      video.play()?.catch(() => setPlaying(false))
+    }
+    return detach
+  }, [playbackUrl, attempt])
 
   // P14: every video starts muted when the app asked for it.
   useEffect(() => { if (videoRef.current) videoRef.current.muted = muted }, [muted, playbackUrl])
@@ -127,6 +143,8 @@ export function VideoPage({ document, media, captions, muted }: { document: Vide
       loadedmetadata: sync,
       seeked: sync,
       ended: () => { setPlaying(false); sync() },
+      // Native HLS: the manifest or a segment wouldn't load.
+      error: () => { setFailed(true); setBuffering(false); setPlaying(false) },
     }
     for (const [name, fn] of Object.entries(on)) video.addEventListener(name, fn)
     return () => { for (const [name, fn] of Object.entries(on)) video.removeEventListener(name, fn) }
@@ -166,6 +184,8 @@ export function VideoPage({ document, media, captions, muted }: { document: Vide
   const togglePlay = () => {
     const video = videoRef.current
     if (!video) return
+    // After a failed load the play button tries the stream again, and plays it if it comes.
+    if (failed) { userPaused.current = false; playOnAttach.current = true; setFailed(false); setAttempt((n) => n + 1); return }
     if (!video.paused) { userPaused.current = true; video.pause(); return }
     userPaused.current = false
     if (video.ended || (duration > 0 && video.currentTime >= duration - 0.05)) video.currentTime = 0
@@ -235,7 +255,10 @@ export function VideoPage({ document, media, captions, muted }: { document: Vide
               {lines.map((line, i) => <p key={i} className="video-caption-line">{line}</p>)}
             </div>
           ) : null}
-          {buffering ? (
+          {failed ? (
+            <div className="video-error" role="status">This video can’t be played right now.</div>
+          ) : null}
+          {buffering && !failed ? (
             <div className="video-spinner" role="status" aria-label="Buffering"><span className="video-spinner-ring" aria-hidden="true" /></div>
           ) : null}
           <div className="video-controls">

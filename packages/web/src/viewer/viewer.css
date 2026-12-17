@@ -483,6 +483,22 @@
   pointer-events: none;
 }
 
+/* A stream that wouldn't load: said plainly over the video, centred; the play button tries again. */
+.video-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: calc(100% - 2 * var(--space-page-margin));
+  padding: var(--space-meta-gap) var(--space-button-padding);
+  border-radius: var(--radius-card-sm);
+  background: var(--color-black-50);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 /* C-076 ActivitySpinner at size 40, stroke 3, white. */
 .video-spinner-ring {
   display: block;

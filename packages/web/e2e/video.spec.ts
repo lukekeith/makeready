@@ -40,6 +40,16 @@ test('a video with no transcript has no ⋯ menu', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'More' })).toHaveCount(0)
 })
 
+// Owner walk 2026-12-17: a stream that won't load (staging's fixture videos 404) said nothing — the play button just
+// did nothing. The page now says so, and the play button tries again.
+test('a video whose stream fails says it can\'t be played', async ({ page }) => {
+  await page.route('**/fixtures/video-1.m3u8', (route) => route.fulfill({ status: 404, contentType: 'text/plain', body: '404 not found' }))
+  await gotoPage(page, 'video-with-captions', '?muted=1')
+  await expect(page.getByRole('status').filter({ hasText: 'This video can’t be played right now.' })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('status', { name: 'Buffering' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
+})
+
 test('a processing video shows its card', async ({ page }) => { await gotoPage(page, 'video-processing'); await expect(page.getByText('Processing')).toBeVisible() })
 
 test('a YouTube page embeds its video', async ({ page }) => {
