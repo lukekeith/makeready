@@ -125,23 +125,17 @@ final class StudyProgramHomeContainerTests: XCTestCase {
         XCTAssertFalse(rows.contains { $0.label == "Preview lesson" })
     }
 
-    func testChevronPreviewRoutesByEnvironment() {
-        let withDraft = previewLesson(draft: "D1", published: "P1")
-        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: withDraft, environment: .local),
+    func testChevronPreviewAlwaysOpensTheWebViewer() {
+        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: "D1", published: "P1")),
                        .lessonPreview(source: .lesson(id: "L1")))
-        // Off Local: the native viewer on the draft, at the lesson's first activity by position.
-        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: withDraft, environment: .staging),
-                       .activityViewer(lessonVersionId: "D1", activityId: "a1"))
-        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: nil, published: "P1"), environment: .production),
-                       .activityViewer(lessonVersionId: "P1", activityId: "a1"))
+        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: nil, published: "P1")),
+                       .lessonPreview(source: .lesson(id: "L1")))
+        XCTAssertEqual(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: "D1", activities: 0)),
+                       .lessonPreview(source: .lesson(id: "L1")))   // F13
     }
 
     func testChevronPreviewWithNoVersionHasNoDestination() {
-        XCTAssertNil(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: nil), environment: .local))
-    }
-
-    func testNativePreviewOfALessonWithNoActivitiesHasNoDestination() {
-        XCTAssertNil(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: "D1", activities: 0), environment: .staging))
+        XCTAssertNil(StudyProgramHomeContainer.previewDestination(for: previewLesson(draft: nil)))
     }
 
     /// lesson-polish D5: a lesson's sort icon is enabled from 2 activities, per lesson in position order.

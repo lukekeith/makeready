@@ -1,8 +1,8 @@
 import XCTest
 @testable import MakeReady
 
-/// member-preview D8, D15, D16, D32, D33: C1/C2 mint a preview token, 401 signs out, nothing reaches AppState,
-/// and one static flag per environment picks the web viewer.
+/// member-preview D8, D15, D16, D32, D33: C1/C2 mint a preview token, 401 signs out, nothing reaches AppState.
+
 @MainActor
 final class LessonPreviewActionsTests: XCTestCase {
     private let tokenJSON = #"{"token":"abc","url":"http://127.0.0.1:5180/preview/abc","expiresAt":"2026-12-16T10:15:00.123Z","lessonVersionId":"V1"}"#
@@ -49,12 +49,6 @@ final class LessonPreviewActionsTests: XCTestCase {
         let result = await actions.mintToken(for: .lesson(id: "L1"))
         XCTAssertEqual(result.failureValue, .unavailable)
         XCTAssertEqual(signedOut, 1)
-    }
-
-    func testFlagByEnvironment() {
-        XCTAssertTrue(AppConfiguration.webLessonPreview(for: .local))
-        XCTAssertFalse(AppConfiguration.webLessonPreview(for: .staging))
-        XCTAssertFalse(AppConfiguration.webLessonPreview(for: .production))
     }
 }
 

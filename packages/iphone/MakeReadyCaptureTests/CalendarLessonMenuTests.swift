@@ -62,11 +62,6 @@ final class CalendarLessonMenuTests: XCTestCase {
     private func make(activities: [ContentActivity]? = nil, gate: Gate? = nil, error: Error? = nil) -> Harness {
         let h = Harness()
         let ops = CalendarLessonMenu.Ops(
-            loadVersion: { [unowned h] id in
-                h.calls.append("load \(id)")
-                if let error { throw error }
-                return activities ?? self.rows(id)
-            },
             openVersion: { [unowned h] id in
                 h.calls.append("open \(id)")
                 await gate?.wait()
@@ -75,7 +70,6 @@ final class CalendarLessonMenuTests: XCTestCase {
             })
         h.model = CalendarLessonMenu.Model(ops: ops, report: { [unowned h] _ in h.failures += 1 })
         h.model.push = { [unowned h] in h.pushed.append($0) }
-        h.model.webPreview = { false }
         return h
     }
 
@@ -105,34 +99,15 @@ final class CalendarLessonMenuTests: XCTestCase {
 
     // MARK: Preview and Edit (D3, D16)
 
-    func testPreviewPushesTheViewerOnTheFirstActivity() async {
+    func testPreviewPushesTheWebViewerOnTheScheduledLesson() async {   // D3
         let t = make(); await run(t, "Preview lesson")
-        XCTAssertEqual(t.calls, ["load v1"])
-        XCTAssertEqual(t.pushed, [.activityViewer(lessonVersionId: "v1", activityId: "a",
-                                         scheduledDate: CalendarLessonMenu.Model.scheduledDate(of: lesson()))])
-        XCTAssertNotNil(CalendarLessonMenu.Model.scheduledDate(of: lesson()))
-    }
-
-    /// member-preview D8, D16: on Local the web viewer opens on the scheduled lesson (C2), loading nothing natively.
-    func testPreviewOnLocalPushesTheWebViewer() async {
-        let t = make(); t.model.webPreview = { true }
-        await run(t, "Preview lesson")
         XCTAssertEqual(t.calls, [])
         XCTAssertEqual(t.pushed, [.lessonPreview(source: .scheduledLesson(id: "s1"))])
     }
 
-    func testPreviewOnLocalNeedsAScheduledLesson() async {
-        let t = make(); t.model.webPreview = { true }
-        await run(t, "Preview lesson", event: lesson(schedule: nil))
+    func testPreviewNeedsAScheduledLesson() async {
+        let t = make(); await run(t, "Preview lesson", event: lesson(schedule: nil))
         XCTAssertTrue(t.pushed.isEmpty)
-    }
-
-    func testPreviewOffLocalStaysNative() async {
-        let t = make(); t.model.webPreview = { false }
-        await run(t, "Preview lesson")
-        XCTAssertEqual(t.calls, ["load v1"])
-        XCTAssertEqual(t.pushed.count, 1)
-        if case .activityViewer = t.pushed[0] {} else { XCTFail("expected the native viewer, got \(t.pushed[0])") }
     }
 
     func testEditPushesTheEditorPinnedToTheReturnedVersion() async {
@@ -149,7 +124,7 @@ final class CalendarLessonMenuTests: XCTestCase {
             let t = make(); await run(t, label)
             XCTAssertFalse(t.model.isOpen); XCTAssertEqual(t.calls, []); XCTAssertTrue(t.pushed.isEmpty)
         }
-        for label in ["Preview lesson", "Edit lesson"] {
+        for label in ["Edit lesson"] {
             let t = make(activities: []); await run(t, label)
             XCTAssertTrue(t.pushed.isEmpty); XCTAssertEqual(t.failures, 0)
         }
@@ -165,7 +140,7 @@ final class CalendarLessonMenuTests: XCTestCase {
         XCTAssertFalse(t.model.isOpen); XCTAssertEqual(t.calls, [])
         t.model.open(lesson(schedule: "s2", version: "v2")); XCTAssertFalse(t.model.isOpen)
         await t.model.hidden()
-        XCTAssertEqual(t.calls, ["load v1"])
+        XCTAssertEqual(t.pushed, [.lessonPreview(source: .scheduledLesson(id: "s1"))])
     }
 
     func testATapWhileALessonIsOpeningIsIgnored() async {
@@ -180,7 +155,8 @@ final class CalendarLessonMenuTests: XCTestCase {
 
     func testAFailureReportsOnceAndACancellationNever() async {
         let failed = make(error: URLError(.timedOut)); await run(failed, "Edit lesson"); await run(failed, "Preview lesson")
-        XCTAssertEqual(failed.failures, 2); XCTAssertTrue(failed.pushed.isEmpty)
+        XCTAssertEqual(failed.failures, 1)      // Preview loads nothing, so only Edit can fail
+        XCTAssertEqual(failed.pushed, [.lessonPreview(source: .scheduledLesson(id: "s1"))])
         let cancelled = make(error: CancellationError()); await run(cancelled, "Edit lesson")
         XCTAssertEqual(cancelled.failures, 0)
     }
@@ -199,7 +175,6 @@ final class CalendarLessonMenuTests: XCTestCase {
                                                         loadedAt: Date(timeIntervalSince1970: 100))
         let h = Harness()
         let ops = CalendarLessonMenu.Ops(
-            loadVersion: { [unowned h] id in h.calls.append("load \(id)"); return [self.activity("a", position: 0, version: id)] },
             openVersion: { [unowned h] id in
                 h.calls.append("open \(id)")
                 let opened = try await EnrollmentActions(api: stub).openScheduledLessonVersion(scheduleId: id)
@@ -210,11 +185,12 @@ final class CalendarLessonMenuTests: XCTestCase {
         return h
     }
 
-    func testPreviewAfterEditUsesTheGroupsVersion() async {
+    func testPreviewAfterEditStillOpensTheScheduledLesson() async {
         let t = makeOverStub(versionId: "own")
         for label in ["Edit lesson", "Preview lesson"] {
             await run(t, label, event: CalendarHomeMapper.event(forScreenId: "event-1", in: AppState.shared.calendarWindow))
         }
-        XCTAssertEqual(t.calls.last, "load own")
+        XCTAssertEqual(t.calls, ["open s1"])    // Preview loads nothing; the server resolves the group's version
+        XCTAssertEqual(t.pushed.last, .lessonPreview(source: .scheduledLesson(id: "s1")))
     }
 }

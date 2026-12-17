@@ -490,7 +490,7 @@ struct StudyProgramHomeContainer: View {
         switch choice {
         case .previewLesson:
             if let lesson = heldLessonId.flatMap({ AppState.shared.lessons[$0] }),
-               let destination = Self.previewDestination(for: lesson, environment: AppConfiguration.selectedEnvironment) {
+               let destination = Self.previewDestination(for: lesson) {
                 navigator.push(destination)
             }
             heldLessonId = nil
@@ -579,13 +579,10 @@ struct StudyProgramHomeContainer: View {
         lesson.draftVersionId ?? lesson.publishedVersionId
     }
 
-    /// member-preview D8: where Preview lesson goes. On Local the web viewer (C1); elsewhere the native viewer on the
-    /// lesson's first activity (never creating a draft). Nil when the lesson has no version, or no activity to open.
-    static func previewDestination(for lesson: Lesson, environment: AppConfiguration.SelectedEnvironment) -> UI2Destination? {
-        guard let versionId = previewVersionId(of: lesson) else { return nil }
-        if AppConfiguration.webLessonPreview(for: environment) { return .lessonPreview(source: .lesson(id: lesson.id)) }
-        guard let first = lesson.activities.min(by: { $0.position < $1.position }) else { return nil }
-        return .activityViewer(lessonVersionId: versionId, activityId: first.id)
+    /// preview-hosting D3: Preview lesson always opens the web viewer (C1). Nil when the lesson has no version.
+    static func previewDestination(for lesson: Lesson) -> UI2Destination? {
+        guard previewVersionId(of: lesson) != nil else { return nil }
+        return .lessonPreview(source: .lesson(id: lesson.id))
     }
 
     /// program-day-rail-sticky: the menu's title — "Day 15 · It is evident", or "Day 15" alone when
