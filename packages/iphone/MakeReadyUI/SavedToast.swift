@@ -8,8 +8,8 @@
 
 import SwiftUI
 
-/// C-141 SavedToast — a floating confirmation capsule with one trailing text action
-/// ("Saved to Library · View", memo-screens D6).
+/// C-141 SavedToast — a floating confirmation capsule with an optional trailing text action
+/// ("Saved to Library · View", memo-screens D6; message-only "Link copied", desktop-preview D10).
 ///
 /// Deviation 1: the host owns placement (above the TabBar), the 4 s auto-hide, motion and
 /// navigation. This view has none of them (R-04, R-19). Chrome-free (R-16): it fills the
@@ -18,12 +18,13 @@ struct SavedToast: View {
 
     /// C-141 §4 `message: String` — the confirmation text, one line. Required (R-07).
     let message: String
-    /// C-141 §4 `actionLabel: String` — the trailing action's label and accessibility label.
-    /// Required (R-07).
-    let actionLabel: String
-    /// C-141 §4 `onView: () -> Void` — raised on tap-up inside the action's hit target.
-    /// No-op default (R-03, R-33); the host pushes memo-detail and dismisses the toast.
-    var onView: () -> Void = {}
+    /// C-141 §4 `actionLabel: String?` — the trailing action's label and accessibility label.
+    /// Optional, default nil: nil is the message-only state and draws no action.
+    var actionLabel: String? = nil
+    /// C-141 §4 `onView: (() -> Void)?` — raised on tap-up inside the action's hit target.
+    /// Optional, default nil, used only when `actionLabel` is non-nil (R-03, R-33); the host
+    /// pushes memo-detail and dismisses the toast.
+    var onView: (() -> Void)? = nil
 
     var body: some View {
         HStack(alignment: .center, spacing: Token.Space.stackGap) {   // §2: gap `space-stack-gap`
@@ -36,27 +37,33 @@ struct SavedToast: View {
                 .layoutPriority(0)
                 .ui2Element("Message")
 
-            SwiftUI.Button(action: onView) {
-                Text(actionLabel)
-                    .designTextStyle(Token.TypeStyle.link)            // §2: `type-link` semibold 14/24
-                    .foregroundColor(Token.accent)                    // §2: `color-accent`, no underline
-                    .lineLimit(1)
-                    .fixedSize()
-                    // §2: intrinsic 48 = 12 + 24 (the `type-link` line) + 12. SwiftUI has no
-                    // line-height, so the line box is read from the token's own leading.
-                    .frame(height: Self.lineBox)
+            // §2 Message-only: with no `actionLabel` there is no action view and no gap.
+            if let actionLabel {
+                SwiftUI.Button(action: { onView?() }) {
+                    Text(actionLabel)
+                        .designTextStyle(Token.TypeStyle.link)            // §2: `type-link` semibold 14/24
+                        .foregroundColor(Token.accent)                    // §2: `color-accent`, no underline
+                        .lineLimit(1)
+                        .fixedSize()
+                        // §2: intrinsic 48 = 12 + 24 (the `type-link` line) + 12. SwiftUI has no
+                        // line-height, so the line box is read from the token's own leading.
+                        .frame(height: Self.lineBox)
+                }
+                .buttonStyle(PressedDim())
+                // §2: a hit target of at least 44 × 44 pt, centred on the label. An expanded tap
+                // shape, not a larger frame, so it changes no geometry.
+                .contentShape(Rectangle().inset(by: -(Self.hitTarget - Self.lineBox) / 2))
+                .accessibilityLabel(actionLabel)
+                .accessibilityAddTraits(.isButton)
+                .layoutPriority(1)
+                .ui2Element("Action")
             }
-            .buttonStyle(PressedDim())
-            // §2: a hit target of at least 44 × 44 pt, centred on the label. An expanded tap
-            // shape, not a larger frame, so it changes no geometry.
-            .contentShape(Rectangle().inset(by: -(Self.hitTarget - Self.lineBox) / 2))
-            .accessibilityLabel(actionLabel)
-            .accessibilityAddTraits(.isButton)
-            .layoutPriority(1)
-            .ui2Element("Action")
         }
         .padding(.horizontal, Token.Space.cardPadding)                // §2: 16 leading/trailing
         .padding(.vertical, Token.Space.fieldGap)                     // §2: 12 top/bottom
+        // §2: height 48. With an action the `type-link` line box gives 12 + 24 + 12; message-only
+        // is held at the same 48 by a minimum height, the message centred vertically.
+        .frame(minHeight: Token.Space.fieldGap * 2 + Self.lineBox)
         // §2: fill `color-modal-background`, fully rounded (`radius-circle` — parsed:false in
         // the token register, so the shape is SwiftUI's Capsule), shadow `elevation-thumbnail`,
         // no stroke. The shadow goes on the capsule shape itself: on the composite it would

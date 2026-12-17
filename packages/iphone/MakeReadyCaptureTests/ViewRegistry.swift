@@ -4105,13 +4105,13 @@ private func buildCaptureViewPart12(_ fixture: CaptureFixture, authManager: Auth
         guard let c = fixture.state?.component else {
             throw ViewRegistryError.unknownView("component.ui2.C-141: missing state.component")
         }
-        // C-141 §4 (R-07): `message` and `actionLabel` are required, so a nil is a fixture bug;
-        // `onView` is the view's no-op default.
-        guard let ui2C141Message = c.message, let ui2C141Action = c.actionLabel else {
-            throw ViewRegistryError.unknownView("component.ui2.C-141: message and actionLabel are required")
+        // C-141 §4 (R-07): `message` is required, so a nil is a fixture bug. `actionLabel` is
+        // optional: nil is the message-only state. `onView` is left at its nil default.
+        guard let ui2C141Message = c.message else {
+            throw ViewRegistryError.unknownView("component.ui2.C-141: message is required")
         }
         return declareCase(
-            MakeReadyUI.SavedToast(message: ui2C141Message, actionLabel: ui2C141Action),
+            MakeReadyUI.SavedToast(message: ui2C141Message, actionLabel: c.actionLabel),
             // C-141 §2 names no master width (width-driven, the host places it above the
             // TabBar): the 440 pt screen less the page margin each side (default, unruled).
             PreviewFrame(width: 408)
