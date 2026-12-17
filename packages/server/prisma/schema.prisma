@@ -1032,6 +1032,7 @@ model Lesson {
   programId            String // text-activity SC2: owning program
   position             Int // text-activity SC2: 1-based order within the program
   deletedAt            DateTime? // text-activity D36: set instead of a hard delete once any published version exists
+  theme                String? // lesson-theme-picker D14: a lessonThemes id; null = no theme
 
   program              StudyProgram @relation("ProgramLessons", fields: [programId], references: [id], onDelete: Cascade)
   versions             LessonVersion[]

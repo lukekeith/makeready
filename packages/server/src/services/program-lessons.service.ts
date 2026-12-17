@@ -49,6 +49,8 @@ export interface LessonPayload {
   /** The 1.0 key for `position`, kept for the iPhone decode of a lesson row. */
   dayNumber: number
   title: string | null
+  /** The lesson's `lessonThemes` id, or null (lesson-theme-picker D14). */
+  theme: string | null
   estimatedSeconds: number | null
   draftVersionId: string | null
   publishedVersionId: string | null
@@ -95,6 +97,7 @@ async function lessonPayloads(db: Tx, lessons: Lesson[], opts: { fillYouTube: bo
       position: l.position ?? 0,
       dayNumber: l.position ?? 0,
       title: version?.title ?? null,
+      theme: l.theme ?? null,
       estimatedSeconds: sumEstimatedSeconds(rows),
       draftVersionId: draftOf.get(l.id)?.id ?? null,
       publishedVersionId: publishedOf.get(l.id)?.id ?? null,

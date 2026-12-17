@@ -151,7 +151,9 @@ export async function openScheduledLessonVersion(userId: string, scheduledLesson
     return { version, locked }
   })
   if (!opened) return null
-  return { ...(await payloadFor(prisma, opened.version)), locked: opened.locked }
+  // The scheduled-lesson shape carries no `lessonTheme` (lesson-theme-picker §Contract).
+  const { lessonTheme: _lessonTheme, ...payload } = await payloadFor(prisma, opened.version)
+  return { ...payload, locked: opened.locked }
 }
 
 /**

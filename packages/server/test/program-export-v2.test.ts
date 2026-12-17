@@ -67,6 +67,21 @@ describe('program export file, version 2', () => {
     expect(v1.body.error).toBe('Unsupported export version')
   })
 
+  it("a lesson's theme round-trips; an unknown one is dropped with a warning", async () => {
+    const lesson = await prisma.lesson.findFirstOrThrow({ where: { programId: w.programId }, orderBy: { position: 'asc' } })
+    await prisma.lesson.update({ where: { id: lesson.id }, data: { theme: 'evergreen' } })
+    const file = await exportFile()
+    expect(file.lessons[0].theme).toBe('evergreen')
+    const imported = await importFile(file)
+    expect(imported.status).toBe(201); expect(imported.body.warnings).toEqual([])
+    const copy = await prisma.lesson.findFirstOrThrow({ where: { programId: imported.body.program.id }, orderBy: { position: 'asc' } })
+    expect(copy.theme).toBe('evergreen')
+    const odd = await importFile({ ...file, lessons: file.lessons.map((l: any, i: number) => (i === 0 ? { ...l, theme: 'from-the-future' } : l)) })
+    expect(odd.status).toBe(201)
+    expect(odd.body.warnings).toEqual([`Lesson ${file.lessons[0].position}: unknown theme "from-the-future" was removed`])
+    expect((await prisma.lesson.findFirstOrThrow({ where: { programId: odd.body.program.id }, orderBy: { position: 'asc' } })).theme).toBeNull()
+  })
+
   it('export writes the draft when one exists, else the latest published version', async () => {
     await seedPublishedLesson(w, [{ activityKey: 'p1' }])
     await prisma.contentActivity.create({
