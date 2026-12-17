@@ -1,7 +1,7 @@
 size: lg
-state: planned
+state: building
 next: /builder:resume --path docs/features/preview-hosting
-head: 279f3129
+head: 614e9a7c
 ticket: none
 branch: builder/preview-hosting
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: none
+ready: pending "dev env (fleet walk lane)"
 ui2: none
 auto: on 2026-12-16
 blocked: none
