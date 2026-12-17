@@ -1,5 +1,5 @@
 /**
- * starters-from-backgrounds D1/D2/D8: the five stock ids a cover design can name are answered by MakeReady
+ * starters-from-backgrounds D1/D2/D8: the nine stock ids a cover design can name are answered by MakeReady
  * Backgrounds — each id maps to a stable `collectionKey` (the same in every environment). The old starter
  * photos (media rows with `exifData.stockId`) are no longer created by any code; `findStarterRows` finds
  * the ones that remain so the repoint + delete job can remove them.
@@ -14,6 +14,11 @@ export const STOCK_BACKGROUND_KEYS = {
   lake: '11-moonwater',
   'lake-wide': '31-highland-loch',
   milkyway: '41-star-trails',
+  // lesson-theme-picker D11/D35 (F4): the proof's m6-m9, each matched by its image to a Backgrounds row.
+  meadow: '36-rainbow-pass', // m6: the stormy green valley with a rainbow (the proof's "mountain meadow")
+  beam: '17-sea-stacks', // m7: the foggy sea stack with trees at dusk (night coast)
+  redrock: '16-canyon-light', // m8: the red slot canyon
+  falls: '03-fern-falls', // m9: the waterfall into a green pool, ferns in front
 } as const
 
 export type StockId = keyof typeof STOCK_BACKGROUND_KEYS
