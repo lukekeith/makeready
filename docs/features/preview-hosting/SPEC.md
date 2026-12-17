@@ -153,7 +153,7 @@ No schema change (established 2026-12-16).
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | ADD | — | `GET /preview/*` → the viewer's `index.html` · `GET /viewer/*` → its files (C6, C10) | the app opens the viewer from the API's origin (D1, D8, D9) | planned |
+| SC1 | ADD | — | `GET /preview/*` → the viewer's `index.html` · `GET /viewer/*` → its files (C6, C10) | the app opens the viewer from the API's origin (D1, D8, D9) | landed — no migration (route only), 3caffda |
 | SC2 | EDIT | — | C1 and C2's `url` on staging and production becomes `https://<api host>/preview/<token>`. This is configuration (D4); `previewUrl()` is unchanged | the app gets a reachable address (D1) | planned |
 
 **Data plan:** nothing stored changes. The two settings are environment configuration, added by the owner
