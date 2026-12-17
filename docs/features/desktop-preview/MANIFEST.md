@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:agent-walk --path docs/features/desktop-preview
-head: 7b80072e
+state: signed-off
+next: /builder:resume --path docs/features/desktop-preview
+head: 373f861f
 ticket: none
 branch: builder/desktop-preview
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-16
 tests: walk=risk review=slice
 target: main
-walk: none
+walk: agent-pass 2026-12-17 373f861f
 verify: none
 ready: yes 2026-12-17 7b80072e
 ui2: none

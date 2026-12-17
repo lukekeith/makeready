@@ -1,4 +1,5 @@
 # desktop-preview — spec
+> 🤖 AGENT SIGNED OFF 2026-12-17 — 373f861f · agent walk round 1 · not human-tested · evidence: .builder/desktop-preview/agent-walk/round-1/
 > lg · no ticket
 
 ## Idea
@@ -318,23 +319,3 @@ session store already does for every sign-in.
 | F13 | Wheel and keys don't reach the page while the YouTube iframe has focus or the pointer (`YouTubePage.tsx:27`) | build-time risk — accepted; the walk notes it |
 | F14 | The menus clear `heldLessonId` / `held` synchronously in `onHidden` (`StudyProgramHomeContainer.swift:486-505`; `CalendarLessonMenu.swift:102-119`) | build-time risk — the iPhone menu tasks capture the id before the async copy and in its retry |
 | F15 | On Local, `connect.sid` on `localhost` is shared across ports (:3010 and :5190), and a LAN-IP host is a separate cookie jar | Note for the walk: sign in once per host |
-
-## Plan
-
-The plan, task by task: `docs/features/desktop-preview/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · Access helpers exported and the payload keyed by version
-- Phase 1 · Task 2 · Session preview and captions routes (C12–C14)
-- Phase 1 · Task 3 · Desktop-link endpoints (C15)
-- Phase 2 · Task 4 · Desktop sign-in rules and the Google strategy's no-create branch
-- Phase 2 · Task 5 · `/auth/google` return path and the callback's desktop branch (C16) — the contract freezes
-- Phase 3 · Task 6 · `desktopLink(for:)` on `LessonPreviewActions` (C15)
-- Phase 3 · Task 7 · The shell toast, the pasteboard write and the shared copy flow
-- Phase 3 · Task 8 · Copy desktop link in the program home lesson menu
-- Phase 3 · Task 9 · Copy desktop link in the calendar lesson menu
-- Phase 4 · Task 10 · Close only inside the app
-- Phase 4 · Task 11 · `PreviewStore` loads by source and maps the session errors
-- Phase 4 · Task 12 · Lesson routes and the access screens
-- Phase 5 · Task 13 · Wheel and key paging helpers
-- Phase 5 · Task 14 · Wheel and keyboard paging in the Pager, on a desktop Playwright project
-- Phase 5 · Task 15 · Lesson-route states end to end on desktop
