@@ -6,6 +6,8 @@ on:
     paths:
       - 'packages/server/**'
       - 'packages/document/**'
+      - 'packages/web/**'
+      - 'packages/viewer-core/**'
       - 'packages/iphone/**'
       - '.github/workflows/ci.yml'
   pull_request:
@@ -13,6 +15,8 @@ on:
     paths:
       - 'packages/server/**'
       - 'packages/document/**'
+      - 'packages/web/**'
+      - 'packages/viewer-core/**'
       - 'packages/iphone/**'
       - '.github/workflows/ci.yml'
 
@@ -24,6 +28,33 @@ env:
   NODE_VERSION: '20.18.1'
 
 jobs:
+  # ─── Web (member viewer) ─────────────────────────────────────────────────────
+
+  web-build-test:
+    name: Web — Build and Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+        working-directory: packages/web
+
+      - name: Unit tests
+        run: npx vitest run
+        working-directory: packages/web
+
+      - name: Build
+        run: npm run build
+        working-directory: packages/web
+
   # ─── Server ──────────────────────────────────────────────────────────────────
 
   server-typecheck:

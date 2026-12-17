@@ -33,19 +33,6 @@ struct AppConfiguration {
         case production = "Production"
     }
 
-    /// member-preview D8, D32: whether the Preview rows open the web viewer in `environment`. One static flag
-    /// per environment (no remote config); Staging and Production flip with the member app's launch release.
-    static func webLessonPreview(for environment: SelectedEnvironment) -> Bool {
-        switch environment {
-        case .local: return true
-        case .staging: return false
-        case .production: return false
-        }
-    }
-
-    /// `webLessonPreview(for:)` for the environment the app is using now.
-    static var webLessonPreview: Bool { webLessonPreview(for: selectedEnvironment) }
-
     private static let environmentKey = "selectedEnvironment"
     private static let localServerIPKey = "localServerIP"
     private static let localAPIPortKey = "localAPIPort"

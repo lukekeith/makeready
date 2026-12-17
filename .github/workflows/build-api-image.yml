@@ -26,6 +26,8 @@ on:
     paths:
       - 'packages/server/**'
       - 'packages/document/**'
+      - 'packages/web/**'
+      - 'packages/viewer-core/**'
       - 'package-lock.json'
       - '.dockerignore'
       - '.github/workflows/build-api-image.yml'

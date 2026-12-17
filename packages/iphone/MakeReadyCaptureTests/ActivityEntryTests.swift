@@ -29,8 +29,7 @@ final class ActivityEntryTests: XCTestCase {
     /// youtube-activity D10, F18: a YouTube activity opens the editor on its YouTube page.
     func testYoutubeIsOpenable() { XCTAssertTrue(ActivityEntry.isOpenable("youtube")) }
 
-    func testViewerIsFullScreen() {
-        XCTAssertTrue(UI2Destination.activityViewer(lessonVersionId: "v", activityId: "a").isFullScreen)
+    func testEditorIsFullScreen() {
         // Owner 2026-11-08 (device walk): the editor is full screen too — no TabBar under its own bars.
         XCTAssertTrue(UI2Destination.activitiesEditor(activityId: "a").isFullScreen)
     }

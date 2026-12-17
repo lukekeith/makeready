@@ -83,10 +83,10 @@ describe('C1 POST /api/lessons/:lessonId/preview-token', () => {
     vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('PREVIEW_TOKEN_SECRET', 'prod-secret'); vi.stubEnv('MEMBER_APP_URL', '')
     const missing = await c1(w.lessonId, w.leader.token)
     expect([missing.status, missing.body.code]).toEqual([503, 'PREVIEW_UNAVAILABLE'])
-    vi.stubEnv('MEMBER_APP_URL', 'https://member.example.org')
+    vi.stubEnv('MEMBER_APP_URL', 'https://api.makeready.org')
     const ok = await c1(w.lessonId, w.leader.token)
     expect(ok.status).toBe(201)
-    expect(ok.body.url).toBe(`https://member.example.org/preview/${ok.body.token}`)
+    expect(ok.body.url).toBe(`https://api.makeready.org/preview/${ok.body.token}`)
     vi.unstubAllEnvs()
   })
 

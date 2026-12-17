@@ -20,16 +20,13 @@ enum CalendarLessonMenu {
 
     static let failedMessage = "Couldn't open the lesson"
 
-    /// The two calls, injectable for tests.
+    /// The call, injectable for tests.
     struct Ops {
-        /// `GET /api/lesson-versions/:id`, then that version's activities in order.
-        var loadVersion: @MainActor (_ versionId: String) async throws -> [ContentActivity]
         /// `GET /api/scheduled-lessons/:id/version` (the group's own copy) → its id and activities.
         var openVersion: @MainActor (_ scheduleId: String) async throws -> (versionId: String, activities: [ContentActivity])
 
         static var live: Ops {
             Ops(
-                loadVersion: { id in try await ActivityActions().reloadVersion(id: id) },
                 openVersion: { scheduleId in
                     let opened = try await EnrollmentActions().openScheduledLessonVersion(scheduleId: scheduleId)
                     return (opened.id, AppState.shared.activities(forVersion: opened.id))
@@ -43,8 +40,6 @@ enum CalendarLessonMenu {
         private(set) var isOpen = false
         /// Where Preview and Edit go; the container binds it to the shell's navigator.
         var push: (UI2Destination) -> Void = { _ in }
-        /// member-preview D8: whether Preview opens the web viewer — the app's environment flag.
-        var webPreview: () -> Bool = { AppConfiguration.webLessonPreview }
 
         @ObservationIgnored private let ops: Ops
         @ObservationIgnored private let report: @MainActor (Error) -> Void
@@ -114,7 +109,7 @@ enum CalendarLessonMenu {
             guard let choice, let event else { return }
             do {
                 switch choice {
-                case .preview: try await preview(event)
+                case .preview: preview(event)
                 case .edit: try await edit(event)
                 case .reschedule, .cancel: break           // D5: nothing yet
                 }
@@ -124,17 +119,10 @@ enum CalendarLessonMenu {
             }
         }
 
-        private func preview(_ event: CalendarEvent) async throws {
-            // member-preview D8, D16: on Local the web viewer opens on the scheduled lesson (C2).
-            if webPreview() {
-                guard let scheduleId = event.scheduledLessonId else { return }
-                push(.lessonPreview(source: .scheduledLesson(id: scheduleId)))
-                return
-            }
-            guard let versionId = event.lessonVersionId else { return }
-            let activities = try await ops.loadVersion(versionId)
-            guard let first = activities.min(by: { $0.position < $1.position }) else { return }
-            push(.activityViewer(lessonVersionId: versionId, activityId: first.id, scheduledDate: Self.scheduledDate(of: event)))
+        private func preview(_ event: CalendarEvent) {
+            // preview-hosting D3: the web viewer opens on the scheduled lesson (C2), loading nothing natively.
+            guard let scheduleId = event.scheduledLessonId else { return }
+            push(.lessonPreview(source: .scheduledLesson(id: scheduleId)))
         }
 
         private func edit(_ event: CalendarEvent) async throws {

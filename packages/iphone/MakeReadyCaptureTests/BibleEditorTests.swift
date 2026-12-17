@@ -948,32 +948,19 @@ final class BibleEditorTests: XCTestCase {
         XCTAssertNil(state(themeableDocument(verses: 3), kind: "bible").flowTheme)
     }
 
-    /// D3, D7: the player draws the page's theme at its tier; an id this build doesn't know draws saved styles only.
-    func testPlayerDrawsTheTheme() {
-        let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "psalter")!, to: themeableDocument(verses: 1), in: .builtIn)
-        XCTAssertEqual(ActivityViewerMapper.playerState(themed).pageFlowThemes.first??.quoteMarks, true)
-        let future = withThemeId(themeableDocument(verses: 1), "future-theme")
-        XCTAssertNil(ActivityViewerMapper.playerState(future).pageFlowThemes.first.flatMap { $0 })
-    }
-
     /// Final review 4 (activities-editor §61.1): the renderers get what the role pairing needs — the editor's blocks
-    /// their role, the player each object's role, the spacer before it and the page's vertical alignment — and body
+    /// their role — and body
     /// text above a passage is never its citation; a spacer between keeps a citation unpaired.
     func testRenderersGetTheRolesAndSpacersThePairingNeeds() throws {
         let themed = BibleTheming.apply(BibleThemeCatalog.theme(id: "redletter")!, to: themeableDocument(verses: 1), in: .builtIn)
         let inserted = BibleFlowEditing.insertText(atGap: 0, in: themed)
         let bodyAbove = BibleFlowEditing.apply(.text("A thought"), toBlock: inserted.id, in: inserted.document)
         XCTAssertEqual(state(bodyAbove, kind: "bible").blocks.map(\.role), ["body", nil, "citation"])
-        let player = ActivityViewerMapper.playerState(bodyAbove)
-        XCTAssertEqual(player.objectRoles, ["body", "", "citation"])
-        XCTAssertEqual(player.objectSpacersBefore, [false, false, false])
-        XCTAssertEqual(player.pageVerticalAlignments.first, "center")
         XCTAssertEqual(ActivityThumbnail.flowCitationPositions(of: bodyAbove), [2])
 
         let spacer = BibleFlowEditing.appendSpacer(in: themed)
         let spaced = BibleFlowEditing.move(spacer.id, by: -1, in: spacer.document)
         XCTAssertEqual(try XCTUnwrap(spaced.flow).blocks.map(\.kind), [.scripture, .spacer, .text])
-        XCTAssertEqual(ActivityViewerMapper.playerState(spaced).objectSpacersBefore, [false, true])
         XCTAssertEqual(ActivityThumbnail.flowCitationPositions(of: spaced), [])
     }
 

@@ -19,7 +19,11 @@ COPY package.json package-lock.json ./
 COPY scripts/restore-workspace-deps.mjs ./scripts/
 COPY packages/server/package.json ./packages/server/
 COPY packages/document/package.json ./packages/document/
-RUN npm ci -w packages/server -w packages/document
+COPY packages/web/package.json ./packages/web/
+COPY packages/viewer-core/package.json ./packages/viewer-core/
+# Dev dependencies stay in: the viewer build needs vite, @vitejs/plugin-react and zod (through
+# packages/document's source).
+RUN npm ci -w packages/server -w packages/document -w packages/web -w packages/viewer-core
 
 # Copy prisma schema and generate client
 COPY packages/server/prisma ./packages/server/prisma/
@@ -28,6 +32,11 @@ RUN cd packages/server && npx prisma generate
 # Build the shared package first: the server's tsc and its runtime resolve it from dist
 COPY packages/document ./packages/document
 RUN npm run build -w packages/document
+
+# Build the member viewer: it reads packages/document and packages/viewer-core from source
+COPY packages/viewer-core ./packages/viewer-core
+COPY packages/web ./packages/web
+RUN npm run build -w packages/web
 
 # Copy server source code and build
 COPY packages/server ./packages/server
@@ -80,6 +89,9 @@ WORKDIR /app/packages/server
 COPY --from=builder /app/packages/server/dist ./dist
 COPY --from=builder /app/packages/server/prisma ./prisma
 COPY --from=builder /app/packages/server/src/generated ./dist/generated
+
+# The built member viewer, served at /preview/* and /viewer/* (src/lib/member-viewer.ts)
+COPY --from=builder /app/packages/web/dist ./viewer
 
 # Copy public folder if it exists
 COPY --from=builder /app/packages/server/public ./public
