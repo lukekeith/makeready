@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/desktop-preview
-head: 5acfdcdf
+head: 0ce6f5f5
 ticket: none
-branch: main
+branch: builder/desktop-preview
 pr: none
 apps: server+web+iphone
 contract: open
