@@ -71,7 +71,9 @@ services:
       # `VERBOSE_LOGGING=true docker compose -p makeready up -d server` records every request in activity_logs.
       VERBOSE_LOGGING: ${VERBOSE_LOGGING:-false}
       # member-preview D30/D31: preview links point at the web dev server on this port, on the host the request came in on.
-      # PREVIEW_TOKEN_SECRET (commented) falls back to a fixed development secret; MEMBER_APP_URL (commented) is for deployed environments.
+      # PREVIEW_TOKEN_SECRET (commented) falls back to a fixed development secret; MEMBER_APP_URL (commented) is for deployed environments,
+      # where it is the API's own origin (https://staging.api.makeready.org, https://api.makeready.org) and PREVIEW_TOKEN_SECRET is a
+      # per-environment random 32-byte hex value set in the Railway dashboard; no value is written here.
       MEMBER_APP_PORT: ${MEMBER_APP_PORT:-5180}
       # PREVIEW_TOKEN_SECRET: ${PREVIEW_TOKEN_SECRET:-}
       # MEMBER_APP_URL: ${MEMBER_APP_URL:-}
