@@ -68,6 +68,25 @@ describe('member viewer hosting', () => {
   it('viewerDir honours MEMBER_VIEWER_DIR', () => {
     expect(viewerDir()).toBe(viewerFolder)
   })
+  it("production CORS admits the viewer's own origin on its files (D15, F6)", async () => {
+    vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('MEMBER_APP_URL', 'https://api.makeready.org')
+    const res = await request(app).get('/viewer/assets/app-abc123.js').set('Origin', 'https://api.makeready.org')
+    vi.unstubAllEnvs()
+    expect(res.status).toBe(200)
+    expect(res.headers['access-control-allow-origin']).toBe('https://api.makeready.org')
+  })
+  it('production CORS still rejects a foreign origin (D15)', async () => {
+    vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('MEMBER_APP_URL', 'https://api.makeready.org')
+    const res = await request(app).get('/viewer/assets/app-abc123.js').set('Origin', 'https://evil.example')
+    vi.unstubAllEnvs()
+    expect(res.status).not.toBe(200)
+  })
+  it('an unparsable MEMBER_APP_URL is skipped, not thrown (D15)', async () => {
+    vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('MEMBER_APP_URL', 'not a url')
+    const res = await request(app).get('/viewer/assets/app-abc123.js').set('Origin', 'https://api.makeready.org')
+    vi.unstubAllEnvs()
+    expect(res.status).not.toBe(200)
+  })
   it('a /preview page load writes no activity-log line (D9)', async () => {
     await request(app).get('/api/lessons/x/preview-token') // control: a line the logger does store
     await request(app).get('/preview/tok-log-check').set('User-Agent', 'Mozilla/5.0')

@@ -204,6 +204,16 @@ app.use(
         'http://localhost:3010',   // Local API server (for /logs, /themes/preview pages)
       ].filter(Boolean)
 
+      // The viewer's own files: WebKit sends the API's own origin on module scripts, CSS and lazy
+      // chunks, so production must admit MEMBER_APP_URL's origin (preview-hosting D15).
+      if (process.env.MEMBER_APP_URL) {
+        try {
+          allowedOrigins.push(new URL(process.env.MEMBER_APP_URL).origin)
+        } catch {
+          // unparsable: skipped
+        }
+      }
+
       if (allowedOrigins.includes(origin)) {
         callback(null, true)
       } else if (process.env.NODE_ENV !== 'production') {
