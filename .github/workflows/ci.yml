@@ -201,6 +201,11 @@ jobs:
           DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
           DIRECT_URL: postgresql://dummy:dummy@localhost:5432/dummy
 
+      # The production build reads the workspace package @makeready/document from its build output, so it is built first,
+      # as packages/server/Dockerfile does for the API image.
+      - name: Build the shared document package
+        run: npm run build --prefix ../document
+
       - name: Build TypeScript
         run: npm run build:only
 
