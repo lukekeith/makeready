@@ -3,6 +3,7 @@
  * API's session rather than a token, and the payload / captions they get. The order of checks is fixed: signed in
  * (401), a leader (403), access (404), a version (404 `NO_VERSION`).
  */
+import { Prisma } from '../generated/prisma/index.js'
 import { prisma } from '../lib/prisma.js'
 import { ContentError } from './content-errors.js'
 import { previewVersionOfLesson, resolveScheduledLessonAccess, viewerUrl } from './lesson-preview.service.js'
@@ -13,6 +14,19 @@ import { buildPreviewPayload } from './preview-payload.service.js'
 
 const notFound = () => new ContentError(404, 'NOT_FOUND', 'Not found')
 const noVersion = () => new ContentError(404, 'NO_VERSION', 'The lesson has no version to preview')
+
+/**
+ * An id that is not the column's shape (a uuid column, a non-uuid id) raises Prisma `P2023` instead of finding nothing; it
+ * is answered as missing, so a malformed id and an unmanaged lesson share one 404 body (D6).
+ */
+export async function orMissing<T>(lookup: Promise<T | null>): Promise<T | null> {
+  try {
+    return await lookup
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2023') return null
+    throw err
+  }
+}
 
 export interface DesktopPreviewSource {
   lessonVersionId: string
@@ -29,7 +43,7 @@ async function requireLeader(user: { id: string } | undefined): Promise<string> 
 /** A program lesson: its draft, else its latest published version (D1), resolved on every call. */
 export async function authorizeDesktopLesson(user: { id: string } | undefined, lessonId: string): Promise<DesktopPreviewSource> {
   const userId = await requireLeader(user)
-  if (!(await resolveLessonAccess(prisma, userId, lessonId))) throw notFound()
+  if (!(await orMissing(resolveLessonAccess(prisma, userId, lessonId)))) throw notFound()
   const version = await previewVersionOfLesson(prisma, lessonId)
   if (!version) throw noVersion()
   return { lessonVersionId: version.id }
@@ -38,7 +52,7 @@ export async function authorizeDesktopLesson(user: { id: string } | undefined, l
 /** A scheduled lesson: its current version, carrying the schedule's day and date (D1). */
 export async function authorizeDesktopScheduledLesson(user: { id: string } | undefined, scheduledLessonId: string): Promise<DesktopPreviewSource> {
   const userId = await requireLeader(user)
-  const schedule = await resolveScheduledLessonAccess(prisma, userId, scheduledLessonId)
+  const schedule = await orMissing(resolveScheduledLessonAccess(prisma, userId, scheduledLessonId))
   if (!schedule) throw notFound()
   if (!schedule.currentVersionId) throw noVersion()
   return { lessonVersionId: schedule.currentVersionId, scheduledLessonId }
@@ -69,9 +83,9 @@ export async function desktopLink(
   requestHost: string,
 ): Promise<{ url: string }> {
   if (!user) throw new ContentError(401, 'SIGN_IN_REQUIRED', 'Sign in to copy this link')
-  const access = target.kind === 'lesson'
-    ? await resolveLessonAccess(prisma, user.id, target.id)
-    : await resolveScheduledLessonAccess(prisma, user.id, target.id)
+  const access = await orMissing<object>(target.kind === 'lesson'
+    ? resolveLessonAccess(prisma, user.id, target.id)
+    : resolveScheduledLessonAccess(prisma, user.id, target.id))
   if (!access) throw notFound()
   const path = target.kind === 'lesson' ? `/preview/lessons/${target.id}` : `/preview/scheduled-lessons/${target.id}`
   return { url: viewerUrl(path, requestHost) }
