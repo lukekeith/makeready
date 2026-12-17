@@ -32,7 +32,7 @@ function useViewport() {
 const PreviewPage = observer(function PreviewPage() {
   const { token = '' } = useParams()
   const [store] = useState(() => new PreviewStore())
-  useEffect(() => { void store.load(token) }, [store, token])
+  useEffect(() => { void store.load({ kind: 'token', id: token }) }, [store, token])
   // D35: every video's captions are fetched once, when the preview opens.
   const [captions, setCaptions] = useState<Record<string, string>>({})
   useEffect(() => {
@@ -98,7 +98,7 @@ const PreviewPage = observer(function PreviewPage() {
   return (
     <main className="chrome-stage" data-status={store.status}>
       <p className="chrome-message">{store.status === 'expired' ? 'This preview has expired.' : 'This preview could not be loaded.'}</p>
-      <button className="chrome-button" onClick={() => void store.load(token)}>Retry</button>
+      <button className="chrome-button" onClick={() => void store.retry()}>Retry</button>
     </main>
   )
 })
