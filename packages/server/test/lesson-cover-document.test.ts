@@ -16,7 +16,7 @@ describe('lesson cover document', () => {
     expect(COVER_ACTIVITY_TITLE).toBe('Cover sheet')
   })
 
-  it('the catalogue is the 24 iPhone designs in order with their recipes', () => {
+  it('the catalogue is the 24 iPhone designs and the ten lesson-theme line-art covers in order with their recipes', () => {
     const w = (color: string, opacity: number) => ({ color, opacity })
     expect(getCoverDesigns().map((d) => [d.id, d.family, d.solidColor, d.wash])).toEqual([
       ['middle', 'fullPhoto', null, null], ['center', 'fullPhoto', null, null], ['poster', 'fullPhoto', null, null],
@@ -30,6 +30,11 @@ describe('lesson cover document', () => {
       ['summit', 'lineArt', null, w('#1C2A4A', 0.82)], ['stillwaters', 'lineArt', null, w('#0C424A', 0.82)],
       ['pathway', 'lineArt', '#EFE4D0', null], ['doorway', 'lineArt', null, w('#3A163E', 0.84)],
       ['vine', 'lineArt', '#16302A', null], ['northstar', 'lineArt', null, w('#0E122C', 0.86)],
+      ['lighthouse', 'lineArt', null, w('#221442', 0.84)], ['cairn', 'lineArt', null, w('#5C2616', 0.82)],
+      ['shepherd', 'lineArt', null, w('#1E3028', 0.82)], ['livingwater', 'lineArt', null, w('#08383A', 0.84)],
+      ['covenant', 'lineArt', null, w('#282260', 0.82)], ['dove', 'lineArt', '#E6EDF3', null],
+      ['lamp', 'lineArt', '#1B1830', null], ['harvest', 'lineArt', '#F1E6CC', null],
+      ['cup', 'lineArt', '#3A1220', null], ['anchor', 'lineArt', '#0F2A3A', null],
     ])
   })
 

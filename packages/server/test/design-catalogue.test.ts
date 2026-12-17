@@ -13,7 +13,7 @@ describe('design catalogue (C5)', () => {
     expect(designCatalogueSchema.safeParse(raw).success).toBe(true)
     expect(raw.textThemes.length).toBeGreaterThan(0)
     expect(raw.bibleThemes.length).toBeGreaterThan(0)
-    expect(raw.coverDesigns.length).toBe(24)
+    expect(raw.coverDesigns.length).toBe(34)
   })
 
   it('C5 returns the catalogue with an ETag and 304 on a match', async () => {

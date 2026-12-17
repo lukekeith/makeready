@@ -1,0 +1,1408 @@
+{
+ "version": 1,
+ "generated": "2026-12-17",
+ "note": "Topic · Season · Use tags for every lesson theme (lesson-theme-picker D14), from the vocabulary in docs/features/lesson-themes/theme-tags.json. The Tags filter lists every tag below that at least one theme carries; search also matches that file's synonyms. Keys are lesson/<id>, as in the lesson-themes proof.",
+ "facets": {
+  "topic": [
+   "faith",
+   "hope",
+   "love",
+   "peace",
+   "joy",
+   "grace",
+   "prayer",
+   "worship",
+   "identity",
+   "discipleship",
+   "growth",
+   "rest",
+   "guidance",
+   "light",
+   "creation",
+   "wonder",
+   "promises",
+   "faithfulness",
+   "remembrance",
+   "testimony",
+   "invitation",
+   "new beginnings",
+   "endurance",
+   "courage",
+   "trust",
+   "scripture",
+   "wisdom",
+   "holy spirit",
+   "salvation",
+   "the cross",
+   "glory",
+   "presence of god",
+   "shepherd",
+   "abiding",
+   "fruitfulness",
+   "provision",
+   "generosity",
+   "gratitude",
+   "community",
+   "witness",
+   "mission",
+   "calling",
+   "journey",
+   "adventure",
+   "renewal",
+   "lament"
+  ],
+  "season": [
+   "advent",
+   "christmas",
+   "lent",
+   "holy week",
+   "easter",
+   "pentecost",
+   "new year",
+   "thanksgiving",
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ],
+  "use": [
+   "everyday",
+   "sermon series",
+   "small group",
+   "bible study",
+   "devotional",
+   "journaling",
+   "teaching",
+   "discussion",
+   "memory verse",
+   "reading plan",
+   "announcement",
+   "worship night",
+   "communion",
+   "baptism",
+   "retreat",
+   "camp",
+   "youth",
+   "kids",
+   "men",
+   "women",
+   "outreach"
+  ]
+ },
+ "themes": {
+  "lesson/morning-prayer": {
+   "topic": [
+    "prayer",
+    "presence of god",
+    "rest"
+   ],
+   "season": [],
+   "use": [
+    "devotional",
+    "everyday",
+    "journaling"
+   ]
+  },
+  "lesson/evergreen": {
+   "topic": [
+    "faithfulness",
+    "hope",
+    "growth"
+   ],
+   "season": [
+    "advent",
+    "winter"
+   ],
+   "use": [
+    "bible study",
+    "small group"
+   ]
+  },
+  "lesson/night-watch": {
+   "topic": [
+    "hope",
+    "light",
+    "trust"
+   ],
+   "season": [
+    "advent"
+   ],
+   "use": [
+    "bible study",
+    "devotional"
+   ]
+  },
+  "lesson/still-waters": {
+   "topic": [
+    "rest",
+    "peace",
+    "shepherd",
+    "trust"
+   ],
+   "season": [],
+   "use": [
+    "devotional",
+    "small group"
+   ]
+  },
+  "lesson/deep-teal": {
+   "topic": [
+    "hope",
+    "new beginnings",
+    "renewal"
+   ],
+   "season": [],
+   "use": [
+    "everyday",
+    "small group"
+   ]
+  },
+  "lesson/communion": {
+   "topic": [
+    "the cross",
+    "remembrance",
+    "salvation"
+   ],
+   "season": [
+    "holy week"
+   ],
+   "use": [
+    "communion",
+    "teaching"
+   ]
+  },
+  "lesson/violet-hour": {
+   "topic": [
+    "lament",
+    "hope",
+    "prayer"
+   ],
+   "season": [
+    "lent",
+    "advent"
+   ],
+   "use": [
+    "devotional",
+    "bible study"
+   ]
+  },
+  "lesson/sunday-best": {
+   "topic": [
+    "worship",
+    "community"
+   ],
+   "season": [],
+   "use": [
+    "sermon series",
+    "announcement"
+   ]
+  },
+  "lesson/citrus": {
+   "topic": [
+    "joy",
+    "worship",
+    "community"
+   ],
+   "season": [
+    "summer"
+   ],
+   "use": [
+    "youth",
+    "worship night"
+   ]
+  },
+  "lesson/welcome-table": {
+   "topic": [
+    "community",
+    "invitation",
+    "love"
+   ],
+   "season": [],
+   "use": [
+    "kids",
+    "outreach",
+    "small group"
+   ]
+  },
+  "lesson/field-notes": {
+   "topic": [
+    "discipleship",
+    "scripture",
+    "growth"
+   ],
+   "season": [],
+   "use": [
+    "small group",
+    "journaling",
+    "bible study"
+   ]
+  },
+  "lesson/indigo": {
+   "topic": [
+    "journey",
+    "faithfulness"
+   ],
+   "season": [],
+   "use": [
+    "sermon series",
+    "reading plan"
+   ]
+  },
+  "lesson/gallery": {
+   "topic": [
+    "scripture",
+    "wisdom"
+   ],
+   "season": [],
+   "use": [
+    "everyday",
+    "teaching"
+   ]
+  },
+  "lesson/window-light": {
+   "topic": [
+    "prayer",
+    "light",
+    "presence of god"
+   ],
+   "season": [],
+   "use": [
+    "devotional",
+    "journaling"
+   ]
+  },
+  "lesson/blush": {
+   "topic": [
+    "grace",
+    "love",
+    "identity"
+   ],
+   "season": [],
+   "use": [
+    "women",
+    "small group"
+   ]
+  },
+  "lesson/aurora": {
+   "topic": [
+    "worship",
+    "glory",
+    "wonder"
+   ],
+   "season": [],
+   "use": [
+    "youth",
+    "worship night"
+   ]
+  },
+  "lesson/easter-morning": {
+   "topic": [
+    "salvation",
+    "renewal",
+    "new beginnings",
+    "glory"
+   ],
+   "season": [
+    "easter",
+    "spring"
+   ],
+   "use": [
+    "sermon series",
+    "teaching"
+   ]
+  },
+  "lesson/summit": {
+   "topic": [
+    "endurance",
+    "courage",
+    "faithfulness"
+   ],
+   "season": [],
+   "use": [
+    "men",
+    "small group"
+   ]
+  },
+  "lesson/harvest": {
+   "topic": [
+    "gratitude",
+    "generosity",
+    "provision"
+   ],
+   "season": [
+    "thanksgiving",
+    "autumn"
+   ],
+   "use": [
+    "small group",
+    "teaching"
+   ]
+  },
+  "lesson/living-water": {
+   "topic": [
+    "renewal",
+    "salvation",
+    "holy spirit"
+   ],
+   "season": [],
+   "use": [
+    "baptism",
+    "bible study"
+   ]
+  },
+  "lesson/lighthouse": {
+   "topic": [
+    "mission",
+    "witness",
+    "light",
+    "courage"
+   ],
+   "season": [],
+   "use": [
+    "outreach",
+    "sermon series"
+   ]
+  },
+  "lesson/good-shepherd": {
+   "topic": [
+    "shepherd",
+    "community",
+    "identity",
+    "trust"
+   ],
+   "season": [],
+   "use": [
+    "small group",
+    "devotional"
+   ]
+  },
+  "lesson/ember": {
+   "topic": [
+    "holy spirit",
+    "courage",
+    "witness"
+   ],
+   "season": [
+    "pentecost"
+   ],
+   "use": [
+    "sermon series",
+    "worship night"
+   ]
+  },
+  "lesson/anchor": {
+   "topic": [
+    "hope",
+    "endurance",
+    "trust",
+    "promises"
+   ],
+   "season": [],
+   "use": [
+    "bible study",
+    "memory verse"
+   ]
+  },
+  "lesson/pathway": {
+   "topic": [
+    "discipleship",
+    "journey",
+    "guidance",
+    "growth"
+   ],
+   "season": [],
+   "use": [
+    "small group",
+    "teaching"
+   ]
+  },
+  "lesson/advent-hope": {
+   "topic": [
+    "hope",
+    "promises",
+    "light"
+   ],
+   "season": [
+    "advent",
+    "winter"
+   ],
+   "use": [
+    "devotional",
+    "reading plan"
+   ]
+  },
+  "lesson/candlelight": {
+   "topic": [
+    "light",
+    "worship",
+    "wonder"
+   ],
+   "season": [
+    "christmas",
+    "winter"
+   ],
+   "use": [
+    "worship night",
+    "devotional"
+   ]
+  },
+  "lesson/bethlehem-star": {
+   "topic": [
+    "wonder",
+    "light",
+    "worship",
+    "guidance"
+   ],
+   "season": [
+    "christmas"
+   ],
+   "use": [
+    "kids",
+    "teaching"
+   ]
+  },
+  "lesson/manger": {
+   "topic": [
+    "salvation",
+    "wonder",
+    "love"
+   ],
+   "season": [
+    "christmas"
+   ],
+   "use": [
+    "devotional",
+    "teaching"
+   ]
+  },
+  "lesson/epiphany": {
+   "topic": [
+    "light",
+    "mission",
+    "glory"
+   ],
+   "season": [
+    "winter"
+   ],
+   "use": [
+    "sermon series",
+    "outreach"
+   ]
+  },
+  "lesson/new-year": {
+   "topic": [
+    "new beginnings",
+    "renewal",
+    "guidance"
+   ],
+   "season": [
+    "new year",
+    "winter"
+   ],
+   "use": [
+    "devotional",
+    "small group"
+   ]
+  },
+  "lesson/ash-wednesday": {
+   "topic": [
+    "lament",
+    "grace",
+    "prayer"
+   ],
+   "season": [
+    "lent"
+   ],
+   "use": [
+    "devotional",
+    "worship night"
+   ]
+  },
+  "lesson/wilderness": {
+   "topic": [
+    "endurance",
+    "trust",
+    "prayer",
+    "journey"
+   ],
+   "season": [
+    "lent"
+   ],
+   "use": [
+    "devotional",
+    "reading plan"
+   ]
+  },
+  "lesson/palm-sunday": {
+   "topic": [
+    "worship",
+    "glory",
+    "salvation"
+   ],
+   "season": [
+    "holy week",
+    "spring"
+   ],
+   "use": [
+    "sermon series",
+    "kids"
+   ]
+  },
+  "lesson/upper-room": {
+   "topic": [
+    "remembrance",
+    "love",
+    "community"
+   ],
+   "season": [
+    "holy week"
+   ],
+   "use": [
+    "communion",
+    "teaching"
+   ]
+  },
+  "lesson/good-friday": {
+   "topic": [
+    "the cross",
+    "salvation",
+    "lament"
+   ],
+   "season": [
+    "holy week"
+   ],
+   "use": [
+    "worship night",
+    "communion"
+   ]
+  },
+  "lesson/empty-tomb": {
+   "topic": [
+    "salvation",
+    "glory",
+    "testimony",
+    "new beginnings"
+   ],
+   "season": [
+    "easter",
+    "spring"
+   ],
+   "use": [
+    "sermon series",
+    "outreach"
+   ]
+  },
+  "lesson/ascension": {
+   "topic": [
+    "glory",
+    "mission",
+    "hope"
+   ],
+   "season": [
+    "easter"
+   ],
+   "use": [
+    "teaching",
+    "sermon series"
+   ]
+  },
+  "lesson/rushing-wind": {
+   "topic": [
+    "holy spirit",
+    "mission",
+    "witness"
+   ],
+   "season": [
+    "pentecost"
+   ],
+   "use": [
+    "sermon series",
+    "worship night"
+   ]
+  },
+  "lesson/ordinary-time": {
+   "topic": [
+    "growth",
+    "faithfulness",
+    "discipleship"
+   ],
+   "season": [
+    "summer",
+    "autumn"
+   ],
+   "use": [
+    "everyday",
+    "reading plan"
+   ]
+  },
+  "lesson/reformation": {
+   "topic": [
+    "grace",
+    "scripture",
+    "salvation"
+   ],
+   "season": [
+    "autumn"
+   ],
+   "use": [
+    "teaching",
+    "bible study"
+   ]
+  },
+  "lesson/all-saints": {
+   "topic": [
+    "faithfulness",
+    "remembrance",
+    "testimony",
+    "endurance"
+   ],
+   "season": [
+    "autumn"
+   ],
+   "use": [
+    "teaching",
+    "worship night"
+   ]
+  },
+  "lesson/gratitude": {
+   "topic": [
+    "gratitude",
+    "provision",
+    "joy"
+   ],
+   "season": [
+    "thanksgiving",
+    "autumn"
+   ],
+   "use": [
+    "small group",
+    "journaling"
+   ]
+  },
+  "lesson/amazing-grace": {
+   "topic": [
+    "grace",
+    "salvation",
+    "love"
+   ],
+   "season": [],
+   "use": [
+    "worship night",
+    "sermon series"
+   ]
+  },
+  "lesson/clean-slate": {
+   "topic": [
+    "grace",
+    "renewal",
+    "new beginnings"
+   ],
+   "season": [
+    "lent"
+   ],
+   "use": [
+    "devotional",
+    "small group"
+   ]
+  },
+  "lesson/mustard-seed": {
+   "topic": [
+    "faith",
+    "growth",
+    "trust"
+   ],
+   "season": [
+    "spring"
+   ],
+   "use": [
+    "kids",
+    "teaching"
+   ]
+  },
+  "lesson/morning-star": {
+   "topic": [
+    "hope",
+    "light",
+    "promises"
+   ],
+   "season": [
+    "advent"
+   ],
+   "use": [
+    "devotional",
+    "memory verse"
+   ]
+  },
+  "lesson/love-letters": {
+   "topic": [
+    "love",
+    "community"
+   ],
+   "season": [],
+   "use": [
+    "small group",
+    "bible study",
+    "memory verse"
+   ]
+  },
+  "lesson/overflow": {
+   "topic": [
+    "joy",
+    "worship",
+    "gratitude"
+   ],
+   "season": [
+    "summer"
+   ],
+   "use": [
+    "worship night",
+    "youth"
+   ]
+  },
+  "lesson/shalom": {
+   "topic": [
+    "peace",
+    "rest",
+    "trust"
+   ],
+   "season": [],
+   "use": [
+    "devotional",
+    "small group"
+   ]
+  },
+  "lesson/slow-grow": {
+   "topic": [
+    "endurance",
+    "growth",
+    "trust"
+   ],
+   "season": [],
+   "use": [
+    "devotional",
+    "discussion"
+   ]
+  },
+  "lesson/proverbs": {
+   "topic": [
+    "wisdom",
+    "guidance"
+   ],
+   "season": [],
+   "use": [
+    "everyday",
+    "bible study",
+    "reading plan"
+   ]
+  },
+  "lesson/six-days": {
+   "topic": [
+    "creation",
+    "wonder",
+    "glory"
+   ],
+   "season": [
+    "spring"
+   ],
+   "use": [
+    "kids",
+    "teaching"
+   ]
+  },
+  "lesson/justice": {
+   "topic": [
+    "calling",
+    "love",
+    "mission"
+   ],
+   "season": [],
+   "use": [
+    "discussion",
+    "sermon series"
+   ]
+  },
+  "lesson/psalm-150": {
+   "topic": [
+    "worship",
+    "joy",
+    "glory"
+   ],
+   "season": [],
+   "use": [
+    "worship night",
+    "youth"
+   ]
+  },
+  "lesson/open-hand": {
+   "topic": [
+    "generosity",
+    "provision",
+    "gratitude"
+   ],
+   "season": [
+    "thanksgiving"
+   ],
+   "use": [
+    "sermon series",
+    "discussion"
+   ]
+  },
+  "lesson/towel-basin": {
+   "topic": [
+    "love",
+    "community",
+    "discipleship"
+   ],
+   "season": [
+    "holy week"
+   ],
+   "use": [
+    "small group",
+    "outreach"
+   ]
+  },
+  "lesson/sabbath": {
+   "topic": [
+    "rest",
+    "peace",
+    "presence of god"
+   ],
+   "season": [],
+   "use": [
+    "devotional",
+    "discussion"
+   ]
+  },
+  "lesson/beloved": {
+   "topic": [
+    "identity",
+    "love",
+    "grace"
+   ],
+   "season": [],
+   "use": [
+    "youth",
+    "women",
+    "small group"
+   ]
+  },
+  "lesson/here-i-am": {
+   "topic": [
+    "calling",
+    "mission",
+    "holy spirit"
+   ],
+   "season": [],
+   "use": [
+    "sermon series",
+    "retreat"
+   ]
+  },
+  "lesson/table-fellowship": {
+   "topic": [
+    "community",
+    "invitation",
+    "love"
+   ],
+   "season": [],
+   "use": [
+    "small group",
+    "communion"
+   ]
+  },
+  "lesson/lament": {
+   "topic": [
+    "lament",
+    "trust",
+    "hope"
+   ],
+   "season": [],
+   "use": [
+    "devotional",
+    "small group"
+   ]
+  },
+  "lesson/be-strong": {
+   "topic": [
+    "courage",
+    "faithfulness",
+    "promises"
+   ],
+   "season": [],
+   "use": [
+    "men",
+    "memory verse",
+    "youth"
+   ]
+  },
+  "lesson/armor-of-god": {
+   "topic": [
+    "courage",
+    "endurance",
+    "prayer"
+   ],
+   "season": [],
+   "use": [
+    "bible study",
+    "men",
+    "youth"
+   ]
+  },
+  "lesson/fruit-of-the-spirit": {
+   "topic": [
+    "holy spirit",
+    "fruitfulness",
+    "growth"
+   ],
+   "season": [],
+   "use": [
+    "kids",
+    "small group",
+    "memory verse"
+   ]
+  },
+  "lesson/abide": {
+   "topic": [
+    "abiding",
+    "prayer",
+    "fruitfulness"
+   ],
+   "season": [],
+   "use": [
+    "devotional",
+    "bible study"
+   ]
+  },
+  "lesson/new-jerusalem": {
+   "topic": [
+    "hope",
+    "glory",
+    "promises"
+   ],
+   "season": [],
+   "use": [
+    "bible study",
+    "teaching"
+   ]
+  },
+  "lesson/kingdom": {
+   "topic": [
+    "wisdom",
+    "invitation",
+    "growth"
+   ],
+   "season": [],
+   "use": [
+    "teaching",
+    "sermon series"
+   ]
+  },
+  "lesson/signs-wonders": {
+   "topic": [
+    "wonder",
+    "faith",
+    "glory"
+   ],
+   "season": [],
+   "use": [
+    "kids",
+    "teaching",
+    "sermon series"
+   ]
+  },
+  "lesson/parables": {
+   "topic": [
+    "wisdom",
+    "invitation",
+    "discipleship"
+   ],
+   "season": [],
+   "use": [
+    "teaching",
+    "kids",
+    "discussion"
+   ]
+  },
+  "lesson/in-the-beginning": {
+   "topic": [
+    "creation",
+    "wonder",
+    "scripture"
+   ],
+   "season": [],
+   "use": [
+    "bible study",
+    "reading plan"
+   ]
+  },
+  "lesson/exodus": {
+   "topic": [
+    "provision",
+    "guidance",
+    "journey",
+    "faithfulness"
+   ],
+   "season": [],
+   "use": [
+    "bible study",
+    "sermon series"
+   ]
+  },
+  "lesson/songbook": {
+   "topic": [
+    "worship",
+    "lament",
+    "prayer",
+    "scripture"
+   ],
+   "season": [],
+   "use": [
+    "devotional",
+    "reading plan"
+   ]
+  },
+  "lesson/gleaning": {
+   "topic": [
+    "faithfulness",
+    "provision",
+    "love"
+   ],
+   "season": [],
+   "use": [
+    "women",
+    "bible study"
+   ]
+  },
+  "lesson/such-a-time": {
+   "topic": [
+    "courage",
+    "calling",
+    "trust"
+   ],
+   "season": [],
+   "use": [
+    "women",
+    "bible study"
+   ]
+  },
+  "lesson/lions-den": {
+   "topic": [
+    "courage",
+    "faithfulness",
+    "prayer"
+   ],
+   "season": [],
+   "use": [
+    "kids",
+    "youth",
+    "bible study"
+   ]
+  },
+  "lesson/second-chances": {
+   "topic": [
+    "grace",
+    "mission",
+    "new beginnings"
+   ],
+   "season": [],
+   "use": [
+    "kids",
+    "sermon series"
+   ]
+  },
+  "lesson/comfort": {
+   "topic": [
+    "hope",
+    "peace",
+    "promises"
+   ],
+   "season": [
+    "advent"
+   ],
+   "use": [
+    "devotional",
+    "memory verse"
+   ]
+  },
+  "lesson/sermon-mount": {
+   "topic": [
+    "discipleship",
+    "wisdom",
+    "love"
+   ],
+   "season": [],
+   "use": [
+    "sermon series",
+    "bible study"
+   ]
+  },
+  "lesson/the-word": {
+   "topic": [
+    "light",
+    "salvation",
+    "scripture"
+   ],
+   "season": [],
+   "use": [
+    "bible study",
+    "reading plan"
+   ]
+  },
+  "lesson/acts": {
+   "topic": [
+    "holy spirit",
+    "mission",
+    "community",
+    "witness"
+   ],
+   "season": [
+    "pentecost"
+   ],
+   "use": [
+    "bible study",
+    "sermon series"
+   ]
+  },
+  "lesson/romans-road": {
+   "topic": [
+    "salvation",
+    "grace",
+    "faith"
+   ],
+   "season": [],
+   "use": [
+    "bible study",
+    "outreach",
+    "teaching"
+   ]
+  },
+  "lesson/faith-at-work": {
+   "topic": [
+    "faith",
+    "discipleship",
+    "wisdom"
+   ],
+   "season": [],
+   "use": [
+    "small group",
+    "discussion"
+   ]
+  },
+  "lesson/revelation": {
+   "topic": [
+    "glory",
+    "hope",
+    "worship"
+   ],
+   "season": [],
+   "use": [
+    "bible study",
+    "sermon series"
+   ]
+  },
+  "lesson/rejoice": {
+   "topic": [
+    "joy",
+    "peace",
+    "gratitude"
+   ],
+   "season": [],
+   "use": [
+    "small group",
+    "memory verse"
+   ]
+  },
+  "lesson/treehouse": {
+   "topic": [
+    "wonder",
+    "joy",
+    "community"
+   ],
+   "season": [
+    "summer"
+   ],
+   "use": [
+    "kids",
+    "camp"
+   ]
+  },
+  "lesson/youth-night": {
+   "topic": [
+    "identity",
+    "worship",
+    "community"
+   ],
+   "season": [],
+   "use": [
+    "youth",
+    "worship night"
+   ]
+  },
+  "lesson/campus": {
+   "topic": [
+    "identity",
+    "calling",
+    "discipleship"
+   ],
+   "season": [],
+   "use": [
+    "youth",
+    "small group",
+    "discussion"
+   ]
+  },
+  "lesson/iron-sharpens": {
+   "topic": [
+    "community",
+    "discipleship",
+    "wisdom"
+   ],
+   "season": [],
+   "use": [
+    "men",
+    "small group"
+   ]
+  },
+  "lesson/well-spring": {
+   "topic": [
+    "renewal",
+    "love",
+    "scripture"
+   ],
+   "season": [],
+   "use": [
+    "women",
+    "bible study"
+   ]
+  },
+  "lesson/faithful-years": {
+   "topic": [
+    "faithfulness",
+    "testimony",
+    "wisdom"
+   ],
+   "season": [],
+   "use": [
+    "bible study",
+    "devotional"
+   ]
+  },
+  "lesson/two-become-one": {
+   "topic": [
+    "love",
+    "faithfulness",
+    "community"
+   ],
+   "season": [],
+   "use": [
+    "small group",
+    "discussion"
+   ]
+  },
+  "lesson/train-up": {
+   "topic": [
+    "wisdom",
+    "guidance",
+    "faithfulness"
+   ],
+   "season": [],
+   "use": [
+    "small group",
+    "teaching"
+   ]
+  },
+  "lesson/first-steps": {
+   "topic": [
+    "new beginnings",
+    "salvation",
+    "discipleship"
+   ],
+   "season": [],
+   "use": [
+    "baptism",
+    "teaching"
+   ]
+  },
+  "lesson/shepherds": {
+   "topic": [
+    "calling",
+    "shepherd",
+    "community"
+   ],
+   "season": [],
+   "use": [
+    "teaching",
+    "retreat"
+   ]
+  },
+  "lesson/campfire": {
+   "topic": [
+    "adventure",
+    "community",
+    "worship"
+   ],
+   "season": [
+    "summer"
+   ],
+   "use": [
+    "camp",
+    "retreat",
+    "youth"
+   ]
+  },
+  "lesson/coastline": {
+   "topic": [
+    "calling",
+    "wonder",
+    "rest"
+   ],
+   "season": [
+    "summer"
+   ],
+   "use": [
+    "retreat",
+    "devotional"
+   ]
+  },
+  "lesson/desert-road": {
+   "topic": [
+    "endurance",
+    "trust",
+    "journey"
+   ],
+   "season": [
+    "lent"
+   ],
+   "use": [
+    "devotional",
+    "retreat"
+   ]
+  },
+  "lesson/high-places": {
+   "topic": [
+    "glory",
+    "presence of god",
+    "wonder"
+   ],
+   "season": [],
+   "use": [
+    "retreat",
+    "sermon series"
+   ]
+  },
+  "lesson/garden": {
+   "topic": [
+    "creation",
+    "growth",
+    "prayer"
+   ],
+   "season": [
+    "spring"
+   ],
+   "use": [
+    "devotional",
+    "small group"
+   ]
+  }
+ }
+}
