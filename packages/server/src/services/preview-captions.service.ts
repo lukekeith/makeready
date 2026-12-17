@@ -5,7 +5,6 @@
 import { documentMediaRefs } from '@makeready/document'
 import { prisma } from '../lib/prisma.js'
 import { ContentError } from './content-errors.js'
-import type { PreviewClaims } from './preview-token.js'
 
 const noTranscript = () => new ContentError(404, 'NO_TRANSCRIPT', 'No captions for this video')
 
@@ -48,8 +47,8 @@ async function versionVideoIds(lessonVersionId: string): Promise<Set<string>> {
 }
 
 /** The WebVTT for `videoId`, or 404 `NO_TRANSCRIPT` when the version does not reference it or its transcript is not ready. */
-export async function previewCaptions(claims: PreviewClaims, videoId: string): Promise<string> {
-  if (!(await versionVideoIds(claims.lessonVersionId)).has(videoId)) throw noTranscript()
+export async function previewCaptions(lessonVersionId: string, videoId: string): Promise<string> {
+  if (!(await versionVideoIds(lessonVersionId)).has(videoId)) throw noTranscript()
   const video = await prisma.video.findUnique({ where: { id: videoId }, select: { transcriptStatus: true, transcriptSegments: true } })
   if (!video || video.transcriptStatus !== 'ready') throw noTranscript()
   return segmentsToVtt(video.transcriptSegments)

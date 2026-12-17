@@ -22,28 +22,28 @@ const notFound = () => new ContentError(404, 'NOT_FOUND', 'Not found')
 const unavailable = () => new ContentError(503, 'PREVIEW_UNAVAILABLE', 'Preview is not available')
 
 /**
- * The viewer URL (D31): outside production the request's Host hostname on `MEMBER_APP_PORT` (default 5180), so the phone and
+ * The viewer URL for `path` (D31; begins `/`): outside production the request's Host hostname on `MEMBER_APP_PORT` (default 5180), so the phone and
  * the simulator both reach it; in production `MEMBER_APP_URL`, whose absence is 503 `PREVIEW_UNAVAILABLE`.
  */
-function previewUrl(token: string, requestHost: string): string {
+export function viewerUrl(path: string, requestHost: string): string {
   if (process.env.NODE_ENV !== 'production') {
     const hostname = new URL(`http://${requestHost}`).hostname
-    return `http://${hostname}:${process.env.MEMBER_APP_PORT || '5180'}/preview/${token}`
+    return `http://${hostname}:${process.env.MEMBER_APP_PORT || '5180'}${path}`
   }
   const base = process.env.MEMBER_APP_URL?.replace(/\/+$/, '')
   if (!base) throw unavailable()
-  return `${base}/preview/${token}`
+  return `${base}${path}`
 }
 
 function issue(claims: Omit<PreviewClaims, 'exp'>, requestHost: string): IssuedPreview {
   if (!previewSecret()) throw unavailable()
   const exp = Math.floor(Date.now() / 1000) + PREVIEW_TOKEN_TTL_SECONDS
   const token = signPreviewToken({ ...claims, exp })
-  return { token, url: previewUrl(token, requestHost), expiresAt: new Date(exp * 1000).toISOString(), lessonVersionId: claims.lessonVersionId }
+  return { token, url: viewerUrl(`/preview/${token}`, requestHost), expiresAt: new Date(exp * 1000).toISOString(), lessonVersionId: claims.lessonVersionId }
 }
 
 /** The lesson's program draft, else its latest published program version (D2); never creates a row. */
-async function previewVersionOfLesson(tx: Tx, lessonId: string) {
+export async function previewVersionOfLesson(tx: Tx, lessonId: string) {
   const draft = await tx.lessonVersion.findFirst({ where: { lessonId, enrollmentId: null, status: 'DRAFT' }, select: { id: true } })
   if (draft) return draft
   return tx.lessonVersion.findFirst({
@@ -54,7 +54,7 @@ async function previewVersionOfLesson(tx: Tx, lessonId: string) {
 }
 
 /** The live scheduled lesson (not removed) when the user manages its enrollment or its program's organisation (D26); else null. */
-async function resolveScheduledLessonAccess(tx: Tx, userId: string, scheduledLessonId: string) {
+export async function resolveScheduledLessonAccess(tx: Tx, userId: string, scheduledLessonId: string) {
   const schedule = await tx.scheduledLesson.findUnique({
     where: { id: scheduledLessonId },
     select: {

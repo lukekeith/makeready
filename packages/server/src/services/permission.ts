@@ -637,3 +637,34 @@ export async function canModifyContent(
   // Check if user is creator
   return await isContentCreator(userId, contentType, contentId)
 }
+
+/**
+ * Check if a User has access to the iOS app
+ * Only group leaders and above can access the iPhone app
+ * @param userId - User ID to check
+ * @returns true if user can access iOS app
+ */
+export async function canAccessIosApp(userId: string): Promise<boolean> {
+  // Super Admin always has access
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { isSuperAdmin: true, isActive: true },
+  })
+  if (!user?.isActive) return false
+  if (user.isSuperAdmin) return true
+
+  // Organization owner always has access
+  const ownedOrg = await prisma.organization.findFirst({
+    where: { ownerId: userId, isActive: true },
+  })
+  if (ownedOrg) return true
+
+  // Check for leadership RBAC roles (Owner, Admin, Group Leader)
+  const leadershipRole = await prisma.userRole.findFirst({
+    where: {
+      userId,
+      role: { name: { in: ['Owner', 'Admin', 'Group Leader'] } },
+    },
+  })
+  return leadershipRole !== null
+}

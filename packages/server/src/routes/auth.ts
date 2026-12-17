@@ -8,6 +8,7 @@ import { prisma } from '../lib/prisma.js'
 import { linkGoogleProfile, type GoogleProfile } from '../services/member-google.js'
 import { linkMemberViaGoogle, getLinkedUser } from '../services/account-linking.js'
 import { createVerifyService } from '../services/twilio.js'
+import { canAccessIosApp } from '../services/permission.js'
 import {
   fixtureGateOpen,
   fixtureBodySchema,
@@ -16,37 +17,6 @@ import {
 } from '../services/fixture-access.js'
 
 const router = Router()
-
-/**
- * Check if a User has access to the iOS app
- * Only group leaders and above can access the iPhone app
- * @param userId - User ID to check
- * @returns true if user can access iOS app
- */
-async function canAccessIosApp(userId: string): Promise<boolean> {
-  // Super Admin always has access
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { isSuperAdmin: true, isActive: true },
-  })
-  if (!user?.isActive) return false
-  if (user.isSuperAdmin) return true
-
-  // Organization owner always has access
-  const ownedOrg = await prisma.organization.findFirst({
-    where: { ownerId: userId, isActive: true },
-  })
-  if (ownedOrg) return true
-
-  // Check for leadership RBAC roles (Owner, Admin, Group Leader)
-  const leadershipRole = await prisma.userRole.findFirst({
-    where: {
-      userId,
-      role: { name: { in: ['Owner', 'Admin', 'Group Leader'] } },
-    },
-  })
-  return leadershipRole !== null
-}
 
 // Temporary storage for profile link tokens (in production, use Redis)
 const profileLinkTokens = new Map<string, { memberId: string, expiresAt: number }>()

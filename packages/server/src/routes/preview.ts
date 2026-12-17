@@ -32,7 +32,11 @@ router.get('/:token', async (req, res) => {
   try {
     const claims = await authorizePreviewToken(req.params.token)
     res.set('Cache-Control', 'no-store')
-    res.json(await buildPreviewPayload(claims, req.params.token))
+    res.json(await buildPreviewPayload({
+      lessonVersionId: claims.lessonVersionId,
+      scheduledLessonId: claims.scheduledLessonId,
+      captionsBase: `/api/preview/${req.params.token}`,
+    }))
   } catch (err) {
     sendContentError(res, err)
   }
@@ -67,7 +71,7 @@ router.get('/:token', async (req, res) => {
 router.get('/:token/captions/:videoId', async (req, res) => {
   try {
     const claims = await authorizePreviewToken(req.params.token)
-    const vtt = await previewCaptions(claims, req.params.videoId)
+    const vtt = await previewCaptions(claims.lessonVersionId, req.params.videoId)
     res.set('Cache-Control', 'no-store')
     res.type('text/vtt; charset=utf-8').send(vtt)
   } catch (err) {
