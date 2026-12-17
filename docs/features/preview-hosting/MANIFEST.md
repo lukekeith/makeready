@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:agent-walk --path docs/features/preview-hosting
-head: 93933237
+state: signed-off
+next: /builder:resume --path docs/features/preview-hosting
+head: 09935ae8
 ticket: none
 branch: builder/preview-hosting
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-16
 tests: walk=risk review=slice
 target: main
-walk: none
+walk: agent-pass 2026-12-16 09935ae8
 verify: none
 ready: yes 2026-12-16 93933237
 ui2: none
