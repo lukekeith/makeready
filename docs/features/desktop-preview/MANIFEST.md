@@ -1,14 +1,14 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/desktop-preview
-head: 62b0a480
+head: ea52f99e
 ticket: none
 branch: builder/desktop-preview
 pr: none
 apps: server+web+iphone
 contract: open
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-16
 tests: walk=risk review=slice
 target: main
 walk: none
