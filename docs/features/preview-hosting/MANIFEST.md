@@ -1,14 +1,14 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/preview-hosting
-head: fc46e3d1
+head: 71909cc9
 ticket: none
 branch: builder/preview-hosting
 pr: none
 apps: server+web+iphone
 contract: open
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-16
 tests: walk=risk review=slice
 target: main
 walk: none
