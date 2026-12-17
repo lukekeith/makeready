@@ -25,6 +25,19 @@ enum LessonPreviewSource: Hashable {
         case .scheduledLesson(let id): return "/api/scheduled-lessons/\(id)/preview-token"
         }
     }
+
+    /// C15: the desktop viewer link for this lesson.
+    var desktopLinkEndpoint: String {
+        switch self {
+        case .lesson(let id): return "/api/lessons/\(id)/desktop-link"
+        case .scheduledLesson(let id): return "/api/scheduled-lessons/\(id)/desktop-link"
+        }
+    }
+}
+
+/// C15 response: the desktop viewer's address for a lesson. Never stored in `AppState` (desktop-preview D10).
+struct LessonDesktopLink: Decodable, Equatable {
+    let url: URL
 }
 
 /// Why no token came back; the host shows one message for both, with Retry and Close (D33).
