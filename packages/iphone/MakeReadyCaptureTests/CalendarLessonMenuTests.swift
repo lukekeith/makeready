@@ -59,7 +59,11 @@ final class CalendarLessonMenuTests: XCTestCase {
         [activity("b", position: 1, version: version), activity("a", position: 0, version: version)]
     }
 
-    private func make(activities: [ContentActivity]? = nil, gate: Gate? = nil, error: Error? = nil) -> Harness {
+    private func make(activities: [ContentActivity]? = nil, gate: Gate? = nil, error: Error? = nil,
+                      copyLink: @escaping @MainActor (String, @escaping @MainActor () async -> Void) async throws -> URL = { _, _ in
+                          URL(string: "http://h:5190/preview/scheduled-lessons/s1")! },
+                      write: @escaping (URL) -> Void = { _ in },
+                      reportCopy: @escaping @MainActor (Error, @escaping () -> Void) -> Void = { _, _ in }) -> Harness {
         let h = Harness()
         let ops = CalendarLessonMenu.Ops(
             openVersion: { [unowned h] id in
@@ -67,8 +71,9 @@ final class CalendarLessonMenuTests: XCTestCase {
                 await gate?.wait()
                 if let error { throw error }
                 return ("own", activities ?? self.rows("own"))
-            })
-        h.model = CalendarLessonMenu.Model(ops: ops, report: { [unowned h] _ in h.failures += 1 })
+            },
+            copyLink: copyLink)
+        h.model = CalendarLessonMenu.Model(ops: ops, report: { [unowned h] _ in h.failures += 1 }, write: write, reportCopy: reportCopy)
         h.model.push = { [unowned h] in h.pushed.append($0) }
         return h
     }
@@ -82,10 +87,33 @@ final class CalendarLessonMenuTests: XCTestCase {
 
     // MARK: rows (D2, D7, D22)
 
-    func testTheMenuHasItsFourRowsInOrder() {
-        XCTAssertEqual(CalendarLessonMenu.rows.map(\.label), ["Preview lesson", "Edit lesson", "Reschedule lesson", "Cancel lesson"])
-        XCTAssertEqual(CalendarLessonMenu.rows.map(\.glyph), ["eye", "pencil", "calendar-days", "x-circle"])
+    func testTheMenuHasItsFiveRowsInOrder() {
+        XCTAssertEqual(CalendarLessonMenu.rows.map(\.label), ["Preview lesson", "Copy desktop link", "Edit lesson", "Reschedule lesson", "Cancel lesson"])
+        XCTAssertEqual(CalendarLessonMenu.rows.map(\.glyph), ["eye", "copy", "pencil", "calendar-days", "x-circle"])
         XCTAssertTrue(CalendarLessonMenu.rows.allSatisfy { $0.enabled && $0.tone == .standard && GlyphName(rawValue: $0.glyph) != nil })
+    }
+
+    // MARK: Copy desktop link (desktop-preview D10, D11, F14)
+
+    func testCopyWritesTheScheduledLessonLinkAndToasts() async {
+        var asked: [String] = []; var written: [URL] = []; var toasts: [String] = []
+        let url = URL(string: "http://h:5190/preview/scheduled-lessons/S1")!
+        let t = make(copyLink: { id, _ in asked.append(id); return url }, write: { written.append($0) })
+        t.model.showToast = { toasts.append($0) }
+        await run(t, "Copy desktop link", event: lesson(schedule: "S1"))
+        XCTAssertEqual(asked, ["S1"]); XCTAssertEqual(written, [url]); XCTAssertEqual(toasts, ["Link copied"])
+        XCTAssertEqual(CalendarLessonMenu.rows.map(\.label), ["Preview lesson", "Copy desktop link", "Edit lesson", "Reschedule lesson", "Cancel lesson"])
+        XCTAssertEqual(CalendarLessonMenu.rows[1].glyph, "copy")
+    }
+
+    func testACopyFailureReportsWithARetryOnTheSameLesson() async {
+        var asked: [String] = []; var retry: (() -> Void)?
+        let t = make(copyLink: { id, _ in asked.append(id); throw URLError(.notConnectedToInternet) }, reportCopy: { _, r in retry = r })
+        await run(t, "Copy desktop link", event: lesson(schedule: "S1"))
+        XCTAssertNotNil(retry)
+        retry?()
+        for _ in 0..<20 where asked.count < 2 { await Task.yield() }
+        XCTAssertEqual(asked, ["S1", "S1"])
     }
 
     // MARK: what opens it (D2)
@@ -179,7 +207,8 @@ final class CalendarLessonMenuTests: XCTestCase {
                 h.calls.append("open \(id)")
                 let opened = try await EnrollmentActions(api: stub).openScheduledLessonVersion(scheduleId: id)
                 return (opened.id, AppState.shared.activities(forVersion: opened.id))
-            })
+            },
+            copyLink: { _, _ in URL(string: "http://h/x")! })
         h.model = CalendarLessonMenu.Model(ops: ops, report: { [unowned h] _ in h.failures += 1 })
         h.model.push = { [unowned h] in h.pushed.append($0) }
         return h
