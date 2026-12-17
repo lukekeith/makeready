@@ -1,5 +1,6 @@
 import { createEngine, RAIL_GEOMETRY, type Engine } from '@makeready/viewer-core'
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { editable, interactive } from './desktopInput'
 import { markTone, sampleGround, type Tone } from './ground'
 import { paintRail, Rail, RAIL_CENTER, RAIL_RIGHT, railPosition } from './Rail'
 
@@ -14,8 +15,6 @@ const idleFrames = 8
 /** Owner 2026-12-16: the rail fades out once nothing has moved for this long, and back in at the next touch. */
 const railIdleAfterMs = 2000
 const velocityWindowMs = 80
-const interactive = 'button, a, input, textarea, select'
-const editable = 'textarea, input, [contenteditable]'
 /** A touch that moves less than this is a tap, not a swipe. */
 const tapSlop = 10
 
