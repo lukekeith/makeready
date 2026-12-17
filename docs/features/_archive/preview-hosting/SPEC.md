@@ -1,5 +1,5 @@
 # preview-hosting — spec
-> 🤖 AGENT SIGNED OFF 2026-12-16 — 09935ae8 · agent walk round 1 · not human-tested · evidence: .builder/preview-hosting/agent-walk/round-1/
+> ✅ SHIPPED 2026-12-16 — merged into main · no ticket · 🤖 agent signed off (walk round 1), not human-tested · not verified
 > lg · no ticket
 
 ## Idea
