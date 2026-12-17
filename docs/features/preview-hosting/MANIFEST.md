@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/preview-hosting
-head: 5acfdcdf
+head: fc46e3d1
 ticket: none
 branch: builder/preview-hosting
 pr: none

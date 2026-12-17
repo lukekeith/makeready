@@ -295,3 +295,14 @@ No schema change (established 2026-12-16).
 | F13 | A lesson with a version but no activities used to open nothing natively and now opens the web viewer, as it already does on Local | Accepted under D2; `testNativePreviewOfALessonWithNoActivitiesHasNoDestination` is deleted (D14) |
 | F14 | `GET /api/lesson-versions/:id` is also used by the current editor (`ActivitiesEditorContainer.swift:1268`), not only by released builds | Stays either way; no change |
 | F15 | The fixtures layer `packages/server/fixtures/screens/activities-player.ts` seeds the "Activity Player Samples" lesson; it stays, since those lessons remain previewable on the web viewer | No change; noted for the d2m clean-up after the merge (F5) |
+
+## Plan
+
+The plan, task by task: `docs/features/preview-hosting/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · The viewer builds under `/viewer/`, the dev server is unchanged
+- Phase 2 · Task 2 · The API serves the viewer at `/preview/*` and `/viewer/*`
+- Phase 2 · Task 3 · CORS admits `MEMBER_APP_URL`'s origin
+- Phase 2 · Task 4 · The image builds the viewer; CI and the image workflow trigger on it; the contract freezes
+- Phase 3 · Task 5 · Both Preview entries always open the web viewer
+- Phase 3 · Task 6 · Delete the native lesson viewer
