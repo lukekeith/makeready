@@ -25,6 +25,7 @@ const SKIP_PREFIXES = [
   '/themes/',                // static CSS files
   '/api/activity-logs',      // don't log log queries
   '/api/admin/activity-logs', // don't log admin log queries
+  '/preview/',               // the viewer page; the path carries a preview token (preview-hosting D9)
   '/api/preview/',           // the path carries a preview token (member-preview D42)
 ]
 

@@ -67,6 +67,7 @@ import githubRoutes from './routes/github.js'
 import templatesRoutes from './routes/templates.js'
 import activitiesRoutes from './routes/activities.js'
 import { prisma } from './lib/prisma.js'
+import { mountMemberViewer } from './lib/member-viewer.js'
 import { setupSwagger } from './docs/swagger.js'
 import { authenticateApiKey } from './middleware/api-key.js'
 import { requireAuth } from './middleware/auth.js'
@@ -238,6 +239,9 @@ app.use(express.urlencoded({ extended: true, limit: '10mb', verify: captureTwili
 // Resolve public/ from project root (works in both dev and production)
 const publicPath = path.join(__dirname, '../public')
 app.use(express.static(publicPath))
+
+// The built member viewer (/preview/*, /viewer/*): mounted only when the image carries a build
+mountMemberViewer(app)
 
 // Serve theme CSS files statically from themes/ directory
 const themesPath = path.join(__dirname, '../themes')
