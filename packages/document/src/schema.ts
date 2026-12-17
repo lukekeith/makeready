@@ -424,6 +424,10 @@ const envelope = z
       .passthrough(),
     // text-themes D2/D10: text and Bible pages only (guarded in parseActivityDocument); any well-formed id.
     theme: z.object({ id: DESIGN_ID }).passthrough().optional(),
+    // lesson-theme-picker D19: the lesson's theme id, any kind, not checked against the catalogue.
+    lessonTheme: DESIGN_ID.optional(),
+    // lesson-theme-picker D24: resolved poll/write look (guarded in parseActivityDocument).
+    style: z.object({ ink: hex, accent: hex, font: fontKey }).passthrough().optional(),
     content: z.unknown(),
     actions: z
       .array(action)
@@ -460,6 +464,9 @@ export function parseActivityDocument(input: unknown, kind: string): ParseResult
   }
   if (head.data.theme !== undefined && head.data.kind !== 'text' && head.data.kind !== 'bible') {
     return { ok: false, code: 'VALIDATION', error: 'theme: only text and Bible pages take a theme' }
+  }
+  if (head.data.style !== undefined && head.data.kind !== 'poll' && head.data.kind !== 'write') {
+    return { ok: false, code: 'VALIDATION', error: 'style: only poll and write pages take a style' }
   }
   const body = CONTENT_BY_KIND[head.data.kind].safeParse(head.data.content)
   if (!body.success) {
