@@ -173,6 +173,8 @@ struct UI2Shell: View {
         .ignoresSafeArea(.container, edges: .bottom)
         // filter-menu-fullscreen: full-screen menus (C-036) draw here, above TopNav and TabBar.
         .ui2OverlayHost()
+        // desktop-preview D11, D21: the "Link copied" toast, above the tab bar and the overlay host.
+        .overlay(alignment: .bottom) { UI2ToastHost(toast: $model.toast, bottomInset: tabBarHeight) }
         // invite-member Fixes (E6): surfaced errors (`recordError(surface: true)`) draw above everything.
         .overlay(alignment: .top) { UI2ErrorBannerHost() }
         // members-search-pinned: the keyboard never lifts the TabBar (it squeezed the Members

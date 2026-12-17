@@ -555,4 +555,25 @@ final class UI2ShellModelTests: XCTestCase {
         XCTAssertEqual(path.model.path(for: .home).suffix(2), [.mediaHome, .programsHome])
         XCTAssertEqual(path.depth, 3); XCTAssertEqual(path.writes, 1)
     }
+
+    /// desktop-preview D21: every show makes a new id, so a repeat restarts the timer; the bound navigator reaches it.
+    func testShowToastMakesANewIdEachTime() {
+        var model = UI2ShellModel()
+        model.showToast("Link copied")
+        let first = model.toast
+        model.showToast("Link copied")
+        XCTAssertEqual(model.toast?.message, "Link copied")
+        XCTAssertNotEqual(model.toast?.id, first?.id)
+        var bound = UI2ShellModel()
+        UI2Navigator.bound(to: Binding(get: { bound }, set: { bound = $0 }), tab: .calendar).showToast("Hi")
+        XCTAssertEqual(bound.toast?.message, "Hi")
+    }
+
+    /// desktop-preview D11, D21: the toast is on screen 2 s, and an expiry clears only the toast it was started for.
+    func testTheToastClearsAfterTwoSecondsOnlyIfStillShown() {
+        XCTAssertEqual(UI2ToastHost.duration, .seconds(2))
+        let shown = UI2Toast(id: UUID(), message: "Link copied")
+        XCTAssertNil(UI2ToastHost.cleared(current: shown, expiredId: shown.id))
+        XCTAssertEqual(UI2ToastHost.cleared(current: shown, expiredId: UUID()), shown)
+    }
 }

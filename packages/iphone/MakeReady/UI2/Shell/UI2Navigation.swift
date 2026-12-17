@@ -21,6 +21,8 @@ struct UI2Navigator {
     var pushAll: ([UI2Destination]) -> Void = { _ in }
     /// Current visible stack ownership; changes on every path mutation, including equal-ID replacement.
     var ownership: () -> UUID? = { nil }
+    /// desktop-preview D21: show the shell's confirmation toast (the "Link copied" capsule).
+    var showToast: (String) -> Void = { _ in }
 }
 
 extension UI2Navigator {
@@ -36,7 +38,8 @@ extension UI2Navigator {
             replaceTop: { model.wrappedValue.replaceTop($0, with: $1, on: tab) },
             popToAndPush: { model.wrappedValue.popToAndPush(depth: $0, push: $1, on: tab) },
             pushAll: { model.wrappedValue.push(contentsOf: $0, on: tab) },
-            ownership: { model.wrappedValue.tab == tab ? model.wrappedValue.navigationOwnership(for: tab) : nil }
+            ownership: { model.wrappedValue.tab == tab ? model.wrappedValue.navigationOwnership(for: tab) : nil },
+            showToast: { model.wrappedValue.showToast($0) }
         )
     }
 }
