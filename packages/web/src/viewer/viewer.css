@@ -198,8 +198,8 @@
   transition: opacity 0.1s linear;
 }
 
-/* Video and YouTube pages: the player sits on the page background, a presenter line below it. */
-.video-page {
+/* The YouTube page: YouTube's own player on the page background, its title and channel below (02 §8 — not C-135). */
+.youtube-page {
   display: flex;
   height: 100%;
   flex-direction: column;
@@ -210,7 +210,7 @@
   box-sizing: border-box;
 }
 
-.video-stack {
+.youtube-stack {
   position: relative;
   display: flex;
   width: 100%;
@@ -218,7 +218,7 @@
   gap: var(--space-meta-gap);
 }
 
-.video-player {
+.youtube-player {
   width: 100%;
   aspect-ratio: 16 / 9;
   border: 0;
@@ -226,19 +226,319 @@
   background: var(--color-ink-950);
 }
 
-.video-more {
+.youtube-processing,
+.video-processing {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-meta-gap);
+  border-radius: var(--radius-card);
+  background: var(--color-layout-background);
+  text-align: center;
+}
+
+.youtube-processing-title,
+.youtube-presenter-name,
+.video-processing-title {
+  margin: 0;
+  font: var(--type-body);
+}
+
+.youtube-processing-body,
+.youtube-presenter-subtitle,
+.video-processing-body {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: var(--type-body-sm);
+}
+
+.youtube-presenter {
+  text-align: center;
+}
+
+/* The video page: C-135 VideoPage (01 §9, measured from the recording's first seconds on its 440 × 956 screen, in
+   MakeReady's style). Layers bottom to top: black ground, the video full bleed, a gradient over 25 % of the height into
+   a solid band of bottomInset + 140, the caption box centred at 68.4 %, the presenter row, the control row. Sizes and
+   side insets are fixed points (system controls, OQ-C-133-8). Only the scrubber band and the play button take touches. */
+.video-page {
   position: relative;
-  align-self: flex-end;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--color-black-100);
+  color: var(--color-text-primary);
+}
+
+.video-page > .video-processing {
+  width: calc(100% - 2 * var(--space-page-margin));
+}
+
+.video-player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--color-black-100);
+  pointer-events: none;
+}
+
+/* 01 §9: while it loads the poster shows dimmed under the spinner, then brightens with no crossfade. */
+.video-player[data-buffering='true'] {
+  filter: brightness(0.6);
+}
+
+.video-band {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(env(safe-area-inset-bottom, 0px) + 140px);
+  background: var(--color-black-100);
+  pointer-events: none;
+}
+
+.video-gradient {
+  position: absolute;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 140px);
+  left: 0;
+  height: 25%;
+  background: linear-gradient(to bottom, transparent, var(--color-black-100));
+  pointer-events: none;
+}
+
+.video-captions {
+  position: absolute;
+  top: 68.4%;
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - 2 * var(--space-page-margin));
+  flex-direction: column;
+  align-items: center;
+  padding: 1px 9px;
+  border-radius: var(--radius-card-sm);
+  background: var(--color-black-50);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.video-caption-line {
+  margin: 0;
+  color: var(--color-white-100);
+  font: 400 19px/29px var(--type-family);
+  text-align: center;
+}
+
+.video-caption-line + .video-caption-line {
+  color: var(--color-white-80);
+}
+
+.video-presenter {
+  position: absolute;
+  right: var(--space-page-margin);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
+  left: 17px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-element-gap);
+  transform: translateY(50%);
+  pointer-events: none;
+}
+
+.video-presenter-avatar {
+  display: flex;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2px solid var(--color-white-100);
+  border-radius: 50%;
+  background: var(--color-layout-background);
+}
+
+.video-presenter-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.video-presenter-initials {
+  font: var(--type-callout-bold);
+}
+
+.video-presenter-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-meta-gap);
+}
+
+.video-presenter-name {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font: var(--type-callout-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-presenter-reference {
+  overflow: hidden;
+  color: var(--color-white-80);
+  font: var(--type-byline);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.video-controls {
+  position: absolute;
+  right: 10px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  left: 18px;
+  display: flex;
+  height: 44px;
+  align-items: center;
+  transform: translateY(50%);
+}
+
+.video-time {
+  flex: none;
+  color: var(--color-text-primary);
+  font: 400 15px/18px var(--type-family);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The scrubber band: the track's width, 44 tall, centred on it; a touch anywhere in it seeks (C-135 §2). */
+.video-scrub {
+  display: flex;
+  height: 44px;
+  flex: 1;
+  align-items: center;
+  margin: 0 4px 0 6px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.video-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-white-50);
+}
+
+.video-progress {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 3px;
+  background: var(--color-white-100);
+}
+
+.video-thumb {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-white-100);
+  transform: translate(-50%, -50%);
+}
+
+.video-play {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-white-100);
+}
+
+.video-play:active {
+  opacity: 0.6;
+}
+
+.video-glyph {
+  width: 30px;
+  height: 30px;
+}
+
+.video-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* A stream that wouldn't load: said plainly over the video, centred; the play button tries again. */
+.video-error {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: calc(100% - 2 * var(--space-page-margin));
+  padding: var(--space-meta-gap) var(--space-button-padding);
+  border-radius: var(--radius-card-sm);
+  background: var(--color-black-50);
+  color: var(--color-text-primary);
+  font: var(--type-body);
+  text-align: center;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* C-076 ActivitySpinner at size 40, stroke 3, white. */
+.video-spinner-ring {
+  display: block;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+  border: 3px solid var(--color-white-50);
+  border-top-color: var(--color-white-100);
+  border-radius: 50%;
+  animation: video-spin 0.9s linear infinite;
+}
+
+@keyframes video-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* The ⋯ menu (01 §8: Captions only), the top-right chrome circle over the video — just below the viewer's
+   full-screen / browser-height toggle (D7), which holds the corner itself. */
+.video-more {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-page-margin) + 40px);
+  right: var(--space-page-margin);
 }
 
 .video-more-button {
-  background: var(--color-scrim);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-black-50);
+  color: var(--color-white-100);
+  font: var(--type-callout-bold);
+  backdrop-filter: blur(12px);
 }
 
 .video-menu {
   position: absolute;
   z-index: 1;
-  top: 100%;
+  top: calc(100% + var(--space-meta-gap));
   right: 0;
   display: flex;
   flex-direction: column;
@@ -256,34 +556,8 @@
   font: var(--type-body);
 }
 
-.video-processing {
-  display: flex;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-meta-gap);
-  border-radius: var(--radius-card);
-  background: var(--color-layout-background);
-  text-align: center;
-}
-
-.video-processing-title,
-.video-presenter-name {
-  margin: 0;
-  font: var(--type-body);
-}
-
-.video-processing-body,
-.video-presenter-subtitle {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--type-body-sm);
-}
-
-.video-presenter {
-  text-align: center;
+@media (prefers-reduced-motion: reduce) {
+  .video-spinner-ring { animation-duration: 2.4s; }
 }
 
 /* The poll page: C-163 as the iPhone draws it (PollActivityScreen) — top-aligned below the host's close button (the top

@@ -90,6 +90,24 @@ describe('C1 POST /api/lessons/:lessonId/preview-token', () => {
     vi.unstubAllEnvs()
   })
 
+  // preview-hosting rollout 2026-12-16: staging runs NODE_ENV=staging, so MEMBER_APP_URL must win whenever it is set.
+  it('any environment with MEMBER_APP_URL builds the url from it (staging runs NODE_ENV=staging)', async () => {
+    vi.stubEnv('NODE_ENV', 'staging'); vi.stubEnv('PREVIEW_TOKEN_SECRET', 'staging-secret')
+    vi.stubEnv('MEMBER_APP_URL', 'https://staging.api.makeready.org/')
+    const ok = await c1(w.lessonId, w.leader.token)
+    expect(ok.status).toBe(201)
+    expect(ok.body.url).toBe(`https://staging.api.makeready.org/preview/${ok.body.token}`)
+    vi.unstubAllEnvs()
+  })
+
+  it('development without MEMBER_APP_URL builds the url from the request host and MEMBER_APP_PORT', async () => {
+    vi.stubEnv('NODE_ENV', 'development'); vi.stubEnv('MEMBER_APP_URL', ''); vi.stubEnv('MEMBER_APP_PORT', '5190')
+    const ok = await c1(w.lessonId, w.leader.token)
+    expect(ok.status).toBe(201)
+    expect(ok.body.url).toMatch(new RegExp(`^http://(127\\.0\\.0\\.1|localhost):5190/preview/${ok.body.token}$`))
+    vi.unstubAllEnvs()
+  })
+
   it('production without the secret answers 503 PREVIEW_UNAVAILABLE', async () => {
     vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('PREVIEW_TOKEN_SECRET', '')
     const res = await c1(w.lessonId, w.leader.token)

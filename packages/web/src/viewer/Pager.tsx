@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 
 import { editable, interactive, keyDirection, keyGesture, WHEEL_IDLE_MS, WHEEL_VELOCITY_WINDOW_MS, wheelDeltaPx, wheelLiftVelocity } from './desktopInput'
 import { markTone, sampleGround, type Tone } from './ground'
 import { paintRail, Rail, RAIL_CENTER, RAIL_RIGHT, railPosition } from './Rail'
+import { SCRUB_EVENT } from '../render/videoPlayback'
 
 export interface PagerPage {
   key: string
@@ -147,6 +148,19 @@ export function Pager({ width, height, pages, railPages = pages.length, photoCol
       if (idleTimer.current) clearTimeout(idleTimer.current)
     }
   }, [restRail, wakeRail])
+
+  // C-135 §4 `onScrubbingChange`: the rail stays hidden while a video is scrubbed (01 §8); the touch woke it a moment
+  // before (capture), so a scrub's start hides it at once, and the next touch elsewhere brings it back.
+  useEffect(() => {
+    const onScrub = (e: Event) => {
+      if (!(e as CustomEvent<boolean>).detail) return
+      if (idleTimer.current) clearTimeout(idleTimer.current)
+      idleTimer.current = null
+      railRef.current?.setAttribute('data-idle', 'true')
+    }
+    window.addEventListener(SCRUB_EVENT, onScrub)
+    return () => window.removeEventListener(SCRUB_EVENT, onScrub)
+  }, [])
 
   // A new stage height (the D7 toggle, a rotation) or new page heights rebuild the engine on the page the reader is on.
   useLayoutEffect(() => {

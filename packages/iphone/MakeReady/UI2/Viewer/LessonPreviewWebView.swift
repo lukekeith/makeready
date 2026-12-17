@@ -17,7 +17,8 @@ struct LessonPreviewWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
-        configuration.mediaTypesRequiringUserActionForPlayback = .all
+        // web-video-page (owner 2026-12-17): a video page autoplays as it arrives (C-135, 01 §9), so no tap is required.
+        configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.userContentController.add(WeakScriptHandler(context.coordinator), name: Self.messageHandlerName)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator

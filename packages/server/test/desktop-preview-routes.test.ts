@@ -116,7 +116,7 @@ describe('C15 desktop-link routes', () => {
   afterEach(() => { vi.unstubAllEnvs() })
 
   it('development links use the request host and MEMBER_APP_PORT', async () => {
-    vi.stubEnv('MEMBER_APP_PORT', '5190')
+    vi.stubEnv('MEMBER_APP_URL', ''); vi.stubEnv('MEMBER_APP_PORT', '5190')
     const res = await get(`/api/lessons/${w.lessonId}/desktop-link`, w.leader.token).set('Host', '192.168.1.20:3010')
     expect(res.body).toEqual({ url: `http://192.168.1.20:5190/preview/lessons/${w.lessonId}` })
     expect(res.headers['cache-control']).toBe('no-store')
