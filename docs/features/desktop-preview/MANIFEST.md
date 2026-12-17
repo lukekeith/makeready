@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/desktop-preview
-head: 0ce6f5f5
+head: 62b0a480
 ticket: none
 branch: builder/desktop-preview
 pr: none
@@ -17,3 +17,4 @@ ready: none
 ui2: none
 auto: off
 blocked: none
+agent-walk: on 2026-12-16
