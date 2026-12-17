@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/features/lesson-theme-picker
-head: 8c4fad01
+head: c06d46ee
 ticket: none
 branch: builder/lesson-theme-picker
 pr: none

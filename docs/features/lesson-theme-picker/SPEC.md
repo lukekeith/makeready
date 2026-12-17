@@ -324,3 +324,27 @@ filters), and spot-checks ten themes across all five groups and four looks again
 | F10 | A filter menu must appear over the sheet although the overlay host shows one overlay. | build-time risk — the lesson-theme-sheet screen task proves it with a d2m capture of an open menu (D48). |
 | F11 | Committed copies and counts that move with the catalogue: `packages/web/e2e/fixtures/design-catalogue.json`, `test/design-catalogue.test.ts:16`, `test/lesson-cover-document.test.ts:19`, `test/media-stock.test.ts:19`, `fixtures/__tests__/themes.test.ts:99`. | Plan tasks carry each with the change that moves it. |
 | F12 | The stock Backgrounds exist only in production and a synced Local; a fixtures database (the agent walk's) has none, so themed photo covers would resolve to no image. | build-time risk — the server fixtures task makes the nine stock ids resolve to fixture backgrounds (D50); if the walk env cannot draw their images, the photo half of walk step 10 is owed to the owner's walk. |
+
+## Plan
+
+The plan, task by task: `docs/features/lesson-theme-picker/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · The page format takes `style` and `lessonTheme`
+- Phase 1 · Task 2 · Four more starter photos
+- Phase 1 · Task 3 · The catalogue schema takes lesson themes, `block` and `lineArtMore`
+- Phase 1 · Task 4 · The generator and the ten line-art covers
+- Phase 1 · Task 5 · The hundred lesson themes and their text and Bible entries
+- Phase 2 · Task 6 · `Lesson.theme` — the column, the payloads, export and import
+- Phase 2 · Task 7 · Add lesson takes a theme and builds the themed cover
+- Phase 2 · Task 8 · Fixtures for the themed screens — and the contract freezes
+- Phase 3 · Task 9 · d2m — the catalogue's lesson lists, the new covers and their drawings
+- Phase 3 · Task 10 · d2m — poll, write and YouTube pages draw their ground and style
+- Phase 3 · Task 11 · d2m — the Lesson theme sheet screen and the lesson card's label
+- Phase 4 · Task 12 · The lesson's theme in state — the model, the version read, Add lesson, the stale cache
+- Phase 4 · Task 13 · Poll, write and YouTube pages keep their style and draw their ground
+- Phase 4 · Task 14 · New pages take the lesson's theme
+- Phase 4 · Task 15 · A page's Theme sheet opens on the lesson's own card
+- Phase 5 · Task 16 · The Lesson theme sheet's logic — the opening mark, search and filters
+- Phase 5 · Task 17 · **+** opens the sheet, Select creates the lesson, the card shows its theme
+- Phase 6 · Task 18 · The web viewer draws a poll's and a write page's style
+- Phase 6 · Task 19 · The web viewer finds lesson-only themes, places the new covers and tones the YouTube title
