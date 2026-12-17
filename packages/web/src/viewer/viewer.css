@@ -286,57 +286,107 @@
   text-align: center;
 }
 
-/* Poll and write pages: a prompt and the control, on the page background. Typing and choosing work; nothing is sent. */
-.input-page {
+/* The poll page: C-163 as the iPhone draws it (PollActivityScreen) — top-aligned below the host's close button (the top
+   inset, its 44 circle, then space-section-gap), the question and description, the choose hint, then a C-047 row per
+   answer: its title, then the radio ring. */
+.poll-page {
   display: flex;
   height: 100%;
   flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: var(--space-stack-gap);
-  padding: var(--space-page-margin);
+  justify-content: flex-start;
+  padding: calc(env(safe-area-inset-top, 0px) + 44px + var(--space-section-gap)) var(--space-page-margin) var(--space-row-gap);
   box-sizing: border-box;
 }
 
-.input-page-label {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font: var(--type-overline);
-  text-align: center;
+.poll-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-row-gap);
 }
 
-.input-page-prompt {
-  margin: 0;
-  font: var(--type-title-card);
-  text-align: center;
+.poll-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-element-gap);
 }
 
-.input-page-description {
+/* C-163 FL-1: SF Pro Bold 26/32 has no type token. */
+.poll-question {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: 700 26px/32px var(--type-family);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* C-163 FL-2: SF Pro Regular 16/22. */
+.poll-description {
   margin: 0;
   color: var(--color-text-secondary);
-  font: var(--type-body-sm);
-  text-align: center;
+  font: 400 16px/22px var(--type-family);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* C-163 §2 Choose hint: Regular 14/20 (type-page-title), white at 50 %, one line. */
+.poll-hint {
+  margin: 0;
+  color: var(--color-white-50);
+  font: var(--type-page-title);
+  white-space: nowrap;
 }
 
 .poll-options {
   display: flex;
   flex-direction: column;
-  gap: var(--space-meta-gap);
 }
 
+/* C-047 RadioOptionRow, size large: 16 above and below, the title then the ring 16 apart; the whole row takes the tap. */
 .poll-option {
-  padding: var(--space-button-padding) var(--space-card-padding);
-  border: 1px solid var(--color-layout-border);
-  border-radius: var(--radius-card);
-  background: var(--color-card-background);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border: 0;
+  background: transparent;
   color: var(--color-text-primary);
-  font: var(--type-body);
   text-align: left;
 }
 
-.poll-option[aria-checked='true'] {
-  border-color: var(--color-accent);
-  background: var(--color-accent-20);
+/* C-047 FL (D77): the large title, SF Pro Regular 16/20, one line with an ellipsis. */
+.poll-option-title {
+  flex: 1 0 0;
+  min-width: 1px;
+  overflow: hidden;
+  font: 400 16px/20px var(--type-family);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* C-047 §2 Glyph: 22 × 22, a 2 px ring in text-secondary; chosen, the ring in text-primary with a 14 px dot. */
+.poll-option-glyph {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-text-secondary);
+  border-radius: 50%;
+}
+
+.poll-option[aria-checked='true'] .poll-option-glyph {
+  border-color: var(--color-text-primary);
+}
+
+.poll-option[aria-checked='true'] .poll-option-glyph::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-text-primary);
+  content: '';
 }
 
 /* The write page: C-166 as the iPhone draws it (WriteActivityScreen) — top-aligned below the host's close button (the

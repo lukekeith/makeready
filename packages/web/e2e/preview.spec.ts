@@ -33,7 +33,8 @@ test('the whole preview renders every page kind and sends nothing', async ({ pag
   for (const id of ['cover-page', 'text-page', 'bible-page', 'video-page', 'youtube-page', 'poll-page', 'write-page']) {
     await expect(page.getByTestId(id)).toBeVisible()
     if (id === 'poll-page') {
-      await expect(page.getByTestId(id).getByText('Preview', { exact: true })).toBeVisible()
+      // C-163 as the iPhone draws it (owner 2026-12-16): no Preview label; choosing works.
+      await expect(page.getByTestId(id).getByText('Preview', { exact: true })).toHaveCount(0)
       await page.getByTestId('poll-option').first().click()
       await expect(page.getByTestId('poll-option').first()).toHaveAttribute('aria-checked', 'true')
     }
