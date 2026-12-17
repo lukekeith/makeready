@@ -257,7 +257,7 @@ export function Pager({ width, height, pages, railPages = pages.length, photoCol
       const gesture = wheel
       wheel = null
       if (!engine || !gesture) return
-      engine.lift(wheelLiftVelocity(gesture.sum, gesture.samples, height))
+      engine.lift(wheelLiftVelocity(engine.state().owner, gesture.sum, gesture.samples, height))
       run()
     }
     const onWheel = (e: WheelEvent) => {

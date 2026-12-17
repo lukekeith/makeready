@@ -22,8 +22,13 @@ export function wheelDeltaPx(
   return e.deltaY
 }
 
-/** The velocity (px/s) to lift a wheel gesture with: a committed turn, or the measured one over the last 80 ms. */
-export function wheelLiftVelocity(sum: number, samples: { t: number; delta: number }[], height: number): number {
+/**
+ * The velocity (px/s) to lift a wheel gesture with: a committed turn, or the measured one over the last 80 ms. A page's
+ * own scroll (`owner` is 'inner') lifts with 0: the OS has already delivered its inertia in the wheel deltas, so a
+ * second one would fling the page, where D9 has a long page scroll first "exactly as a drag".
+ */
+export function wheelLiftVelocity(owner: string, sum: number, samples: { t: number; delta: number }[], height: number): number {
+  if (owner === 'inner') return 0
   if (Math.abs(sum) > WHEEL_COMMIT_PX) return Math.sign(sum) * TURN_VELOCITY_STAGES * height
   const last = samples[samples.length - 1]
   if (!last) return 0

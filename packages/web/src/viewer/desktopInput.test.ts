@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createEngine } from '@makeready/viewer-core'
 import { describe, expect, it } from 'vitest'
 import { keyDirection, keyGesture, wheelDeltaPx, wheelLiftVelocity } from './desktopInput'
 
@@ -6,7 +7,7 @@ describe('desktop paging helpers', () => {
   it('one 4-line mouse notch is a turn', () => {
     const px = wheelDeltaPx({ deltaX: 0, deltaY: 4, deltaMode: 1, ctrlKey: false }, 900)!
     expect(px).toBe(64)
-    expect(wheelLiftVelocity(px, [{ t: 0, delta: px }], 900)).toBe(2700)
+    expect(wheelLiftVelocity('pager', px, [{ t: 0, delta: px }], 900)).toBe(2700)
     expect(wheelDeltaPx({ deltaX: 0, deltaY: 10, deltaMode: 0, ctrlKey: true }, 900)).toBeNull()
     expect(wheelDeltaPx({ deltaX: 30, deltaY: 10, deltaMode: 0, ctrlKey: false }, 900)).toBeNull()
     expect(wheelDeltaPx({ deltaX: 0, deltaY: -1, deltaMode: 2, ctrlKey: false }, 900)).toBe(-900)
@@ -14,7 +15,21 @@ describe('desktop paging helpers', () => {
 
   it('a 40 px trackpad nudge lifts with its measured velocity', () => {
     const samples = [0, 16, 32, 48].map((t) => ({ t, delta: 10 }))
-    expect(wheelLiftVelocity(40, samples, 900)).toBeCloseTo((40 / 48) * 1000, 3)
+    expect(wheelLiftVelocity('pager', 40, samples, 900)).toBeCloseTo((40 / 48) * 1000, 3)
+  })
+
+  it('a wheel notch on a long page scrolls it by the notch and does not fling it or turn the page', () => {
+    const engine = createEngine({ viewportHeight: 800, pageHeights: [2400, 800] })
+    engine.begin()
+    engine.move(64)
+    const owner = engine.state().owner
+    expect(owner).toBe('inner')
+    expect(wheelLiftVelocity(owner, 64, [{ t: 0, delta: 64 }], 800)).toBe(0)
+    engine.lift(wheelLiftVelocity(owner, 64, [{ t: 0, delta: 64 }], 800))
+    for (let i = 0; i < 120; i++) engine.tick(16)
+    const s = engine.state()
+    expect(s.inner[0]).toBe(64)
+    expect(s.anchor).toBe(0)
   })
 
   it('keys page forward and back, and are ignored on fields, buttons, videos, modifiers, repeats and composition', () => {
