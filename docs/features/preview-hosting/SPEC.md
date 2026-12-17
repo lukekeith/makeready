@@ -19,12 +19,14 @@ pages, and the end page with Close. Nothing is saved. A viewer fix reaches leade
 **In your words.**
 - "I need the preview feature to work on production just like it does for me locally" → D1, D3
 - "I'm just talking about the preview features currently supported on the app, not new features we haven't built yet. Right now I can preview a single lesson, not an entire program. I want that working on production." → D2
+- "I want to use the webviewer everywhere because then I can be 100% certain that the group leader is experiencing exactly what the members are experiencing" → D3, D14
 
 **The concept.** The API serves the viewer. The server image also builds `packages/web` and serves it
 from the API's own origin: the page at `/preview/:token`, its files under `/viewer/`. The viewer already
 fetches `/api/preview/:token`, its captions and `/api/design-catalogue` by relative path, so it works
 unchanged and needs no CORS. Two settings on each deployed API tell the server to sign tokens and where
-the viewer lives. The app's per-environment switch then opens the web viewer everywhere.
+the viewer lives. The app then always opens the web viewer: the per-environment switch and the native
+viewer are deleted (D14), so a leader on the next build can only ever see what members see.
 
 ```mermaid
 flowchart LR
@@ -51,7 +53,7 @@ flowchart LR
 - **The app's web host** loads whatever URL the server returns. https needs no ATS exception, and every
   failure shows "Couldn't open the preview" with Retry and Close[^11].
 
-**Approaches considered.** Chosen: the API serves the viewer (D1). Rejected:
+**Approaches considered.** Chosen: the API serves the viewer (D1), and the native viewer is deleted (D14). Rejected:
 - its own Railway service on a new domain (DNS, CORS on the API, a new workflow, and the program's P2
   ruled it out);
 - Cloudflare Pages (CORS, and a deploy pipeline outside push-to-main → Railway).
@@ -74,16 +76,17 @@ flowchart LR
 |---|---|---|---|
 | server | ✅ | The image builds the viewer. The API serves it at `/preview/:token` and its files at `/viewer/*`. The image and CI triggers gain the viewer's folders. Two settings on staging and production | §server |
 | web | ✅ | The production build is served from the API's origin under `/viewer/`. No feature changes | §web |
-| iphone | ✅ | Preview lesson opens the web viewer on Staging and Production too | §iphone |
+| iphone | ✅ | Both Preview entries always open the web viewer. The environment switch and the native viewer are deleted; d2m removes its player screen | §iphone |
 
 **Sequencing:**
 1. web: its build is servable under `/viewer/`.
 2. server: the image builds and serves it, and the triggers change. The contract freezes when this phase verifies.
-3. iphone: the switch flips.
+3. iphone: the switch and the native viewer are deleted. d2m's removal of its player screen lands first (F5).
 4. Rollout (D5): staging settings → push → staging check → production settings → promote → the owner's `/release`.
 
 **Backward compatibility:** builds 2.4.0 (3071) and earlier never request a preview token on Staging or
-Production; they open the native viewer directly. Nothing they read changes. The new build needs D4's
+Production; they open the native viewer directly. Nothing they read changes. They keep their own copy of the native viewer, and the server keeps
+`GET /api/lesson-versions/:id`, which that viewer reads. The new build needs D4's
 settings on the server it talks to, or Preview shows "Couldn't open the preview". D5's order puts the
 settings first.
 
@@ -116,17 +119,18 @@ settings first.
 |---|---|---|---|
 | D1 | Where the viewer is hosted on Staging and Production | The API serves it from its own origin, built into the API image. The page is `https://api.makeready.org/preview/:token` on production and `https://staging.api.makeready.org/preview/:token` on staging. It deploys with every push to `main` (staging) and `promote.yml` (production). This supersedes member-preview D4 and member-experience P2 **for Preview only**: the rest of the member app is still not deployed anywhere. Rejected: its own Railway service on a new domain (DNS, CORS on the API and a new workflow, and P2 had ruled it out); Cloudflare Pages (CORS, and a pipeline outside push-to-main → Railway) | Luke 2026-12-16 |
 | D2 | What is previewed | The two existing entries, each previewing one lesson: the chevron menu's Preview lesson on the program home (the lesson's draft, else its latest published version) and the calendar lesson menu's Preview (that scheduled lesson's current version). No new entry point, no program-wide preview, and no viewer feature beyond what Local has at merge time. Rejected: widening the scope (the owner asked for what works today) | Luke 2026-12-16 |
-| D3 | The app's switch | `AppConfiguration.webLessonPreview(for:)` returns true for `.local`, `.staging` and `.production`, so both entries open the web viewer in every environment. A failure shows the existing "Couldn't open the preview" with Retry and Close. This supersedes member-preview D8 and D32 and member-experience P3's released-build rule. Enforced by `LessonPreviewActionsTests`, `StudyProgramHomeContainerTests` and `CalendarLessonMenuTests`. Rejected: the web viewer with a native fallback on 503 (a second path to keep working, and leaders could get two viewers without knowing why) | Luke 2026-12-16 |
+| D3 | What Preview opens | Both entries open the web viewer in every environment (Local, Staging, Production). A failure shows the existing "Couldn't open the preview" with Retry and Close. Amended 2026-12-16 (D14): the per-environment switch `AppConfiguration.webLessonPreview` is deleted rather than flipped, so there is no path to another viewer. This supersedes member-preview D8 and D32 and member-experience P3's released-build rule. Enforced by `StudyProgramHomeContainerTests` and `CalendarLessonMenuTests` (always `.lessonPreview`). Rejected: the web viewer with a native fallback on 503 (a second path to keep working, and leaders could get two viewers without knowing why) | Luke 2026-12-16 |
 | D4 | The two settings | On the Railway API service of each environment the owner adds two settings in the dashboard. `PREVIEW_TOKEN_SECRET` is a random 32-byte hex value, different per environment; the agent generates it and puts it on the owner's clipboard, never in a file, a commit or the transcript. `MEMBER_APP_URL` is `https://staging.api.makeready.org` on staging and `https://api.makeready.org` on production. Rejected: the agent setting them with the Railway CLI (a setting change redeploys, and the owner's rule is that deploy = push to `main` only) | Luke 2026-12-16 |
 | D5 | Rollout order | (1) The owner adds staging's settings. (2) Merge to `main` and push; the image builds and deploys to staging. (3) The staging check, on the owner's phone: a Debug build with the environment set to Staging, both entries (§Testing). (4) The owner adds production's settings. (5) The owner runs `promote.yml` or `/release`. (6) The owner's `/release` ships the iPhone build with D3. Never the iPhone build before the production settings. Rejected: shipping the app first (Preview would fail until the settings exist) | (assumed at brainstorm) 2026-12-16 |
-| D6 | The native viewer | It stays in the app, frozen as member-experience P3 says, and Preview no longer opens it. Builds 3071 and earlier keep opening it on Staging and Production until they update. Rejected: removing it (released builds still use it) | (assumed at brainstorm) 2026-12-16 |
+| D6 | The native viewer | ~~It stays in the app, frozen as member-experience P3 says, and Preview no longer opens it.~~ **Superseded 2026-12-16 by D14: deleted from the next build.** Builds 3071 and earlier keep opening it on Staging and Production until they update. Rejected: removing it (released builds still use it; answered by D14: they keep their own copy) | (assumed at brainstorm) 2026-12-16; superseded Luke 2026-12-16 |
 | D7 | Triggers | `build-api-image.yml` push paths gain `packages/web/**` and `packages/viewer-core/**`. `ci.yml` gains a job, **Web — Build and Unit Tests**, that runs `npm ci` at the repo root, then `npx tsc --noEmit`, `npx vitest run` and `npm run build` in `packages/web`, on `packages/web/**`, `packages/viewer-core/**` and `packages/document/**` plus the workflow file, for push and pull_request. Playwright is not run in CI. Rejected: leaving the triggers alone (a viewer fix would never deploy); Playwright in CI (browsers to install, and the local gates already run it) | (assumed at spec) 2026-12-16 |
 | D8 | Paths and caching | `vite.config.ts` sets `base: '/viewer/'`, so the built `index.html` loads `/viewer/assets/*` and the fonts resolve under `/viewer/fonts/*`. The router keeps `/preview/:token` with no basename. The server answers `GET /preview/*` with the built `index.html`, sent with `Cache-Control: no-cache`. It serves `GET /viewer/*` from the build folder; hashed files under `/viewer/assets/` are sent with `Cache-Control: public, max-age=31536000, immutable`, everything else with the static default. Nothing is added at the API root, and `public/index.html` stays the landing page at `/`. Rejected: assets at the root `/assets` and `/fonts` (mixes the viewer into the API's root namespace) | (assumed at spec) 2026-12-16 |
 | D9 | Where the mount sits | The `/viewer` static mount and the `/preview/*` page route are registered next to `express.static(publicPath)` (`index.ts` ~:240). That is after helmet, the bot guard, the limiters and CORS, and before session, passport and `requestLogger`. A page load therefore does no session or database work, and the token in the path is never written to the activity log (extends member-preview D42). Rejected: mounting after the session (a DB session lookup per page load, and the token logged) | (assumed at spec) 2026-12-16 |
 | D10 | The image | The Dockerfile's builder stage copies `packages/web/package.json` and `packages/viewer-core/package.json`, runs `npm ci` for those workspaces too, copies their sources after the document build, and runs `npm run build -w packages/web`. The runtime stage copies `packages/web/dist` to `packages/server/viewer/`; its `npm ci --omit=dev` is unchanged. `.dockerignore` stops excluding `packages/web` and `packages/viewer-core`, and excludes their `node_modules`, `dist`, `e2e`, `playwright-report` and `test-results`. The server resolves the folder as `<server root>/viewer`, and `MEMBER_VIEWER_DIR` overrides it for tests. When the folder has no `index.html` (local dev, the test suite), `/preview/*` and `/viewer/*` answer 404 and nothing else changes. Rejected: copying the build into `public/` (its `index.html` would replace the landing page) | (assumed at spec) 2026-12-16 |
 | D11 | Local | Unchanged. On Local the server still builds the URL from the request host and `MEMBER_APP_PORT`, and the viewer comes from the Mac's Vite. The local Docker server has no `viewer/` folder and serves no viewer. Rejected: serving the built viewer locally too (the owner iterates on the viewer with Vite's hot reload) | (assumed at spec) 2026-12-16 |
 | D12 | Guards on the viewer's pages | The bot guard, the rate limiters, helmet and CORS are unchanged. WKWebView's Mozilla User-Agent passes the guard, page and static loads are not rate-limited (the limiter covers `/api/` only), and CSP is off. Each Preview makes the same three to four `/api` calls it makes on Local. Rejected: a CSP for the viewer pages (no other page has one, and it would need YouTube, Stream and R2 origins listed) | (assumed at spec) 2026-12-16 |
-| D13 | The program's record | `docs/features/member-experience/PROGRAM.md` P2 and P3 are superseded in place for Preview, dated 2026-12-16 and naming this spec, in this spec's commit. Rejected: leaving them (the program would contradict what ships) | (assumed at spec) 2026-12-16 |
+| D13 | The program's record | `docs/features/member-experience/PROGRAM.md` P2 and P3 are superseded in place for Preview, and P5's Swift-engine half is marked lapsed, dated 2026-12-16 and naming this spec, in this spec's commit. Rejected: leaving them (the program would contradict what ships) | (assumed at spec) 2026-12-16 |
+| D14 | Deleting the native viewer | The next iPhone build deletes the native lesson viewer. **Deleted:** `UI2/Viewer/ActivityViewerContainer.swift`, `ViewerEngine.swift`, `ViewerVideoHost.swift` and `ViewerYouTubeHost.swift`; the `.activityViewer` case of `UI2Destination` (`UI2ShellModel.swift:95`) and its branch in `UI2Shell.swift:363`; the native branches of `StudyProgramHomeContainer.previewDestination` and `CalendarLessonMenu`'s preview; `AppConfiguration.webLessonPreview`; and the tests whose subject is deleted (`ViewerEngineTests`, `ViewerYouTubeHostTests`, the native-viewer cases elsewhere). **Removed by d2m on request** (`request_project_change`, never edited here): `MakeReadyUI/Screens/Activities/ActivitiesPlayerScreen.swift` and its screen record. **Kept:** what the editor, thumbnails, theme cards and `DesignCatalogue` use, namely `LineArtMapper`, `LessonVersionPayload`, and `ActivityViewerMapper`'s shared helpers (`coverState`, `coverBackground`, `objectExtent`, `measuringFont`); `ActivityViewerMapper` functions only the deleted player called go with their tests. The test for membership: a symbol stays exactly when a file outside the deleted set still references it, and the app build proves it. The server's `GET /api/lesson-versions/:id` and `packages/viewer-core`'s vectors stay (released builds; the web engine). The editor's own Preview mode is not the viewer and is unchanged. Rejected: keeping it unreachable behind the switch (the certainty would rest on a flag); deleting it in a follow-up (keeping it buys no runtime safety, since undoing either way needs a build) | Luke 2026-12-16 |
 
 ## Contract
 
@@ -183,14 +187,22 @@ No schema change (established 2026-12-16).
 
 ## iphone
 
-- `Configuration.swift`: `webLessonPreview(for:)` returns `true` for all three environments (D3). Its doc
-  comment states D3 and drops "flip with the member app's launch release".
-- `StudyProgramHomeContainer.previewDestination` and `CalendarLessonMenu` keep their native-viewer branch.
-  It becomes unreachable while the switch is on everywhere, and stays so the switch remains one line (D6).
-- Tests: `LessonPreviewActionsTests` asserts true for `.staging` and `.production`. The staging and
-  production cases in `StudyProgramHomeContainerTests` and `CalendarLessonMenuTests` expect
-  `.lessonPreview`.
-- No d2m view changes. Nothing under `MakeReadyUI/`.
+- **Preview always opens the web viewer (D3).**
+  - `StudyProgramHomeContainer.previewDestination(for:)` returns `.lessonPreview(source: .lesson(id:))`
+    whenever the lesson has a version (`draftVersionId ?? publishedVersionId`). Its `environment`
+    parameter goes.
+  - `CalendarLessonMenu`'s preview pushes `.lessonPreview(source: .scheduledLesson(id:))`. Its
+    `webPreview` hook goes.
+  - `AppConfiguration.webLessonPreview` is deleted.
+- **The native viewer is deleted (D14)**, by the closed list in D14.
+  - The d2m player screen is requested from d2m with `request_project_change` (subject: the
+    activities-player screen, intent: remove it, since nothing presents it). This app's task waits for
+    that change to land, then deletes the container and the route. The build would not compile the
+    other way round.
+- **Tests:** `StudyProgramHomeContainerTests` and `CalendarLessonMenuTests` expect `.lessonPreview` with
+  no environment input. `LessonPreviewActionsTests` loses its switch assertions. `ViewerEngineTests`,
+  `ViewerYouTubeHostTests` and the native-only `ActivityViewerMapperTests` cases are deleted with their
+  subjects. `RenderFixturesTests` stays while its subject does.
 
 ## Testing
 
@@ -217,8 +229,11 @@ No schema change (established 2026-12-16).
     `/viewer/`, and the built CSS's font URLs start with `/viewer/fonts/`.
   - The existing vitest and Playwright suites pass against the dev server unchanged, which proves D11.
 - **iphone**
-  - The three test files in §iphone (`iphone-xctest`).
+  - The tests in §iphone (`iphone-xctest`). The app and the test target build with the deleted files
+    gone (D14's membership test).
   - SwiftLint unchanged.
+  - A grep finds no `activityViewer`, `ActivityViewerContainer`, `ViewerEngine` or `webLessonPreview`
+    left in `packages/iphone` outside `docs/`.
 - **The cross-app walk, on staging (owner's phone, D5 step 3).**
   1. Staging's settings are in and the merge is deployed: `curl -A Mozilla https://staging.api.makeready.org/preview/x`
      returns 200 HTML.
@@ -238,7 +253,7 @@ No schema change (established 2026-12-16).
 - Program-wide preview, and any new entry point.
 - New viewer features, or any change to what the viewer draws.
 - The member app's launch: sign-in, member reading, moving the viewer to `app.makeready.org` (member-experience P1, P2).
-- Any change to the native viewer (D6).
+- The lesson editor's own Preview mode (inside Edit lesson): it is the editing canvas, drawn natively, and unchanged. Making it the web viewer would be new work.
 - A server-driven or remote switch (D3).
 - CORS, DNS or a new Railway service (D1).
 - Setting Railway variables from this session (D4).
@@ -251,3 +266,4 @@ No schema change (established 2026-12-16).
 | F2 | The token sits in the page path, so Railway's edge access log can record `/preview/<token>` | The token is read-only, expires in 15 minutes (`PREVIEW_TOKEN_TTL_SECONDS`) and gates only a preview. The app's own activity log skips it (D9). Accepted |
 | F3 | The viewer shares the API's origin. Lesson text is drawn as escaped React text, not HTML, but a future HTML-rendering block would run on the API's origin | The audit checks that no `dangerouslySetInnerHTML` renders lesson content. A future HTML block needs its own review |
 | F4 | `vite`'s `base` also applies in dev | The web task proves Local's dev URL is unchanged, or scopes `base` to the build (§web) |
+| F5 | d2m owns `ActivitiesPlayerScreen`; this repo can't delete it | `request_project_change` before the iPhone phase, waited on with `wait_project_change`. The iPhone deletion task runs after d2m's commit lands. A d2m handback is settled from D14 |
