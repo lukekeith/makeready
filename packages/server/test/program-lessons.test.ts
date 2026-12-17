@@ -26,6 +26,8 @@ describe('the program read and lesson writes', () => {
     const [l1, l2] = r.body.lessons
     expect(l1).toMatchObject({ id: w.lessonId, title: 'Day 1', draftVersionId: w.draftVersionId, publishedVersionId: null, activities: [] })
     expect(l2).toMatchObject({ id: pub.lessonId, draftVersionId: null, publishedVersionId: pub.versionId })
+    // cover-title-rename: every lesson names its program — the iPhone's cover rename reads it (Lesson.studyProgramId).
+    expect([l1.programId, l2.programId]).toEqual([w.programId, w.programId])
     expect(l2.activities[0]).toEqual(expect.objectContaining({ activityKey: 'k1', kind: 'text', document: expect.any(Object) }))
     expect(r.body.media).toEqual({})
   })
@@ -53,7 +55,9 @@ describe('the program read and lesson writes', () => {
   it('create makes a lesson and its draft; a title edit lands in the draft', async () => {
     const c = await request(app).post(`/api/programs/${w.programId}/lessons`).set('Authorization', bearer(w.leader.token)).send({ title: 'Day 2' })
     const lessonId = c.body.lesson?.id ?? c.body.id
-    await request(app).patch(lessonUrl(lessonId)).set('Authorization', bearer(w.leader.token)).send({ title: 'Renamed' })
+    expect(c.body.lesson.programId).toBe(w.programId)
+    const renamed = await request(app).patch(lessonUrl(lessonId)).set('Authorization', bearer(w.leader.token)).send({ title: 'Renamed' })
+    expect(renamed.body.lesson).toMatchObject({ id: lessonId, title: 'Renamed', programId: w.programId })
     const d = await prisma.lessonVersion.findFirst({ where: { lessonId, status: 'DRAFT' } })
     expect(d!.title).toBe('Renamed')
   })
