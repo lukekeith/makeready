@@ -43,6 +43,8 @@ export function serializeActivitySummary(
 
 export interface LessonPayload {
   id: string
+  /** The lesson's program. The iPhone decodes it as `Lesson.studyProgramId`; the cover's title edit renames the lesson through it (cover-title-rename). */
+  programId: string | null
   position: number
   /** The 1.0 key for `position`, kept for the iPhone decode of a lesson row. */
   dayNumber: number
@@ -89,6 +91,7 @@ async function lessonPayloads(db: Tx, lessons: Lesson[], opts: { fillYouTube: bo
     const rows = version ? (byVersion.get(version.id) ?? []) : []
     return {
       id: l.id,
+      programId: l.programId ?? null,
       position: l.position ?? 0,
       dayNumber: l.position ?? 0,
       title: version?.title ?? null,
