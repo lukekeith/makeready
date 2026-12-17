@@ -2,7 +2,7 @@
  * desktop-preview C12-C14 (D1, D3, D5, D6, D18, D22): the session-authenticated preview and captions routes.
  */
 import { randomBytes, randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
 import { previewPayloadSchema } from '@makeready/document'
 import { app } from '../src/index.js'
@@ -109,5 +109,30 @@ describe('C12-C14 session preview routes', () => {
   it('a real session cookie reaches the route', async () => {
     const agent = await legacyAgent(app, { userId: w.leader.userId })
     expect((await agent.get(`/api/lessons/${w.lessonId}/preview`)).status).toBe(200)
+  })
+})
+
+describe('C15 desktop-link routes', () => {
+  afterEach(() => { vi.unstubAllEnvs() })
+
+  it('development links use the request host and MEMBER_APP_PORT', async () => {
+    vi.stubEnv('MEMBER_APP_PORT', '5190')
+    const res = await get(`/api/lessons/${w.lessonId}/desktop-link`, w.leader.token).set('Host', '192.168.1.20:3010')
+    expect(res.body).toEqual({ url: `http://192.168.1.20:5190/preview/lessons/${w.lessonId}` })
+    expect(res.headers['cache-control']).toBe('no-store')
+    const sch = await get(`/api/scheduled-lessons/${s.scheduledLessonIds[0]}/desktop-link`, w.leader.token).set('Host', '192.168.1.20:3010')
+    expect(sch.body.url).toBe(`http://192.168.1.20:5190/preview/scheduled-lessons/${s.scheduledLessonIds[0]}`)
+  })
+
+  it('production links use MEMBER_APP_URL, its absence is 503; signed out 401, no access 404', async () => {
+    vi.stubEnv('NODE_ENV', 'production'); vi.stubEnv('MEMBER_APP_URL', '')
+    const missing = await get(`/api/lessons/${w.lessonId}/desktop-link`, w.leader.token)
+    expect([missing.status, missing.body.code]).toEqual([503, 'PREVIEW_UNAVAILABLE'])
+    vi.stubEnv('MEMBER_APP_URL', 'https://api.makeready.org/')
+    const ok = await get(`/api/lessons/${w.lessonId}/desktop-link`, w.leader.token)
+    expect(ok.body.url).toBe(`https://api.makeready.org/preview/lessons/${w.lessonId}`)
+    vi.unstubAllEnvs()
+    expect((await get(`/api/lessons/${w.lessonId}/desktop-link`)).status).toBe(401)
+    expect((await get(`/api/lessons/${w.lessonId}/desktop-link`, w.outsider.token)).body.code).toBe('NOT_FOUND')
   })
 })

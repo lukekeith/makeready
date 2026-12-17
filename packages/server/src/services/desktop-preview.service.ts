@@ -5,7 +5,7 @@
  */
 import { prisma } from '../lib/prisma.js'
 import { ContentError } from './content-errors.js'
-import { previewVersionOfLesson, resolveScheduledLessonAccess } from './lesson-preview.service.js'
+import { previewVersionOfLesson, resolveScheduledLessonAccess, viewerUrl } from './lesson-preview.service.js'
 import { resolveLessonAccess } from './lesson-version.service.js'
 import { canAccessIosApp } from './permission.js'
 import { previewCaptions } from './preview-captions.service.js'
@@ -57,4 +57,22 @@ export async function desktopPayload(source: DesktopPreviewSource, captionsBase:
 /** The WebVTT for a video of the authorized version. */
 export function desktopCaptions(source: DesktopPreviewSource, videoId: string): Promise<string> {
   return previewCaptions(source.lessonVersionId, videoId)
+}
+
+/**
+ * C15: the desktop link for a lesson or scheduled lesson (D1, D10, D13). Signed in (401), then access (404); no leader or
+ * version check. The origin follows `viewerUrl`'s rules (503 `PREVIEW_UNAVAILABLE` in production without `MEMBER_APP_URL`).
+ */
+export async function desktopLink(
+  user: { id: string } | undefined,
+  target: { kind: 'lesson' | 'scheduledLesson'; id: string },
+  requestHost: string,
+): Promise<{ url: string }> {
+  if (!user) throw new ContentError(401, 'SIGN_IN_REQUIRED', 'Sign in to copy this link')
+  const access = target.kind === 'lesson'
+    ? await resolveLessonAccess(prisma, user.id, target.id)
+    : await resolveScheduledLessonAccess(prisma, user.id, target.id)
+  if (!access) throw notFound()
+  const path = target.kind === 'lesson' ? `/preview/lessons/${target.id}` : `/preview/scheduled-lessons/${target.id}`
+  return { url: viewerUrl(path, requestHost) }
 }

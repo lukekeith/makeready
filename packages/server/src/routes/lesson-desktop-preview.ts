@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express'
 import { sendContentError } from '../services/content-errors.js'
 import {
-  authorizeDesktopLesson, authorizeDesktopScheduledLesson, desktopCaptions, desktopPayload, type DesktopPreviewSource,
+  authorizeDesktopLesson, authorizeDesktopScheduledLesson, desktopCaptions, desktopLink, desktopPayload, type DesktopPreviewSource,
 } from '../services/desktop-preview.service.js'
 
 const router = Router()
@@ -89,5 +89,43 @@ router.get('/lessons/:lessonId/preview/captions/:videoId', noStore, captionsRout
  *       404: { description: NOT_FOUND or NO_TRANSCRIPT }
  */
 router.get('/scheduled-lessons/:scheduledLessonId/preview/captions/:videoId', noStore, captionsRoute(scheduledSource))
+
+function linkRoute(kind: 'lesson' | 'scheduledLesson', idParam: string) {
+  return async (req: Request, res: Response) => {
+    try {
+      res.json(await desktopLink(req.user as { id: string } | undefined, { kind, id: req.params[idParam] }, req.get('host') ?? ''))
+    } catch (err) {
+      sendContentError(res, err)
+    }
+  }
+}
+
+/**
+ * @openapi
+ * /api/lessons/{lessonId}/desktop-link:
+ *   get:
+ *     summary: The desktop viewer link for a lesson (signed-in user with access)
+ *     tags: [Preview]
+ *     responses:
+ *       200: { description: "{ url }" }
+ *       401: { description: SIGN_IN_REQUIRED }
+ *       404: { description: NOT_FOUND }
+ *       503: { description: PREVIEW_UNAVAILABLE }
+ */
+router.get('/lessons/:lessonId/desktop-link', noStore, linkRoute('lesson', 'lessonId'))
+
+/**
+ * @openapi
+ * /api/scheduled-lessons/{scheduledLessonId}/desktop-link:
+ *   get:
+ *     summary: The desktop viewer link for a scheduled lesson (signed-in user with access)
+ *     tags: [Preview]
+ *     responses:
+ *       200: { description: "{ url }" }
+ *       401: { description: SIGN_IN_REQUIRED }
+ *       404: { description: NOT_FOUND }
+ *       503: { description: PREVIEW_UNAVAILABLE }
+ */
+router.get('/scheduled-lessons/:scheduledLessonId/desktop-link', noStore, linkRoute('scheduledLesson', 'scheduledLessonId'))
 
 export default router
