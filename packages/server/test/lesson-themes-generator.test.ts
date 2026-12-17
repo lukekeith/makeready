@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildCatalogue, grounds, proofCover, readInputs } from '../scripts/lesson-themes/generate.mjs'
+import { buildCatalogue, grounds, lessonThemeLists, proofCover, readInputs } from '../scripts/lesson-themes/generate.mjs'
 
 const inputs = readInputs()
 const committed = JSON.parse(readFileSync('data/design-catalogue.json', 'utf8'))
@@ -77,5 +77,36 @@ describe('lesson themes generator', () => {
     const chapel = committed.bibleThemes.find((t: any) => t.id === 'chapel')     // its Bible: solid, on the Bible ground
     expect(bible('evergreen')).toEqual({ ...chapel, id: 'lt-evergreen', name: 'Evergreen', background: { kind: 'solid', color: '#1F432C' } })
     expect([text('high-places').lineArt.artKey, text('high-places').lineArt.color]).toEqual(['ring', '#356592'])   // s:ring, in the accent
+    const window = committed.textThemes.find((t: any) => t.id === 'window')     // Window's arch keeps its solid ground: recoloured, and the photo set
+    expect(text('window-light').background).toEqual({ ...window.background, color: '#E8DDCA', stockId: 'ridge' })
+  })
+
+  it('weights and verse names map to the catalogue, and Bible falls back when both pages use the photo', () => {
+    const lists = [built.lessonTextThemes, built.lessonBibleThemes]
+    expect(lists.flat().every((e: any) => [400, 500, 700].includes(e.weight))).toBe(true)
+    expect(built.lessonBibleThemes.some((e: any) => e.verse === 'super')).toBe(false)
+    const mustard = [built.lessonTextThemes, built.lessonBibleThemes].map((l: any[]) => l.find((e) => e.id === 'lt-mustard-seed'))
+    expect([mustard[0].weight, mustard[1].verse]).toEqual([700, 'superscript'])   // s:dots at 800, s:super
+    const chapel = committed.bibleThemes.find((t: any) => t.id === 'chapel')
+    const photoChapel = { ...chapel, background: { kind: 'photo', stockId: 'lake' } }
+    const catalogue = { ...committed, bibleThemes: committed.bibleThemes.map((t: any) => (t.id === 'chapel' ? photoChapel : t)) }
+    const evergreen = lessonThemeLists({ ...inputs, catalogue }).lessonBibleThemes.find((e: any) => e.id === 'lt-evergreen')
+    expect([evergreen.verse, evergreen.dropCap, evergreen.background]).toEqual(['superscript', false, { kind: 'solid', color: '#1F432C' }])   // D34 d
+  })
+
+  it('a decoration or verse the renderers lack stops the generator, per kind', () => {
+    const swap = (key: 'textThemes' | 'bibleThemes', id: string, change: object) =>
+      ({ ...inputs, catalogue: { ...committed, [key]: committed[key].map((t: any) => (t.id === id ? { ...t, ...change } : t)) } })
+    expect(() => lessonThemeLists(swap('textThemes', 'window', { decorations: [{ kind: 'numeral' }] }))).toThrow(/D18/)   // a Bible-only decoration
+    expect(() => lessonThemeLists(swap('bibleThemes', 'stone', { decorations: ['corners'] }))).toThrow(/D18/)              // a text-only decoration
+    expect(() => lessonThemeLists(swap('bibleThemes', 'stone', { verse: 'super' }))).toThrow(/D18/)
+  })
+
+  it('a committed lesson id is never dropped', () => {
+    const retire = (list: any[]) => [...list, { ...list[0], id: `${list[0].id}-retired` }]
+    const kept = buildCatalogue({ ...inputs, catalogue: { ...committed, lessonThemes: retire(committed.lessonThemes), lessonTextThemes: retire(committed.lessonTextThemes), lessonBibleThemes: retire(committed.lessonBibleThemes) } })
+    expect([kept.lessonThemes, kept.lessonTextThemes, kept.lessonBibleThemes].map((l: any[]) => [l.length, l[100].id])).toEqual([
+      [101, 'morning-prayer-retired'], [101, 'lt-morning-prayer-retired'], [101, 'lt-morning-prayer-retired'],
+    ])
   })
 })
