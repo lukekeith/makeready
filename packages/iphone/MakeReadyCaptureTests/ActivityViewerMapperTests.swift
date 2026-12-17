@@ -140,6 +140,42 @@ final class ActivityViewerMapperTests: XCTestCase {
             .updating { $0[path: ["content", "objects", .index(0), "font"]] = .string(font) }
     }
 
+    // MARK: The scripture stack the thumbnail and the editor draw from
+
+    func testTheDrawableBlocksAreTheStacksTextAndScriptureInOrder() {
+        let drawn = BibleScripture.stackObjects(of: Self.flowDoc)
+        let frames = BibleScripture.stack(of: Self.flowDoc)!.frames
+        XCTAssertEqual(drawn.map(\.block.id), ["c1", "s1", "n1"], "the spacer draws nothing")
+        XCTAssertEqual(drawn.map(\.object.listStyle), [nil, "bibleVerse", nil])
+        XCTAssertEqual(drawn[1].object.transform.x, 220)
+        XCTAssertEqual(drawn[1].object.transform.width, frames[1].width)
+        XCTAssertEqual(drawn[1].object.transform.y, frames[1].y + frames[1].height / 2, accuracy: 0.01)
+        XCTAssertEqual([drawn[1].object.transform.scale, drawn[1].object.transform.rotation], [1, 0])
+        XCTAssertTrue(BibleScripture.stackObjects(of: ActivityDocument(raw: .null)).isEmpty)
+    }
+
+    private static func aligned(_ doc: ActivityDocument, _ value: String) -> ActivityDocument {
+        doc.updating { $0[path: ["content", "verticalAlignment"]] = .string(value) }
+    }
+
+    /// D7: centre moves a short stack down the page, but a stack taller than 956 has no slack and reads top.
+    func testCenterMovesAShortStackButNotATallOne() {
+        func top(_ doc: ActivityDocument) -> Double { BibleScripture.stack(of: doc)!.frames[0].y }
+        XCTAssertGreaterThan(top(Self.aligned(BibleEditorTests.bibleDoc, "center")), top(BibleEditorTests.bibleDoc))
+        XCTAssertEqual(top(Self.aligned(BibleEditorTests.john3AllDoc, "center")), top(BibleEditorTests.john3AllDoc))
+    }
+
+    /// D7: the thumbnail places an aligned stack where the layout does; bottom leaves the 85 inset and the padding.
+    func testBottomAndCenterPlaceTheThumbnailBlocks() {
+        for value in ["center", "bottom"] {
+            let doc = Self.aligned(BibleEditorTests.bibleDoc, value)
+            let centres = BibleScripture.stack(of: doc)!.frames.map { $0.y + $0.height / 2 }
+            XCTAssertEqual(ActivityThumbnail.objects(for: doc, in: .builtIn).map { Double($0.transform.position.y) }, centres, value)
+        }
+        let last = BibleScripture.stack(of: Self.aligned(BibleEditorTests.bibleDoc, "bottom"))!.frames.last!
+        XCTAssertEqual(last.y + last.height, 956 - 85 - 32, accuracy: 0.5)
+    }
+
     private static func span(_ doc: ActivityDocument) -> CGFloat {
         ActivityViewerMapper.objectExtent(of: doc, in: .builtIn).map { $0.upperBound - $0.lowerBound } ?? 0
     }
