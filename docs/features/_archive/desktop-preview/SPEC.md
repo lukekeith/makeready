@@ -1,5 +1,5 @@
 # desktop-preview — spec
-> 🤖 AGENT SIGNED OFF 2026-12-17 — 373f861f · agent walk round 1 · not human-tested · evidence: .builder/desktop-preview/agent-walk/round-1/
+> ✅ SHIPPED 2026-12-17 — merged into main · no ticket · 🤖 agent signed off (walk round 1), not human-tested · quick-checked
 > lg · no ticket
 
 ## Idea
