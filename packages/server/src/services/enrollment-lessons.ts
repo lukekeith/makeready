@@ -130,9 +130,13 @@ export async function copyToEnrollmentVersion(tx: Tx, schedule: ScheduleWithVers
  */
 export async function openScheduledLessonVersion(userId: string, scheduledLessonId: string) {
   const include = { currentVersion: { include: { activities: true } } } as const
+  // The manage filter reads the permission tables on the shared client. Built inside the transaction it needs a second
+  // connection while the transaction holds one, so parallel opens on a small pool (CI's is 3) each wait for a connection
+  // the others hold until the transaction times out (P2028). It is built before the transaction opens.
+  const manageable = await enrollmentManageFilter(userId)
   const opened = await prisma.$transaction(async (tx) => {
     const found = await tx.scheduledLesson.findFirst({
-      where: { id: scheduledLessonId, removedAt: null, enrollment: await enrollmentManageFilter(userId) },
+      where: { id: scheduledLessonId, removedAt: null, enrollment: manageable },
       select: { id: true },
     })
     if (!found) return null
