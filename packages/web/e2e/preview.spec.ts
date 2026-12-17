@@ -38,7 +38,9 @@ test('the whole preview renders every page kind and sends nothing', async ({ pag
       await expect(page.getByTestId('poll-option').first()).toHaveAttribute('aria-checked', 'true')
     }
     if (id === 'write-page') {
-      await expect(page.getByTestId(id).getByText('Preview', { exact: true })).toBeVisible()
+      // C-166 as the iPhone draws it (owner 2026-12-16): no Preview label, the fixed placeholder, typing in place.
+      await expect(page.getByTestId(id).getByText('Preview', { exact: true })).toHaveCount(0)
+      await expect(page.getByRole('textbox')).toHaveAttribute('placeholder', 'Enter your thoughts')
       await page.getByRole('textbox').fill('Love my neighbour')
       await expect(page.getByRole('textbox')).toHaveValue('Love my neighbour')
     }

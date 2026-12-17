@@ -144,6 +144,21 @@ describe('C3 GET /api/preview/:token', () => {
     expect(Object.keys(res.body.media).sort()).toEqual([processingVideoId, processingMediaId, readyMediaId, readyVideoId].sort())
   })
 
+  it("an image carries its stored dominant colour, so the viewer's rail can keep its contrast (owner 2026-12-16)", async () => {
+    const image = await createMedia(w.orgId)
+    await prisma.media.update({ where: { id: image.id }, data: { dominantColor: '#3a5f8c' } })
+    const plain = await createMedia(w.orgId)
+    const page = (key: string, position: number, mediaId: string) => prisma.contentActivity.create({
+      data: { lessonVersionId: versionId, activityKey: key, position, kind: 'text', title: 't', document: { ...textDoc('Photo'), background: { image: { mediaId } } } as any },
+    })
+    const rows = [await page('k6', 6, image.id), await page('k7', 7, plain.id)]
+    const res = await get(token)
+    await prisma.contentActivity.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } })
+    expect(res.body.media[image.id]).toMatchObject({ kind: 'image', dominantColor: '#3a5f8c' })
+    expect(res.body.media[plain.id]).not.toHaveProperty('dominantColor')
+    expect(previewPayloadSchema.safeParse(res.body).success).toBe(true)
+  })
+
   it('a scheduled-lesson token carries the scheduled date', async () => {
     const t = signPreviewToken(claims(s.versionIds[0], undefined, s.scheduledLessonIds[0]))
     const res = await get(t)

@@ -5,6 +5,9 @@ export const STAGE_MAX_WIDTH = 440
 
 export type HeightMode = 'browser' | 'full'
 
+/** D7 (owner 2026-12-16): the preview opens full screen; the toggle switches to browser height. */
+export const OPENING_MODE: HeightMode = 'full'
+
 export function stageWidth(viewportWidth: number): number {
   return Math.min(viewportWidth, STAGE_MAX_WIDTH)
 }

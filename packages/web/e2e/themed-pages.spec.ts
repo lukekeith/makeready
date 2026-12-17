@@ -16,6 +16,7 @@ test('a themed Bible page draws verse styles and a drop cap', async ({ page }) =
 test('a canvas text page that fits the reference band but not the browser scales whole, its top object at T (02 §4)', async ({ page }) => {
   await page.setViewportSize({ width: 440, height: 420 }) // browser height 260: the safe band (260 - 107 - 85) is shorter than the text
   await gotoPage(page, 'themed-text')
+  await page.getByRole('button', { name: 'In browser' }).click() // the preview opens full screen (D7, owner 2026-12-16)
   const pageBox = await page.getByTestId('text-page').boundingBox()
   const tops = await page.getByTestId('text-object').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
   expect(pageBox!.height).toBeCloseTo(260, 0) // pageHeight = viewportHeight

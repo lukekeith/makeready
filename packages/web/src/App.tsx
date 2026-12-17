@@ -1,5 +1,5 @@
 import { observer } from 'mobx-react-lite'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { HeightToggle } from './chrome/HeightToggle'
 import { EndPage } from './viewer/EndPage'
 import { BiblePage, type BibleDocument } from './render/BiblePage'
@@ -11,7 +11,7 @@ import { prefetchCaptions } from './render/captions'
 import { VideoPage, type VideoDocument } from './render/VideoPage'
 import { YouTubePage, type YouTubeDocument } from './render/YouTubePage'
 import { Pager, type PagerPage } from './viewer/Pager'
-import { stageHeight, stageWidth, type HeightMode } from './viewer/stage'
+import { OPENING_MODE, stageHeight, stageWidth, type HeightMode } from './viewer/stage'
 import { Route, Routes, useParams } from 'react-router-dom'
 import { PreviewStore } from './stores/PreviewStore'
 
@@ -39,7 +39,13 @@ const PreviewPage = observer(function PreviewPage() {
     return () => { current = false }
   }, [store.payload])
   const viewport = useViewport()
-  const [mode, setMode] = useState<HeightMode>('browser')
+  // A photo's stored dominant colour by its url: how the rail reads a photo behind it.
+  const photoColour = useMemo(() => {
+    const byUrl = new Map<string, string>()
+    for (const m of Object.values(store.payload?.media ?? {})) if (m.dominantColor) byUrl.set(m.url, m.dominantColor)
+    return (url: string) => byUrl.get(url)
+  }, [store.payload])
+  const [mode, setMode] = useState<HeightMode>(OPENING_MODE)
   // A text or Bible page that outgrows the stage reports how tall it is, so the pager can scroll it.
   const [pageHeights, setPageHeights] = useState<Record<string, number>>({})
   const reportHeight = useCallback((key: string, pixels: number) => {
@@ -79,7 +85,7 @@ const PreviewPage = observer(function PreviewPage() {
     return (
       <main className="viewer-frame" data-status="ready" style={{ width }}>
         {payload.preview ? <HeightToggle mode={mode} onChange={setMode} /> : null}
-        <Pager width={width} height={height} pages={pages} />
+        <Pager width={width} height={height} pages={pages} railPages={payload.activities.length} photoColour={photoColour} />
       </main>
     )
   }

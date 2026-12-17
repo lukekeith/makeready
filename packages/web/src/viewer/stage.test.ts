@@ -1,6 +1,12 @@
 import { browserInset } from '@makeready/viewer-core'
 import { describe, expect, it } from 'vitest'
-import { stageHeight, stageScale, stageWidth } from './stage'
+import { OPENING_MODE, stageHeight, stageScale, stageWidth } from './stage'
+
+describe('the opening height (D7, owner 2026-12-16)', () => {
+  it('opens full screen; the toggle switches to browser height', () => {
+    expect(OPENING_MODE).toBe('full')
+  })
+})
 
 describe('stageScale (02 §4, scale to fit)', () => {
   const u = 1 // a 440-wide stage; T = 107, B = 85, reference 956

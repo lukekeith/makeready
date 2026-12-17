@@ -25,6 +25,8 @@ function buildPreviewPayloadSchema<Kind extends z.ZodTypeAny>(strict: boolean, k
     playbackUrl: z.string().optional(),
     /** `/api/preview/<token>/captions/<videoId>`, only when the transcript is ready (D18). */
     captionsUrl: z.string().optional(),
+    /** The image's stored dominant colour (`#rrggbb`), when it has one: the viewer's rail picks its mark colour from it. */
+    dominantColor: z.string().optional(),
   })
 
   const previewYouTube = shape({

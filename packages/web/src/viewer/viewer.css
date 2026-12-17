@@ -52,64 +52,73 @@
   font: var(--type-body-sm);
 }
 
+/* C-133 ActivityRail's 23 × 88 frame, its vertical centre at 81 % of the stage, its right edge 28 in — with no pill behind
+   the marks (owner 2026-12-16). The pager paints every mark's place, size and paint each frame (Rail.tsx `paintRail`), so
+   the capsule moves with the stack, in a layer per tone: white marks on a dark ground, black on a light one, each with a
+   faint halo of the other for a busy photo or text passing behind. */
 .rail {
   position: absolute;
   top: 81%;
   right: 28px;
-  display: flex;
-  box-sizing: border-box;
   width: 23px;
   height: 88px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
   transform: translateY(-50%);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.5);
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s;
 }
 
-.rail[data-visible='true'] {
+.rail-layer {
+  position: absolute;
+  inset: 0;
   opacity: 1;
-  transition-duration: 0.1s;
+  transition: opacity 0.1s linear;
 }
 
-.rail-capsule {
-  position: relative;
-  width: 8px;
-  height: 28px;
-  border-radius: 4px;
-  background: #fff;
+/* Owner 2026-12-16: after two still seconds the rail fades out; a touch brings it back over 100 ms (Pager `wakeRail`). */
+.rail[data-idle='true'] .rail-layer {
+  opacity: 0;
+  transition: opacity 0.4s ease-out;
 }
 
+.rail-layer[data-tone='light'] {
+  --rail-mark: #fff;
+  --rail-thumb: #000;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.45));
+}
+
+.rail-layer[data-tone='dark'] {
+  --rail-mark: #000;
+  --rail-thumb: #fff;
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.5));
+}
+
+/* Every mark is 4 wide with 2 px corners; its height and opacity come from its distance to the capsule. */
+.rail-slot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-radius: 2px;
+  background: var(--rail-mark);
+  opacity: 0;
+  will-change: transform, height, opacity;
+}
+
+/* C-133 §2 Thumb: 4 × 8, the other tone, on the capsule while at rest on a page that scrolls; in over 100 ms, out at once. */
 .rail-thumb {
   position: absolute;
-  left: 2px;
-  top: calc(var(--rail-thumb, 0) * 20px);
+  left: 9.5px;
   width: 4px;
   height: 8px;
   border-radius: 2px;
-  background: #000;
-  display: none;
+  background: var(--rail-thumb);
+  opacity: 0;
 }
 
-.rail[data-thumb='true'] .rail-thumb {
-  display: block;
+.rail-layer[data-thumb='true'] .rail-thumb {
+  opacity: 1;
+  transition: opacity 0.1s linear;
 }
-
-.rail-dot {
-  border-radius: 50%;
-  background: #fff;
-}
-
-.rail-dot[data-distance='1'] { width: 7px; height: 7px; opacity: 0.6; }
-.rail-dot[data-distance='2'] { width: 6px; height: 6px; opacity: 0.45; }
-.rail-dot[data-distance='3'] { width: 5px; height: 5px; opacity: 0.3; }
-.rail-dot[data-distance='4'] { width: 4px; height: 4px; opacity: 0.2; }
 
 /* Video and YouTube pages: the player sits on the page background, a presenter line below it. */
 .video-page {
@@ -252,13 +261,75 @@
   background: var(--color-accent-20);
 }
 
+/* The write page: C-166 as the iPhone draws it (WriteActivityScreen) — top-aligned below the host's close button (the
+   top inset, its 44 circle, then space-section-gap), the title and description, then the caret and placeholder row. */
+.write-page {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--space-row-gap);
+  padding: calc(env(safe-area-inset-top, 0px) + 44px + var(--space-section-gap)) var(--space-page-margin) var(--space-row-gap);
+  box-sizing: border-box;
+}
+
+.write-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-element-gap);
+}
+
+/* C-166 FL-1: SF Pro Bold 26/32 has no type token. */
+.write-title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font: 700 26px/32px var(--type-family);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* C-166 FL-2: SF Pro Regular 16/22. */
+.write-description {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font: 400 16px/22px var(--type-family);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* The notes row: 24 tall, the caret flush against the placeholder. */
+.write-input {
+  display: flex;
+  min-height: 24px;
+  align-items: flex-start;
+}
+
+/* C-166 FL-3: a static 3×24 caret. */
+.write-caret {
+  flex: none;
+  width: 3px;
+  height: 24px;
+  background: var(--color-white-50);
+}
+
 .write-field {
-  height: 6lh;
-  padding: var(--space-card-padding);
-  border: 1px solid var(--color-layout-border);
-  border-radius: var(--radius-card);
-  background: var(--color-card-background);
-  color: var(--color-input-value);
-  font: var(--type-input);
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  padding: 2px 0;
+  box-sizing: border-box;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  caret-color: var(--color-white-50);
+  font: var(--type-title-card);
   resize: none;
+  overflow: hidden;
+}
+
+.write-field::placeholder {
+  color: var(--color-white-20);
+  opacity: 1;
 }

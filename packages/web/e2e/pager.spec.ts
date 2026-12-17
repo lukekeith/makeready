@@ -50,12 +50,13 @@ test('the end page has no streak and no up-next', async ({ page }) => {
   await expect(page.getByText(/streak|up next/i)).toHaveCount(0)
 })
 
-test('the toggle switches between browser and full height', async ({ page }) => {
+test('the preview opens full screen and the toggle switches to browser height and back (D7, owner 2026-12-16)', async ({ page }) => {
   await openFixturePreview(page)
-  const h0 = await stageHeight(page)
+  const full = await stageHeight(page)
+  await page.getByRole('button', { name: 'In browser' }).click()
+  expect(await stageHeight(page)).toBeLessThan(full)
   await page.getByRole('button', { name: 'Full screen' }).click()
-  expect(await stageHeight(page)).toBeGreaterThan(h0)
-  await expect(page.getByRole('button', { name: 'In browser' })).toBeVisible()
+  expect(await stageHeight(page)).toBe(full)
 })
 
 test('the rail follows the active page', async ({ page }) => {

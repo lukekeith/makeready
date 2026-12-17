@@ -42,6 +42,7 @@ async function previewMedia(documents: unknown[], token: string): Promise<Previe
     if (m.height != null) entry.height = m.height
     if (m.thumbnailUrl) entry.posterUrl = m.thumbnailUrl
     if (m.duration != null) entry.durationSeconds = m.duration
+    if (m.dominantColor) entry.dominantColor = m.dominantColor
     if (ready && m.video?.playbackUrl) entry.playbackUrl = m.video.playbackUrl
     if (m.video && m.video.transcriptStatus === 'ready') entry.captionsUrl = `/api/preview/${token}/captions/${m.video.id}`
     media[m.id] = entry
