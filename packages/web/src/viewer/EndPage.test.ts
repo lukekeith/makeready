@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,6 +15,10 @@ function rule(selector: string): string {
   return match[2]
 }
 
+const host = { messageHandlers: { lessonPreview: { postMessage() {} } } }
+
+// D14: Close shows only inside the app, so the C-048 button tests render the page with a host stubbed.
+;(window as any).webkit = host
 const page = renderToStaticMarkup(createElement(EndPage, { lessonTitle: 'The Word Became Flesh' }))
 
 // Owner 2026-12-16: the end page draws a checkmark in a circle, and its Close is the page action button every page uses.
@@ -63,5 +68,17 @@ describe('the end page', () => {
     expect(end).toContain('env(safe-area-inset-bottom')
     expect(end).toContain('30px')
     expect(end).toContain('var(--space-page-margin)')
+  })
+
+  it('without a host there is no Close', () => {
+    delete (globalThis as any).window?.webkit
+    const markup = renderToStaticMarkup(createElement(EndPage, { lessonTitle: 'T' }))
+    expect(markup).not.toContain('>Close</button>')
+    expect(markup).toContain('End of lesson')
+  })
+
+  it('with a host Close stays', () => {
+    ;(globalThis as any).window = Object.assign((globalThis as any).window ?? {}, { webkit: host })
+    expect(renderToStaticMarkup(createElement(EndPage, { lessonTitle: 'T' }))).toMatch(/<button[^>]*class="page-action-button"[^>]*>Close<\/button>/)
   })
 })

@@ -7,7 +7,6 @@ import type { PreviewPayload } from '@makeready/document'
 import { documentMediaRefs } from './activity-document.js'
 import { canvasBibleToFlow } from './bible-flow.js'
 import { ContentError } from './content-errors.js'
-import type { PreviewClaims } from './preview-token.js'
 import { summariesFor, youtubeIdOf, youtubeIdsOf } from './youtube-video.service.js'
 
 type PreviewMedia = PreviewPayload['media']
@@ -16,7 +15,7 @@ type PreviewMedia = PreviewPayload['media']
  * Every media row the documents name, keyed by its id and, for a linked video, by `videoId` too. A reference with no row is
  * absent (D45); a video is `ready` only when its Stream status is, and carries `playbackUrl` and `captionsUrl` only then.
  */
-async function previewMedia(documents: unknown[], token: string): Promise<PreviewMedia> {
+async function previewMedia(documents: unknown[], captionsBase: string): Promise<PreviewMedia> {
   const mediaIds = new Set<string>()
   const videoIds = new Set<string>()
   for (const doc of documents) {
@@ -44,26 +43,33 @@ async function previewMedia(documents: unknown[], token: string): Promise<Previe
     if (m.duration != null) entry.durationSeconds = m.duration
     if (m.dominantColor) entry.dominantColor = m.dominantColor
     if (ready && m.video?.playbackUrl) entry.playbackUrl = m.video.playbackUrl
-    if (m.video && m.video.transcriptStatus === 'ready') entry.captionsUrl = `/api/preview/${token}/captions/${m.video.id}`
+    if (m.video && m.video.transcriptStatus === 'ready') entry.captionsUrl = `${captionsBase}/captions/${m.video.id}`
     media[m.id] = entry
     if (m.videoId) media[m.videoId] = entry
   }
   return media
 }
 
-/** The payload for a token whose access `authorizePreviewToken` already confirmed. */
-export async function buildPreviewPayload(claims: PreviewClaims, token: string): Promise<PreviewPayload> {
+export interface PreviewPayloadInput {
+  lessonVersionId: string
+  scheduledLessonId?: string | null
+  /** The path the captions routes hang under; each ready transcript's `captionsUrl` is `${captionsBase}/captions/${videoId}`. */
+  captionsBase: string
+}
+
+/** The payload for a version whose access the caller already confirmed. */
+export async function buildPreviewPayload(input: PreviewPayloadInput): Promise<PreviewPayload> {
   const version = await prisma.lessonVersion.findUnique({
-    where: { id: claims.lessonVersionId },
+    where: { id: input.lessonVersionId },
     include: { lesson: { select: { position: true } }, activities: { orderBy: { position: 'asc' } } },
   })
   if (!version) throw new ContentError(404, 'PREVIEW_GONE', 'This preview is no longer available')
 
   let dayNumber: number | null = version.lesson.position
   let scheduledDate: string | null = null
-  if (claims.scheduledLessonId) {
+  if (input.scheduledLessonId) {
     const scheduled = await prisma.scheduledLesson.findUnique({
-      where: { id: claims.scheduledLessonId },
+      where: { id: input.scheduledLessonId },
       select: { lessonId: true, scheduledDate: true },
     })
     if (!scheduled) throw new ContentError(404, 'PREVIEW_GONE', 'This preview is no longer available')
@@ -85,7 +91,7 @@ export async function buildPreviewPayload(claims: PreviewClaims, token: string):
       document: a.document,
       youtube: a.kind === 'youtube' ? (summaries.get(youtubeIdOf(a)) ?? null) : null,
     })),
-    media: await previewMedia(rows.map((r) => r.document), token),
+    media: await previewMedia(rows.map((r) => r.document), input.captionsBase),
     progress: { lesson: null, activities: {} },
     responses: {},
     next: null,

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')
 
@@ -17,6 +17,18 @@ export async function serveFixtures(page: Page, previewStatus = 200): Promise<st
   )
   // The embedded player is YouTube's own page and posts its own telemetry; a preview test never reaches the network.
   await page.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>YouTube</title>' }))
+  return nonGet
+}
+
+/** Serves C12 and C13 (the lesson routes) with the fixture payload on a 200, else the error body the server sends; C5 and YouTube as `serveFixtures`. */
+export async function serveLessonPreview(page: Page, { status = 200, code }: { status?: number; code?: string } = {}): Promise<string[]> {
+  const nonGet = await serveFixtures(page)
+  const reply = (route: Route) =>
+    status === 200
+      ? route.fulfill({ status, contentType: 'application/json', body: fixture('preview-payload.json') })
+      : route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ success: false, error: 'x', code }) })
+  await page.route('**/api/lessons/*/preview', reply)
+  await page.route('**/api/scheduled-lessons/*/preview', reply)
   return nonGet
 }
 

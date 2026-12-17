@@ -14,6 +14,10 @@ export default defineConfig(({ command }) => ({
     // The phone reaches the dev server by the Mac's Tailscale name (`lukes-macbook-pro`, D31), which Vite's host check refuses unless every host is allowed. Dev-only and local-only (D4).
     allowedHosts: true,
     port: Number(process.env.MEMBER_APP_PORT ?? 5180),
-    proxy: { '/api': process.env.MEMBER_API_TARGET ?? 'http://localhost:3010' },
+    // D13: `/auth` rides with `/api`, so the sign-in and the dev login (C16, C17) are same-origin too.
+    proxy: (() => {
+      const target = process.env.MEMBER_API_TARGET ?? 'http://localhost:3010'
+      return { '/api': target, '/auth': target }
+    })(),
   },
 }))

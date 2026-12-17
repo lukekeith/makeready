@@ -46,4 +46,20 @@ struct LessonPreviewActions {
             return .failure(.network)
         }
     }
+
+    /// C15. Returns the desktop link; it is not written to `AppState` (D10). A 401 signs out and throws
+    /// `CancellationError` so the caller shows no banner; any other error is rethrown for the caller to record.
+    @MainActor
+    func desktopLink(for source: LessonPreviewSource) async throws -> URL {
+        do {
+            let link: LessonDesktopLink = try await api.get(source.desktopLinkEndpoint, responseType: LessonDesktopLink.self)
+            return link.url
+        } catch {
+            if AuthStatusPolicy.shouldSignOut(after: error) || (error as? APIHTTPError)?.status == 401 {
+                await onUnauthorized()
+                throw CancellationError()
+            }
+            throw error
+        }
+    }
 }

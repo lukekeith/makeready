@@ -50,6 +50,29 @@ final class LessonPreviewActionsTests: XCTestCase {
         XCTAssertEqual(result.failureValue, .unavailable)
         XCTAssertEqual(signedOut, 1)
     }
+
+    func testDesktopLinkDecodesTheLessonURL() async throws {
+        let api = StubAPIClient()
+        api.stub("GET", "/api/lessons/L1/desktop-link", json: #"{"url":"http://192.168.1.20:5190/preview/lessons/L1"}"#)
+        let url = try await LessonPreviewActions(api: api, state: AppState()).desktopLink(for: .lesson(id: "L1"))
+        XCTAssertEqual(url.absoluteString, "http://192.168.1.20:5190/preview/lessons/L1")
+        XCTAssertEqual(LessonPreviewSource.scheduledLesson(id: "S1").desktopLinkEndpoint, "/api/scheduled-lessons/S1/desktop-link")
+    }
+
+    func testA401SignsOutSilentlyAndA503IsRethrown() async {
+        for (status, expectSignOut) in [(401, true), (503, false)] {
+            let api = StubAPIClient()
+            api.stub("GET", "/api/lessons/L1/desktop-link", status: status, json: #"{"success":false}"#)
+            var signedOut = false
+            do {
+                _ = try await LessonPreviewActions(api: api, state: AppState(), onUnauthorized: { signedOut = true }).desktopLink(for: .lesson(id: "L1"))
+                XCTFail("expected a throw")
+            } catch {
+                if expectSignOut { XCTAssertTrue(error is CancellationError) } else { XCTAssertEqual((error as? APIHTTPError)?.status, 503) }
+            }
+            XCTAssertEqual(signedOut, expectSignOut)
+        }
+    }
 }
 
 private extension Result {

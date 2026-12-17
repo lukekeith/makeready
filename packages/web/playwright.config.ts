@@ -12,7 +12,9 @@ export default defineConfig({
   // Its own port, never reusing a server already on 5180: that may be another checkout's app.
   webServer: { command: 'npm run dev', url: `http://localhost:${port}/preview/t`, env: { MEMBER_APP_PORT: String(port) }, reuseExistingServer: false },
   projects: [
-    { name: 'webkit', use: { ...devices['iPhone 14'] } },
-    { name: 'chromium', use: { ...devices['Pixel 7'] } },
+    { name: 'webkit', testIgnore: /desktop\.spec\.ts$/, use: { ...devices['iPhone 14'] } },
+    { name: 'chromium', testIgnore: /desktop\.spec\.ts$/, use: { ...devices['Pixel 7'] } },
+    // Wheel and key paging (D9): a desktop browser, for this file only.
+    { name: 'desktop', testMatch: /desktop\.spec\.ts$/, use: { ...devices['Desktop Chrome'] } },
   ],
 })

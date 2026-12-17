@@ -1,5 +1,6 @@
 import { createEngine, RAIL_GEOMETRY, type Engine } from '@makeready/viewer-core'
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { editable, interactive, keyDirection, keyGesture, WHEEL_IDLE_MS, WHEEL_VELOCITY_WINDOW_MS, wheelDeltaPx, wheelLiftVelocity } from './desktopInput'
 import { markTone, sampleGround, type Tone } from './ground'
 import { paintRail, Rail, RAIL_CENTER, RAIL_RIGHT, railPosition } from './Rail'
 import { SCRUB_EVENT } from '../render/videoPlayback'
@@ -15,8 +16,6 @@ const idleFrames = 8
 /** Owner 2026-12-16: the rail fades out once nothing has moved for this long, and back in at the next touch. */
 const railIdleAfterMs = 2000
 const velocityWindowMs = 80
-const interactive = 'button, a, input, textarea, select'
-const editable = 'textarea, input, [contenteditable]'
 /** A touch that moves less than this is a tap, not a swipe. */
 const tapSlop = 10
 
@@ -262,6 +261,66 @@ export function Pager({ width, height, pages, railPages = pages.length, photoCol
     document.addEventListener('scroll', onScroll, true)
     return () => document.removeEventListener('scroll', onScroll, true)
   }, [])
+
+  // Desktop paging (D9): the wheel drives the engine as a drag does, and the keys turn a page or step a long one. Both listen
+  // on the document, not the stage: the pointer need not be over it. Neither is host-conditional.
+  useEffect(() => {
+    let wheel: { sum: number; samples: { t: number; delta: number }[]; timer: ReturnType<typeof setTimeout> } | null = null
+    const liftWheel = () => {
+      const engine = engineRef.current
+      const gesture = wheel
+      wheel = null
+      if (!engine || !gesture) return
+      engine.lift(wheelLiftVelocity(engine.state().owner, gesture.sum, gesture.samples, height))
+      run()
+    }
+    const onWheel = (e: WheelEvent) => {
+      const engine = engineRef.current
+      const px = wheelDeltaPx(e, height)
+      if (px === null || !engine) return
+      e.preventDefault()
+      wakeRail()
+      // A pointer drag already owns the engine.
+      if (dragging.current) return
+      if (!wheel) {
+        stop()
+        engine.begin()
+        stageRef.current?.setAttribute('data-settled', 'false')
+        wheel = { sum: 0, samples: [], timer: setTimeout(liftWheel, WHEEL_IDLE_MS) }
+      }
+      clearTimeout(wheel.timer)
+      engine.move(px)
+      paint()
+      wheel.sum += px
+      wheel.samples = [...wheel.samples.filter((s) => e.timeStamp - s.t <= WHEEL_VELOCITY_WINDOW_MS), { t: e.timeStamp, delta: px }]
+      wheel.timer = setTimeout(liftWheel, WHEEL_IDLE_MS)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      const engine = engineRef.current
+      const direction = keyDirection(e)
+      if (!direction || !engine || dragging.current || wheel) return
+      e.preventDefault()
+      wakeRail()
+      stop()
+      const g = keyGesture(direction, engine.thumb(), height)
+      engine.begin()
+      engine.move(g.move)
+      engine.lift(g.lift)
+      paint()
+      const s = engine.state()
+      if (s.settling || s.overshoot !== 0) {
+        stageRef.current?.setAttribute('data-settled', 'false')
+        run()
+      } else restRail()
+    }
+    window.addEventListener('wheel', onWheel, { passive: false })
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('wheel', onWheel)
+      document.removeEventListener('keydown', onKeyDown)
+      if (wheel) clearTimeout(wheel.timer)
+    }
+  }, [height, paint, restRail, run, stop, wakeRail])
 
   return (
     <div

@@ -1,7 +1,7 @@
-import { postToHost } from '../host'
+import { hasHost, postToHost } from '../host'
 
 /**
- * D3: a plain end — the lesson title, "End of lesson" and Close; no streak, no up-next. Owner 2026-12-16: a checkmark in a
+ * D3: a plain end — the lesson title, "End of lesson" and Close (only inside the app, D14); no streak, no up-next. Owner 2026-12-16: a checkmark in a
  * 160 × 160 circle (2 px strokes) draws in above the title each time the page arrives (the pager's `data-active`), and Close
  * is the page action button (C-048, prominent) at the foot of the page, as the iPhone's end page (C-136) places it.
  */
@@ -19,7 +19,7 @@ export function EndPage({ lessonTitle }: { lessonTitle: string }) {
           <p className="end-page-label">End of lesson</p>
         </div>
       </div>
-      <button className="page-action-button" onClick={() => postToHost({ type: 'close' })}>Close</button>
+      {hasHost() && <button className="page-action-button" onClick={() => postToHost({ type: 'close' })}>Close</button>}
     </section>
   )
 }

@@ -159,6 +159,13 @@ extension UI2Destination {
     }
 }
 
+/// desktop-preview D21: the confirmation on screen. A fresh `id` per show, so an identical repeat
+/// within the 2 s still restarts the timer.
+struct UI2Toast: Equatable {
+    let id: UUID
+    let message: String
+}
+
 /// Ephemeral shell state (SPEC D19) — held as @State by UI2Shell, never persisted.
 struct UI2ShellModel {
     /// The four root tabs in TabBar order — one NavigationStack each (ui2-members-browse D1).
@@ -174,6 +181,11 @@ struct UI2ShellModel {
     /// true; selecting another tab makes it false, which resets the dashboard's chart intros.
     var homeActive: Bool { tab == .home }
     var expansion: Double = 0
+    /// desktop-preview D21: the "Link copied" confirmation; `UI2ToastHost` draws it and clears it after 2 s.
+    var toast: UI2Toast?
+    mutating func showToast(_ message: String) {
+        toast = UI2Toast(id: UUID(), message: message)
+    }
     /// C-019 `pin`: the tab TopNav holds still while `expansion` changes — the selected tab for a
     /// morph with no finger on the row, the finger's tab during a row drag (owner 2026-10-29).
     /// Set and cleared by `TopNavHost` only.

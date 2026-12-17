@@ -33,6 +33,20 @@ body {
   text-align: center;
 }
 
+/* D4–D6: the access screens sit in the stage's 440 width (27.5rem). */
+.access-page {
+  width: 100%;
+  max-width: 27.5rem;
+  margin-inline: auto;
+
+  /* The Google action is a link, so it takes a button's box. */
+  & a {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+  }
+}
+
 .chrome-title {
   font: var(--type-hero-title);
 }

@@ -11,15 +11,21 @@ const fixture = (name: 'design-catalogue.json' | 'preview-payload.json') =>
 type Reply = { status: number; body: unknown }
 /** A stand-in for `fetch` that answers by URL and records every call. */
 function mockFetch(replies: Record<string, Reply>) {
-  const calls: { url: string; method: string }[] = []
+  const calls: { url: string; method: string; body?: unknown }[] = []
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
-    calls.push({ url: input, method: init?.method ?? 'GET' })
+    calls.push({ url: input, method: init?.method ?? 'GET', body: init?.body })
     const reply = replies[input]
     if (!reply) throw new Error(`unmocked ${input}`)
     return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } })
   })
   return calls
 }
+
+/** `mockFetch` over `replies` plus C5's fixture. */
+const serve = (replies: Record<string, Reply>) =>
+  mockFetch({ ...replies, '/api/design-catalogue': { status: 200, body: fixture('design-catalogue.json') } })
+const ok = { status: 200, body: fixture('preview-payload.json') }
+const lesson = { kind: 'lesson', id: 'L1' } as const
 
 describe('PreviewStore', () => {
   let posted: unknown[]
@@ -38,7 +44,7 @@ describe('PreviewStore', () => {
       '/api/design-catalogue': { status: 200, body: fixture('design-catalogue.json') },
     })
     const s = new PreviewStore()
-    await s.load('t')
+    await s.load({ kind: 'token', id: 't' })
     expect(s.status).toBe('expired')
     expect(posted).toEqual([{ type: 'expired' }])
   })
@@ -49,7 +55,7 @@ describe('PreviewStore', () => {
       '/api/design-catalogue': { status: 200, body: fixture('design-catalogue.json') },
     })
     const s = new PreviewStore()
-    await s.load('t')
+    await s.load({ kind: 'token', id: 't' })
     expect(s.status).toBe('ready')
     expect(s.payload?.preview).toBe(true)
     expect(s.catalogue?.textThemes.length).toBeGreaterThan(0)
@@ -69,12 +75,12 @@ describe('PreviewStore', () => {
     ]) {
       mockFetch({ '/api/preview/t': reply, '/api/design-catalogue': { status: 200, body: fixture('design-catalogue.json') } })
       const s = new PreviewStore()
-      await s.load('t')
+      await s.load({ kind: 'token', id: 't' })
       expect(s.status).toBe('failed')
     }
     vi.stubGlobal('fetch', async () => { throw new TypeError('offline') })
     const s = new PreviewStore()
-    await s.load('t')
+    await s.load({ kind: 'token', id: 't' })
     expect(s.status).toBe('failed')
     expect(posted).toEqual([])
   })
@@ -93,7 +99,7 @@ describe('PreviewStore', () => {
       '/api/design-catalogue': { status: 200, body: fixture('design-catalogue.json') },
     })
     const s = new PreviewStore()
-    await s.load('t')
+    await s.load({ kind: 'token', id: 't' })
     expect(s.status).toBe('ready')
     expect(s.payload?.activities.map((a) => a.kind)).not.toContain('hologram')
   })
@@ -103,7 +109,7 @@ describe('PreviewStore', () => {
       '/api/preview/a%2Fb': { status: 410, body: {} },
       '/api/design-catalogue': { status: 200, body: fixture('design-catalogue.json') },
     })
-    await new PreviewStore().load('a/b')
+    await new PreviewStore().load({ kind: 'token', id: 'a/b' })
     expect(calls.map((c) => c.url)).toContain('/api/preview/a%2Fb')
   })
 
@@ -111,5 +117,61 @@ describe('PreviewStore', () => {
     expect(new PreviewStore('?muted=1').muted).toBe(true)
     expect(new PreviewStore('').muted).toBe(false)
     expect(new PreviewStore('?muted=0').muted).toBe(false)
+  })
+
+  it('a lesson source fetches C12, a scheduled one C13', async () => {
+    const calls = serve({ '/api/lessons/L1/preview': ok, '/api/scheduled-lessons/S1/preview': ok })
+    const s = new PreviewStore('')
+    await s.load(lesson); expect(s.status).toBe('ready')
+    await s.load({ kind: 'scheduledLesson', id: 'S1' })
+    expect(calls.map((c) => c.url)).toContain('/api/scheduled-lessons/S1/preview')
+  })
+
+  it.each([
+    [401, 'SIGN_IN_REQUIRED', 'signIn'], [403, 'LEADERS_ONLY', 'leadersOnly'],
+    [404, 'NOT_FOUND', 'noAccess'], [404, 'NO_VERSION', 'nothingToPreview'], [500, 'INTERNAL', 'failed'],
+  ])('%i %s → %s', async (status, code, expected) => {
+    serve({ '/api/lessons/L1/preview': { status, body: { success: false, error: 'x', code } } })
+    const s = new PreviewStore('')
+    await s.load(lesson)
+    expect(s.status).toBe(expected)
+  })
+
+  it('a user whose session user was deleted (C12 answers 500) fails', async () => {
+    serve({ '/api/lessons/L1/preview': { status: 500, body: { success: false, error: 'Failed to deserialize user' } } })
+    const s = new PreviewStore('')
+    await s.load(lesson)
+    expect(s.status).toBe('failed')
+  })
+
+  it('the sign-in and leaders-only screens drop the query', async () => {
+    window.history.replaceState(null, '', '/preview/lessons/L1?signin=leaders-only')
+    serve({ '/api/lessons/L1/preview': { status: 403, body: { code: 'LEADERS_ONLY' } } })
+    await new PreviewStore('?signin=leaders-only').load(lesson)
+    expect(window.location.search).toBe('')
+  })
+
+  it('?signin=leaders-only turns a 401 into leaders-only, but a 200 still plays', async () => {
+    serve({ '/api/lessons/L1/preview': { status: 401, body: { code: 'SIGN_IN_REQUIRED' } } })
+    const s = new PreviewStore('?signin=leaders-only')
+    await s.load(lesson)
+    expect(s.status).toBe('leadersOnly')
+    serve({ '/api/lessons/L1/preview': ok })
+    await s.retry()
+    expect(s.status).toBe('ready')
+  })
+
+  it('retry reloads the stored source; devSignIn posts the Fixtures login, then reloads', async () => {
+    const calls = serve({ '/api/scheduled-lessons/S1/preview': { status: 500, body: {} } })
+    const s = new PreviewStore('')
+    await s.load({ kind: 'scheduledLesson', id: 'S1' })
+    await s.retry()
+    expect(calls.filter((c) => c.url === '/api/scheduled-lessons/S1/preview')).toHaveLength(2)
+    const more = serve({ '/auth/dev-login': { status: 200, body: { success: true } }, '/api/scheduled-lessons/S1/preview': ok })
+    await s.devSignIn()
+    const login = more.find((c) => c.url === '/auth/dev-login')
+    expect(login?.method).toBe('POST')
+    expect(login?.body).toBe('{"email":"fixtures@makeready.local"}')
+    expect(s.status).toBe('ready')
   })
 })

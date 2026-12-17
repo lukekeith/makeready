@@ -15,4 +15,10 @@ describe('the dev server config', () => {
     expect(resolve('serve').base).toBe('/')
     expect(resolve('build').base).toBe('/viewer/')
   })
+
+  it('the dev server proxies /auth with /api', () => {
+    const server = resolve('serve').server as { proxy: Record<string, unknown> }
+    expect(Object.keys(server.proxy)).toEqual(expect.arrayContaining(['/api', '/auth']))
+    expect(server.proxy['/auth']).toBe(server.proxy['/api'])
+  })
 })

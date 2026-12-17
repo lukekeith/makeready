@@ -1713,6 +1713,11 @@
 		UFEFT00100000000000001 /* UserFacingErrorFormatterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = UFEFT00200000000000001 /* UserFacingErrorFormatterTests.swift */; };
 		VSEL0001000000000000001 /* PhotoLibraryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = VSEL0002000000000000001 /* PhotoLibraryManager.swift */; };
 		VSLG000200000000000001 /* VerseSelectionLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = VSLG000100000000000001 /* VerseSelectionLogic.swift */; };
+		D7A0000000000000000000A1 /* UI2ToastHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A0000000000000000000A3 /* UI2ToastHost.swift */; };
+		D7A0000000000000000000A2 /* UI2ToastHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A0000000000000000000A3 /* UI2ToastHost.swift */; };
+		D7A0000000000000000000B1 /* UI2LinkCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A0000000000000000000B3 /* UI2LinkCopy.swift */; };
+		D7A0000000000000000000B2 /* UI2LinkCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A0000000000000000000B3 /* UI2LinkCopy.swift */; };
+		D7A0000000000000000000C1 /* UI2LinkCopyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A0000000000000000000C3 /* UI2LinkCopyTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -2838,6 +2843,9 @@
 		VSEL0024000000000000001 /* VideoPlayerPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlayerPage.swift; sourceTree = "<group>"; };
 		VSLG000100000000000001 /* VerseSelectionLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseSelectionLogic.swift; sourceTree = "<group>"; };
 		WKDI0002000000000000001 /* WeekdayIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekdayIndicator.swift; sourceTree = "<group>"; };
+		D7A0000000000000000000A3 /* UI2ToastHost.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UI2ToastHost.swift; sourceTree = "<group>"; };
+		D7A0000000000000000000B3 /* UI2LinkCopy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UI2LinkCopy.swift; sourceTree = "<group>"; };
+		D7A0000000000000000000C3 /* UI2LinkCopyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UI2LinkCopyTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -3398,6 +3406,7 @@
 				84EE8D46D0C74242AD5EFCF3 /* AuthStatusPolicyTests.swift */,
 				883183D291E9E697B727F876 /* LoginOutcomeTests.swift */,
 				F96B0F7A3B4647434537DE76 /* UI2ShellModelTests.swift */,
+				D7A0000000000000000000C3 /* UI2LinkCopyTests.swift */,
 				A7C3E15D2B8F4961D0E4A7B1 /* InviteActionsTests.swift */,
 				E1F2A3B4C5D60718293A4B05 /* InviteEntryTests.swift */,
 				E6B4A1000000000000000005 /* UI2ErrorBannerHostTests.swift */,
@@ -3816,6 +3825,8 @@
 				933803A1F05DD48F7891BDF2 /* UI2ShellModel.swift */,
 				F92CE7087FD4474D6C575ED2 /* UI2Shell.swift */,
 				E6B4A1000000000000000003 /* UI2ErrorBannerHost.swift */,
+				D7A0000000000000000000B3 /* UI2LinkCopy.swift */,
+				D7A0000000000000000000A3 /* UI2ToastHost.swift */,
 				9B9C75D11CAC091343DF3BED /* TopNavHost.swift */,
 				406C477CDE9B26111A88BCEF /* HomeSectionLayout.swift */,
 				7617458C473B79AE74E6CA08 /* UI2Navigation.swift */,
@@ -4913,6 +4924,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D7A0000000000000000000C1 /* UI2LinkCopyTests.swift in Sources */,
 				E659924115E39ECB0366BF9A /* CaptureRunner.swift in Sources */,
 				50E5BAE142E6AC15F35C83C2 /* CaptureDevices.swift in Sources */,
 				7FD92F4E805CD71931424043 /* CaptureFixture.swift in Sources */,
@@ -5177,6 +5189,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D7A0000000000000000000B1 /* UI2LinkCopy.swift in Sources */,
+				D7A0000000000000000000A1 /* UI2ToastHost.swift in Sources */,
 				B7DCE42A21993C969D16AD17 /* KeyboardScrollManager.swift in Sources */,
 				CNTC0001000000000000001 /* Contact.swift in Sources */,
 				STMM0001000000000000001 /* ModelFormatters.swift in Sources */,
@@ -5986,6 +6000,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D7A0000000000000000000B2 /* UI2LinkCopy.swift in Sources */,
+				D7A0000000000000000000A2 /* UI2ToastHost.swift in Sources */,
 				E24AB0A453EF54D42DE3F6C3 /* KeyboardScrollManager.swift in Sources */,
 				303E23A3DF409DFC5C3E5F77 /* Contact.swift in Sources */,
 				3EE06F23C1E0D7C4F090F3B5 /* ModelFormatters.swift in Sources */,

@@ -13,7 +13,8 @@ import { YouTubePage, type YouTubeDocument } from './render/YouTubePage'
 import { Pager, type PagerPage } from './viewer/Pager'
 import { keepWhileEditing, OPENING_MODE, stageHeight, stageWidth, type HeightMode } from './viewer/stage'
 import { Route, Routes, useParams } from 'react-router-dom'
-import { PreviewStore } from './stores/PreviewStore'
+import { PreviewStore, type PreviewSource } from './stores/PreviewStore'
+import { LeadersOnlyPage, NoAccessPage, NothingToPreviewPage, SignInPage } from './chrome/AccessPages'
 
 /** A field is being edited, so a keyboard may be up. */
 const editing = () => document.activeElement?.matches('textarea, input, [contenteditable]') ?? false
@@ -29,10 +30,11 @@ function useViewport() {
   return size
 }
 
-const PreviewPage = observer(function PreviewPage() {
-  const { token = '' } = useParams()
+const PreviewPage = observer(function PreviewPage({ kind }: { kind: PreviewSource['kind'] }) {
+  const { token, lessonId, scheduledLessonId } = useParams()
+  const id = token ?? lessonId ?? scheduledLessonId ?? ''
   const [store] = useState(() => new PreviewStore())
-  useEffect(() => { void store.load(token) }, [store, token])
+  useEffect(() => { void store.load({ kind, id }) }, [store, kind, id])
   // D35: every video's captions are fetched once, when the preview opens.
   const [captions, setCaptions] = useState<Record<string, string>>({})
   useEffect(() => {
@@ -95,10 +97,17 @@ const PreviewPage = observer(function PreviewPage() {
   if (store.status === 'loading') {
     return <main className="chrome-stage" data-status="loading"><p className="chrome-message">Loading preview</p></main>
   }
+  const path = window.location.pathname
+  // D13: a rejected dev-login fetch is a dead button, not an unhandled rejection.
+  const onDevSignIn = () => { store.devSignIn().catch(() => {}) }
+  if (store.status === 'signIn') return <SignInPage path={path} dev={import.meta.env.DEV} onDevSignIn={onDevSignIn} />
+  if (store.status === 'leadersOnly') return <LeadersOnlyPage path={path} dev={import.meta.env.DEV} onDevSignIn={onDevSignIn} />
+  if (store.status === 'noAccess') return <NoAccessPage />
+  if (store.status === 'nothingToPreview') return <NothingToPreviewPage />
   return (
     <main className="chrome-stage" data-status={store.status}>
       <p className="chrome-message">{store.status === 'expired' ? 'This preview has expired.' : 'This preview could not be loaded.'}</p>
-      <button className="chrome-button" onClick={() => void store.load(token)}>Retry</button>
+      <button className="chrome-button" onClick={() => void store.retry()}>Retry</button>
     </main>
   )
 })
@@ -106,7 +115,9 @@ const PreviewPage = observer(function PreviewPage() {
 export function App() {
   return (
     <Routes>
-      <Route path="/preview/:token" element={<PreviewPage />} />
+      <Route path="/preview/lessons/:lessonId" element={<PreviewPage kind="lesson" />} />
+      <Route path="/preview/scheduled-lessons/:scheduledLessonId" element={<PreviewPage kind="scheduledLesson" />} />
+      <Route path="/preview/:token" element={<PreviewPage kind="token" />} />
     </Routes>
   )
 }

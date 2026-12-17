@@ -110,9 +110,24 @@ final class StudyProgramHomeContainerTests: XCTestCase {
 
     func testChevronPreviewIsFirstWithTheEyeGlyph() {
         let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, lesson: previewLesson(draft: "D1"))
-        XCTAssertEqual(rows.map(\.label), ["Preview lesson", "Add activity", "Edit lesson", "Delete lesson"])
+        XCTAssertEqual(rows.map(\.label), ["Preview lesson", "Copy desktop link", "Add activity", "Edit lesson", "Delete lesson"])
         XCTAssertEqual(rows.first?.glyph, "eye")
         XCTAssertEqual(StudyProgramHomeContainer.LessonMenuChoice(rawValue: rows[0].label), .previewLesson)
+    }
+
+    /// desktop-preview D10: Copy desktop link sits right after Preview lesson, with the copy glyph.
+    func testCopyDesktopLinkFollowsPreviewLesson() {
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, lesson: previewLesson(draft: "D1"))
+        XCTAssertEqual(rows.map(\.label).prefix(2), ["Preview lesson", "Copy desktop link"])
+        XCTAssertEqual(rows[1].glyph, "copy")
+        XCTAssertNotNil(GlyphName(rawValue: rows[1].glyph))
+    }
+
+    /// desktop-preview D10: no version, no Preview and no link.
+    func testCopyDesktopLinkHidesWithPreview() {
+        let rows = StudyProgramHomeContainer.lessonMenuRows(lessonCount: 2, lesson: previewLesson(draft: nil))
+        XCTAssertFalse(rows.map(\.label).contains("Copy desktop link"))
+        XCTAssertEqual(StudyProgramHomeContainer.LessonMenuChoice(rawValue: "Copy desktop link"), .copyDesktopLink)
     }
 
     func testChevronPreviewShowsForAPublishedOnlyLesson() {

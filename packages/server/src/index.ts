@@ -38,6 +38,7 @@ import programsRoutes from './routes/programs.js'
 import lessonsRoutes from './routes/lessons.js'
 import designCatalogueRoutes from './routes/design-catalogue.js'
 import previewRoutes from './routes/preview.js'
+import lessonDesktopPreviewRoutes from './routes/lesson-desktop-preview.js'
 import lessonVersionsRoutes from './routes/lesson-versions.js'
 import scheduledLessonsRoutes from './routes/scheduled-lessons.js'
 import contentActivitiesRoutes from './routes/content-activities.js'
@@ -497,6 +498,8 @@ app.use('/api/preferences', preferencesRoutes)
 // Study program routes
 app.use('/api', programsRoutes)
 
+// desktop-preview C12-C15: session-authenticated preview and captions (before the lessons routers)
+app.use('/api', lessonDesktopPreviewRoutes)
 // Lesson drafts and versions (text-activity)
 app.use('/api/lessons', lessonsRoutes)
 app.use('/api/lesson-versions', lessonVersionsRoutes)

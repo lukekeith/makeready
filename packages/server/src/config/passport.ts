@@ -1,7 +1,7 @@
 import passport from 'passport'
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20'
 import { prisma } from '../lib/prisma.js'
-import { createVerifyService } from '../services/twilio.js'
+import { verifyGoogleSignIn } from '../services/google-sign-in.js'
 import type { User } from '../generated/prisma/index.js'
 
 passport.use(
@@ -10,93 +10,13 @@ passport.use(
       clientID: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
       callbackURL: process.env.GOOGLE_CALLBACK_URL!,
+      passReqToCallback: true,
     },
-    async (_accessToken, _refreshToken, profile, done) => {
+    async (req, _accessToken, _refreshToken, profile, done) => {
       try {
-        // Extract user info from Google profile
-        const email = profile.emails?.[0]?.value || ''
-        const picture = profile.photos?.[0]?.value || ''
-        const name = profile.displayName || ''
-
-        if (!email) {
-          return done(new Error('No email found in Google profile'))
-        }
-
-        // Find or create user in database
-        let user = await prisma.user.findUnique({
-          where: { googleId: profile.id },
-        })
-
-        if (!user) {
-          // Create new user with organization in a transaction
-          const result = await prisma.$transaction(async (tx) => {
-            // Create the user first
-            const newUser = await tx.user.create({
-              data: {
-                googleId: profile.id,
-                email,
-                name,
-                picture,
-              },
-            })
-
-            // Create organization for the user
-            const organization = await tx.organization.create({
-              data: {
-                name: newUser.name, // Default organization name to user's name
-                ownerId: newUser.id,
-                isActive: true,
-              },
-            })
-
-            // Link user to their organization
-            const updatedUser = await tx.user.update({
-              where: { id: newUser.id },
-              data: { organizationId: organization.id },
-            })
-
-            return { user: updatedUser, organization }
-          })
-
-          user = result.user
-          console.log('✅ New user created:', user.email)
-          console.log('✅ Organization created:', result.organization.name)
-
-          // Provision Twilio Verify service for the organization (async, non-blocking)
-          createVerifyService(result.organization.name)
-            .then(async (verifyResult) => {
-              if (verifyResult.success && verifyResult.serviceSid) {
-                await prisma.organization.update({
-                  where: { id: result.organization.id },
-                  data: { twilioVerifyServiceSid: verifyResult.serviceSid },
-                })
-                console.log('✅ Twilio Verify service provisioned for:', result.organization.name)
-              } else {
-                console.error('❌ Failed to provision Twilio Verify service:', verifyResult.error)
-              }
-            })
-            .catch((error) => {
-              console.error('❌ Error provisioning Twilio Verify service:', error)
-            })
-        } else {
-          // Update existing user info
-          user = await prisma.user.update({
-            where: { id: user.id },
-            data: {
-              email,
-              name,
-              picture,
-            },
-          })
-          console.log('✅ User updated:', user.email)
-        }
-
-        if (!user.isActive) {
-          console.log('❌ Inactive user denied Google login:', user.email)
-          return done(null, false, { message: 'User account is inactive' })
-        }
-
-        return done(null, user)
+        const result = await verifyGoogleSignIn(req, profile)
+        if (result.user === false) return done(null, false, { message: result.message })
+        return done(null, result.user)
       } catch (error) {
         console.error('❌ Passport error:', error)
         return done(error as Error)

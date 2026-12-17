@@ -55,6 +55,12 @@ struct CalendarHomeContainer: View {
         .actionMenuPresentation(isPresented: lessonMenu.isOpen, onDismiss: { lessonMenu.dismiss() },
                                 onHidden: {
             lessonMenu.push = navigator.push
+            lessonMenu.showToast = navigator.showToast
+            lessonMenu.onUnauthorized = { [authManager] in
+                do { try await authManager.signOut() } catch {
+                    AppState.shared.recordError(error, context: "CalendarHomeContainer.signOut", surface: false)
+                }
+            }
             Task { await lessonMenu.hidden() }                  // D22: the chosen row runs once the menu has slid away
         }) {
             ActionMenuOverlay(
