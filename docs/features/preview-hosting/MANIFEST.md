@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/preview-hosting
-head: 4a149748
+head: 5acfdcdf
 ticket: none
-branch: main
+branch: builder/preview-hosting
 pr: none
 apps: server+web+iphone
 contract: open
@@ -15,5 +15,6 @@ walk: none
 verify: none
 ready: none
 ui2: none
-auto: off
+auto: on 2026-12-16
 blocked: none
+agent-walk: on 2026-12-16
