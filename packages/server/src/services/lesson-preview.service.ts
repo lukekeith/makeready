@@ -22,17 +22,16 @@ const notFound = () => new ContentError(404, 'NOT_FOUND', 'Not found')
 const unavailable = () => new ContentError(503, 'PREVIEW_UNAVAILABLE', 'Preview is not available')
 
 /**
- * The viewer URL (D31): outside production the request's Host hostname on `MEMBER_APP_PORT` (default 5180), so the phone and
- * the simulator both reach it; in production `MEMBER_APP_URL`, whose absence is 503 `PREVIEW_UNAVAILABLE`.
+ * The viewer URL (D31): `MEMBER_APP_URL` whenever it is set, in any environment (staging runs `NODE_ENV=staging`,
+ * preview-hosting D4). Without it, production answers 503 `PREVIEW_UNAVAILABLE`; elsewhere the request's Host hostname on
+ * `MEMBER_APP_PORT` (default 5180), so the phone and the simulator both reach the Mac's viewer.
  */
 function previewUrl(token: string, requestHost: string): string {
-  if (process.env.NODE_ENV !== 'production') {
-    const hostname = new URL(`http://${requestHost}`).hostname
-    return `http://${hostname}:${process.env.MEMBER_APP_PORT || '5180'}/preview/${token}`
-  }
   const base = process.env.MEMBER_APP_URL?.replace(/\/+$/, '')
-  if (!base) throw unavailable()
-  return `${base}/preview/${token}`
+  if (base) return `${base}/preview/${token}`
+  if (process.env.NODE_ENV === 'production') throw unavailable()
+  const hostname = new URL(`http://${requestHost}`).hostname
+  return `http://${hostname}:${process.env.MEMBER_APP_PORT || '5180'}/preview/${token}`
 }
 
 function issue(claims: Omit<PreviewClaims, 'exp'>, requestHost: string): IssuedPreview {
