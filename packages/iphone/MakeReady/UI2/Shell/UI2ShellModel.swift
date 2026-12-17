@@ -90,9 +90,6 @@ enum UI2Destination: Hashable {
     /// video-recorder D18: the editor, opened on the inline recorder for a lesson's new video activity (the
     /// activity does not exist until the upload attaches it). Reached only from the Video tile.
     case lessonVideo(lessonId: String, versionId: String)
-    /// text-activity D39/D22: the full-screen viewer on one activity of a lesson version.
-    /// cover-designs D18: `scheduledDate` is the calendar's date for the lesson, nil elsewhere (today).
-    case activityViewer(lessonVersionId: String, activityId: String, scheduledDate: Date? = nil)
     /// member-preview D44: the web viewer on a lesson's draft (or latest published version) or a scheduled lesson,
     /// behind a preview token. Reached only by pushing — no deep link or notification target.
     case lessonPreview(source: LessonPreviewSource)
@@ -148,7 +145,7 @@ extension UI2Destination {
         // text-activity D39: the viewer takes the whole screen, and the background pick is a full-screen
         // picker. Owner 2026-11-08: the editor is full screen too — its own bars are drawn in-screen,
         // so no TabBar sits under it.
-        case .activitiesEditor, .lessonVideo, .activityViewer, .lessonPreview, .chooseActivityBackground, .pollEditor, .writeEditor, .youtubeEditor: return true
+        case .activitiesEditor, .lessonVideo, .lessonPreview, .chooseActivityBackground, .pollEditor, .writeEditor, .youtubeEditor: return true
         // bible-verse-picker D2: the picker's pages carry their own header and Select, so no TabBar.
         case .bibleBooks, .bibleChapters, .bibleVerses, .bibleReader: return true
         // notes D17: the editor draws its own chrome, so no TabBar.

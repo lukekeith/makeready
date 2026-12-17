@@ -2703,20 +2703,6 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(state.objectMarks, [[.init(start: 0, end: 2, kind: .bold)]])
     }
 
-    func testThePreviewAndThePlayerUseOnePageHeight() throws {
-        let model = textModel(objects: 0, document: Self.tallText)
-        let extent = try XCTUnwrap(ActivityViewerMapper.objectExtent(of: Self.tallText, in: .builtIn))
-        XCTAssertEqual(screenState(model).textContentExtent, extent)
-        let placed = ActivityCanvas<AnyView>.placement(viewportHeight: 956, contentExtent: extent.lowerBound...(extent.upperBound + 160), unit: 1)
-        let payload = LessonVersionPayload(
-            version: LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft,
-                                   title: "Day 1", estimatedSeconds: nil, publishedAt: nil),
-            activities: [ContentActivity(id: "a0", lessonVersionId: "v1", activityKey: "k0", position: 0, kind: "text",
-                                         title: "T", document: Self.tallText, estimatedSeconds: nil)],
-            media: [:])
-        XCTAssertEqual(ActivityViewerMapper.pageHeights(payload, size: CGSize(width: 440, height: 956), catalogue: .builtIn)[0], Double(placed.pageHeight), accuracy: 0.01)
-    }
-
     // MARK: - line-art-editing: line art on a text page (D5, D10, D11, D12, D21, D23, D24, D26)
 
     private var lineArtLibrary: [LineArtDrawing] {
