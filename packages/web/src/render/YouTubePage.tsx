@@ -21,11 +21,11 @@ export function YouTubePage({ document, youtube, muted }: { document: YouTubeDoc
   const { content } = document
   const embeddable = content.youtubeVideoId !== '' && youtube?.embeddable !== false
   return (
-    <div className="video-page" data-testid="youtube-page" style={{ background: document.background?.color }}>
+    <div className="youtube-page" data-testid="youtube-page" style={{ background: document.background?.color }}>
       {embeddable ? (
-        <div className="video-stack">
+        <div className="youtube-stack">
           <iframe
-            className="video-player"
+            className="youtube-player"
             title={youtube?.title ?? 'YouTube video'}
             src={youTubeEmbedUrl(content, muted)}
             allow="autoplay; encrypted-media; picture-in-picture"
@@ -35,15 +35,15 @@ export function YouTubePage({ document, youtube, muted }: { document: YouTubeDoc
           />
         </div>
       ) : (
-        <div className="video-processing" data-testid="youtube-unavailable">
-          <p className="video-processing-title">{youtube?.title ?? 'YouTube video'}</p>
-          <p className="video-processing-body">This video cannot be shown here.</p>
+        <div className="youtube-processing" data-testid="youtube-unavailable">
+          <p className="youtube-processing-title">{youtube?.title ?? 'YouTube video'}</p>
+          <p className="youtube-processing-body">This video cannot be shown here.</p>
         </div>
       )}
       {youtube?.channelTitle ? (
-        <div className="video-presenter">
-          <p className="video-presenter-name">{youtube.title}</p>
-          <p className="video-presenter-subtitle">{youtube.channelTitle}</p>
+        <div className="youtube-presenter">
+          <p className="youtube-presenter-name">{youtube.title}</p>
+          <p className="youtube-presenter-subtitle">{youtube.channelTitle}</p>
         </div>
       ) : null}
     </div>
