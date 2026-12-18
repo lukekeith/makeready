@@ -24,7 +24,9 @@ struct WriteActivityView: View {
     /// its 8 gap. Required parameter, nullable (R-07).
     let description: String?
     /// The page ground, a hex (write-activity §9, lesson-theme-picker D44). Nil — the default —
-    /// paints no background, as today; set, the view draws that ground behind itself.
+    /// paints no background, as today; set, the view draws that ground behind itself. With no
+    /// `style`, a pale ground also turns the text dark (lesson-cleanup L10, owner 2026-12-18): the
+    /// 1.0 write pages were imported on white, where the white text tokens vanish.
     var ground: String?
     /// The page's style (write-activity §9, D43), default nil: "With no `style` the page draws
     /// exactly as §2 specifies today".
@@ -66,7 +68,7 @@ struct WriteActivityView: View {
             // without limit, full width."
             // §9 (`style` set): "Title — style ink, theme font."
             wrapped(title, style: Self.titleStyle)
-                .foregroundStyle(style?.inkColor ?? Token.textPrimary)
+                .foregroundStyle(style?.inkColor ?? (onPaleGround ? Token.black : Token.textPrimary))
                 .ui2Element("Title")
             // §2 Description: "When `description` is nil or empty (after trimming whitespace),
             // the line and its 8 gap are omitted."
@@ -74,7 +76,7 @@ struct WriteActivityView: View {
                 // "SF Pro Regular 16/22, `color-text-secondary`, wraps without limit".
                 // §9 (`style` set): "Description — style ink at 80%, theme font."
                 wrapped(shownDescription, style: Self.descriptionStyle)
-                    .foregroundStyle(themedInk(Self.themedDescriptionOpacity) ?? Token.textSecondary)
+                    .foregroundStyle(themedInk(Self.themedDescriptionOpacity) ?? (onPaleGround ? Token.black60 : Token.textSecondary))
                     .ui2Element("Description")
             }
         }
@@ -91,7 +93,7 @@ struct WriteActivityView: View {
             // FLAGGED LITERAL — C-166 §2 FL-3: caret 3×24, no size token.
             // §9 (`style` set): "Caret (drawn here, native when the member types) — style accent."
             Rectangle()
-                .fill(style?.accentColor ?? Token.white50)
+                .fill(style?.accentColor ?? (onPaleGround ? Token.black50 : Token.white50))
                 .frame(width: 3, height: 24)
                 .ui2Element("Caret")
             // §2 Placeholder: "\"Enter your thoughts\", `type-title-card` (Bold 14/20),
@@ -100,7 +102,7 @@ struct WriteActivityView: View {
                 .font(Token.TypeStyle.titleCard.font)
                 .tracking(Token.TypeStyle.titleCard.tracking)
                 // §9 (`style` set): "Placeholder ("Enter your thoughts") — style ink at 50%."
-                .foregroundStyle(themedInk(Self.themedPlaceholderOpacity) ?? Token.white20)
+                .foregroundStyle(themedInk(Self.themedPlaceholderOpacity) ?? (onPaleGround ? Token.black20 : Token.white20))
                 .lineLimit(1)
                 .ui2Element("Placeholder")
         }
@@ -116,6 +118,14 @@ struct WriteActivityView: View {
               !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return nil }
         return description
+    }
+
+    /// An unstyled page whose ground reads better with dark text (lesson-cleanup L10): the white
+    /// text tokens become their black counterparts — title `black`, description `black60`, caret
+    /// `black50`, placeholder `black20` — as the web viewer does. A styled page keeps its ink.
+    private var onPaleGround: Bool {
+        guard style == nil, let ground else { return false }
+        return ActivityPageStyle.tone(onGround: ground) == .dark
     }
 
     /// The style's ink at an opacity, or nil on an unstyled page (§9).
