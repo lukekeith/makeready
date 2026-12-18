@@ -334,9 +334,11 @@ struct LessonThemeSheetScreen<Page: View>: View {
     /// label, active. `onTap:` is passed by label — an unlabelled trailing closure on FilterChip
     /// binds to `onSelect`, which a `Menu` chip never fires.
     private func chip(_ dimension: String, resting: String, label: String?, part: String) -> some View {
+        // The identifier goes on LAST: `ui2Element` names its own container, and the outermost
+        // identifier on an element is the one it reports (§3 Accessibility, D29).
         FilterChip(type: .menu, active: label != nil, label: label ?? resting, onTap: { onChip(dimension) })
-            .accessibilityIdentifier("lesson-theme-chip-\(dimension)")
             .ui2Element(part)
+            .accessibilityIdentifier("lesson-theme-chip-\(dimension)")
     }
 
     // MARK: - §2 Theme list
