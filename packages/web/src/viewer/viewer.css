@@ -803,7 +803,7 @@
 }
 
 /* A themed write page (D43): drawn only with `style` — title and typed text in ink and the theme font, the description at
-   ink 80 %, the caret (drawn and native) in the accent, the placeholder at ink 50 %. */
+   ink 80 % in the theme font, the caret (drawn and native) in the accent, the placeholder at ink 50 %. */
 .write-page.is-styled .write-title {
   color: var(--page-ink);
   font-family: var(--page-font);
@@ -811,6 +811,7 @@
 
 .write-page.is-styled .write-description {
   color: color-mix(in srgb, var(--page-ink) 80%, transparent);
+  font-family: var(--page-font);
 }
 
 .write-page.is-styled .write-caret {

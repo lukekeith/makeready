@@ -65,6 +65,16 @@ describe('the write page (C-166)', () => {
   })
 })
 
+// lesson-theme-picker D43 (agent walk round 1, E8): on a themed page the description is in the theme's font, as the
+// proof and the iPhone draw it — not only the title and the typed text.
+describe('a themed write page', () => {
+  it("draws the description in the theme's font at ink 80%", () => {
+    const themed = rule('.write-page.is-styled .write-description')
+    expect(themed).toMatch(/font-family:\s*var\(--page-font\)/)
+    expect(themed).toMatch(/var\(--page-ink\) 80%/)
+  })
+})
+
 // iOS zooms the page in when a field under 16px takes focus (the write field is 14px), shifting the page sideways.
 describe('the page viewport', () => {
   it('never zooms in on a focused field', () => {
