@@ -1,7 +1,7 @@
 size: lg
-state: building
+state: built
 next: /builder:agent-walk --path docs/features/lesson-theme-picker
-head: 57886615
+head: 40bf3b49
 ticket: none
 branch: builder/lesson-theme-picker
 pr: none
