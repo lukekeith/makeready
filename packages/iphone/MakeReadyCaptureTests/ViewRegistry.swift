@@ -2419,7 +2419,9 @@ private func buildCaptureViewPart8(_ fixture: CaptureFixture, authManager: AuthM
                 metaUnit: c.metaUnit,
                 showsDayLabel: c.showsDayLabel ?? false, // §4 #11: the contract's default
                 onSort: c.onSort == true ? {} : nil, // lesson-polish D5: true = the host set it
-                sortEnabled: c.sortEnabled ?? true
+                sortEnabled: c.sortEnabled ?? true,
+                themeName: c.themeName, // lesson-theme-picker D13: nil = no theme label
+                themeColor: c.themeColor
             ),
             // C-063 §1 dev 3: the card is full-bleed at the host's width — the frame-local
             // source is 440 wide, so the master width is 440 with no horizontal margin (its
@@ -5137,9 +5139,92 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
     case "component.ui2.C-180":
         // Out of line for the same stack-frame reason as C-175.
         return try buildComponentC180(fixture)
+    case "screen.2.0.lesson-theme-sheet":
+        // Out of line for the same stack-frame reason as C-175.
+        return try buildScreenLessonThemeSheet(fixture)
     default:
         return nil
     }
+}
+
+/// `screen.2.0.lesson-theme-sheet` — the Lesson theme sheet screen preview. See the case in
+/// `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildScreenLessonThemeSheet(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("screen.2.0.lesson-theme-sheet: missing state.component")
+    }
+    typealias Screen = MakeReadyUI.LessonThemeSheetScreen<AnyView>
+    // A missing field takes this build's `At rest` sample (the preview linked to the frozen frame
+    // 4953:13415), single-sourced on the screen's State. `State.rows` travels as three parallel
+    // arrays — props are JSON-native, and `rows` is already another view's key.
+    let sample = Screen.State.atRest
+    let ids = c.rowIDs ?? sample.rows.map(\.id)
+    let titles = c.rowTitles ?? sample.rows.map(\.title)
+    let subtitles = c.rowSubtitles ?? sample.rows.map(\.subtitle)
+    guard ids.count == titles.count, ids.count == subtitles.count else {
+        throw ViewRegistryError.unknownView(
+            "screen.2.0.lesson-theme-sheet: props.rowIDs, rowTitles and rowSubtitles are parallel arrays"
+        )
+    }
+    // §3 state 5 (Row swiped) is ephemeral view state, so the harness poses it.
+    let posed: Screen.Pose?
+    switch (c.swipedRowID, c.swipedKind) {
+    case let (rowID?, kind?): posed = .init(rowID: rowID, kind: kind)
+    case (nil, nil): posed = nil
+    default:
+        throw ViewRegistryError.unknownView(
+            "screen.2.0.lesson-theme-sheet: props.swipedRowID and props.swipedKind go together"
+        )
+    }
+    // §3 state 6 (Menu open, F10 / D48): a C-036 FilterMenuOverlay passed through the `menu`
+    // slot. `menu` names the dimension; the options are D25's closed lists (Tags has none of its
+    // own in the spec, so it is not offered here).
+    let menuOptions: [String]?
+    switch c.menu {
+    case nil: menuOptions = nil
+    case "group": menuOptions = ["Church year", "Topics", "Scripture", "People", "Moods & places"]
+    case "look": menuOptions = ["Light", "Dark", "Photo", "Bright"]
+    default:
+        throw ViewRegistryError.unknownView("screen.2.0.lesson-theme-sheet: props.menu must be group|look")
+    }
+    let screen = Screen(
+        state: .init(
+            query: c.query ?? sample.query,
+            groupLabel: c.groupLabel,
+            lookLabel: c.lookLabel,
+            tagsLabel: c.tagsLabel,
+            rows: ids.indices.map { .init(id: ids[$0], title: titles[$0], subtitle: subtitles[$0]) },
+            markedID: c.markedID ?? sample.markedID,
+            scrollTo: c.scrollTo,
+            loadFailed: c.loadFailed ?? sample.loadFailed,
+            emptyMessage: c.emptyMessage
+        ),
+        posed: posed,
+        menu: {
+            if let menuOptions {
+                MakeReadyUI.FilterMenuOverlay(
+                    options: menuOptions.map { MakeReadyUI.FilterMenuOverlay.Option(id: $0, label: $0) },
+                    selectionMode: .single,
+                    selectedIDs: []
+                )
+                .MakeReadyUI::filterMenuPresentation(isPresented: true)
+            }
+        },
+        // §3 Captures: "`page` draws a plain coloured page".
+        page: { _, _ in AnyView(MakeReadyUI.Token.layoutBackground) }
+    )
+    // The screen fills the container it is given, safe areas included (§2): the sheet's top is 70
+    // below the DEVICE's top, as the frames draw it. CaptureRunner's `screen.*` canvas insets its
+    // content by the top safe area and proposes no height, so this case hands the screen the
+    // device's own frame and takes that inset back.
+    let device = fixture.devices.first.flatMap(CaptureDevice.init(rawValue:))?.config
+    let size = device?.size ?? CGSize(width: 440, height: 956)
+    return AnyView(
+        screen
+            .frame(width: size.width, height: size.height)
+            .padding(.top, -(device?.safeArea.top ?? 59))
+    )
 }
 
 /// `component.ui2.C-180` — C-180 LineArtPickerSheet. See the case in `buildCaptureViewPart14`.
@@ -7080,7 +7165,9 @@ private func buildScreenStudyProgramHome(_ fixture: CaptureFixture) throws -> An
             loading: c.loading ?? sample.loading,
             failed: c.failed ?? sample.failed,
             showsSortLessons: c.showsSortLessons ?? sample.showsSortLessons,
-            lessonSortEnabled: c.lessonSortEnabled ?? sample.lessonSortEnabled
+            lessonSortEnabled: c.lessonSortEnabled ?? sample.lessonSortEnabled,
+            lessonThemeNames: c.lessonThemeNames ?? sample.lessonThemeNames,
+            lessonThemeColors: c.lessonThemeColors ?? sample.lessonThemeColors
         )
     ))
 }
@@ -8754,6 +8841,7 @@ enum ViewRegistry {
         "component.ui2.C-174",
         "component.ui2.C-176",
         "component.ui2.C-177",
+        "screen.2.0.lesson-theme-sheet",
     ]
 }
 
@@ -8841,7 +8929,8 @@ private func buildUI2C131(_ fixture: CaptureFixture) throws -> AnyView {
             query: query,
             onQueryChange: { _ in },
             placeholder: placeholder,
-            placement: underShellTopNav ? .underShellTopNav : .underScreenHeader
+            placement: underShellTopNav ? .underShellTopNav : .underScreenHeader,
+            material: c.material ?? true                       // §4: omitted = true (D80)
         ) {
             ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
                 MakeReadyUI.FilterChip(type: chip.type, active: chip.active, label: chip.label)

@@ -1460,6 +1460,7 @@ struct CaptureComponent: Codable {
     let dateLabelVisible: Bool?                // §3 date label capture input (nil = automatic)
     // ── preview props ──
     let placement: String?                     // C-131 SearchFilterHeader (underShellTopNav|underScreenHeader)
+    let material: Bool?                        // C-131 SearchFilterHeader — D80; omitted = true
     // ── screen search-home (D67 re-build) ──
     // Reused as-is: `orgFilterLabel`, `groupFilterLabel`, `leaderFilterLabel` (same names, same types).
     let typeFilterLabel: String?
@@ -1801,6 +1802,12 @@ struct CaptureComponent: Codable {
     let showsSortLessons: Bool?
     // lesson-polish D5, screen study-program-home: per lesson, whether its sort glyph is enabled
     let lessonSortEnabled: [Bool]?
+    // lesson-theme-picker D13/D49: C-063's theme label (name + `#RRGGBB` dot colour; absent = none)
+    let themeName: String?
+    let themeColor: String?
+    // lesson-theme-picker D13/D49, screen study-program-home: per lesson, "" = no label
+    let lessonThemeNames: [String]?
+    let lessonThemeColors: [String]?
     // ── screen lesson-preview ── (`title` is reused above)
     let dayLabel: String?
     let pageImages: [String]?                  // catalog image URLs; "" = none
@@ -1869,6 +1876,17 @@ struct CaptureComponent: Codable {
     // ── screen activities-player ── (chat-apply 2026-12-18: §5 Page ground and style)
     let pageGrounds: [String?]?                // poll · write · youtube pages' grounds, hexes; null = none
     let pageStyles: [CaptureFlowTheme?]?       // poll · write pages' `ActivityPageStyle` (ink, accent, font); null = none
+    // ── screen lesson-theme-sheet ── (`query`, `markedID`, `loadFailed` and `rowTitles` are reused
+    // above; `menu` too, as the harness key naming the open filter menu: group | look | tags)
+    let groupLabel: String?                    // the Group chip's label; absent = at rest
+    let lookLabel: String?                     // the Look chip's label; absent = at rest
+    let tagsLabel: String?                     // the Tags chip's label; absent = at rest
+    let rowIDs: [String]?                      // `State.rows` ids — parallel to `rowTitles`, `rowSubtitles`
+    let rowSubtitles: [String]?                // `State.rows` subtitles
+    let scrollTo: String?                      // the row scrolled into view on appear; absent = none
+    let emptyMessage: String?                  // the no-match text under None; absent = none
+    let swipedRowID: String?                   // harness pose (§3 Row swiped): the row whose pages open scrolled…
+    let swipedKind: String?                    // …and to which kind: cover | text | bible | poll | write
 }
 
 /// C-174 §4 `card` — the sample lesson the capture case draws in every card (a C-173 CoverPage in

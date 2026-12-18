@@ -85,6 +85,11 @@ struct StudyProgramHomeScreen: View {
         /// lesson-polish D5: per lesson, whether its card's sort glyph is enabled; the container
         /// sets it at 2+ activities. Missing = muted.
         var lessonSortEnabled: [Bool] = []
+        /// §3 (2026-12-17, lesson-theme-picker D13/D49): per lesson, its theme's display name,
+        /// parallel to `lessonTitles`. "" or missing = no label.
+        var lessonThemeNames: [String] = []
+        /// §3 (2026-12-17): per lesson, its theme's colour as a `#RRGGBB` hex. "" or missing = no label.
+        var lessonThemeColors: [String] = []
     }
 
     let state: State
@@ -483,7 +488,10 @@ struct StudyProgramHomeScreen: View {
                         onLongPressSlide: { slide in onActivityMenu(index, slide) },
                         // lesson-polish D5: every card draws its sort glyph, muted when disabled.
                         onSort: { onSortLesson(index) },
-                        sortEnabled: state.lessonSortEnabled[safe: index] ?? false
+                        sortEnabled: state.lessonSortEnabled[safe: index] ?? false,
+                        // §2.7 theme label: the lesson's pair, each nil when empty; read-only.
+                        themeName: Self.optionalText(state.lessonThemeNames[safe: index]),
+                        themeColor: Self.optionalText(state.lessonThemeColors[safe: index])
                     )
                     .ui2Element(Self.partName("C-063 LessonCard", ordinal: index + 1))
                 }
@@ -620,6 +628,13 @@ extension StudyProgramHomeScreen.State {
         $0.lessonSortEnabled = [true, true, true]
     }
 
+    /// `Populated` as its preview shows it (2026-12-17, lesson-theme-picker D13): two lessons in
+    /// the Evergreen theme and one with none, so the label and its absence are both drawn.
+    static let populatedThemed = populatedSortable.with {
+        $0.lessonThemeNames = ["Evergreen", "Evergreen", ""]
+        $0.lessonThemeColors = ["#1F3B2F", "#1F3B2F", ""]
+    }
+
     /// §3 `No cover image` — "C-087 keeps its 408×180 box … with the
     /// `color-screenshot-placeholder` fill; nothing collapses". Everything else is `populated`'s.
     static let noCoverImage = populatedSortable.with { $0.coverURL = "" }
@@ -686,7 +701,7 @@ extension StudyProgramHomeScreen.State {
 }
 
 #Preview("Populated") {
-    StudyProgramHomeScreen(state: .populatedSortable)
+    StudyProgramHomeScreen(state: .populatedThemed)
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)
         .frame(minHeight: 956, alignment: .top)

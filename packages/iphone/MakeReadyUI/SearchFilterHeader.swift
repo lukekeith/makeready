@@ -39,6 +39,9 @@ struct SearchFilterHeader<Chips: View>: View {
     /// §4 `onSearchActiveChange` — search-active on every change, initial value included.
     /// No render effect; a no-op default (R-03) because PageHeader screens ignore it.
     let onSearchActiveChange: (Bool) -> Void
+    /// §4 `material` (D80, owner 2026-12-18) — true paints the pinned-header material (§2); false
+    /// paints no background of the header's own, and nothing else changes.
+    let material: Bool
     /// §4 `chips` — the slot passed into C-130's slot.
     private let chips: Chips
 
@@ -53,8 +56,10 @@ struct SearchFilterHeader<Chips: View>: View {
         placement: Placement,
         onSearchActiveChange: @escaping (Bool) -> Void = { _ in },
         initiallyFocused: Bool = false,
+        material: Bool = true,
         @ViewBuilder chips: () -> Chips
     ) {
+        self.material = material
         self.query = query
         self.onQueryChange = onQueryChange
         self.placeholder = placeholder
@@ -112,14 +117,16 @@ struct SearchFilterHeader<Chips: View>: View {
         .padding(.top, topInset)                                  // §2 Top inset (deviation 3)
         .padding(.bottom, Token.Space.pageMargin)                 // §2 Bottom inset 16
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background { material }                                  // §2 Material (deviation 4)
+        .background {                                             // §2 Material (deviation 4)
+            if material { materialBackground }                    // §2 Material off (D80): none
+        }
         .pinnedBelowTopNav()                                      // §2 Pinning (deviation 4)
         .onChange(of: searchActive, initial: true) { _, active in onSearchActiveChange(active) }
         .ui2Element("SearchFilterHeader")
     }
 
     /// §2 Material: `.ultraThinMaterial` under `color-layout-background` at 0.8, filling the frame.
-    private var material: some View {
+    private var materialBackground: some View {
         ZStack {
             Rectangle().fill(.ultraThinMaterial)
             Token.layoutBackground.opacity(Self.materialScrimOpacity)
