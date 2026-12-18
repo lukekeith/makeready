@@ -82,15 +82,14 @@ enum LessonThemeSearch {
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
-    /// Whether the entry answers the query: the query is contained in its name, group, `purpose` or a Topic or
-    /// Use tag, or contains a synonym key one of whose tags the entry carries (Season included). Season tags are
-    /// not matched as text: "easter" must not bring in Ascension, which is only in the Easter season (its
-    /// season shows through the theme's name and `purpose`). An empty query matches everything.
+    /// Whether the entry answers the query (D25): the query is contained in its name, group, `purpose` or any tag
+    /// it carries (Topic, Season or Use), or contains a synonym key one of whose tags the entry carries. An empty
+    /// query matches everything.
     static func matches(_ entry: DesignCatalogue.LessonThemeEntry, query: String) -> Bool {
         let needle = normalised(query)
         if needle.isEmpty { return true }
         let tags = entry.tags.topic + entry.tags.season + entry.tags.use
-        let words = [entry.name, entry.group, entry.purpose] + entry.tags.topic + entry.tags.use
+        let words = [entry.name, entry.group, entry.purpose] + tags
         if words.contains(where: { normalised($0).contains(needle) }) { return true }
         let carried = Set(tags.map(normalised))
         return synonyms.contains { key, mapped in

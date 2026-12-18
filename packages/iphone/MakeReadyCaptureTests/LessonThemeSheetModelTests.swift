@@ -23,7 +23,9 @@ final class LessonThemeSheetModelTests: XCTestCase {
         let model = LessonThemeSheetModel(lessons: [], catalogue: cat)
         XCTAssertEqual(model.visible.count, 100); XCTAssertEqual(model.visible.prefix(2).map(\.id), ["morning-prayer", "evergreen"])
         model.query = "  EASTER "; model.group = "Church year"
-        XCTAssertEqual(Set(model.visible.map(\.id)), ["easter-morning", "empty-tomb"]); XCTAssertEqual(model.state.groupLabel, "Church year")
+        // Search matches every tag, Season included (D25): Ascension carries the season tag easter.
+        let churchEaster = Set(["easter-morning", "empty-tomb", "ascension"])
+        XCTAssertEqual(model.visible.map(\.id), cat.lessonThemes.map(\.id).filter { churchEaster.contains($0) }); XCTAssertEqual(model.state.groupLabel, "Church year")
         model.mark("evergreen"); model.query = "zzzz"
         XCTAssertTrue(model.visible.isEmpty); XCTAssertEqual(model.selectedTheme, "evergreen")
         XCTAssertEqual(model.state.emptyMessage, "No themes match. Try another look or group, or clear the search.")
@@ -38,5 +40,20 @@ final class LessonThemeSheetModelTests: XCTestCase {
         let evergreen = try XCTUnwrap(cat.lessonTheme("evergreen"))
         for query in ["évergrëen", "psalm 1", "advent", "church"] { XCTAssertTrue(LessonThemeSearch.matches(evergreen, query: query), query) }
         XCTAssertTrue(LessonThemeSearch.matches(try XCTUnwrap(cat.lessonThemes.first { $0.tags.use.contains("communion") }), query: "Eucharist"))
+    }
+
+    /// D25: search matches every tag a theme carries. A season tag that no name, group, "for" line, Topic or Use
+    /// tag spells out is still found by typing it.
+    func testASeasonOnlyTagIsMatchedByText() throws {
+        let cat = try DesignCatalogueTests.servedCatalogue()
+        func spelledElsewhere(_ entry: DesignCatalogue.LessonThemeEntry, _ season: String) -> Bool {
+            ([entry.name, entry.group, entry.purpose] + entry.tags.topic + entry.tags.use)
+                .contains { LessonThemeSearch.normalised($0).contains(LessonThemeSearch.normalised(season)) }
+        }
+        let found = cat.lessonThemes.lazy.compactMap { entry in
+            entry.tags.season.first { !spelledElsewhere(entry, $0) }.map { (entry, $0) }
+        }.first
+        let (entry, season) = try XCTUnwrap(found)
+        XCTAssertTrue(LessonThemeSearch.matches(entry, query: season), "\(entry.id): \(season)")
     }
 }
