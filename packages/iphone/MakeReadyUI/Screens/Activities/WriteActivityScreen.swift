@@ -73,7 +73,15 @@ struct WriteActivityScreen: View {
         if isZero {
             // §2 zero-state: "The stack is centred vertically and horizontally in the page. One
             // element: C-162 with `glyph: write`, `title: \"New Write\"` (D79)" — the glyph alone, 128 tall (owner 2026-12-12).
-            PollZeroState(glyph: .write, title: Self.zeroTitle, onEdit: onEdit)
+            // §9 Zero state (D44): "The `zero` branch passes the screen's `ground` and `style` to
+            // C-162" — the glyph tint follows the theme (OQ-poll-activity-7).
+            PollZeroState(
+                glyph: .write,
+                title: Self.zeroTitle,
+                ground: state.ground,
+                style: state.style,
+                onEdit: onEdit
+            )
                 .ui2Element("C-162 ActivityZeroState")
         } else {
             // §2 filled: "Top-aligned, leading-aligned stack in WriteActivityView". §3
@@ -131,6 +139,13 @@ struct WriteActivityScreen: View {
         ground: "#1A2E25",
         style: ActivityPageStyle(ink: "#F3EAD6", accent: "#C9A96A", font: "classic")
     ))
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("Zero on pale ground") {
+    WriteActivityScreen(state: .init(title: "", description: "", ground: "#DCEEF2"))
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)
         .frame(minHeight: 956, alignment: .top)
