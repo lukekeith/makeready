@@ -99,6 +99,14 @@ struct ActivitiesPlayerScreen: View {
         /// zone centres its stack in the zone on `center` (short, medium), else starts it at the
         /// zone's top (long, passage). "" (or past the end) = the top.
         var pageVerticalAlignments: [String] = []
+        /// §5 Page ground and style (lesson-theme-picker D29, D44): each `poll`, `write` or `youtube`
+        /// page's stored ground, a hex, passed through uninterpreted to the views those pages host.
+        /// nil (or past the end) = today's ground — the page's background colour on `poll` and
+        /// `write`, `color-black-100` on `youtube`.
+        var pageGrounds: [String?] = []
+        /// §5: each `poll` or `write` page's stored style, passed through to the same hosted
+        /// views. nil (or past the end) = none, today's page exactly.
+        var pageStyles: [ActivityPageStyle?] = []
         /// `content.verticalAnchor`: `center` · `top`.
         var pageVerticalAnchors: [String]
         /// `end`: the lesson title. `fallback`: `fallback.title`.
@@ -431,24 +439,28 @@ struct ActivitiesPlayerScreen: View {
         case .youtube:
             // §2 `youtube`: `color-black-100` ground and the host's player filling the page; its
             // controls and captions are YouTube's (02 §8). No C-135.
+            // §5 Page ground: "A `youtube` page's ground is `ground` or, when `nil`,
+            // `color-black-100` as today."
             ZStack {
-                Token.black100
+                page.ground.flatMap(ActivityPageStyle.color) ?? Token.black100
                 youtubeSlot(page.index)
             }
         case .poll:
             // §2 Poll page (SPEC D19e): the page's background colour as its ground, as `fallback`
             // has, and the container's view filling the page. No C-091; the screen draws nothing
             // of the poll and adds no scroll — any scrolling is the hosted view's own.
+            // §5 Page ground: `ground` or, when nil, the background colour it has today.
             ZStack(alignment: .top) {
-                page.background.color
+                page.ground.flatMap(ActivityPageStyle.color) ?? page.background.color
                 pollPage(page.index)
             }
         case .write:
             // §2 Write page (write-activity D15 (b)): the page's background colour as its ground,
             // as `poll` has, and the container's view filling the page. No C-091, no prompt, no
             // field and no action; any scrolling is the hosted view's own.
+            // §5 Page ground: `ground` or, when nil, the background colour it has today.
             ZStack(alignment: .top) {
-                page.background.color
+                page.ground.flatMap(ActivityPageStyle.color) ?? page.background.color
                 writePage(page.index)
             }
         case .end:
@@ -800,6 +812,39 @@ struct ActivitiesPlayerScreen: View {
     private static let lineHeightFactor: CGFloat = 1.25
 }
 
+// MARK: - Page ground and style, by lesson index (§5)
+
+extension ActivitiesPlayerScreen.State {
+    /// §5 Page ground and style: "The hosted poll and write views take the same values from the
+    /// container through the page index". The stored ground of the `poll`, `write` or `youtube`
+    /// page at a lesson index — the index `pollPage`, `writePage` and `youtubeSlot` are given;
+    /// nil = none, as today.
+    func ground(forPage index: Int) -> String? {
+        guard let position = pagePosition(of: index, kinds: ["poll", "write", "youtube"]) else { return nil }
+        return pageGrounds.indices.contains(position) ? pageGrounds[position] : nil
+    }
+
+    /// §5: the stored style of the `poll` or `write` page at a lesson index; nil = none.
+    func style(forPage index: Int) -> ActivityPageStyle? {
+        guard let position = pagePosition(of: index, kinds: ["poll", "write"]) else { return nil }
+        return pageStyles.indices.contains(position) ? pageStyles[position] : nil
+    }
+
+    /// §5 YouTube tone: "On a `youtube` page the title and channel are toned by
+    /// `ActivityPageStyle.tone(onGround:)`, which C-167 takes as `tone`". nil with no ground: as today.
+    func youtubeTone(forPage index: Int) -> ActivityPageStyle.Tone? {
+        guard let position = pagePosition(of: index, kinds: ["youtube"]) else { return nil }
+        let ground = pageGrounds.indices.contains(position) ? pageGrounds[position] : nil
+        return ground.map(ActivityPageStyle.tone(onGround:))
+    }
+
+    private func pagePosition(of index: Int, kinds: [String]) -> Int? {
+        guard let position = pageIndexes.firstIndex(of: index),
+              pageKinds.indices.contains(position), kinds.contains(pageKinds[position]) else { return nil }
+        return position
+    }
+}
+
 // MARK: - The page model, decoded from State
 
 extension ActivitiesPlayerScreen {
@@ -879,6 +924,8 @@ extension ActivitiesPlayerScreen {
         var flowTheme: FlowThemeStyle?
         /// §61.3: the stack centres in the theme's zone (`content.verticalAlignment` `center`).
         var zoneCentred: Bool
+        /// §5 Page ground (D44): the `poll`, `write` or `youtube` page's stored ground; nil = none.
+        var ground: String?
         var title: String
         var body: String
         var video: Video
@@ -912,6 +959,9 @@ extension ActivitiesPlayerScreen {
                     ? Self.value(state.pageLineArt, position, []) : [],
                 flowTheme: Self.value(state.pageFlowThemes, position, nil),
                 zoneCentred: v(state.pageVerticalAlignments) == "center",
+                // §5 Page ground: `poll`, `write` and `youtube` pages only.
+                ground: [.poll, .write, .youtube].contains(Kind(rawValue: v(state.pageKinds)))
+                    ? Self.value(state.pageGrounds, position, nil) : nil,
                 title: v(state.pageTitles),
                 body: v(state.pageBodies),
                 video: Video(

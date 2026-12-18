@@ -1863,6 +1863,12 @@ struct CaptureComponent: Codable {
     // (C-091's payload, as the §3 preview ground — a harness key, not a §4 prop) as-is; `style`
     // and `content` are widened above. Additive:
     let bandCitation: String?                  // C-177 — the band's citation; absent = none
+    // ── screen poll-activity ── (chat-apply 2026-12-18: reuses `selectedIndex` and the widened
+    // `style` as-is — its object shape gains `font` below)
+    let ground: String?                        // the page ground, a hex; absent = color-background-alt
+    // ── screen activities-player ── (chat-apply 2026-12-18: §5 Page ground and style)
+    let pageGrounds: [String?]?                // poll · write · youtube pages' grounds, hexes; null = none
+    let pageStyles: [CaptureFlowTheme?]?       // poll · write pages' `ActivityPageStyle` (ink, accent, font); null = none
 }
 
 /// C-174 §4 `card` — the sample lesson the capture case draws in every card (a C-173 CoverPage in
@@ -2111,6 +2117,7 @@ struct CaptureFlowTheme: Codable {
     let citePlacement: String?                 // top · bottom · badge · band
     let ink: String?
     let accent: String?
+    let font: String?                          // poll-activity `ActivityPageStyle.font`; absent elsewhere
     let badgeInk: String?
     let citeFont: String?
     let citeSmallCaps: Bool?

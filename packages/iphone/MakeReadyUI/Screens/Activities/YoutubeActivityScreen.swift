@@ -30,6 +30,9 @@ struct YoutubeActivityScreen: View {
         /// §5 the cover image (copied into our storage on save), by URL. "" or a URL the media
         /// cache has not resolved = §3 `filled-cover-unresolved`.
         var coverURL: String
+        /// §9 `ground: String?` — a hex. "The page ground (§2) is `ground` when set and
+        /// `Token.backgroundAlt` (`color-background-alt`) when `nil`" (lesson-theme-picker D44).
+        var ground: String?
     }
 
     let state: State
@@ -64,7 +67,8 @@ struct YoutubeActivityScreen: View {
                 .padding(.horizontal, Token.Space.pageMargin)
         }
         .frame(maxWidth: .infinity)
-        .background(Token.backgroundAlt)
+        // §2: ground `color-background-alt` — §9: or the stored `ground` when one is set (D44).
+        .background(ActivityPageStyle.groundColor(state.ground))
     }
 
     @ViewBuilder
@@ -72,7 +76,9 @@ struct YoutubeActivityScreen: View {
         if isZero {
             // §2 zero-state: "One element: C-162 ActivityZeroState with `glyph: logo-youtube` and
             // `title: \"New YouTube\"` (D79)" — the glyph alone, 128 tall (owner 2026-12-12).
-            PollZeroState(glyph: .logoYoutube, title: Self.zeroTitle, onEdit: onEdit)
+            // §9: "The zero state's C-162 follows the same rule where its title/hint text sits on
+            // the ground."
+            PollZeroState(glyph: .logoYoutube, title: Self.zeroTitle, ground: state.ground, onEdit: onEdit)
                 .ui2Element("C-162 ActivityZeroState")
         } else {
             // §2 filled: "aligned to the top and leading edge in C-167 YouTubeActivityView".
@@ -83,6 +89,10 @@ struct YoutubeActivityScreen: View {
                 title: state.title,
                 channel: state.channel,
                 duration: state.duration.isEmpty ? nil : state.duration,
+                // §9 Text tone (D44): "when `ground` is set, the filled title and the
+                // channel/duration meta line take a light or a dark tone from
+                // `ActivityPageStyle.tone(onGround:)`." No ground: as today.
+                tone: state.ground.map(ActivityPageStyle.tone(onGround:)),
                 onEdit: onEdit
             )
             .ui2Element("C-167 YouTubeActivityView")
@@ -143,6 +153,32 @@ struct YoutubeActivityScreen: View {
         channel: "BibleProject",
         duration: "7:43",
         coverURL: ""
+    ))
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("filled-ground-dark") {
+    YoutubeActivityScreen(state: .init(
+        title: "Overview: Genesis Ch. 1-11",
+        channel: "BibleProject",
+        duration: "7:43",
+        coverURL: "http://localhost:5961/api/projects/makeready/images/genesis-creation-animals",
+        ground: "#1F3B2F"
+    ))
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("filled-ground-light") {
+    YoutubeActivityScreen(state: .init(
+        title: "Overview: Genesis Ch. 1-11",
+        channel: "BibleProject",
+        duration: "7:43",
+        coverURL: "http://localhost:5961/api/projects/makeready/images/genesis-creation-animals",
+        ground: "#DCEEF2"
     ))
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)

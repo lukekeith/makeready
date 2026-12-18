@@ -49,6 +49,11 @@ struct RadioOptionRow: View {
     /// §4: `size: Size` (default `default`) — the title's size (§2 Title, D77). No Figma
     /// axis — owner-ruled from poll-activity `4832:11834`.
     var size: Size = .default
+    /// `style: ActivityPageStyle?` (default nil; OQ-poll-activity-6, owner 2026-12-18) — a themed
+    /// page's look (lesson-theme-picker D43): the title in ink and the theme font, the unselected
+    /// ring ink at 55%, the selected ring in ink with a 12pt accent dot. Nil draws exactly as
+    /// before, so every other consumer is unchanged.
+    var style: ActivityPageStyle?
     /// §4: `onSelect: () -> Void` — fired when the row is tapped; the consumer updates its
     /// selection and re-renders the stack. Not fired while `disabled`. Interaction-bearing,
     /// so it has no render effect; emitted as a defaulted no-op so the promoted view keeps
@@ -137,8 +142,11 @@ struct RadioOptionRow: View {
                 // single line, height 20, nowrap, overflow hidden, ellipsis". `type-page-title`
                 // is the program's one Regular 14/20 row (§2's own D7 note).
                 // `size=large` (D77): SF Pro Regular 16/20 — the flagged literal below.
-                .designTextStyle(titleStyle)
-                .foregroundStyle(Token.textPrimary)
+                // D43 (`style` set): "option title — ink, theme font".
+                .font(style?.face(weight: .regular, size: titleStyle.size) ?? titleStyle.font)
+                .tracking(titleStyle.tracking)
+                .lineSpacing(titleStyle.lineSpacing)
+                .foregroundStyle(style?.inkColor ?? Token.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .ui2Element("Title")
@@ -187,16 +195,32 @@ struct RadioOptionRow: View {
     private var glyph: some View {
         ZStack {
             Circle()
-                .strokeBorder(selected ? Token.textPrimary : Token.textSecondary, lineWidth: Self.ringStroke)
+                .strokeBorder(ringColor, lineWidth: Self.ringStroke)
             if selected {
                 Circle()
-                    .fill(Token.textPrimary)
-                    .frame(width: Self.dotRadius * 2, height: Self.dotRadius * 2)
+                    .fill(style?.accentColor ?? Token.textPrimary)
+                    .frame(width: dotDiameter, height: dotDiameter)
             }
         }
         .frame(width: Self.glyphSize, height: Self.glyphSize)
         .fixedSize()                                 // `shrink 0`
     }
+
+    /// D43 (`style` set): "unselected ring — ink at 55%; a selected option — ring in ink".
+    private var ringColor: Color {
+        guard let style else { return selected ? Token.textPrimary : Token.textSecondary }
+        return selected ? style.inkColor : style.inkColor.opacity(Self.themedRingOpacity)
+    }
+
+    /// D43 (`style` set): "a 12 pt dot in accent"; unthemed, §2's r7 dot.
+    private var dotDiameter: CGFloat {
+        style == nil ? Self.dotRadius * 2 : Self.themedDotSize
+    }
+
+    // FLAGGED LITERAL — poll-activity §2 Page ground and style (D43): the themed ring's 55% and
+    // the 12pt accent dot are the proof's own values (`lesson-themes-proof.html:551–561`).
+    private static let themedRingOpacity: Double = 0.55
+    private static let themedDotSize: CGFloat = 12
 
     // FLAGGED LITERAL — C-047 §2 (D7): the 16pt vertical padding and the 16pt text↔glyph
     // gap are the spacing scale's 16 step (`space-page-margin` / `space-card-padding` both

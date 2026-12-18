@@ -4744,7 +4744,15 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
                 question: c.question ?? "",
                 description: c.description ?? "",
                 choice: c.choice ?? "one",
-                answers: c.answers ?? []
+                answers: c.answers ?? [],
+                // §2 Page ground and style: all three default nil = today's look. `style` reads
+                // the widened `style` field's object shape (ink, accent, font).
+                ground: c.ground,
+                style: c.style?.flowTheme.flatMap { theme in
+                    guard let ink = theme.ink, let accent = theme.accent, let font = theme.font else { return nil }
+                    return MakeReadyUI.ActivityPageStyle(ink: ink, accent: accent, font: font)
+                },
+                selectedIndex: c.selectedIndex
             )
         ))
     case "screen.2.0.poll-editor":
@@ -4778,8 +4786,18 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
             throw ViewRegistryError.unknownView("component.ui2.C-166: missing props.title")
         }
         // §2: width-driven; "Designed width is 408" (440 − 2 × space-page-margin).
+        // write-activity §9: `ground` and `style` default nil = today's look. `style` reads the
+        // widened `style` field's object shape (ink, accent, font).
         return declareCase(
-            MakeReadyUI.WriteActivityView(title: title, description: c.description),
+            MakeReadyUI.WriteActivityView(
+                title: title,
+                description: c.description,
+                ground: c.ground,
+                style: c.style?.flowTheme.flatMap { theme in
+                    guard let ink = theme.ink, let accent = theme.accent, let font = theme.font else { return nil }
+                    return MakeReadyUI.ActivityPageStyle(ink: ink, accent: accent, font: font)
+                }
+            ),
             PreviewFrame(width: 408)
         )
     case "screen.2.0.write-editor":
@@ -4814,7 +4832,14 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
         return AnyView(MakeReadyUI.WriteActivityScreen(
             state: .init(
                 title: c.title ?? "",
-                description: c.description ?? ""
+                description: c.description ?? "",
+                // §9 Lesson theme: both default nil = today's look. `style` reads the widened
+                // `style` field's object shape (ink, accent, font).
+                ground: c.ground,
+                style: c.style?.flowTheme.flatMap { theme in
+                    guard let ink = theme.ink, let accent = theme.accent, let font = theme.font else { return nil }
+                    return MakeReadyUI.ActivityPageStyle(ink: ink, accent: accent, font: font)
+                }
             )
         ))
     case "screen.2.0.youtube-activity":
@@ -4837,7 +4862,9 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
                 title: c.title ?? "",
                 channel: c.channel ?? "",
                 duration: c.duration?.stringValue ?? "",
-                coverURL: ui2YoutubeCoverURL
+                coverURL: ui2YoutubeCoverURL,
+                // §9: the page ground, a hex; absent = `color-background-alt`.
+                ground: c.ground
             )
         ))
     case "screen.2.0.youtube-editor":
@@ -5792,6 +5819,12 @@ private func buildScreenActivitiesPlayer(_ fixture: CaptureFixture) throws -> An
             // §3 Line art on flow pages: each page's drawings, decoded as C-173's `lineArt` is.
             pageLineArt: try (c.pageLineArt ?? []).map(ui2C173LineArt),
             pageFlowThemes: (c.pageFlowThemes ?? []).map { $0.map(editorFlowTheme) },  // §60 (Bible themes)
+            // §5 Page ground and style (poll, write, youtube): absent or null = none, today's look.
+            pageGrounds: c.pageGrounds ?? [],
+            pageStyles: (c.pageStyles ?? []).map { style in
+                guard let ink = style?.ink, let accent = style?.accent, let font = style?.font else { return nil }
+                return MakeReadyUI.ActivityPageStyle(ink: ink, accent: accent, font: font)
+            },
             pageVerticalAnchors: c.pageVerticalAnchors ?? [],
             pageTitles: c.pageTitles ?? [],
             pageBodies: c.pageBodies ?? [],

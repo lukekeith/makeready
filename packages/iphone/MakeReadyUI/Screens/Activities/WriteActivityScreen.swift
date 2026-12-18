@@ -24,6 +24,12 @@ struct WriteActivityScreen: View {
         var title: String
         /// §5 `description` (optional). "" = §3 `filled-no-description`.
         var description: String
+        /// §9 `ground: String?` — a hex. "The page ground is `ground` when set and
+        /// `Token.backgroundAlt` (`color-background-alt`) when nil" (D44).
+        var ground: String?
+        /// §9 `style: ActivityPageStyle?` — "With no `style` the page draws exactly as §2 specifies
+        /// today" (D43).
+        var style: ActivityPageStyle?
     }
 
     let state: State
@@ -58,7 +64,8 @@ struct WriteActivityScreen: View {
                 .padding(.horizontal, Token.Space.pageMargin)
         }
         .frame(maxWidth: .infinity)
-        .background(Token.backgroundAlt)
+        // §9 Ground: `ground` when set, `color-background-alt` when nil (D44).
+        .background(ActivityPageStyle.groundColor(state.ground))
     }
 
     @ViewBuilder
@@ -74,6 +81,8 @@ struct WriteActivityScreen: View {
             WriteActivityView(
                 title: state.title,
                 description: state.description.isEmpty ? nil : state.description,
+                ground: state.ground,
+                style: state.style,
                 onEdit: onEdit
             )
             .ui2Element("C-166 WriteActivityView")
@@ -109,6 +118,18 @@ struct WriteActivityScreen: View {
     WriteActivityScreen(state: .init(
         title: "How has God been at work in your life this week?",
         description: ""
+    ))
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("themed") {
+    WriteActivityScreen(state: .init(
+        title: "How has God been at work in your life this week?",
+        description: "Write about one moment where you noticed Him. It doesn’t need to be long — a few honest sentences is enough.",
+        ground: "#1A2E25",
+        style: ActivityPageStyle(ink: "#F3EAD6", accent: "#C9A96A", font: "classic")
     ))
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)

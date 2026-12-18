@@ -28,6 +28,9 @@ struct YouTubeActivityView: View {
     /// §4 `duration: String?`, preformatted by the caller. nil or empty → `no-duration`.
     /// Required parameter, nullable (R-07).
     let duration: String?
+    /// The text tone on a page ground (youtube-activity §9, OQ-youtube-activity-4), default nil:
+    /// with nil the title and meta draw exactly as today.
+    var tone: ActivityPageStyle.Tone?
     /// §4 `onEdit` (default `{}`) fires on a tap anywhere on the view, the cover included (R-03).
     var onEdit: () -> Void = {}
 
@@ -63,16 +66,34 @@ struct YouTubeActivityView: View {
             // §2 Title: "SF Pro Bold 26/32, `color-text-primary`, leading-aligned, wraps
             // without limit."
             wrapped(title, style: Self.titleStyle)
-                .foregroundStyle(Token.textPrimary)
+                .foregroundStyle(titleColor)
                 .ui2Element("Title")
             // §2 Meta: "SF Pro Regular 16/22, `color-text-secondary`, leading-aligned, wraps
             // without limit."
             wrapped(metaText, style: Self.metaStyle)
-                .foregroundStyle(Token.textSecondary)
+                .foregroundStyle(metaColor)
                 .ui2Element("Meta")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .ui2Element("Details")
+    }
+
+    /// OQ-youtube-activity-5 (owner 2026-12-18): "Light: title `color-white`, channel
+    /// `color-white-80`. Dark: title `color-black`, channel `color-black-80`." Nil: as today.
+    private var titleColor: Color {
+        switch tone {
+        case .light: Token.white100
+        case .dark: Token.black
+        case nil: Token.textPrimary
+        }
+    }
+
+    private var metaColor: Color {
+        switch tone {
+        case .light: Token.white80
+        case .dark: Token.black80
+        case nil: Token.textSecondary
+        }
     }
 
     /// The duration to show, or nil when it is nil or blank after trimming (§2 Meta).
