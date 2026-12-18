@@ -1728,6 +1728,11 @@
 		UFEFT00100000000000001 /* UserFacingErrorFormatterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = UFEFT00200000000000001 /* UserFacingErrorFormatterTests.swift */; };
 		VSEL0001000000000000001 /* PhotoLibraryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = VSEL0002000000000000001 /* PhotoLibraryManager.swift */; };
 		VSLG000200000000000001 /* VerseSelectionLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = VSLG000100000000000001 /* VerseSelectionLogic.swift */; };
+		A16E0C1D2B3F4A6988C0D301 /* LessonThemeSheetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16E0C1D2B3F4A6988C0D303 /* LessonThemeSheetModel.swift */; };
+		A16E0C1D2B3F4A6988C0D302 /* LessonThemeSheetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16E0C1D2B3F4A6988C0D303 /* LessonThemeSheetModel.swift */; };
+		A16E0C1D2B3F4A6988C0D311 /* LessonThemeSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16E0C1D2B3F4A6988C0D313 /* LessonThemeSearch.swift */; };
+		A16E0C1D2B3F4A6988C0D312 /* LessonThemeSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16E0C1D2B3F4A6988C0D313 /* LessonThemeSearch.swift */; };
+		A16E0C1D2B3F4A6988C0D321 /* LessonThemeSheetModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16E0C1D2B3F4A6988C0D322 /* LessonThemeSheetModelTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -2863,6 +2868,9 @@
 		VSEL0024000000000000001 /* VideoPlayerPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlayerPage.swift; sourceTree = "<group>"; };
 		VSLG000100000000000001 /* VerseSelectionLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerseSelectionLogic.swift; sourceTree = "<group>"; };
 		WKDI0002000000000000001 /* WeekdayIndicator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeekdayIndicator.swift; sourceTree = "<group>"; };
+		A16E0C1D2B3F4A6988C0D303 /* LessonThemeSheetModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LessonThemeSheetModel.swift; sourceTree = "<group>"; };
+		A16E0C1D2B3F4A6988C0D313 /* LessonThemeSearch.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LessonThemeSearch.swift; sourceTree = "<group>"; };
+		A16E0C1D2B3F4A6988C0D322 /* LessonThemeSheetModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LessonThemeSheetModelTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -2982,6 +2990,8 @@
 				C4E1A0000000000000000403 /* TextThemeEngine.swift */,
 				C4E1A0000000000000000503 /* TextThemeDocument.swift */,
 				A14E0C1D2B3F4A6988C0D2A3 /* LessonThemeCreation.swift */,
+				A16E0C1D2B3F4A6988C0D313 /* LessonThemeSearch.swift */,
+				A16E0C1D2B3F4A6988C0D303 /* LessonThemeSheetModel.swift */,
 				C1A7A0000000000000000D01 /* LineArtDocument.swift */,
 				C1A7A0000000000000000H01 /* LineArtPickerModel.swift */,
 				C1A7A0000000000000000G01 /* LineArtPalette.swift */,
@@ -3554,6 +3564,7 @@
 				CEE1B01DE502978818110351 /* ActivityThumbnailTests.swift */,
 				5A7E0C1D2B3F4A6988C0D1E3 /* ActivityPageStyleTests.swift */,
 				A14E0C1D2B3F4A6988C0D2B3 /* LessonThemeCreationTests.swift */,
+				A16E0C1D2B3F4A6988C0D322 /* LessonThemeSheetModelTests.swift */,
 				A15E0C1D2B3F4A6988C0D2B3 /* LessonThemeCardTests.swift */,
 				5A7E0C1D2B3F4A6988C0D1F3 /* LessonThemeSheetScreenTests.swift */,
 				A6D6BCCD5ED099C974FF639A /* ActivitiesEditorMapperTests.swift */,
@@ -5098,6 +5109,7 @@
 				ECF54DEDF789CFA39D7E484A /* ActivityThumbnailTests.swift in Sources */,
 				5A7E0C1D2B3F4A6988C0D1E2 /* ActivityPageStyleTests.swift in Sources */,
 				A14E0C1D2B3F4A6988C0D2B2 /* LessonThemeCreationTests.swift in Sources */,
+				A16E0C1D2B3F4A6988C0D321 /* LessonThemeSheetModelTests.swift in Sources */,
 				A15E0C1D2B3F4A6988C0D2B2 /* LessonThemeCardTests.swift in Sources */,
 				5A7E0C1D2B3F4A6988C0D1F2 /* LessonThemeSheetScreenTests.swift in Sources */,
 				5F1CE048279E74424C559E52 /* ActivitiesEditorMapperTests.swift in Sources */,
@@ -5595,6 +5607,8 @@
 				C4E1A0000000000000000404 /* TextThemeEngine.swift in Sources */,
 				C4E1A0000000000000000504 /* TextThemeDocument.swift in Sources */,
 				A14E0C1D2B3F4A6988C0D2A1 /* LessonThemeCreation.swift in Sources */,
+				A16E0C1D2B3F4A6988C0D311 /* LessonThemeSearch.swift in Sources */,
+				A16E0C1D2B3F4A6988C0D301 /* LessonThemeSheetModel.swift in Sources */,
 				C4E1A0000000000000000604 /* TextThemeCard.swift in Sources */,
 				4F1A9C2E7B3D58A60E1C9B01 /* FlowThemeCard.swift in Sources */,
 				F53D8A161A3969BEA7052D06 /* ActivityThumbnail.swift in Sources */,
@@ -6401,6 +6415,8 @@
 				C4E1A0000000000000000405 /* TextThemeEngine.swift in Sources */,
 				C4E1A0000000000000000505 /* TextThemeDocument.swift in Sources */,
 				A14E0C1D2B3F4A6988C0D2A2 /* LessonThemeCreation.swift in Sources */,
+				A16E0C1D2B3F4A6988C0D312 /* LessonThemeSearch.swift in Sources */,
+				A16E0C1D2B3F4A6988C0D302 /* LessonThemeSheetModel.swift in Sources */,
 				C4E1A0000000000000000605 /* TextThemeCard.swift in Sources */,
 				1161B330C9C381327820AFCB /* ActivityThumbnail.swift in Sources */,
 				BA060A3D361068C495730F83 /* ActivitiesEditorContainer.swift in Sources */,
