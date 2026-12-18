@@ -1,7 +1,7 @@
 size: lg
 state: built
 next: /builder:resume --path docs/features/lesson-theme-picker
-head: f83313cf
+head: 298fe1a2
 ticket: none
 branch: builder/lesson-theme-picker
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=slice
 target: main
 walk: none
 verify: none
-ready: yes 2026-12-17 ad3df6f4
+ready: pending "dev env (fleet walk lane)"
 ui2: none
 auto: on 2026-12-17
 agent-walk: on 2026-12-17
