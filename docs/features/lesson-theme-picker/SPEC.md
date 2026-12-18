@@ -1,5 +1,5 @@
 # lesson-theme-picker — spec
-> 🤖 AGENT SIGNED OFF 2026-12-18 — 4168c983 · agent walk round 3 · not human-tested · evidence: .builder/lesson-theme-picker/agent-walk/round-3/
+> 🤖 AGENT SIGNED OFF 2026-12-18 — aeca2941 · agent walk round 4 · not human-tested · evidence: .builder/lesson-theme-picker/agent-walk/round-4/
 > lg · no ticket · server+iphone+web · design: Figma `nVva9a2WvYmcWQo6zlHupO` section `4953:14129` "Lesson theme picker" (approved 2026-12-17), flow `4940:12313` · themes: `lesson-themes-proof.html` (artifact 61w3ohzsLNhmu8aqMo5iHm, committed here)
 
 ## Idea
