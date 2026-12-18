@@ -1,5 +1,5 @@
 # lesson-theme-picker — spec
-> 🤖 AGENT SIGNED OFF 2026-12-18 — aeca2941 · agent walk round 4 · not human-tested · evidence: .builder/lesson-theme-picker/agent-walk/round-4/
+> ✅ SHIPPED 2026-12-18 — merged into main · no ticket · 🤖 agent signed off (walk round 4), not human-tested · quick-checked
 > lg · no ticket · server+iphone+web · design: Figma `nVva9a2WvYmcWQo6zlHupO` section `4953:14129` "Lesson theme picker" (approved 2026-12-17), flow `4940:12313` · themes: `lesson-themes-proof.html` (artifact 61w3ohzsLNhmu8aqMo5iHm, committed here)
 
 ## Idea
@@ -325,6 +325,7 @@ filters), and spot-checks ten themes across all five groups and four looks again
 | F10 | A filter menu must appear over the sheet although the overlay host shows one overlay. | build-time risk — the lesson-theme-sheet screen task proves it with a d2m capture of an open menu (D48). |
 | F11 | Committed copies and counts that move with the catalogue: `packages/web/e2e/fixtures/design-catalogue.json`, `test/design-catalogue.test.ts:16`, `test/lesson-cover-document.test.ts:19`, `test/media-stock.test.ts:19`, `fixtures/__tests__/themes.test.ts:99`. | Plan tasks carry each with the change that moves it. |
 | F12 | The stock Backgrounds exist only in production and a synced Local; a fixtures database (the agent walk's) has none, so themed photo covers would resolve to no image. | build-time risk — the server fixtures task makes the nine stock ids resolve to fixture backgrounds (D50); if the walk env cannot draw their images, the photo half of walk step 10 is owed to the owner's walk. |
+| L1 | lesson for §Standing traps: any new Swift file `MakeReadyUI/` views depend on (d2m's handover edits included) must also join the MakeReadyCapture target — run `ruby packages/iphone/scripts/capture-targets.rb` and commit `project.pbxproj`, then `capture-targets.rb --check` passes, or the agent walk's UI-test host won't build (lesson-theme-picker, 2026-12-18; cost agent walk round 2) | proposed |
 
 ## Fixes
 
