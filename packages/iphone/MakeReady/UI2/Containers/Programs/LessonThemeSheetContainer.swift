@@ -19,6 +19,9 @@ struct LessonThemeSheetContainer: View {
     @State private var model: LessonThemeSheetModel
     @State private var openMenu: FilterMenu?
     @State private var documents = ExampleDocuments()
+    /// How many example photos have landed in `Ui2ImageCache` since the sheet opened: the pages read that cache as
+    /// they are built, so each landing builds them again.
+    @State private var seededPhotos = 0
 
     /// The chip a tap opened (D48: the menu is drawn inside the sheet's own layer).
     enum FilterMenu: String { case group, look, tags }
@@ -51,10 +54,14 @@ struct LessonThemeSheetContainer: View {
             page: { id, kind in
                 guard let theme = catalogue.lessonTheme(id) else { return AnyView(EmptyView()) }
                 return AnyView(ExamplePageView(document: documents.page(theme: theme, kind: kind, stock: stock, catalogue: catalogue),
-                                               kind: kind, catalogue: catalogue, media: media))
+                                               kind: kind, catalogue: catalogue, media: media)
+                    .id(seededPhotos))
             }
         )
-        .task { await loadStockPhotos() }
+        .task {
+            await loadStockPhotos()
+            await seedExamplePhotos()
+        }
     }
 
     /// The model's state (drawn with no pages) as this screen's: the same inputs, the page type aside.
@@ -120,6 +127,20 @@ struct LessonThemeSheetContainer: View {
             app.recordError(error, context: "LessonThemeSheetContainer.loadStockPhotos")
         }
     }
+
+    /// D36: the pages draw a photo only from `Ui2ImageCache`, so the photos the example pages name are put there —
+    /// one at a time, each redrawing the pages as it lands. A photo that will not load leaves its pages on the
+    /// theme's own shade (recorded, console-only).
+    @MainActor
+    private func seedExamplePhotos() async {
+        let app = AppState.shared
+        let urls = Self.examplePhotoURLs(themes: app.designCatalogue.lessonThemes, stock: Array(app.stockPhotos.values),
+                                         catalogue: app.designCatalogue)
+        for url in urls {
+            guard !Task.isCancelled else { return }
+            if await UI2ImageLoader.seed([url], context: "LessonThemeSheetContainer") { seededPhotos += 1 }
+        }
+    }
 }
 
 // MARK: - Example pages (D27)
@@ -153,6 +174,23 @@ extension LessonThemeSheetContainer {
         default:
             return LessonThemeCreation.cover(theme: theme, stock: stock, in: catalogue)
         }
+    }
+
+    /// The photos the example pages of `themes` draw — each theme's cover, text and Bible page background — as the
+    /// stock photos' URLs, each once, in the themes' order.
+    static func examplePhotoURLs(themes: [LessonThemeCreation.Theme], stock: [StockPhoto],
+                                 catalogue: DesignCatalogue) -> [String] {
+        let urlByMedia = Dictionary(stock.map { ($0.mediaId, $0.url) }, uniquingKeysWith: { first, _ in first })
+        var urls: [String] = []
+        for theme in themes {
+            for kind in ["cover", "text", "bible"] {
+                let page = examplePage(theme: theme, kind: kind, stock: stock, catalogue: catalogue)
+                guard let url = page.background.image.flatMap({ urlByMedia[$0.mediaId] }), !url.isEmpty,
+                      !urls.contains(url) else { continue }
+                urls.append(url)
+            }
+        }
+        return urls
     }
 
     /// Psalm 23:1-3 — three verses, the proof's "medium" Bible page.
