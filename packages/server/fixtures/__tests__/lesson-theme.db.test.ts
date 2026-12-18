@@ -32,6 +32,17 @@ describe.skipIf(!TEST_DB_URL)('themed fixtures (lesson-theme-picker Task 8)', ()
     const cover = await prisma.contentActivity.findFirstOrThrow({ where: { lessonVersion: { lessonId: sheet[2].id }, kind: 'cover' } })
     const river = await findStockBackground('river')
     expect(cover.document).toEqual(coverDocumentForLessonTheme({ theme: getLessonTheme('evergreen')!, mediaId: river!.id, title: (cover.document as any).fallback.title }))
+    // Agent walk round 1 (E5/E8): a titled YouTube page in the themed lesson, on Evergreen's ground, backed by the cached row.
+    const { YOUTUBE_ACCEPTED_VIDEO_ID } = await import('../ids.js')
+    const youtube = await prisma.contentActivity.findFirstOrThrow({ where: { lessonVersion: { lessonId: sheet[2].id }, kind: 'youtube' } })
+    expect(youtube.title).toBe('Genesis')
+    expect(youtube.document).toMatchObject({
+      lessonTheme: 'evergreen',
+      background: { color: getLessonTheme('evergreen')!.youtube.ground },
+      content: { youtubeVideoId: YOUTUBE_ACCEPTED_VIDEO_ID },
+    })
+    expect((youtube.document as any).style).toBeUndefined()
+    expect(await prisma.youTubeVideo.findUniqueOrThrow({ where: { videoId: YOUTUBE_ACCEPTED_VIDEO_ID } })).toMatchObject({ title: 'Genesis', embeddable: true })
     for (const [kind, ground] of [['poll', '#2D5A50'], ['write', '#1A2E25']] as const) {
       const page = await prisma.contentActivity.findFirstOrThrow({ where: { kind, document: { path: ['lessonTheme'], equals: 'evergreen' } } })
       expect(page.document).toMatchObject({ background: { color: ground }, style: { ink: '#F3EAD6', accent: '#C9A96A', font: 'classic' } })
