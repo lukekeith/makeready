@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { pageStyle, type PageStyle } from './text-metrics'
+import { pageStyle, pageTone, type PageStyle } from './text-metrics'
 
 export interface WriteDocument {
   background?: { color?: string }
@@ -67,7 +67,7 @@ export function WritePage({ document }: { document: WriteDocument }) {
   }, [place])
 
   return (
-    <div className={`write-page${styled.className}`} data-testid="write-page" data-tap-focus="" style={{ background: document.background?.color, ...styled.vars }}>
+    <div className={`write-page${styled.className}`} data-testid="write-page" data-tap-focus="" data-tone={pageTone(document.style, document.background?.color)} style={{ background: document.background?.color, ...styled.vars }}>
       <div ref={bodyRef} className="write-body">
         <div className="write-prompt">
           <h2 className="write-title" data-testid="write-title">{title}</h2>

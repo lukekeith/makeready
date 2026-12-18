@@ -7,6 +7,7 @@
 //  - A stored `lineHeight` counts only on a themed page. An unthemed object sets its lines at the face's
 //    natural height, as the native viewer does.
 import type { CSSProperties } from 'react'
+import { markTone, parseColour, type Tone } from '../viewer/ground'
 
 /** The font keys of `02` §6, each the families `fonts.css` declares. */
 export const FAMILY: Record<string, string> = { display: 'MR Display', sans: 'MR Sans', serif: 'MR Serif', mono: 'MR Mono', classic: 'MR Classic' }
@@ -18,6 +19,16 @@ export type PageStyle = { ink: string; accent: string; font: string }
 export function pageStyle(style?: PageStyle): { className: string; vars: CSSProperties } {
   if (!style) return { className: '', vars: {} }
   return { className: ' is-styled', vars: { '--page-ink': style.ink, '--page-accent': style.accent, '--page-font': FAMILY[style.font] ?? FAMILY.sans } as CSSProperties }
+}
+
+/**
+ * An unthemed poll or write page's tone on its ground (lesson-cleanup L10): `dark` text on a pale ground, `light` on a dark
+ * one or none — as YouTube tones its title (D44). A themed page has no tone: its `style` sets the ink.
+ */
+export function pageTone(style: PageStyle | undefined, ground: string | undefined): Tone | undefined {
+  if (style) return undefined
+  const rgb = ground ? parseColour(ground) : null
+  return rgb ? markTone(rgb) : 'light'
 }
 
 /**

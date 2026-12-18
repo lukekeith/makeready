@@ -680,6 +680,22 @@
   content: '';
 }
 
+/* lesson-cleanup L10: an unthemed poll or write page on a pale ground (`pageTone` dark — every 1.0 page imported on white)
+   turns the dark UI's text tokens black, so its words read; on a dark ground, or with a `style`, nothing changes. */
+.poll-page[data-tone='dark'] {
+  --color-text-primary: #000000;
+  --color-text-secondary: rgba(0, 0, 0, 0.6);
+  --color-white-50: rgba(0, 0, 0, 0.5);
+  --color-white-20: rgba(0, 0, 0, 0.2);
+}
+
+.write-page[data-tone='dark'] {
+  --color-text-primary: #000000;
+  --color-text-secondary: rgba(0, 0, 0, 0.6);
+  --color-white-50: rgba(0, 0, 0, 0.5);
+  --color-white-20: rgba(0, 0, 0, 0.2);
+}
+
 /* A themed poll page (D43): drawn only with `style` — ink and theme font on the question, description and titles, the hint
    at ink 55 % in the UI font, the ring at ink 55 % (ink once chosen) with a 12 px accent dot, a 1 px ink 14 % divider. */
 .poll-page.is-styled .poll-question {

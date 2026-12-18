@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { pageStyle, type PageStyle } from './text-metrics'
+import { pageStyle, pageTone, type PageStyle } from './text-metrics'
 
 export interface PollDocument {
   background?: { color?: string }
@@ -29,7 +29,7 @@ export function PollPage({ document }: { document: PollDocument }) {
     ? (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])
     : [id])
   return (
-    <div className={`poll-page${styled.className}`} data-testid="poll-page" style={{ background: document.background?.color, ...styled.vars }}>
+    <div className={`poll-page${styled.className}`} data-testid="poll-page" data-tone={pageTone(document.style, document.background?.color)} style={{ background: document.background?.color, ...styled.vars }}>
       <div className="poll-body">
         <div className="poll-prompt">
           <h2 className="poll-question">{question}</h2>

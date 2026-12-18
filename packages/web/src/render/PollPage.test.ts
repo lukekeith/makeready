@@ -91,3 +91,38 @@ describe('a styled page (D43)', () => {
     expect(w('.write-field::placeholder')).toMatch(/var\(--page-ink\) 50%/)
   })
 })
+
+// lesson-cleanup L10 (owner 2026-12-18): an unthemed poll or write page on a pale ground — every 1.0 page imported on
+// white — drew its words in the dark UI's white, invisible. With no `style`, the page now takes a dark or light tone by
+// contrast with its ground (as YouTube does), and a dark tone turns the text tokens black.
+describe('an unthemed page on its ground (L10)', () => {
+  const poll = (ground?: string, s?: object) => renderToStaticMarkup(createElement(PollPage, { document: { background: ground ? { color: ground } : undefined, style: s,
+    content: { prompt: { text: 'Q' }, options: [{ id: 'a', label: 'A' }] } } as PollDocument }))
+  const write = (ground?: string, s?: object) => renderToStaticMarkup(createElement(WritePage, { document: { background: ground ? { color: ground } : undefined, style: s,
+    content: { prompt: { text: 'WRITE\nIs God like us?' } } } as WriteDocument }))
+
+  it('is dark on a white or pale ground, light on a dark one, light with no ground', () => {
+    expect(write('#FFFFFF')).toContain('data-tone="dark"')
+    expect(poll('#FFFFFF')).toContain('data-tone="dark"')
+    expect(write('#F4EFE3')).toContain('data-tone="dark"')
+    expect(write('#1C1C1E')).toContain('data-tone="light"')
+    expect(poll('#123456')).toContain('data-tone="light"')
+    expect(write()).toContain('data-tone="light"')
+  })
+
+  it('leaves a themed page to its style', () => {
+    const style = { ink: '#111111', accent: '#C9A96A', font: 'sans' }
+    expect(write('#FFFFFF', style)).not.toContain('data-tone')
+    expect(poll('#FFFFFF', style)).not.toContain('data-tone')
+  })
+
+  it('turns the text tokens black under a dark tone', () => {
+    for (const page of ['write-page', 'poll-page']) {
+      const dark = rule(`.${page}[data-tone='dark']`)
+      expect(dark).toMatch(/--color-text-primary:\s*#000000/)
+      expect(dark).toMatch(/--color-text-secondary:\s*rgba\(0, 0, 0, 0\.6\)/)
+      expect(dark).toMatch(/--color-white-50:\s*rgba\(0, 0, 0, 0\.5\)/)
+      expect(dark).toMatch(/--color-white-20:\s*rgba\(0, 0, 0, 0\.2\)/)
+    }
+  })
+})
