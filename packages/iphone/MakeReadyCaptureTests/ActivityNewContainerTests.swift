@@ -13,6 +13,24 @@ final class ActivityNewContainerTests: XCTestCase {
         func replace(with destination: UI2Destination) { replaced.append(destination) }
     }
 
+    /// lesson-theme-picker D16, D40: a themed lesson's poll is posted in the theme's look, asked for with the version it is posted to.
+    func testTheCreateSeamPostsTheThemedPage() async throws {
+        let cat = try DesignCatalogueTests.servedCatalogue()
+        var posted: ActivityDocument?; var asked: [String] = []
+        var actions = ActivityNewContainer.Actions(draftVersionId: { _ in "ver1" }, create: { _, _, _, doc in posted = doc; return "a1" })
+        actions.themeContext = { lessonId, versionId in asked = [lessonId, versionId]; return .init(theme: cat.lessonTheme("evergreen"), stock: [], catalogue: cat) }
+        await ActivityNewContainer.Model(lessonId: "l1", actions: actions, navigator: RecordingNavigator(), report: { _ in XCTFail("reported") }).selectPoll()
+        XCTAssertEqual(asked, ["l1", "ver1"]); XCTAssertEqual([posted?.lessonTheme, posted?.background.color], ["evergreen", "#2D5A50"])
+    }
+
+    /// D6: with no theme context the page is posted as today.
+    func testAnUnthemedLessonPostsTheStarterAsItIs() async {
+        var posted: ActivityDocument?
+        let actions = ActivityNewContainer.Actions(draftVersionId: { _ in "ver1" }, create: { _, _, _, doc in posted = doc; return "a1" })
+        await ActivityNewContainer.Model(lessonId: "l1", actions: actions, navigator: RecordingNavigator(), report: { _ in XCTFail("reported") }).selectYouTube()
+        XCTAssertNil(posted?.lessonTheme)
+    }
+
     private struct Boom: Error {}
 
     /// youtube-activity D9: every tile is available, YouTube included.

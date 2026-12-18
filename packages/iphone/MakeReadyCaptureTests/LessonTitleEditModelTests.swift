@@ -139,6 +139,19 @@ final class LessonTitleEditModelTests: XCTestCase {
         XCTAssertEqual(created, 1)
     }
 
+    /// lesson-theme-picker D38: the toggle's cover for a themed lesson is the themed cover, posted on the lesson's draft.
+    func testCoverToggleOnAThemedLessonPostsTheThemedCover() async throws {
+        let cat = try DesignCatalogueTests.servedCatalogue()
+        var posted: (String, String, ActivityDocument)?
+        var actions = ActivityNewContainer.Actions(draftVersionId: { _ in "ver1" }, create: { version, kind, _, doc in posted = (version, kind, doc); return "c1" })
+        actions.themeContext = { _, _ in .init(theme: cat.lessonTheme("evergreen"), stock: [], catalogue: cat) }
+        let versionId = try await LessonTitleEditModel.CoverOps.postCover(lessonId: "l1", actions: actions)
+        XCTAssertEqual(versionId, "ver1")
+        XCTAssertEqual([posted?.0, posted?.1], ["ver1", "cover"])
+        XCTAssertEqual(posted?.2.lessonTheme, "evergreen")
+        XCTAssertEqual(posted?.2.raw[path: ["content", "theme"]], .string(cat.lessonTheme("evergreen")!.cover.design))
+    }
+
     func testKeepLeavesAnEditedCoverOnAndRemoveTurnsItOff() {
         let m = LessonTitleEditModel(stored: "G", rename: { _ in }, cover: .init(activityId: "c", isDefault: false), coverOps: .noop)
         XCTAssertTrue(m.setCover(false))

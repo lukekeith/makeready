@@ -50,6 +50,16 @@ final class BibleSaveTests: XCTestCase {
     }
     static var planAfterA: BibleSave.Plan { BibleSave.plan(new: pick(1), version: "v", existing: ["a", "b"], after: "a") }
 
+    /// lesson-theme-picker D6, D16: a themed context makes the new passage's document carry the theme (the plan stays pure).
+    func testAThemedContextMakesThePassageCarryTheLessonTheme() throws {
+        let cat = try DesignCatalogueTests.servedCatalogue()
+        let context = LessonThemeCreation.Context(theme: cat.lessonTheme("evergreen"), stock: [], catalogue: cat)
+        let plan = BibleSave.plan(new: Self.pick(1), version: "v", existing: [], after: nil, context: context)
+        XCTAssertEqual(plan.posts.first?.lessonTheme, "evergreen")
+        XCTAssertEqual(plan.posts.first?.themeId, "lt-evergreen")
+        XCTAssertNil(BibleSave.plan(new: Self.pick(1), version: "v", existing: [], after: nil).posts.first?.lessonTheme)
+    }
+
     /// D29: a whole chapter is one activity, never split.
     func testAWholeChapterIsOneActivity() async {
         _ = await BibleSave.run(BibleSave.plan(new: BibleScriptureTests.john3All, version: "v", existing: ["a", "b"], after: "a"), actions: stub.actions, from: 0)

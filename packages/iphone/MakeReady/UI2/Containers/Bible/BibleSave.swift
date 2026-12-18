@@ -31,8 +31,9 @@ enum BibleSave {
     /// `existing`) it goes last — the New Activity page's placeholder slot (D15) — where the server already
     /// appends it, so no reorder is sent; inserting after the last activity is the same append.
     static func plan(new pick: BiblePick, version: String, existing: [String], after: String?,
-                     background: ActivityBackground? = nil) -> Plan {
-        let document = BibleScripture.document(for: pick, background: background)
+                     background: ActivityBackground? = nil, context: LessonThemeCreation.Context = .unthemed) -> Plan {
+        // lesson-theme-picker D6, D16: a themed lesson's passage takes the theme's Bible look; the caller passes the context.
+        let document = context.themed(BibleScripture.document(for: pick, background: background), kind: "bible")
         var order = existing
         let at = after.flatMap { existing.firstIndex(of: $0) }.map { $0 + 1 } ?? existing.count
         order.insert(slot(0), at: at)

@@ -114,9 +114,7 @@ extension LessonTitleEditModel.CoverOps {
         let drafts = ActivityNewContainer.Actions.live
         return Self(
             create: {
-                let versionId = try await drafts.draftVersionId(lessonId)
-                try await ActivityActions().create(versionId: versionId, kind: "cover", title: ActivityDocument.coverTitle,
-                                                   document: .cover())
+                let versionId = try await postCover(lessonId: lessonId, actions: drafts)
                 // The server put the cover first and shifted the rest; the store follows.
                 do { _ = try await ActivityActions().reloadVersion(id: versionId) } catch {
                     AppState.shared.recordError(error, context: "LessonTitleEditContainer.createCover", surface: false)
@@ -129,6 +127,15 @@ extension LessonTitleEditModel.CoverOps {
                 let versionId = try await drafts.draftVersionId(lessonId)
                 return StoredCover.from(try await ActivityActions().reloadVersion(id: versionId))
             })
+    }
+
+    /// lesson-theme-picker D38: posts the cover on the lesson's draft — the themed cover when the lesson has a theme,
+    /// else the D15 one — and returns the version it went to.
+    static func postCover(lessonId: String, actions: ActivityNewContainer.Actions) async throws -> String {
+        let versionId = try await actions.draftVersionId(lessonId)
+        let context = await actions.themeContext(lessonId, versionId)
+        _ = try await actions.create(versionId, "cover", ActivityDocument.coverTitle, context.cover())
+        return versionId
     }
 }
 
