@@ -153,6 +153,15 @@ Looking back. Their activities, in day order, are text+Bible, Bible+text+poll, p
 page differs. Lessons and versions are 218001-218008; content activity ids are 2180001-2180017 (keys `fixture-lesson-sort-1`-`17`).
 No media, org, user or group is created.
 
+### What `full` makes non-empty on the lesson theme picker
+
+`screens/lesson-theme-sheet.ts` (lesson-theme-picker D30, D50): "Lesson Theme Samples" (program 219, 3 days, unpublished, in the
+fixture org) has three draft lessons; the first two have no theme and the last is in `evergreen`, with the cover the server builds
+for it (D31) on the `river` stock Background. `study-program-home` gives the first two lessons of "Foundations of Faith" the
+themes `evergreen` and `morning-prayer` (covers rewritten the same way); `poll-activity` and `write-activity` each add one styled
+page (Evergreen's ink, accent and font, marked `lessonTheme`). Base seeds the nine stock Backgrounds (`STOCK_BACKGROUND_KEYS`) in
+the MakeReady org; with fixture images off their rows exist but name no picture in a bucket.
+
 ### What `full` makes non-empty on the poll screens
 
 `screens/poll-activity.ts` (poll-activity D16; `screens/poll-editor.ts` reads the same world and adds nothing): "Poll Samples"

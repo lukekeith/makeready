@@ -1,10 +1,11 @@
 /**
  * poll-activity layer (poll-activity Task 6, D16): "Poll Samples" (program 213, published) has one lesson. Its draft
- * (version 2) holds three polls — a filled one, an empty one (D13 empty document, D9 defaults) and one answered by
+ * (version 2) holds four polls — a filled one, an empty one (D13 empty document, D9 defaults), a styled one and one answered by
  * 14 members, which is why the editor opens it locked. The answered poll is also in published version 1 with
  * identical content, and the third base group's enrollment uses that version as a ScheduledLesson's `currentVersion`,
  * so publish is not blocked by a changed poll (D1). The 14 responders are layer-owned members (wipe.ts deletes them)
- * in that group. The `poll-editor` screen reads this same world (screens/poll-editor.ts).
+ * in that group. The draft's fourth poll is styled (lesson-theme-picker D30: Evergreen's ink, accent and font, marked
+ * `lessonTheme`). The `poll-editor` screen reads this same world (screens/poll-editor.ts).
  * Reads only base ids, never touches ctx.rand, creates no org, user or group.
  */
 import { pollDocument } from '../activity-documents.js'
@@ -33,6 +34,12 @@ const filledDocument = () =>
     ],
   })
 const emptyDocument = () => pollDocument({ prompt: '', options: [] })
+// lesson-theme-picker D30: a poll made in the Evergreen lesson theme, as the iPhone's themed creation leaves it.
+const styledDocument = () =>
+  pollDocument(
+    { prompt: 'What does steady faith look like for you?', options: [{ id: 'fixture-poll-styled-1', label: 'Rooted' }, { id: 'fixture-poll-styled-2', label: 'Growing' }] },
+    { color: '#2D5A50', style: { ink: '#F3EAD6', accent: '#C9A96A', font: 'classic' }, lessonTheme: 'evergreen' },
+  )
 const answeredDocument = () => pollDocument({ prompt: 'When do you pray?', description: 'Choose one.', options: OPTIONS })
 
 const answeredSeed = (base: number): ActivitySeed => ({
@@ -87,6 +94,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
           { id: fixtureId('contentActivity', DRAFT_ACTIVITY_BASE + 1), activityKey: 'fixture-poll-filled', kind: 'poll', title: 'Poll', document: filledDocument() },
           { id: fixtureId('contentActivity', DRAFT_ACTIVITY_BASE + 2), activityKey: 'fixture-poll-empty', kind: 'poll', title: 'Poll', document: emptyDocument() },
           answeredSeed(DRAFT_ACTIVITY_BASE),
+          { id: fixtureId('contentActivity', DRAFT_ACTIVITY_BASE + 5), activityKey: 'fixture-poll-styled', kind: 'poll', title: 'Poll', document: styledDocument() },
         ],
       },
     ],

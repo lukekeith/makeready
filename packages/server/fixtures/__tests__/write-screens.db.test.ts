@@ -19,14 +19,14 @@ describe.skipIf(!TEST_DB_URL)('write screens (write-activity Task 6)', () => {
     if (db) await db.close()
   })
 
-  it('full seeds four writes, one answered by 14 members, all valid documents', async () => {
+  it('full seeds five writes, one answered by 14 members, all valid documents', async () => {
     await runScenario('write-activity', 'full')
     const writes = await db.prisma.contentActivity.findMany({
       where: { kind: 'write', lessonVersion: { status: 'DRAFT', lesson: { program: { name: 'Write Samples' } } } },
     })
-    expect(writes).toHaveLength(4)
+    expect(writes).toHaveLength(5)
     const counts = await Promise.all(writes.map((a) => db.prisma.writeResponse.count({ where: { activityKey: a.activityKey } })))
-    expect(counts.sort((a, b) => a - b)).toEqual([0, 0, 0, 14])
+    expect(counts.sort((a, b) => a - b)).toEqual([0, 0, 0, 0, 14])
     for (const a of writes) expect(parseActivityDocument(a.document, 'write').ok).toBe(true)
     expect(writes.some((a) => (a.document as any).content.prompt.text === '')).toBe(true)
     expect(writes.some((a) => 'font' in (a.document as any).content.prompt)).toBe(true)

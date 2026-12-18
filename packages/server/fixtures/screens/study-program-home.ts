@@ -8,8 +8,16 @@
  * fixture library photo as its cover (owner 2026-10-28: program covers use fixture images), as a
  * leader picking one from the library would leave it — the photo's URL plus a PROGRAM_COVER usage.
  * No library (images skipped: no R2) → no cover.
+ *
+ * lesson-theme-picker D30: the first two lessons of "Foundations of Faith" take a lesson theme (Evergreen, Morning Prayer)
+ * so the program page shows the theme label; their covers are rewritten as Add lesson builds them (D31) and the rest keep
+ * no theme.
  */
-import type { FixtureContext } from '../context.js'
+import { getLessonTheme } from '../../src/services/design-catalogue.service.js'
+import { coverDocumentForLessonTheme } from '../../src/services/lesson-cover-document.js'
+import { hashLessonContent } from '../../src/services/activity-document.js'
+import { findStockBackground } from '../../src/services/stock-photos.js'
+import { type FixtureContext, FixtureError } from '../context.js'
 import { FIXTURE_LEADER_USER_ID, FIXTURE_ORG_ID, FIXTURE_PROGRAM_IDS, FIXTURE_USER_ID, fixtureId } from '../ids.js'
 
 export const RICH_PROGRAM_ID = FIXTURE_PROGRAM_IDS.days21
@@ -31,6 +39,40 @@ export const RICH_PROGRAM_FIELDS = {
   memberDirectoryAccess: 'NAMES_ONLY',
   leaderId: FIXTURE_LEADER_USER_ID,
 } as const
+
+/** Lesson position → the lesson theme it takes. */
+const THEMED_LESSONS: Record<number, string> = { 1: 'evergreen', 2: 'morning-prayer' }
+
+async function themeLessons(ctx: FixtureContext): Promise<void> {
+  const { prisma } = ctx
+  for (const [position, themeId] of Object.entries(THEMED_LESSONS)) {
+    const theme = getLessonTheme(themeId)
+    if (!theme) throw new FixtureError(`lesson theme ${themeId} is not in the catalogue`)
+    const background = theme.cover.stockId ? await findStockBackground(theme.cover.stockId) : null
+    const lesson = await prisma.lesson.findFirstOrThrow({ where: { programId: RICH_PROGRAM_ID, position: Number(position) } })
+    await prisma.lesson.update({ where: { id: lesson.id }, data: { theme: themeId } })
+    const versions = await prisma.lessonVersion.findMany({ where: { lessonId: lesson.id }, include: { activities: true } })
+    for (const version of versions) {
+      for (const cover of version.activities.filter((a) => a.kind === 'cover')) {
+        const old = cover.document as { fallback: { title: string }; content: { subtitle: { text: string } } }
+        const document = coverDocumentForLessonTheme({ theme, mediaId: background?.id ?? null, title: old.fallback.title })
+        document.content.subtitle.text = old.content.subtitle.text
+        await prisma.contentActivity.update({ where: { id: cover.id }, data: { document: document as object } })
+        cover.document = document as object
+      }
+      const activities = [...version.activities].sort((a, b) => a.position - b.position)
+      await prisma.lessonVersion.update({
+        where: { id: version.id },
+        data: {
+          contentHash: hashLessonContent({
+            title: version.title ?? '',
+            activities: activities.map((a) => ({ activityKey: a.activityKey, position: a.position, kind: a.kind, title: a.title, document: a.document })),
+          }),
+        },
+      })
+    }
+  }
+}
 
 export async function full(ctx: FixtureContext): Promise<void> {
   const { prisma } = ctx
@@ -80,4 +122,5 @@ export async function full(ctx: FixtureContext): Promise<void> {
       },
     })
   }
+  await themeLessons(ctx)
 }
