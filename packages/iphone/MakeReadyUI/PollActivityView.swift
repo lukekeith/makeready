@@ -35,6 +35,13 @@ struct PollActivityView: View {
     /// §4 `answers: [String]`, one C-047 row each, in display order (2–6; the editor
     /// enforces the range, and the view renders what it is given).
     let answers: [String]
+    /// The page's style (lesson-theme-picker D43), default nil: "With `style` nil the text
+    /// colours, fonts and absence of dividers are exactly as today."
+    var style: ActivityPageStyle?
+    /// Preview-only (poll-activity §3 Themed rendering): the answer drawn selected in the themed
+    /// review render, "so the dot can be checked … the leader's live view still never selects".
+    /// Nil — the default — selects nothing.
+    var selectedIndex: Int?
     /// §4 `onEdit` (default `{}`) fires on a tap anywhere on the view, answer rows included.
     /// C-047's `onSelect` forwards to it (R-03).
     var onEdit: () -> Void = {}
@@ -68,15 +75,17 @@ struct PollActivityView: View {
         VStack(alignment: .leading, spacing: Token.Space.elementGap) {
             // §2 Question: "SF Pro Bold 26/32, `color-text-primary`, leading-aligned, wraps
             // without limit, full width."
+            // D43 (`style` set): "question — ink, theme font".
             wrapped(question, style: Self.questionStyle)
-                .foregroundStyle(Token.textPrimary)
+                .foregroundStyle(style?.inkColor ?? Token.textPrimary)
                 .ui2Element("Question")
             // §2 Description: "When `description` is nil or empty, the line and its 8 gap
             // are omitted."
             if let description, !description.isEmpty {
                 // "SF Pro Regular 16/22, `color-text-secondary`, wraps without limit".
+                // D43 (`style` set): "description — ink at 80%, theme font".
                 wrapped(description, style: Self.descriptionStyle)
-                    .foregroundStyle(Token.textSecondary)
+                    .foregroundStyle(style.map { $0.inkColor.opacity(Self.themedDescriptionOpacity) } ?? Token.textSecondary)
                     .ui2Element("Description")
             }
         }
@@ -90,7 +99,8 @@ struct PollActivityView: View {
         Text(hintText)
             .font(Token.TypeStyle.pageTitle.font)
             .tracking(Token.TypeStyle.pageTitle.tracking)
-            .foregroundStyle(Token.white50)
+            // D43 (`style` set): "choose hint — ink at 55%, UI font (not the theme font)".
+            .foregroundStyle(style.map { $0.inkColor.opacity(Self.themedHintOpacity) } ?? Token.white50)
             .lineLimit(1)
             // SwiftUI has no line height for a single line, so the designed 20pt line box is
             // pinned as a frame.
@@ -107,14 +117,23 @@ struct PollActivityView: View {
                 RadioOptionRow(
                     title: answer,
                     description: nil,
-                    selected: false,
+                    selected: index == selectedIndex,
                     recommended: false,
                     disabled: false,
                     size: .large,
+                    style: style,
                     // §4 onEdit: "C-047's `onSelect` forwards to it, and nothing is selected."
                     onSelect: onEdit
                 )
                 .ui2Element("Answer \(index + 1)")
+                // D43 (`style` set): "under each answer row a 1 pt divider, ink at 14%"
+                // (OQ-poll-activity-6: C-163 draws the divider itself).
+                if let style {
+                    Rectangle()
+                        .fill(style.inkColor.opacity(Self.themedDividerOpacity))
+                        .frame(height: Self.themedDividerHeight)
+                        .ui2Element("Divider \(index + 1)")
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,9 +153,9 @@ struct PollActivityView: View {
     /// between lines, and half above / half below. This is the same construction as the C-047
     /// description.
     private func wrapped(_ text: String, style: DesignTextStyle) -> some View {
-        let leading = Self.leading(style)
+        let leading = leading(style)
         return Text(text)
-            .font(style.font)
+            .font(self.style?.face(weight: Self.canvasWeight(style), size: style.size) ?? style.font)
             .tracking(style.tracking)
             .lineSpacing(leading)
             .padding(.vertical, leading / 2)
@@ -147,12 +166,27 @@ struct PollActivityView: View {
     }
 
     /// The designed line box less the face's natural line height.
-    private static func leading(_ style: DesignTextStyle) -> CGFloat {
+    private func leading(_ style: DesignTextStyle) -> CGFloat {
         // The two styles here are FL-1 (bold) and FL-2 (regular).
         let weight: UIFont.Weight = style.weight == .bold ? .bold : .regular
-        let natural = UIFont.systemFont(ofSize: style.size, weight: weight).lineHeight
+        // A themed page measures the theme face (D43), an unthemed one SF Pro as before.
+        let natural = self.style?.naturalLineHeight(weight: Self.canvasWeight(style), size: style.size)
+            ?? UIFont.systemFont(ofSize: style.size, weight: weight).lineHeight
         return max((style.lineHeight ?? style.size) - natural, 0)
     }
+
+    /// FL-1 is bold and FL-2 regular; the theme face takes the same weight.
+    private static func canvasWeight(_ style: DesignTextStyle) -> CanvasTextObject.Weight {
+        style.weight == .bold ? .bold : .regular
+    }
+
+    // FLAGGED LITERAL — poll-activity §2 Page ground and style (D43): the proof's own values
+    // (`lesson-themes-proof.html:551–561`) — description ink 80%, hint ink 55%, a 1pt divider in
+    // ink at 14%. No opacity token.
+    private static let themedDescriptionOpacity: Double = 0.8
+    private static let themedHintOpacity: Double = 0.55
+    private static let themedDividerOpacity: Double = 0.14
+    private static let themedDividerHeight: CGFloat = 1
 
     // FLAGGED LITERAL — C-163 §2 FL-1: SF Pro Bold 26/32, "no type token, kept as a literal
     // by the owner (OQ-poll-activity-004, D7)".

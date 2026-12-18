@@ -36,7 +36,7 @@ describe('the group\'s own version', () => {
     const before = await prisma.lessonVersion.findUniqueOrThrow({ where: { id: s.versionIds[0] }, include: { activities: true } })
     const res = await open(w.leader, s.scheduledLessonIds[0])
     expect(res.status).toBe(200)
-    expect(Object.keys(res.body).sort()).toEqual(['activities', 'locked', 'media', 'version'])
+    expect(Object.keys(res.body).sort()).toEqual(['activities', 'lessonTheme', 'locked', 'media', 'version'])
     expect(res.body.version).toMatchObject({ enrollmentId: s.enrollmentId, status: 'PUBLISHED', number: 2, title: before.title })
     expect(res.body.locked).toBe(false)
     expect(res.body.activities.map((a: any) => [a.activityKey, a.position, a.document])).toEqual(before.activities.map((a) => [a.activityKey, a.position, a.document]))
@@ -46,6 +46,14 @@ describe('the group\'s own version', () => {
     expect((await prisma.scheduledLesson.findUniqueOrThrow({ where: { id: s.scheduledLessonIds[0] } })).currentVersionId).toBe(copy.id)
     expect(await prisma.lessonVersion.findUniqueOrThrow({ where: { id: s.versionIds[0] }, include: { activities: true } })).toEqual(before)
     expect((await prisma.scheduledLesson.findUniqueOrThrow({ where: { id: other.scheduledLessonId } })).currentVersionId).toBe(s.versionIds[0])
+  })
+
+  it('the version read carries the owning lesson\'s theme, and null for an unthemed lesson (D40)', async () => {
+    const themed = await seedEnrolledProgram(w, { lessons: 1 })
+    await prisma.lesson.update({ where: { id: themed.lessonIds[0] }, data: { theme: 'lt-shepherd' } })
+    const unthemed = await seedEnrolledProgram(w, { lessons: 1 })
+    expect((await open(w.leader, themed.scheduledLessonIds[0])).body.lessonTheme).toBe('lt-shepherd')
+    expect((await open(w.leader, unthemed.scheduledLessonIds[0])).body.lessonTheme).toBeNull()
   })
 
   it('a second open and a title edit reuse the owned version', async () => {

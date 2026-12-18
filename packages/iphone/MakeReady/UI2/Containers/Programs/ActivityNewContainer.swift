@@ -168,6 +168,8 @@ struct ActivityNewContainer: View {
         var reorder: @MainActor (_ versionId: String, _ activityIds: [String]) async throws -> Void = { _, _ in }
         /// bible-verse-picker D14: `PUT /api/content-activities/:id` - a changed passage replaces the original, last.
         var update: @MainActor (_ activityId: String, _ title: String?, _ document: ActivityDocument) async throws -> Void = { _, _, _ in }
+        /// lesson-theme-picker D6, D40: the lesson's theme for the version a page is posted to; unthemed by default.
+        var themeContext: @MainActor (_ lessonId: String, _ versionId: String) async -> LessonThemeCreation.Context = { _, _ in .unthemed }
         /// calendar-lesson-edit D16: the one version these Actions create in, when the editor is pinned; nil = the lesson's draft.
         var pinnedVersionId: String?
 
@@ -196,7 +198,8 @@ struct ActivityNewContainer: View {
                 },
                 update: { id, title, document in
                     try await ActivityActions().save(activityId: id, title: title, document: document)
-                })
+                },
+                themeContext: LessonThemeCreation.context)
         }
 
         /// D16: the live calls with the version fixed — `draftVersionId` answers the pin at once and the reload reads
@@ -311,11 +314,13 @@ struct ActivityNewContainer: View {
                 let versionId = try await actions.draftVersionId(lessonId)
                 let id: String
                 do {
-                    id = try await actions.create(versionId, kind, title, document)
+                    let themed = await actions.themeContext(lessonId, versionId).themed(document, kind: kind)
+                    id = try await actions.create(versionId, kind, title, themed)
                 } catch ActivityActionsError.notDraft {
                     // D46: the cached draft was frozen by a publish made elsewhere; reload it and post once more.
                     let fresh = try await actions.reloadDraftVersionId(lessonId)
-                    id = try await actions.create(fresh, kind, title, document)
+                    let themed = await actions.themeContext(lessonId, fresh).themed(document, kind: kind)
+                    id = try await actions.create(fresh, kind, title, themed)
                 }
                 // activity-preview-edit D26: the editor opens a text just created in Edit, so it is noted first.
                 if kind == "text" { NewTextActivity.shared.note(id) }
@@ -388,7 +393,7 @@ struct ActivityNewContainer: View {
             defer { isCreatingBible = false }
             do {
                 let versionId = try await actions.draftVersionId(lessonId)
-                await runBible(pick: pick, plan: planBible(pick, version: versionId), from: 0, created: [])
+                await runBible(pick: pick, plan: await planBible(pick, version: versionId), from: 0, created: [])
             } catch {
                 if UI2ImageLoader.isCancellation(error) { return }
                 report(error)
@@ -405,9 +410,10 @@ struct ActivityNewContainer: View {
         }
 
         /// The pick's save onto `version`, placed after the insert point among that version's activities.
-        private func planBible(_ pick: BiblePick, version: String) -> BibleSave.Plan {
+        private func planBible(_ pick: BiblePick, version: String) async -> BibleSave.Plan {
             let existing = AppState.shared.activities(forVersion: version).map(\.id)
-            return BibleSave.plan(new: pick, version: version, existing: existing, after: afterActivityId)
+            let context = await actions.themeContext(lessonId, version)
+            return BibleSave.plan(new: pick, version: version, existing: existing, after: afterActivityId, context: context)
         }
 
         private func runBible(pick: BiblePick, plan: BibleSave.Plan, from step: Int, created: [String]) async {
@@ -418,7 +424,7 @@ struct ActivityNewContainer: View {
             if case .failure(let failure) = outcome, failure.created.isEmpty, Self.isNotDraft(failure.underlying) {
                 do {
                     let fresh = try await actions.reloadDraftVersionId(lessonId)
-                    plan = planBible(pick, version: fresh)
+                    plan = await planBible(pick, version: fresh)
                     outcome = await BibleSave.run(plan, actions: actions, from: 0, created: [])
                 } catch {
                     stopped = (pick, plan, failure)

@@ -21,6 +21,8 @@ export interface LessonVersionPayload {
   version: ReturnType<typeof serializeLessonVersion>
   activities: ReturnType<typeof serializeContentActivity>[]
   media: MediaMap
+  /** The owning lesson's `theme` (lesson-theme-picker D40), so an editor opened on a pinned version knows it. */
+  lessonTheme: string | null
 }
 
 type LessonWithProgram = Prisma.LessonGetPayload<{
@@ -116,7 +118,8 @@ export function serializeContentActivity(a: ContentActivity, responseCount = 0, 
 /** D17: the version a count is scoped to: an enrollment-owned version counts only its own group's answers. */
 const countScope = (version: { id: string; enrollmentId: string | null }) => (version.enrollmentId ? version.id : undefined)
 
-export async function payloadFor(tx: Tx, version: LessonVersion): Promise<LessonVersionPayload> {
+export async function payloadFor(tx: Tx, version: LessonVersion, lesson?: { theme: string | null }): Promise<LessonVersionPayload> {
+  const owner = lesson ?? (await tx.lesson.findUnique({ where: { id: version.lessonId }, select: { theme: true } }))
   const rows = await tx.contentActivity.findMany({ where: { lessonVersionId: version.id }, orderBy: { position: 'asc' } })
   const counts = await activityResponseCounts(tx, rows, countScope(version))
   const summaries = await summariesFor(tx, youtubeIdsOf(rows), { fill: true })
@@ -124,6 +127,7 @@ export async function payloadFor(tx: Tx, version: LessonVersion): Promise<Lesson
     version: serializeLessonVersion(version),
     activities: rows.map((r) => serializeContentActivity(r, counts.get(r.activityKey), summaries.get(youtubeIdOf(r)))),
     media: await buildMediaMap(tx, rows.map((r) => r.document)),
+    lessonTheme: owner?.theme ?? null,
   }
 }
 
@@ -164,7 +168,8 @@ const findDraft = (lessonId: string) =>
 
 /** The lesson's draft, created from the latest published version on first read (D31); null without access. */
 export async function getOrCreateDraft(userId: string, lessonId: string): Promise<LessonVersionPayload | null> {
-  if (!(await resolveLessonAccess(prisma, userId, lessonId))) return null
+  const lesson = await resolveLessonAccess(prisma, userId, lessonId)
+  if (!lesson) return null
   let draft = await findDraft(lessonId)
   if (!draft) {
     try {
@@ -176,13 +181,13 @@ export async function getOrCreateDraft(userId: string, lessonId: string): Promis
       if (!draft) throw err
     }
   }
-  return payloadFor(prisma, draft)
+  return payloadFor(prisma, draft, lesson)
 }
 
 /** A version read-only, with its activities and media; null without access. */
 export async function getLessonVersion(userId: string, versionId: string): Promise<LessonVersionPayload | null> {
   const access = await resolveVersionAccess(prisma, userId, versionId)
-  return access ? payloadFor(prisma, access) : null
+  return access ? payloadFor(prisma, access, access.lesson) : null
 }
 
 // ---- Draft writes (D32) ----

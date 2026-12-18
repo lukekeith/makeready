@@ -81,7 +81,8 @@ enum LineArtDocument {
     static func prepared(_ document: ActivityDocument, in catalogue: DesignCatalogue) -> ActivityDocument {
         let themeId = themeId(of: document)
         let placement = LineArtMapper.defaultPlacement(for: document, in: catalogue)
-        return materialized(normalized(document, themeId: themeId, default: placement), default: placement, themeId: themeId)
+        return materialized(normalized(document, themeId: themeId, default: placement), default: placement,
+                            more: LineArtMapper.secondPlacements(for: document, in: catalogue), themeId: themeId)
     }
 
     /// `prepared(_:)` for a write to the entry `id`, and the id that entry has in the prepared document: the implicit
@@ -91,7 +92,7 @@ enum LineArtDocument {
         let ready = prepared(document, in: catalogue)
         let before = Set((document.lineArt ?? []).map(\.id))
         guard id == LineArtMapper.defaultID, !before.contains(id),
-              let written = ready.lineArt?.last(where: { !before.contains($0.id) && $0.fromTheme != nil }) else {
+              let written = ready.lineArt?.first(where: { !before.contains($0.id) && $0.fromTheme != nil }) else {
             return (ready, id)
         }
         return (ready, written.id)
@@ -100,12 +101,21 @@ enum LineArtDocument {
     /// theme-artwork D5, D11: a page whose `lineArt` is absent gets `placement` — its theme's default — written out as
     /// the one entry, under a new id and marked `fromTheme: themeId`, so an edit has an entry to act on (the edit then
     /// clears the mark). `[]`, entries, or no default leave the document as it was.
-    static func materialized(_ document: ActivityDocument, default placement: LineArtPlacement?, themeId: String?) -> ActivityDocument {
-        guard document.lineArt == nil, var placement else { return document }
-        placement.id = newID()
-        placement.fromTheme = themeId
+    ///
+    /// lesson-theme-picker D33: a design's `more` drawings (its `lineArtMore`) are written right after the default, each
+    /// under its own new id and the same mark, so the reading rule treats them alike and they are ordinary, editable
+    /// entries — the hills of `shepherd` survive an edit of its crook.
+    static func materialized(_ document: ActivityDocument, default placement: LineArtPlacement?,
+                             more: [LineArtPlacement] = [], themeId: String?) -> ActivityDocument {
+        guard document.lineArt == nil, let placement else { return document }
+        var entries: [LineArtPlacement] = []
+        for var entry in [placement] + more where entries.count < maxEntries {
+            entry.id = newID(avoiding: Set(entries.map(\.id)))
+            entry.fromTheme = themeId
+            entries.append(entry)
+        }
         var next = document
-        next.lineArt = [placement]
+        next.lineArt = entries
         return next
     }
 

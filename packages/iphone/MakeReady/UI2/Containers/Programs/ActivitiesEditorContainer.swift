@@ -294,7 +294,7 @@ struct ActivitiesEditorContainer: View {
 
     /// cover-designs D3: the sheet — every catalogue design as this lesson's cover, the current one ringed.
     private func themeSheet(onHidden: @escaping () -> Void) -> some View {
-        let items = Self.coverDesignSheetItems(AppState.shared.designCatalogue)
+        let items = Self.coverDesignSheetItems(AppState.shared.designCatalogue, lessonTheme: model.lessonThemeEntry)
         // line-art-editing D21: a tap only marks; Select applies and closes; Cancel closes with nothing changed.
         return ThemeSheet(title: "Cover themes", items: items, markedID: model.markedThemeID,
                           selectEnabled: model.themeSheetSelectEnabled, visible: model.themeSheetOpen,
@@ -333,7 +333,7 @@ struct ActivitiesEditorContainer: View {
     /// text-themes D3, D18: the Themes sheet — Blank slate, then every theme as this page; the page's own theme ringed.
     private func textThemeSheet(onHidden: @escaping () -> Void) -> some View {
         // line-art-editing D21: a tap only marks (Blank slate too); Select applies and closes; Cancel changes nothing.
-        ThemeSheet(title: "Text activity themes", items: Self.textThemeSheetItems(AppState.shared.designCatalogue), markedID: model.markedThemeID,
+        ThemeSheet(title: "Text activity themes", items: Self.textThemeSheetItems(AppState.shared.designCatalogue, lessonTheme: model.lessonThemeEntry), markedID: model.markedThemeID,
                    selectEnabled: model.themeSheetSelectEnabled, visible: model.themeSheetOpen,
                    onMark: { id in model.markTheme(id) },
                    onSelect: { Task { await model.confirmThemeSheet() } },
@@ -345,7 +345,7 @@ struct ActivitiesEditorContainer: View {
     /// bible-themes D5, D7: the Themes sheet on a Bible page — Blank slate, then the 24, each this page; its own theme ringed.
     private func bibleThemeSheet(onHidden: @escaping () -> Void) -> some View {
         // line-art-editing D21: a tap only marks; Select applies and closes; Cancel changes nothing.
-        ThemeSheet(title: "Bible activity themes", items: Self.bibleThemeSheetItems(AppState.shared.designCatalogue), markedID: model.markedThemeID,
+        ThemeSheet(title: "Bible activity themes", items: Self.bibleThemeSheetItems(AppState.shared.designCatalogue, lessonTheme: model.lessonThemeEntry), markedID: model.markedThemeID,
                    selectEnabled: model.themeSheetSelectEnabled, visible: model.themeSheetOpen,
                    onMark: { id in model.markTheme(id) },
                    onSelect: { Task { await model.confirmThemeSheet() } },
@@ -354,25 +354,47 @@ struct ActivitiesEditorContainer: View {
         }
     }
 
-    /// D11: the cover designs a picker lists — the catalogue's drawable ones, in served order.
-    fileprivate static func coverDesignSheetItems(_ catalogue: DesignCatalogue) -> [ThemeSheet<ThemeCard>.Item] {
-        catalogue.drawableCoverDesigns.map { .init(id: $0.id, title: themeTitle(CoverTheme(rawValue: $0.id))) }
+    /// lesson-theme-picker D42: the id of the lesson's own card — synthetic, never the underlying design's id.
+    static let lessonThemeItemID = "lesson-theme"
+
+    /// D7: the lesson's card, titled with the theme's name; leads each sheet in a themed lesson.
+    private static func lessonCardItem<Card: View>(_ theme: LessonThemeCreation.Theme) -> ThemeSheet<Card>.Item {
+        .init(id: lessonThemeItemID, title: theme.name)
+    }
+
+    /// D42: whether the page still has the lesson's piece — text and Bible by their stored theme id, a cover by its
+    /// `lessonTheme` and its design being the theme's own.
+    static func lessonCardIsChecked(document: ActivityDocument, kind: String, theme: LessonThemeCreation.Theme) -> Bool {
+        switch kind {
+        case "cover":
+            guard document.lessonTheme == theme.id, case .string(let design)? = document.raw[path: ["content", "theme"]] else { return false }
+            return design == theme.cover.design
+        case "text": return document.themeId == theme.text
+        case "bible": return document.themeId == theme.bible
+        default: return false
+        }
+    }
+
+    /// D11: the cover designs a picker lists — the catalogue's drawable ones, in served order; D7: the lesson's card first.
+    static func coverDesignSheetItems(_ catalogue: DesignCatalogue, lessonTheme: LessonThemeCreation.Theme? = nil) -> [ThemeSheet<ThemeCard>.Item] {
+        (lessonTheme.map { [lessonCardItem($0)] } ?? [])
+            + catalogue.drawableCoverDesigns.map { .init(id: $0.id, title: themeTitle(CoverTheme(rawValue: $0.id))) }
     }
 
     /// D5, D11: Blank slate first (the built-in `blank`, never served), then the catalogue's drawable Bible themes in
     /// served order.
-    static func bibleThemeSheetItems(_ catalogue: DesignCatalogue) -> [ThemeSheet<FlowThemeCard>.Item] {
+    static func bibleThemeSheetItems(_ catalogue: DesignCatalogue, lessonTheme: LessonThemeCreation.Theme? = nil) -> [ThemeSheet<FlowThemeCard>.Item] {
         let blank = BibleTheme.named("blank", in: catalogue).map { [ThemeSheet<FlowThemeCard>.Item(id: $0.id, title: "Blank slate")] } ?? []
         // The built-in catalogue holds Blank slate as an entry too; it leads once, whatever the catalogue.
-        return blank + catalogue.drawableBibleThemes.filter { $0.id != "blank" }.map { .init(id: $0.id, title: $0.name) }
+        return (lessonTheme.map { [lessonCardItem($0)] } ?? []) + blank + catalogue.drawableBibleThemes.filter { $0.id != "blank" }.map { .init(id: $0.id, title: $0.name) }
     }
 
     /// D6: Blank slate's card id — an action, not a theme id (`TextTheme.named` never knows it).
     static let blankSlateItemID = Model.blankSlateID
 
     /// D3, D18, D11: Blank slate first, then the catalogue's drawable text themes in served order.
-    static func textThemeSheetItems(_ catalogue: DesignCatalogue) -> [ThemeSheet<TextThemeCard>.Item] {
-        [.init(id: blankSlateItemID, title: "Blank slate")] + catalogue.drawableTextThemes.map { .init(id: $0.id, title: $0.name) }
+    static func textThemeSheetItems(_ catalogue: DesignCatalogue, lessonTheme: LessonThemeCreation.Theme? = nil) -> [ThemeSheet<TextThemeCard>.Item] {
+        (lessonTheme.map { [lessonCardItem($0)] } ?? []) + [.init(id: blankSlateItemID, title: "Blank slate")] + catalogue.drawableTextThemes.map { .init(id: $0.id, title: $0.name) }
     }
 
     /// D11: the theme ids the text Themes sheet lists besides Blank slate, as the app holds the catalogue.
@@ -421,12 +443,23 @@ struct ActivitiesEditorContainer: View {
     /// with the design's wash and every text on its defaults. Applied to a copy; the cover itself is untouched.
     @MainActor
     static func themeCardState(_ theme: CoverTheme, model: Model, app: AppState) -> CoverPage.State? {
-        guard let cover = model.cover else { return nil }
         let starter = CoverDesign.resolve(id: theme.rawValue, in: app.designCatalogue).starterStockId.flatMap { app.stockPhotos[$0]?.mediaId }
+        return coverCardState(model: model, app: app) { $0.applyDesign(theme, starterMediaId: starter) }
+    }
+
+    /// D7: the lesson's own card — this cover with the lesson's piece applied, as picking it would draw it.
+    @MainActor
+    static func lessonThemeCardState(_ lesson: LessonThemeCreation.Theme, model: Model, app: AppState) -> CoverPage.State? {
+        coverCardState(model: model, app: app) { $0.applyLessonTheme(lesson, stock: Array(app.stockPhotos.values)) }
+    }
+
+    @MainActor
+    private static func coverCardState(model: Model, app: AppState, apply: (CoverEditModel) -> Void) -> CoverPage.State? {
+        guard let cover = model.cover else { return nil }
         // D29: a card shows the design alone — absent lineArt gives a line-art design its default and any other none.
         let ownArtOnly = model.document.updating { $0[path: ["content", "lineArt"]] = nil }
         let preview = CoverEditModel(document: ownArtOnly, lessonTitle: cover.lessonTitle, catalogue: app.designCatalogue)
-        preview.applyDesign(theme, starterMediaId: starter)
+        apply(preview)
         guard case .cover(let content) = preview.document.renderable else { return nil }
         let context = ActivityThumbnail.lessonContext(model.lessonId)
         return ActivityViewerMapper.coverState(
@@ -664,9 +697,11 @@ struct ActivitiesEditorContainer: View {
                            onEdit: @escaping () -> Void) -> some View {
         switch kind {
         case .poll:
-            ScrollView { PollActivityScreen(state: PollActivityMapper.state(pollContent(of: document)), onEdit: onEdit) }
+            let state = PollActivityMapper.state(pollContent(of: document), ground: document.storedGround, style: document.pageStyle)
+            ScrollView { PollActivityScreen(state: state, onEdit: onEdit) }
         case .write:
-            ScrollView { WriteActivityScreen(state: WriteActivityMapper.state(writeContent(of: document)), onEdit: onEdit) }
+            let state = WriteActivityMapper.state(writeContent(of: document), ground: document.storedGround, style: document.pageStyle)
+            ScrollView { WriteActivityScreen(state: state, onEdit: onEdit) }
         case .youtube:
             let state = youtubeState(activityId: activityId, fallback: document, app: app)
             // Owner walk 2026-12-12: a new YouTube activity (no video yet, C-162) never scrolls; a filled one (C-167)
@@ -676,7 +711,7 @@ struct ActivitiesEditorContainer: View {
             } else {
                 // editor-thumb-and-bar: the zero state draws a fixed 775-tall page; laid over the room the screen
                 // gives (never sizing it), it stays centred there and can never push the chips rail down.
-                Token.backgroundAlt
+                ActivityPageStyle.groundColor(state.ground)
                     .overlay { YoutubeActivityScreen(state: state, onEdit: onEdit) }
                     .clipped()
             }
@@ -715,8 +750,10 @@ struct ActivitiesEditorContainer: View {
                              app: AppState) -> YoutubeActivityScreen.State {
         let activity = app.activities[activityId]
         var videoId = ""
-        if case .youtube(let clip) = (activity?.document ?? fallback).renderable { videoId = clip.youtubeVideoId }
-        return YoutubeActivityMapper.state(videoId: videoId, summary: activity?.youtube, activityTitle: activity?.title ?? "")
+        let document = activity?.document ?? fallback
+        if case .youtube(let clip) = document.renderable { videoId = clip.youtubeVideoId }
+        return YoutubeActivityMapper.state(videoId: videoId, summary: activity?.youtube, activityTitle: activity?.title ?? "",
+                                           ground: document.storedGround)
     }
 
     /// The write a document holds; an empty one when it holds none.
@@ -2770,10 +2807,15 @@ struct ActivitiesEditorContainer: View {
         private func rebuildThemeCards() {
             themeCardsKey = themeCardsKeyNow()
             themeCardBuilds += 1
-            themeCards = Dictionary(uniqueKeysWithValues: themeSheetApp.designCatalogue.drawableCoverDesigns.compactMap { entry in
+            var cards = Dictionary(uniqueKeysWithValues: themeSheetApp.designCatalogue.drawableCoverDesigns.compactMap { entry in
                 ActivitiesEditorContainer.themeCardState(CoverTheme(rawValue: entry.id), model: self, app: themeSheetApp)
                     .map { (entry.id, $0) }
             })
+            if let lesson = lessonThemeEntry {
+                cards[ActivitiesEditorContainer.lessonThemeItemID] =
+                    ActivitiesEditorContainer.lessonThemeCardState(lesson, model: self, app: themeSheetApp)
+            }
+            themeCards = cards
         }
 
         /// What a card draws that a design tap does not change: the cover's image and words, and the starters held.
@@ -3015,8 +3057,23 @@ struct ActivitiesEditorContainer: View {
 
         /// What the page has now, in the open sheet's ids.
         private var currentThemeID: String? {
+            if let lesson = lessonThemeEntry,
+               ActivitiesEditorContainer.lessonCardIsChecked(document: document, kind: sheetKind, theme: lesson) {
+                return ActivitiesEditorContainer.lessonThemeItemID
+            }
             if canvasContent == .cover { return cover?.theme.rawValue }
             return document.flow != nil ? bibleThemeSelectedId : textThemeSelectedId
+        }
+
+        /// lesson-theme-picker D7, D40: the lesson's theme as this editor knows it; nil for none or an id the catalogue lacks (D39).
+        var lessonThemeEntry: LessonThemeCreation.Theme? {
+            designCatalogue.lessonTheme(themeSheetApp.lessonThemeId(forLesson: lessonId, versionId: lessonVersionId))
+        }
+
+        /// The kind the open sheet's page is, in `lessonCardIsChecked`'s words.
+        private var sheetKind: String {
+            if canvasContent == .cover { return "cover" }
+            return document.flow != nil ? "bible" : "text"
         }
 
         /// A card tapped: it only becomes the marked one — no document change, no save.
@@ -3037,7 +3094,9 @@ struct ActivitiesEditorContainer: View {
                 }
             } else if let id = markedThemeID {
                 selectedLineArtID = nil
-                if canvasContent == .cover {
+                if id == ActivitiesEditorContainer.lessonThemeItemID {
+                    await selectLessonTheme(app: app)
+                } else if canvasContent == .cover {
                     await selectDesign(CoverTheme(rawValue: id), app: app)
                 } else if document.flow != nil {
                     await selectBibleTheme(id, app: app)
@@ -3049,6 +3108,30 @@ struct ActivitiesEditorContainer: View {
             }
             markedThemeID = nil
             await closeThemeSheet(opensEmptyBox: canvasContent != .cover && document.flow == nil)
+        }
+
+        /// D7, D42: the lesson's card — re-applies the lesson's piece for this page's kind (the cover in full, D31).
+        /// Text and Bible pages keep `lessonTheme`; a cover gets it back with the lesson's design.
+        private func selectLessonTheme(app: AppState) async {
+            guard let lesson = lessonThemeEntry else { return }
+            if canvasContent == .cover {
+                guard phase == .ready, coverPageMode == .edit else { WatchLog.note("editor: lesson card refused (cover not in Edit)"); return }
+                await loadStockForSheet(app: app)
+                editCover { $0.applyLessonTheme(lesson, stock: Array(app.stockPhotos.values)) }
+            } else if document.flow != nil {
+                guard takesBibleThemes else { WatchLog.note("editor: lesson card refused (page takes no Bible themes)"); return }
+                document = LessonThemeCreation.themed(document, kind: "bible", theme: lesson, stock: Array(app.stockPhotos.values), in: designCatalogue)
+                refreshBibleThemeCards()
+            } else {
+                guard takesTextThemes else { WatchLog.note("editor: lesson card refused (page takes no text themes)"); return }
+                document = LessonThemeCreation.themed(document, kind: "text", theme: lesson, stock: Array(app.stockPhotos.values), in: designCatalogue)
+                refreshTextThemeCards()
+                // Same starter step as picking the theme's own card (D14): a photo theme whose stock list isn't loaded yet.
+                if let theme = TextTheme.named(lesson.text, in: designCatalogue),
+                   Self.starterStockID(of: theme) != nil, document.background.image == nil {
+                    await placeTextStarter(for: theme, app: app)
+                }
+            }
         }
 
         /// Cancel (and the dim, and a drag down): closes with nothing applied and nothing saved.
@@ -3150,6 +3233,10 @@ struct ActivitiesEditorContainer: View {
                 guard let theme = TextTheme.named(entry.id, in: catalogue) else { continue }
                 cards[theme.id] = TextThemeCard.state(theme, page: page, stock: stock, media: media, catalogue: catalogue)
             }
+            if let lesson = lessonThemeEntry, let theme = TextTheme.named(lesson.text, in: catalogue) {
+                cards[ActivitiesEditorContainer.lessonThemeItemID] =
+                    TextThemeCard.state(theme, page: page, stock: stock, media: media, catalogue: catalogue)
+            }
             textThemeCards = cards
         }
 
@@ -3206,9 +3293,14 @@ struct ActivitiesEditorContainer: View {
             let catalogue = designCatalogue
             let themes = [BibleTheme.named("blank", in: catalogue)].compactMap { $0 }
                 + catalogue.drawableBibleThemes.filter { $0.id != "blank" }.compactMap { BibleTheme.named($0.id, in: catalogue) }
-            bibleThemeCards = Dictionary(uniqueKeysWithValues: themes.map { theme in
+            var cards = Dictionary(uniqueKeysWithValues: themes.map { theme in
                 (theme.id, FlowThemeCard.state(theme, page: document, stock: stock, media: media, catalogue: catalogue))
             })
+            if let lesson = lessonThemeEntry, let theme = BibleTheme.named(lesson.bible, in: catalogue) {
+                cards[ActivitiesEditorContainer.lessonThemeItemID] =
+                    FlowThemeCard.state(theme, page: document, stock: stock, media: media, catalogue: catalogue)
+            }
+            bibleThemeCards = cards
         }
 
         private func refreshBibleThemeCards() {
@@ -4188,7 +4280,7 @@ struct AnyRandomNumberGenerator: RandomNumberGenerator {
 // MARK: - ThemeSheet hosting (cover-designs D3, D19)
 
 /// One card's picture: the cover page at the player's 440 × 956 wu, scaled to the card's width.
-private struct ThemeCard: View {
+struct ThemeCard: View {
     let state: CoverPage.State?
 
     var body: some View {

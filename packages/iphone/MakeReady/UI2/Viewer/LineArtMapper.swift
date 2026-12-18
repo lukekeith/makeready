@@ -70,17 +70,36 @@ enum LineArtMapper {
                                      default: defaultPlacement(for: document, in: catalogue))
     }
 
+    /// lesson-theme-picker D33: a cover design's `lineArtMore` as placements (id `design`, unmarked) — what
+    /// `LineArtDocument.materialized` writes out after the default. Empty for any page but a cover.
+    static func secondPlacements(for document: ActivityDocument, in catalogue: DesignCatalogue) -> [LineArtPlacement] {
+        guard case .cover(let content) = document.renderable else { return [] }
+        return CoverDesign.resolve(id: content.theme.rawValue, in: catalogue).lineArtMore.map { placement(artKey: $0.artKey, item: $0.item) }
+    }
+
     /// D14, D7: a cover's drawings, by the same rule, from its decoded content.
     static func items(for content: CoverContent, in catalogue: DesignCatalogue) -> [LineArtLayer.Item] {
-        LineArtDocument.drawn(entries: content.lineArt, themeId: content.theme.rawValue,
-                              default: placement(defaultOf: content.theme, in: catalogue))
-            .map(item)
+        let drawn = LineArtDocument.drawn(entries: content.lineArt, themeId: content.theme.rawValue,
+                                          default: placement(defaultOf: content.theme, in: catalogue))
+        return withSecondDrawings(drawn.map(item), of: content.theme, in: catalogue)
+    }
+
+    /// lesson-theme-picker D33: a design's `lineArtMore` drawings follow its default drawing, wherever that is drawn —
+    /// the page places only the items it is given.
+    private static func withSecondDrawings(_ items: [LineArtLayer.Item], of theme: CoverTheme,
+                                           in catalogue: DesignCatalogue) -> [LineArtLayer.Item] {
+        guard let first = items.firstIndex(where: { $0.id == defaultID }) else { return items }
+        let more = CoverDesign.resolve(id: theme.rawValue, in: catalogue).lineArtMore.map(\.item)
+        var result = items
+        result.insert(contentsOf: more, at: first + 1)
+        return result
     }
 
     /// The items a page draws — `placements(for:)` as layer items. theme-artwork D10: on a Bible page a drawing whose box
     /// lies wholly at or below the page's bottom (its blocks' height, at least 956) is left out; it stays in the document.
     static func items(for document: ActivityDocument, in catalogue: DesignCatalogue) -> [LineArtLayer.Item] {
-        let items = placements(for: document, in: catalogue).map(item)
+        var items = placements(for: document, in: catalogue).map(item)
+        if case .cover(let content) = document.renderable { items = withSecondDrawings(items, of: content.theme, in: catalogue) }
         guard document.flow != nil, let stack = BibleScripture.stack(of: document) else { return items }
         let bottom = CGFloat(stack.height)
         return items.filter { $0.lineArtBounds.minY < bottom }

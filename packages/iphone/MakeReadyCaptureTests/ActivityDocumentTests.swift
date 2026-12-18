@@ -2,6 +2,29 @@ import XCTest
 @testable import MakeReady
 
 final class ActivityDocumentTests: XCTestCase {
+    func testASaveKeepsTheStyleTheMarkerAndTheGround() {
+        let opened = ActivityDocument.poll(.empty, background: "#2D5A50").updating { raw in
+            raw[path: ["style"]] = .object(["ink": .string("#F3EAD6"), "accent": .string("#C9A96A"), "font": .string("classic")])
+            raw[path: ["lessonTheme"]] = .string("evergreen")
+        }
+        var content = PollContent.empty
+        content.question = "Where did you notice God this week?"
+        let saved = ActivityDocument.poll(content, background: opened.background.color, previous: opened)
+        XCTAssertEqual(saved.pageStyle, ActivityPageStyle(ink: "#F3EAD6", accent: "#C9A96A", font: "classic"))
+        XCTAssertEqual([saved.lessonTheme, saved.background.color], ["evergreen", "#2D5A50"])
+        XCTAssertNil(ActivityDocument.poll(content, background: "#2D5A50", previous: nil).raw[path: ["style"]])
+        XCTAssertEqual(ActivityDocument.write(.empty, background: "#1A2E25", previous: opened).pageStyle?.ink, "#F3EAD6")
+        XCTAssertEqual(ActivityDocument.youtube(videoId: "abc", startSeconds: 5, previous: opened, background: "#1F3B2F", videoTitle: "T").lessonTheme, "evergreen")
+        XCTAssertNil(opened.updating { $0[path: ["style"]] = .object(["ink": .string("#FFFFFF")]) }.pageStyle)
+        let pale = ActivityDocument.poll(.empty, background: "#EBE7C6").background
+        for kind in ["poll", "write", "youtube"] { XCTAssertEqual(ActivitiesEditorMapper.toolbarTone(forKind: kind, background: pale, in: .builtIn), .dark, kind) }
+    }
+
+    func testStoredGroundIsNilWhenTheDocumentStoresNone() {
+        XCTAssertEqual(ActivityDocument.poll(.empty, background: "#2D5A50").storedGround, "#2D5A50")
+        XCTAssertNil(ActivityDocument(raw: .object(["kind": .string("poll")])).storedGround)
+    }
+
     private enum Fixture {
         static let quiz = #"""
         {"schemaVersion":1,"kind":"quiz","background":{"color":"#000000"},"content":{"type":"quiz"},"actions":[]}

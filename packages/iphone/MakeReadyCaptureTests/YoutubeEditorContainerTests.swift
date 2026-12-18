@@ -11,12 +11,14 @@ final class YoutubeEditorContainerTests: XCTestCase {
 
     typealias Lookup = (String, String) async throws -> YouTubeLookupOutcome
 
-    private func model(saved: String, start: Double? = nil, summary: YouTubeSummary? = nil, lookup: Lookup? = nil) -> YoutubeEditorContainer.Model {
+    private func model(saved: String, start: Double? = nil, summary: YouTubeSummary? = nil, lookup: Lookup? = nil,
+                        marked: Bool = false) -> YoutubeEditorContainer.Model {
         let app = AppState()
         app.lessonVersions.upsert(LessonVersion(id: "v1", lessonId: "l1", enrollmentId: nil, number: 1, status: .draft,
                                                 title: nil, estimatedSeconds: nil, publishedAt: nil))
-        let document = ActivityDocument.youtube(videoId: saved, startSeconds: start.map { Int($0) }, previous: nil,
+        var document = ActivityDocument.youtube(videoId: saved, startSeconds: start.map { Int($0) }, previous: nil,
                                                 background: "#123456", videoTitle: "")
+        if marked { document = document.updating { $0[path: ["lessonTheme"]] = .string("evergreen") } }
         app.activities.upsert(ContentActivity(id: "y", lessonVersionId: "v1", activityKey: "k", position: 0, kind: "youtube",
                                               title: "YouTube", document: document, estimatedSeconds: nil, youtube: summary))
         let scripted: Lookup = { [unowned self] url, _ in
@@ -105,6 +107,13 @@ final class YoutubeEditorContainerTests: XCTestCase {
         XCTAssertEqual(actions.saved?.title, "Genesis")
         guard case .youtube(let clip)? = actions.saved?.document.renderable else { return XCTFail() }
         XCTAssertEqual(clip.youtubeVideoId, "GQI72THyO5I"); XCTAssertEqual(clip.startSeconds, 90); XCTAssertTrue(popped)
+    }
+
+    func testAYoutubeSaveKeepsTheMarkerAndTheGround() async {
+        script = .found(videoId: "GQI72THyO5I", startSeconds: 90, summary: .genesis)
+        let m = model(saved: "", marked: true)
+        m.linkChanged("https://youtu.be/GQI72THyO5I?t=90"); await m.settle(); await m.save()
+        XCTAssertEqual([actions.saved?.document.lessonTheme, actions.saved?.document.background.color], ["evergreen", "#123456"])
     }
 
     func testSaveFailureReportsAndStays() async {

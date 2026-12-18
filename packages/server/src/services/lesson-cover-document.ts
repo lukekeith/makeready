@@ -4,7 +4,7 @@
  * `CoverTheme.catalogue` / `CoverDesign.of` in `MakeReadyUI/CoverPage.swift`; the catalogue is
  * `data/design-catalogue.json` (D19) and `test/lesson-cover-document.test.ts` pins it.
  */
-import { getDesignCatalogue } from './design-catalogue.service.js'
+import { getDesignCatalogue, type CatalogueLessonTheme } from './design-catalogue.service.js'
 import { coverFallback } from './lesson-version.service.js'
 
 /** The activity title of every cover the server inserts. */
@@ -77,5 +77,25 @@ export function coverDocumentForDesign(input: { designId: string; mediaId: strin
   }
   if (input.mediaId) doc.background.image = { mediaId: input.mediaId, focal: { x: 0.5, y: 0.5 } }
   if (chosen.wash) doc.background.wash = { color: chosen.wash.color, opacity: chosen.wash.opacity }
+  return doc
+}
+
+/**
+ * lesson-theme-picker D31: the new cover built by the proof's rules for a lesson theme — its cover design, its starter
+ * photo with the tint as the wash (or the design's own wash), or a solid ground; `lessonTheme` marks the theme.
+ */
+export function coverDocumentForLessonTheme(input: { theme: CatalogueLessonTheme; mediaId: string | null; title: string | null }) {
+  const { theme } = input
+  const design = coverDesign(theme.cover.design)
+  if (!design) throw new Error(`unknown cover design ${theme.cover.design}`)
+  const tone = theme.cover.tone
+  const doc = { ...newCoverDocument(input.title), lessonTheme: theme.id }
+  doc.content.theme = design.id
+  if (design.solidColor || !input.mediaId) doc.background = { color: tone ?? theme.palette.base }
+  else {
+    doc.background.image = { mediaId: input.mediaId, focal: { x: 0.5, y: 0.5 } }
+    if (tone) doc.background.wash = { color: tone, opacity: 0.78 }
+    else if (design.wash) doc.background.wash = { color: design.wash.color, opacity: design.wash.opacity }
+  }
   return doc
 }

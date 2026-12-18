@@ -43,6 +43,10 @@ interface Envelope {
   actions?: unknown[]
   fallbackTitle?: string
   fallbackBody?: string
+  /** lesson-theme-picker D24: the resolved look of a poll or write page (any other kind refuses it). */
+  style?: { ink: string; accent: string; font: string }
+  /** lesson-theme-picker D19: the id of the lesson theme the page was made in. */
+  lessonTheme?: string
 }
 
 function envelope(kind: string, content: unknown, e: Envelope = {}) {
@@ -55,6 +59,8 @@ function envelope(kind: string, content: unknown, e: Envelope = {}) {
     },
     content,
     ...(e.actions ? { actions: e.actions } : {}),
+    ...(e.style ? { style: e.style } : {}),
+    ...(e.lessonTheme ? { lessonTheme: e.lessonTheme } : {}),
     chrome: { topAction: 'none' },
     fallback: { title: e.fallbackTitle ?? 'A new activity', body: e.fallbackBody ?? 'Update the app to see this.' },
   }

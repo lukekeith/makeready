@@ -1,3 +1,4 @@
+import { markTone, parseColour } from '../viewer/ground'
 import type { ClientPreviewPayload as PreviewPayload } from '@makeready/document'
 
 type YouTubeInfo = PreviewPayload['activities'][number]['youtube']
@@ -19,9 +20,12 @@ export function youTubeEmbedUrl(content: YouTubeDocument['content'], muted: bool
 /** A YouTube page: the embedded player, or a card naming the video when it cannot be embedded or has no id yet. */
 export function YouTubePage({ document, youtube, muted }: { document: YouTubeDocument; youtube: YouTubeInfo; muted: boolean }) {
   const { content } = document
+  // D44: the title and channel are toned by the ground they sit on; a page with no ground is light.
+  const ground = document.background?.color ? parseColour(document.background.color) : null
+  const tone = ground ? markTone(ground) : 'light'
   const embeddable = content.youtubeVideoId !== '' && youtube?.embeddable !== false
   return (
-    <div className="youtube-page" data-testid="youtube-page" style={{ background: document.background?.color }}>
+    <div className="youtube-page" data-testid="youtube-page" data-tone={tone} style={{ background: document.background?.color }}>
       {embeddable ? (
         <div className="youtube-stack">
           <iframe

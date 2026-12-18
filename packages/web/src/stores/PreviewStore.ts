@@ -26,6 +26,10 @@ export interface DesignCatalogue {
   textThemes: Record<string, any>[]
   bibleThemes: Record<string, any>[]
   coverDesigns: Record<string, any>[]
+  /** D17: lesson-only lists; absent from an older server's catalogue. */
+  lessonThemes?: Record<string, any>[]
+  lessonTextThemes?: Record<string, any>[]
+  lessonBibleThemes?: Record<string, any>[]
 }
 
 /** Loads the preview's two reads, C3 and C5. Every request is a GET: a preview never writes (§web). */

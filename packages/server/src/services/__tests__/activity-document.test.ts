@@ -667,6 +667,27 @@ describe('text and Bible theme (text-themes)', () => {
   })
 })
 
+describe('lesson theme and page style (lesson-theme-picker)', () => {
+  const env = (kind: string, content: unknown, extra: Record<string, unknown> = {}) => ({
+    schemaVersion: 1, kind, background: { color: '#2D5A50' }, content, chrome: { topAction: 'none' }, fallback: { title: 'x', body: 'y' }, ...extra,
+  })
+  const poll = { type: 'poll', prompt: { text: 'Q' }, options: [] }
+  const canvas = { type: 'canvas', verticalAnchor: 'center', objects: [] }
+  const style = { ink: '#F3EAD6', accent: '#C9A96A', font: 'classic' }
+
+  it('style is for poll and write only; lessonTheme is for any kind, by form', () => {
+    const ok = parseActivityDocument(env('poll', poll, { style, lessonTheme: 'evergreen' }), 'poll')
+    expect(ok.ok && [(ok.document as any).style, (ok.document as any).lessonTheme]).toEqual([style, 'evergreen'])
+    expect(parseActivityDocument(env('write', { type: 'write', prompt: { text: 'Q' } }, { style }), 'write').ok).toBe(true)
+    expect(parseActivityDocument(env('text', canvas, { style }), 'text')).toEqual({ ok: false, code: 'VALIDATION', error: 'style: only poll and write pages take a style' })
+    for (const bad of [{ ...style, ink: '#FFF' }, { ...style, font: 'comic' }, { ink: '#000000' }]) {
+      expect(parseActivityDocument(env('poll', poll, { style: bad }), 'poll')).toMatchObject({ ok: false, code: 'VALIDATION' })
+    }
+    expect(parseActivityDocument(env('text', canvas, { lessonTheme: 'not-in-any-catalogue' }), 'text').ok).toBe(true)
+    expect(parseActivityDocument(env('poll', poll, { lessonTheme: 'Bad Id' }), 'poll').ok).toBe(false)
+  })
+})
+
 describe('content.lineArt', () => {
   const entry = (over: Record<string, unknown> = {}) => ({
     id: 'a1', artKey: 'dove', name: 'Dove', kind: 'object', w: 169.7, h: 212,

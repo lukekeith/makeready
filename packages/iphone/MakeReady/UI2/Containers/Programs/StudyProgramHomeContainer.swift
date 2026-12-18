@@ -32,6 +32,8 @@ struct StudyProgramHomeContainer: View {
     @State private var activeDay = 1
     /// D9: one add in flight.
     @State private var addingLesson = false
+    /// lesson-theme-picker D1: the Lesson theme sheet's part of the page; made on the first **+**.
+    @State private var themeFlow: ThemeSheetFlow?
     /// program-lesson-add-activity D15: one delete in flight.
     @State private var deletingLesson = false
     /// D16: the lesson the chevron was tapped on — held so a background reload can't retarget the action.
@@ -113,7 +115,7 @@ struct StudyProgramHomeContainer: View {
                             let programName = AppState.shared.programs[programId]?.name ?? name
                             navigator.push(.enrollmentHome(id: enrollments[index].id, name: programName))
                         },
-                        onAddLesson: { Task { await addLesson() } },
+                        onAddLesson: { openThemeSheet() },
                         // lesson-sort D5/D15: the Lessons header's sort glyph pushes the sort page.
                         onSortLessons: { navigator.push(.lessonSort(programId: programId)) },
                         // D7/OQ-11: select the chip and bring that day's card into view.
@@ -251,6 +253,11 @@ struct StudyProgramHomeContainer: View {
             Task { await openPicked(item) }
         }
         .coverViewerPresentation(url: viewerURL, sourceFrame: coverFrame.frame, accessibilityLabel: "Program cover", onClose: { viewerURL = nil })
+        // D1, D48: the sheet a **+** opens; Select creates the lesson, Cancel creates nothing.
+        .lessonThemeSheet(isPresented: themeFlow?.isOpen ?? false, generation: themeFlow?.openings ?? 0,
+                          lessons: app.lessonsFor(programId: programId),
+                          onSelect: { theme in Task { await themeFlow?.confirm(theme: theme) } },
+                          onCancel: { themeFlow?.cancel() })
         .task { await reload() }
         .task(id: Self.imageURLs(mapped)) {
             if await UI2ImageLoader.seed(Self.imageURLs(mapped), context: "StudyProgramHomeContainer") { imagesSeeded += 1 }
@@ -386,23 +393,35 @@ struct StudyProgramHomeContainer: View {
 
     // MARK: - Lessons + (D9)
 
+    /// D1: **+** opens the Lesson theme sheet; the lesson is created by its Select.
+    private func openThemeSheet() {
+        guard !addingLesson, AppState.shared.programs[programId] != nil else { return }
+        if themeFlow == nil {
+            themeFlow = ThemeSheetFlow(add: { theme in try await addLesson(theme: theme) },
+                                       onFailure: { error, retry in surfaceAddFailure(error, retry: retry) })
+        }
+        themeFlow?.open()
+    }
+
+    /// D9: today's guarded add, now in `theme` (nil = none); the page reloads after it.
     @MainActor
-    private func addLesson() async {
+    private func addLesson(theme: String?) async throws {
         guard !addingLesson, AppState.shared.programs[programId] != nil else { return }
         addingLesson = true
         defer { addingLesson = false }
-        do {
-            _ = try await ProgramActions().addLesson(programId: programId)
-            await reload()
-        } catch {
-            switch Self.loadFailure(for: error) {
-            case .cancelled: return
-            case .signOut: await signOut()
-            case .gone, .failed:
-                AppState.shared.recordError(error, context: "StudyProgramHomeContainer.addLesson", surface: true,
-                                            friendlyMessage: Self.addLessonFailedMessage,
-                                            retry: { Task { await addLesson() } })
-            }
+        _ = try await ProgramActions().addLesson(programId: programId, theme: theme)
+        await reload()
+    }
+
+    /// D47: a failed add shows the banner; its Retry re-posts with the same theme, the sheet staying closed.
+    @MainActor
+    private func surfaceAddFailure(_ error: Error, retry: @escaping () -> Void) {
+        switch Self.loadFailure(for: error) {
+        case .cancelled: return
+        case .signOut: Task { await signOut() }
+        case .gone, .failed:
+            AppState.shared.recordError(error, context: "StudyProgramHomeContainer.addLesson", surface: true,
+                                        friendlyMessage: Self.addLessonFailedMessage, retry: retry)
         }
     }
 
@@ -667,4 +686,50 @@ struct StudyProgramHomeContainer: View {
 /// A cover's last reported frame, read on demand and never observed — so reporting it re-renders nothing.
 final class CoverFrameBox {
     var frame: CGRect?
+}
+
+// MARK: - The Lesson theme sheet's flow (lesson-theme-picker D1, D4, D47)
+
+extension StudyProgramHomeContainer {
+    /// Owns the sheet's part of the page: open, cancel, and Select — which closes at once, then creates once.
+    @Observable
+    @MainActor
+    final class ThemeSheetFlow {
+        private(set) var isOpen = false
+        /// Counts openings, so each one builds its own sheet model (D41).
+        private(set) var openings = 0
+        @ObservationIgnored private var creating = false
+        @ObservationIgnored private let add: (String?) async throws -> Void
+        @ObservationIgnored private let onFailure: (Error, @escaping () -> Void) -> Void
+
+        /// `add` creates the lesson in a theme id (nil = none); `onFailure` gets the error and a retry that re-posts it.
+        init(add: @escaping (String?) async throws -> Void, onFailure: @escaping (Error, @escaping () -> Void) -> Void) {
+            self.add = add
+            self.onFailure = onFailure
+        }
+
+        func open() {
+            openings += 1
+            isOpen = true
+        }
+
+        func cancel() { isOpen = false }
+
+        /// D4, D47: closes at once, then creates; a second call while one runs does nothing.
+        func confirm(theme: String?) async {
+            isOpen = false
+            await create(theme)
+        }
+
+        private func create(_ theme: String?) async {
+            guard !creating else { return }
+            creating = true
+            defer { creating = false }
+            do {
+                try await add(theme)
+            } catch {
+                onFailure(error) { [weak self] in Task { await self?.create(theme) } }
+            }
+        }
+    }
 }

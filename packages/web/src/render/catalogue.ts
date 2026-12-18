@@ -12,7 +12,11 @@ export type PageKind = 'text' | 'bible' | (string & {})
  */
 export function lookupTheme(catalogue: DesignCatalogue, pageKind: PageKind, id: string | null | undefined): CatalogueEntry | null {
   if (!id) return null
-  const themes = pageKind === 'text' ? catalogue.textThemes : pageKind === 'bible' ? catalogue.bibleThemes : []
+  // D10, D17: `lt-` ids live in the lesson-only lists, and text and Bible share them, so the kinds never cross.
+  const themes =
+    pageKind === 'text' ? [...catalogue.textThemes, ...(catalogue.lessonTextThemes ?? [])]
+    : pageKind === 'bible' ? [...catalogue.bibleThemes, ...(catalogue.lessonBibleThemes ?? [])]
+    : []
   return themes.find((t) => t.id === id) ?? null
 }
 

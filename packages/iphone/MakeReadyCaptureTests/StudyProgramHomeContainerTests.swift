@@ -6,6 +6,28 @@ import XCTest
 /// ui2-programs D5/D7/D10: the program page's pure decisions.
 @MainActor
 final class StudyProgramHomeContainerTests: XCTestCase {
+    /// D1, D4, D47: Cancel creates nothing; Select closes at once and creates once with the marked theme; Retry re-posts it.
+    func testSelectCreatesOnceWithTheMarkedThemeAndRetryRepostsIt() async {
+        struct Boom: Error {}
+        var posted: [String?] = []; var fail = false; var retry: (() -> Void)?
+        let flow = StudyProgramHomeContainer.ThemeSheetFlow(
+            add: { theme in posted.append(theme); try await Task.sleep(nanoseconds: 20_000_000); if fail { throw Boom() } },
+            onFailure: { _, again in retry = again })
+        flow.open(); flow.cancel()
+        XCTAssertFalse(flow.isOpen); XCTAssertTrue(posted.isEmpty)
+        flow.open()
+        async let first: Void = flow.confirm(theme: "evergreen")
+        async let second: Void = flow.confirm(theme: "evergreen")
+        _ = await (first, second)
+        XCTAssertEqual(posted, ["evergreen"]); XCTAssertFalse(flow.isOpen)
+        await flow.confirm(theme: nil)
+        fail = true
+        await flow.confirm(theme: "garden")
+        fail = false; retry?()
+        try? await Task.sleep(nanoseconds: 80_000_000)
+        XCTAssertEqual(posted, ["evergreen", nil, "garden", "garden"]); XCTAssertFalse(flow.isOpen)
+    }
+
     func testLoadFailureClassification() {
         XCTAssertEqual(StudyProgramHomeContainer.loadFailure(for: APIHTTPError(status: 404, message: nil)), .gone)
         XCTAssertEqual(StudyProgramHomeContainer.loadFailure(for: APIError.unauthorized), .signOut)

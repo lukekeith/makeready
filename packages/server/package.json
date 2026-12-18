@@ -20,6 +20,7 @@
     "data:starters": "tsx src/scripts/starters-from-backgrounds.ts",
     "data:lesson-covers": "tsx src/scripts/lesson-covers-backfill.ts",
     "data:line-art": "tsx src/scripts/line-art-sync.ts",
+    "catalogue:generate": "tsx scripts/lesson-themes/generate.mjs",
     "lint": "eslint . --ext ts --report-unused-disable-directives --max-warnings 0",
     "test": "vitest",
     "test:run": "vitest run",

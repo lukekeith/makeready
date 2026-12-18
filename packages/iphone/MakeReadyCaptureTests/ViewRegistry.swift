@@ -2419,7 +2419,9 @@ private func buildCaptureViewPart8(_ fixture: CaptureFixture, authManager: AuthM
                 metaUnit: c.metaUnit,
                 showsDayLabel: c.showsDayLabel ?? false, // §4 #11: the contract's default
                 onSort: c.onSort == true ? {} : nil, // lesson-polish D5: true = the host set it
-                sortEnabled: c.sortEnabled ?? true
+                sortEnabled: c.sortEnabled ?? true,
+                themeName: c.themeName, // lesson-theme-picker D13: nil = no theme label
+                themeColor: c.themeColor
             ),
             // C-063 §1 dev 3: the card is full-bleed at the host's width — the frame-local
             // source is 440 wide, so the master width is 440 with no horizontal margin (its
@@ -4744,7 +4746,15 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
                 question: c.question ?? "",
                 description: c.description ?? "",
                 choice: c.choice ?? "one",
-                answers: c.answers ?? []
+                answers: c.answers ?? [],
+                // §2 Page ground and style: all three default nil = today's look. `style` reads
+                // the widened `style` field's object shape (ink, accent, font).
+                ground: c.ground,
+                style: c.style?.flowTheme.flatMap { theme in
+                    guard let ink = theme.ink, let accent = theme.accent, let font = theme.font else { return nil }
+                    return MakeReadyUI.ActivityPageStyle(ink: ink, accent: accent, font: font)
+                },
+                selectedIndex: c.selectedIndex
             )
         ))
     case "screen.2.0.poll-editor":
@@ -4778,8 +4788,18 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
             throw ViewRegistryError.unknownView("component.ui2.C-166: missing props.title")
         }
         // §2: width-driven; "Designed width is 408" (440 − 2 × space-page-margin).
+        // write-activity §9: `ground` and `style` default nil = today's look. `style` reads the
+        // widened `style` field's object shape (ink, accent, font).
         return declareCase(
-            MakeReadyUI.WriteActivityView(title: title, description: c.description),
+            MakeReadyUI.WriteActivityView(
+                title: title,
+                description: c.description,
+                ground: c.ground,
+                style: c.style?.flowTheme.flatMap { theme in
+                    guard let ink = theme.ink, let accent = theme.accent, let font = theme.font else { return nil }
+                    return MakeReadyUI.ActivityPageStyle(ink: ink, accent: accent, font: font)
+                }
+            ),
             PreviewFrame(width: 408)
         )
     case "screen.2.0.write-editor":
@@ -4814,7 +4834,14 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
         return AnyView(MakeReadyUI.WriteActivityScreen(
             state: .init(
                 title: c.title ?? "",
-                description: c.description ?? ""
+                description: c.description ?? "",
+                // §9 Lesson theme: both default nil = today's look. `style` reads the widened
+                // `style` field's object shape (ink, accent, font).
+                ground: c.ground,
+                style: c.style?.flowTheme.flatMap { theme in
+                    guard let ink = theme.ink, let accent = theme.accent, let font = theme.font else { return nil }
+                    return MakeReadyUI.ActivityPageStyle(ink: ink, accent: accent, font: font)
+                }
             )
         ))
     case "screen.2.0.youtube-activity":
@@ -4837,7 +4864,9 @@ private func buildCaptureViewPart13(_ fixture: CaptureFixture, authManager: Auth
                 title: c.title ?? "",
                 channel: c.channel ?? "",
                 duration: c.duration?.stringValue ?? "",
-                coverURL: ui2YoutubeCoverURL
+                coverURL: ui2YoutubeCoverURL,
+                // §9: the page ground, a hex; absent = `color-background-alt`.
+                ground: c.ground
             )
         ))
     case "screen.2.0.youtube-editor":
@@ -5030,7 +5059,7 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
         // C-173 §4 (R-07): `theme`, `eyebrow`, `title`, `subtitle`, `background` and `mode` are
         // required — a nil or an unknown value is a fixture bug, not a value to guess. The three
         // styles default to an empty `TextStyle` (§4); `onTapText` is the view's no-op default.
-        // cover-designs D1, D21, D22: any design id — one outside the 24-design catalogue draws as
+        // cover-designs D1, D21, D22: any design id — one outside the 34-design catalogue draws as
         // `middle`; a retired `top` / `bottom` preview reads as `numeral` / `band`, exactly as the
         // app decodes a stored cover.
         let ui2C173Legacy: [String: MakeReadyUI.CoverTheme] = ["top": .numeral, "bottom": .band]
@@ -5078,9 +5107,9 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
                 subtitleStyle: ui2C173TextStyle(c.subtitleStyle),
                 background: try ui2C173Background(ui2C173Ground),
                 // §4 `lineArt` (line-art-editing D14): absent = the design's default drawing (none
-                // outside the six line-art designs), as the app reads a stored cover; [] = none.
-                lineArt: try c.lineArt.map(ui2C173LineArt)
-                    ?? MakeReadyUI.CoverDesign.of(ui2C173Theme).lineArt.map { [$0.item] } ?? [],
+                // outside the nineteen designs that have one), its `lineArtMore` after it
+                // (lesson-theme-picker D33); [] = none.
+                lineArt: try c.lineArt.map(ui2C173LineArt) ?? ui2C173DefaultLineArt(ui2C173Theme),
                 mode: ui2C173Mode,
                 editingSlot: ui2C173EditingSlot
             )),
@@ -5110,9 +5139,94 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
     case "component.ui2.C-180":
         // Out of line for the same stack-frame reason as C-175.
         return try buildComponentC180(fixture)
+    case "screen.2.0.lesson-theme-sheet":
+        // Out of line for the same stack-frame reason as C-175.
+        return try buildScreenLessonThemeSheet(fixture)
     default:
         return nil
     }
+}
+
+/// `screen.2.0.lesson-theme-sheet` — the Lesson theme sheet screen preview. See the case in
+/// `buildCaptureViewPart14`.
+@MainActor @inline(never)
+private func buildScreenLessonThemeSheet(_ fixture: CaptureFixture) throws -> AnyView {
+    guard let c = fixture.state?.component else {
+        throw ViewRegistryError.unknownView("screen.2.0.lesson-theme-sheet: missing state.component")
+    }
+    typealias Screen = MakeReadyUI.LessonThemeSheetScreen<AnyView>
+    // A missing field takes this build's `At rest` sample (the preview linked to the frozen frame
+    // 4953:13415), single-sourced on the screen's State. `State.rows` travels as three parallel
+    // arrays — props are JSON-native, and `rows` is already another view's key.
+    let sample = Screen.State.atRest
+    let ids = c.rowIDs ?? sample.rows.map(\.id)
+    let titles = c.rowTitles ?? sample.rows.map(\.title)
+    let subtitles = c.rowSubtitles ?? sample.rows.map(\.subtitle)
+    guard ids.count == titles.count, ids.count == subtitles.count else {
+        throw ViewRegistryError.unknownView(
+            "screen.2.0.lesson-theme-sheet: props.rowIDs, rowTitles and rowSubtitles are parallel arrays"
+        )
+    }
+    // §3 state 5 (Row swiped) is ephemeral view state, so the harness poses it.
+    let posed: Screen.Pose?
+    switch (c.swipedRowID, c.swipedKind) {
+    case let (rowID?, kind?): posed = .init(rowID: rowID, kind: kind)
+    case (nil, nil): posed = nil
+    default:
+        throw ViewRegistryError.unknownView(
+            "screen.2.0.lesson-theme-sheet: props.swipedRowID and props.swipedKind go together"
+        )
+    }
+    // §3 state 6 (Menu open, F10 / D48): a C-036 FilterMenuOverlay passed through the `menu`
+    // slot. `menu` names the dimension; the options are D25's closed lists (Tags has none of its
+    // own in the spec, so it is not offered here).
+    let menuOptions: [String]?
+    switch c.menu {
+    case nil: menuOptions = nil
+    case "group": menuOptions = ["Church year", "Topics", "Scripture", "People", "Moods & places"]
+    case "look": menuOptions = ["Light", "Dark", "Photo", "Bright"]
+    default:
+        throw ViewRegistryError.unknownView("screen.2.0.lesson-theme-sheet: props.menu must be group|look")
+    }
+    let screen = Screen(
+        state: .init(
+            query: c.query ?? sample.query,
+            groupLabel: c.groupLabel,
+            lookLabel: c.lookLabel,
+            tagsLabel: c.tagsLabel,
+            rows: ids.indices.map { .init(id: ids[$0], title: titles[$0], subtitle: subtitles[$0]) },
+            markedID: c.markedID ?? sample.markedID,
+            scrollTo: c.scrollTo,
+            loadFailed: c.loadFailed ?? sample.loadFailed,
+            emptyMessage: c.emptyMessage
+        ),
+        posed: posed,
+        menu: {
+            if let menuOptions {
+                MakeReadyUI.FilterMenuOverlay(
+                    options: menuOptions.map { MakeReadyUI.FilterMenuOverlay.Option(id: $0, label: $0) },
+                    selectionMode: .single,
+                    selectedIDs: []
+                )
+                .MakeReadyUI::filterMenuPresentation(isPresented: true)
+            }
+        },
+        // §3 Captures: "`page` draws a plain coloured page".
+        page: { _, _ in AnyView(MakeReadyUI.Token.layoutBackground) }
+    )
+    // The screen fills the container it is given, safe areas included (§2): the sheet's top is 70
+    // below the DEVICE's top, as the frames draw it. CaptureRunner's `screen.*` canvas insets its
+    // content by the top safe area and proposes no height, so this case hands the screen the
+    // device's own frame and takes that inset back.
+    // `FixtureDeviceMetrics`, never `CaptureDevice`: this file also compiles into the MakeReadyCapture
+    // app, which doesn't link SnapshotTesting.
+    let device = FixtureDeviceMetrics(fixture.devices.first)
+    let size = device.size ?? CGSize(width: 440, height: 956)
+    return AnyView(
+        screen
+            .frame(width: size.width, height: size.height)
+            .padding(.top, -device.safeArea.top)
+    )
 }
 
 /// `component.ui2.C-180` — C-180 LineArtPickerSheet. See the case in `buildCaptureViewPart14`.
@@ -5170,6 +5284,15 @@ private func buildComponentC180(_ fixture: CaptureFixture) throws -> AnyView {
         // own ground), full screen — 440 × 956 with no margin.
         PreviewFrame(width: 440, height: 956, margin: 0)
     )
+}
+
+/// C-173 §4 `lineArt` — a design's default drawing, then its second drawing (`lineArtMore`,
+/// lesson-theme-picker D33); none for a design without a default drawing.
+@MainActor
+private func ui2C173DefaultLineArt(_ theme: MakeReadyUI.CoverTheme) -> [MakeReadyUI.LineArtLayer.Item] {
+    let design = MakeReadyUI.CoverDesign.of(theme)
+    guard let first = design.lineArt else { return [] }
+    return [first.item] + design.lineArtMore.map(\.item)
 }
 
 /// C-173 §4 `lineArt` — the fixture's rows as `LineArtLayer.Item`s (the type is C-179's). Every
@@ -5783,6 +5906,12 @@ private func buildScreenActivitiesPlayer(_ fixture: CaptureFixture) throws -> An
             // §3 Line art on flow pages: each page's drawings, decoded as C-173's `lineArt` is.
             pageLineArt: try (c.pageLineArt ?? []).map(ui2C173LineArt),
             pageFlowThemes: (c.pageFlowThemes ?? []).map { $0.map(editorFlowTheme) },  // §60 (Bible themes)
+            // §5 Page ground and style (poll, write, youtube): absent or null = none, today's look.
+            pageGrounds: c.pageGrounds ?? [],
+            pageStyles: (c.pageStyles ?? []).map { style in
+                guard let ink = style?.ink, let accent = style?.accent, let font = style?.font else { return nil }
+                return MakeReadyUI.ActivityPageStyle(ink: ink, accent: accent, font: font)
+            },
             pageVerticalAnchors: c.pageVerticalAnchors ?? [],
             pageTitles: c.pageTitles ?? [],
             pageBodies: c.pageBodies ?? [],
@@ -7038,7 +7167,9 @@ private func buildScreenStudyProgramHome(_ fixture: CaptureFixture) throws -> An
             loading: c.loading ?? sample.loading,
             failed: c.failed ?? sample.failed,
             showsSortLessons: c.showsSortLessons ?? sample.showsSortLessons,
-            lessonSortEnabled: c.lessonSortEnabled ?? sample.lessonSortEnabled
+            lessonSortEnabled: c.lessonSortEnabled ?? sample.lessonSortEnabled,
+            lessonThemeNames: c.lessonThemeNames ?? sample.lessonThemeNames,
+            lessonThemeColors: c.lessonThemeColors ?? sample.lessonThemeColors
         )
     ))
 }
@@ -8712,6 +8843,7 @@ enum ViewRegistry {
         "component.ui2.C-174",
         "component.ui2.C-176",
         "component.ui2.C-177",
+        "screen.2.0.lesson-theme-sheet",
     ]
 }
 
@@ -8799,7 +8931,8 @@ private func buildUI2C131(_ fixture: CaptureFixture) throws -> AnyView {
             query: query,
             onQueryChange: { _ in },
             placeholder: placeholder,
-            placement: underShellTopNav ? .underShellTopNav : .underScreenHeader
+            placement: underShellTopNav ? .underShellTopNav : .underScreenHeader,
+            material: c.material ?? true                       // §4: omitted = true (D80)
         ) {
             ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
                 MakeReadyUI.FilterChip(type: chip.type, active: chip.active, label: chip.label)

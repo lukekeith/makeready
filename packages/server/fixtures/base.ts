@@ -7,7 +7,7 @@
  * user (ui2-members-browse T7) and its one group are deleted with it by reset (wipe.ts).
  */
 import { FIXTURE_TZ, FixtureError, type ScenarioFn, addDays, weekdayOf } from './context.js'
-import { seedBackgrounds, seedImages } from './images.js'
+import { seedBackgrounds, seedImages, seedStockBackgrounds } from './images.js'
 import { videoDocument, writeDocument } from './activity-documents.js'
 import { type ActivitySeed, type ScheduleSeed, publishProgramVersion, scheduleLessons } from './lesson-content.js'
 import {
@@ -307,6 +307,7 @@ export const seedBase: ScenarioFn = async (ctx) => {
   })
   // D15: the fixture Backgrounds exist before any lesson is written.
   await seedBackgrounds(ctx)
+  await seedStockBackgrounds(ctx)
   // Each lesson: one published version built from the study content (baseLessonActivities); each program: version 1.
   for (const p of PROGRAMS) {
     await publishProgramVersion(ctx, {

@@ -162,7 +162,7 @@ final class DesignCatalogueTests: XCTestCase {
         }
         let c = try JSONDecoder().decode(DesignCatalogue.self, from: data)
         XCTAssertFalse(c.coverDesigns.first { $0.id == "hologram" }!.drawable)
-        XCTAssertEqual(c.drawableCoverDesigns.count, 24)
+        XCTAssertEqual(c.drawableCoverDesigns.count, 34)
     }
 
     /// The committed file and today's Swift catalogues describe the same set, and this build draws all of it.
@@ -183,9 +183,112 @@ final class DesignCatalogueTests: XCTestCase {
         }
     }
 
+    /// Nothing but this ties the hand-copied `CoverDesign.of` literals to the served file: every design, field by field
+    /// (boxes within a hundredth of a unit, since the literals are rounded to two places).
+    func testEveryBuiltInCoverDesignMatchesTheServedFile() throws {
+        let served = try Self.servedCatalogue()
+        let builtIn = DesignCatalogue.builtIn
+        XCTAssertEqual(builtIn.drawableCoverDesigns.count, 34)
+        func assertSame(_ a: DesignCatalogue.Drawing?, _ b: DesignCatalogue.Drawing?, _ label: String) {
+            XCTAssertEqual(a?.artKey, b?.artKey, label)
+            XCTAssertEqual(a?.color, b?.color, label)
+            XCTAssertEqual(a?.tones, b?.tones, label)
+            XCTAssertEqual(a?.rotation ?? 0, b?.rotation ?? 0, accuracy: 0.01, label)
+            XCTAssertEqual(a?.x ?? 0, b?.x ?? 0, accuracy: 0.01, label)
+            XCTAssertEqual(a?.y ?? 0, b?.y ?? 0, accuracy: 0.01, label)
+            XCTAssertEqual(a?.width ?? 0, b?.width ?? 0, accuracy: 0.01, label)
+        }
+        for file in served.coverDesigns {
+            let mine = try XCTUnwrap(builtIn.coverDesigns.first { $0.id == file.id }, file.id)
+            XCTAssertEqual(mine.family, file.family, file.id)
+            XCTAssertEqual(mine.solidColor, file.solidColor, file.id)
+            XCTAssertEqual(mine.wash, file.wash, file.id)
+            XCTAssertEqual(mine.starterStockId, file.starterStockId, file.id)
+            XCTAssertEqual(mine.baseColor, file.baseColor, file.id)
+            XCTAssertEqual(mine.eyebrow, file.eyebrow, file.id)
+            XCTAssertEqual(mine.title, file.title, file.id)
+            XCTAssertEqual(mine.subtitle, file.subtitle, file.id)
+            XCTAssertEqual(mine.block, file.block, file.id)
+            assertSame(mine.lineArt, file.lineArt, file.id)
+            XCTAssertEqual(mine.lineArtMore?.count, file.lineArtMore?.count, file.id)
+            for (a, b) in zip(mine.lineArtMore ?? [], file.lineArtMore ?? []) { assertSame(a, b, file.id) }
+        }
+    }
+
     func testCatalogueRoundTripsThroughTheCacheFile() throws {
         let served = try JSONDecoder().decode(DesignCatalogue.self, from: Self.servedFile(version: "abc"))
         try cache.write(served, environment: .staging)
         XCTAssertEqual(try cache.read(environment: .staging), served)
+    }
+
+    /// The server's committed catalogue, decoded.
+    static func servedCatalogue() throws -> DesignCatalogue {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../server/data/design-catalogue.json")
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        object["version"] = "test"
+        return try JSONDecoder().decode(DesignCatalogue.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    /// lesson-theme-picker D17, D21, D32, D33.
+    func testTheServedCatalogueDecodesItsLessonLists() throws {
+        let catalogue = try Self.servedCatalogue()
+        XCTAssertEqual([catalogue.lessonThemes.count, catalogue.lessonTextThemes.count, catalogue.lessonBibleThemes.count], [100, 100, 100])
+        let evergreen = try XCTUnwrap(catalogue.lessonTheme("evergreen"))
+        XCTAssertEqual([evergreen.name, evergreen.group, evergreen.look, evergreen.purpose], ["Evergreen", "Church year", "dark", "Advent, steady faith, Psalm 1"])
+        XCTAssertEqual([evergreen.cover.design, evergreen.cover.stockId, evergreen.cover.tone], ["evergreen", "river", nil])
+        XCTAssertEqual([evergreen.text, evergreen.bible, evergreen.poll.ground, evergreen.write.ground, evergreen.youtube.ground],
+                       ["lt-evergreen", "lt-evergreen", "#2D5A50", "#1A2E25", "#1F3B2F"])
+        XCTAssertEqual(catalogue.drawableCoverDesigns.count, 34)
+        let shepherd = try XCTUnwrap(catalogue.coverDesigns.first { $0.id == "shepherd" })
+        XCTAssertEqual(shepherd.block?.top, 400); XCTAssertEqual(shepherd.block?.align, "left"); XCTAssertEqual(shepherd.block?.right, 120)
+        XCTAssertEqual(shepherd.lineArtMore?.map(\.artKey), ["hills"])
+        XCTAssertNil(catalogue.coverDesigns.first { $0.id == "northstar" }?.block)
+    }
+
+    /// D17, D39, D46.
+    func testAnLtIdIsFoundPerKindAndAnOldShapeDoesNotDecode() throws {
+        let catalogue = try Self.servedCatalogue()
+        XCTAssertEqual(TextTheme.named("lt-evergreen", in: catalogue)?.id, "lt-evergreen")
+        XCTAssertEqual(BibleTheme.named("lt-evergreen", in: catalogue)?.id, "lt-evergreen")
+        let old = #"{"version":"v","textThemes":[],"bibleThemes":[],"coverDesigns":[]}"#
+        XCTAssertThrowsError(try JSONDecoder().decode(DesignCatalogue.self, from: Data(old.utf8)))
+    }
+
+    /// lesson-theme-picker D40: the calendar's scheduled-version read carries `lessonTheme` too, and `apply` records it.
+    func testAScheduledVersionReadRecordsItsLessonsTheme() async throws {
+        let state = AppState()
+        let api = StubAPIClient()
+        let version = #"{"id":"v9","lessonId":"l1","enrollmentId":"e1","number":2,"status":"PUBLISHED","title":null,"estimatedSeconds":0,"publishedAt":null}"#
+        api.stub("GET", "/api/scheduled-lessons/s1/version",
+                 json: #"{"version":"# + version + #","activities":[],"media":{},"lessonTheme":"evergreen","locked":false}"#)
+        let opened = try await EnrollmentActions(api: api, state: state).openScheduledLessonVersion(scheduleId: "s1")
+        XCTAssertEqual(opened.id, "v9")
+        XCTAssertEqual(state.versionLessonThemes["v9"], "evergreen")
+        XCTAssertEqual(state.lessonThemeId(forLesson: "l1", versionId: "v9"), "evergreen")
+    }
+
+    /// lesson-theme-picker D40, D46.
+    func testAVersionReadRecordsItsLessonsThemeAndAnOldCacheIsDeleted() async throws {
+        let state = AppState()
+        let api = StubAPIClient()
+        let version = #"{"id":"v1","lessonId":"l1","enrollmentId":null,"number":1,"status":"DRAFT","title":null,"estimatedSeconds":0,"publishedAt":null}"#
+        api.stub("GET", "/api/lesson-versions/v1", json: #"{"version":"# + version + #","activities":[],"media":{},"lessonTheme":"evergreen"}"#)
+        try await ActivityActions(api: api, state: state).loadVersion(id: "v1")
+        XCTAssertEqual(state.lessonThemeId(forLesson: "l1", versionId: "v1"), "evergreen")
+        state.lessons.upsert(.fixture(id: "l2", position: 1, theme: "garden"))
+        XCTAssertEqual(state.lessonThemeId(forLesson: "l2", versionId: nil), "garden")
+        api.stub("GET", "/api/lesson-versions/v1", json: #"{"version":"# + version + #","activities":[],"media":{}}"#)
+        try await ActivityActions(api: api, state: state).loadVersion(id: "v1")
+        XCTAssertNil(state.versionLessonThemes["v1"])
+        let file = directory.appendingPathComponent("design_catalogue_Local.json")
+        try Data(#"{"version":"etag-1","textThemes":[],"bibleThemes":[],"coverDesigns":[]}"#.utf8).write(to: file)
+        XCTAssertNil(try cache.read(environment: .local)); XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+}
+
+extension Lesson {
+    /// A lesson for tests: only what a test names.
+    static func fixture(id: String, position: Int, theme: String? = nil) -> Lesson {
+        Lesson(id: id, position: position, theme: theme)
     }
 }

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import catalogue from '../../e2e/fixtures/design-catalogue.json'
 import type { DesignCatalogue } from '../stores/PreviewStore'
@@ -28,5 +31,16 @@ describe('theme lookup (D37)', () => {
     expect(lookupTheme(cat, 'text', 'nope')).toBeNull()
     expect(lookupTheme(cat, 'text', undefined)).toBeNull()
     expect(lookupTheme(cat, 'video', cat.textThemes[0].id)).toBeNull()
+  })
+
+  it("lookupTheme finds an lt- id in its own kind's lesson list; the fixture is the server's file", () => {
+    const [text, bible] = [lookupTheme(cat, 'text', 'lt-evergreen'), lookupTheme(cat, 'bible', 'lt-evergreen')]
+    expect(text).toBe(cat.lessonTextThemes!.find((t) => t.id === 'lt-evergreen'))
+    expect(bible).toBe(cat.lessonBibleThemes!.find((t) => t.id === 'lt-evergreen'))
+    expect([bible!.verse, text!.verse]).toEqual(['margin', undefined])
+    const { lessonTextThemes, lessonBibleThemes, lessonThemes, ...old } = cat
+    expect(lookupTheme(old as DesignCatalogue, 'text', 'lt-evergreen')).toBeNull()
+    const here = dirname(fileURLToPath(import.meta.url))
+    expect(readFileSync(join(here, '../../e2e/fixtures/design-catalogue.json')).equals(readFileSync(join(here, '../../../server/data/design-catalogue.json')))).toBe(true)
   })
 })

@@ -6,16 +6,18 @@ import Foundation
 enum YoutubeActivityMapper {
     static let untitled = "YouTube video"
 
-    static func state(videoId: String, summary: YouTubeSummary?, activityTitle: String) -> YoutubeActivityScreen.State {
-        guard !videoId.isEmpty else { return .init(title: "", channel: "", duration: "", coverURL: "") }
+    /// `ground` is the page's stored ground (D44); nil draws today's page.
+    static func state(videoId: String, summary: YouTubeSummary?, activityTitle: String,
+                      ground: String? = nil) -> YoutubeActivityScreen.State {
+        guard !videoId.isEmpty else { return .init(title: "", channel: "", duration: "", coverURL: "", ground: ground) }
         if let summary {
             return .init(title: summary.title, channel: summary.channelTitle,
                          duration: YouTubeFormat.duration(summary.durationSeconds),
-                         coverURL: coverURL(videoId: videoId, summary: summary))
+                         coverURL: coverURL(videoId: videoId, summary: summary), ground: ground)
         }
         let named = !activityTitle.isEmpty && activityTitle != "YouTube"
         return .init(title: named ? activityTitle : untitled, channel: "", duration: "",
-                     coverURL: coverURL(videoId: videoId, summary: nil))
+                     coverURL: coverURL(videoId: videoId, summary: nil), ground: ground)
     }
 
     /// The stored cover, else the video's hqdefault still; "" for no video.

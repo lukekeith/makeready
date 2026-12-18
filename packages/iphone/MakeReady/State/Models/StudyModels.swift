@@ -292,7 +292,7 @@ struct Lesson: Codable, Identifiable, Equatable {
         lhs.id == rhs.id && lhs.position == rhs.position && lhs.title == rhs.title
             && lhs.estimatedSeconds == rhs.estimatedSeconds && lhs.draftVersionId == rhs.draftVersionId
             && lhs.publishedVersionId == rhs.publishedVersionId && lhs.updatedAt == rhs.updatedAt
-            && lhs.activities == rhs.activities
+            && lhs.activities == rhs.activities && lhs.theme == rhs.theme
     }
 
     let id: String
@@ -303,6 +303,8 @@ struct Lesson: Codable, Identifiable, Equatable {
     var draftVersionId: String?
     var publishedVersionId: String?
     var activities: [ActivitySummary]
+    /// The lesson's theme: a `lessonThemes` catalogue id, nil for none (lesson-theme-picker D14).
+    var theme: String?
     let createdAt: Date
     var updatedAt: Date
 
@@ -315,7 +317,7 @@ struct Lesson: Codable, Identifiable, Equatable {
         case id, studyProgramId, programId
         case position, dayNumber
         case title, estimatedSeconds, draftVersionId, publishedVersionId
-        case activities, createdAt, updatedAt
+        case activities, theme, createdAt, updatedAt
     }
 
     // MARK: - Custom Decoder
@@ -340,6 +342,7 @@ struct Lesson: Codable, Identifiable, Equatable {
         draftVersionId = try container.decodeIfPresent(String.self, forKey: .draftVersionId)
         publishedVersionId = try container.decodeIfPresent(String.self, forKey: .publishedVersionId)
         activities = try container.decodeIfPresent([ActivitySummary].self, forKey: .activities) ?? []
+        theme = try container.decodeIfPresent(String.self, forKey: .theme)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
         updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
@@ -356,6 +359,7 @@ struct Lesson: Codable, Identifiable, Equatable {
         try container.encodeIfPresent(draftVersionId, forKey: .draftVersionId)
         try container.encodeIfPresent(publishedVersionId, forKey: .publishedVersionId)
         try container.encode(activities, forKey: .activities)
+        try container.encodeIfPresent(theme, forKey: .theme)
         try container.encode(createdAt, forKey: .createdAt)
         try container.encode(updatedAt, forKey: .updatedAt)
     }
@@ -371,6 +375,7 @@ struct Lesson: Codable, Identifiable, Equatable {
         draftVersionId: String? = nil,
         publishedVersionId: String? = nil,
         activities: [ActivitySummary] = [],
+        theme: String? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
@@ -382,6 +387,7 @@ struct Lesson: Codable, Identifiable, Equatable {
         self.draftVersionId = draftVersionId
         self.publishedVersionId = publishedVersionId
         self.activities = activities
+        self.theme = theme
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }

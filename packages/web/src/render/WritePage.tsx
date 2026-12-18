@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pageStyle, type PageStyle } from './text-metrics'
 
 export interface WriteDocument {
   background?: { color?: string }
+  /** The theme's resolved ink, accent and font; drawn only when present (D43). */
+  style?: PageStyle
   content: {
     prompt: { text: string }
     description?: { text: string }
@@ -28,6 +31,7 @@ export function keyboardShift(input: { fieldBottom: number; visibleBottom: numbe
  */
 export function WritePage({ document }: { document: WriteDocument }) {
   const { content } = document
+  const styled = pageStyle(document.style)
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
@@ -63,7 +67,7 @@ export function WritePage({ document }: { document: WriteDocument }) {
   }, [place])
 
   return (
-    <div className="write-page" data-testid="write-page" data-tap-focus="" style={{ background: document.background?.color }}>
+    <div className={`write-page${styled.className}`} data-testid="write-page" data-tap-focus="" style={{ background: document.background?.color, ...styled.vars }}>
       <div ref={bodyRef} className="write-body">
         <div className="write-prompt">
           <h2 className="write-title" data-testid="write-title">{title}</h2>

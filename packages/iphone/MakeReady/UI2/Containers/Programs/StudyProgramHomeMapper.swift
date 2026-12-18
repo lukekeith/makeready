@@ -61,7 +61,10 @@ enum StudyProgramHomeMapper {
             showsSortLessons: p != nil && lessons.count >= 2,
             // lesson-polish D5: a lesson's sort icon is enabled from 2 activities; the sort list
             // leaves the cover out, so it counts none (lesson-covers-everywhere D15).
-            lessonSortEnabled: lessons.map { $0.activities.withoutCover.count >= 2 }
+            lessonSortEnabled: lessons.map { $0.activities.withoutCover.count >= 2 },
+            // D13, D39, D49: the theme's name and base colour; a lesson with none, or one this catalogue lacks, shows no label.
+            lessonThemeNames: lessons.map { input.catalogue.lessonTheme($0.theme)?.name ?? "" },
+            lessonThemeColors: lessons.map { input.catalogue.lessonTheme($0.theme)?.palette.base ?? "" }
         )
     }
 

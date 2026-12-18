@@ -485,7 +485,7 @@ struct ActivityDocument: Codable, Hashable {
     // MARK: Builders
 
     /// D13: the standard poll envelope around `content`. `description` is omitted when empty.
-    static func poll(_ content: PollContent, background: String) -> ActivityDocument {
+    static func poll(_ content: PollContent, background: String, previous: ActivityDocument? = nil) -> ActivityDocument {
         var body: [String: JSONValue] = [
             "type": .string("poll"),
             "prompt": .object(["text": .string(content.question)]),
@@ -495,32 +495,41 @@ struct ActivityDocument: Codable, Hashable {
             "showResults": .bool(content.showResults)
         ]
         if !content.description.isEmpty { body["description"] = .object(["text": .string(content.description)]) }
-        return ActivityDocument(raw: .object([
+        return carrying(previous, over: [
             "schemaVersion": .number(1),
             "kind": .string("poll"),
             "background": .object(["color": .string(background)]),
             "chrome": .object(["topAction": .string("none")]),
             "fallback": .object(["title": .string("Poll"), "body": .string(content.question)]),
             "content": .object(body)
-        ]))
+        ])
     }
 
     /// D8: the standard write envelope around `content`. `description` is omitted when empty, and `prompt` carries only its text.
-    static func write(_ content: WriteContent, background: String) -> ActivityDocument {
+    static func write(_ content: WriteContent, background: String, previous: ActivityDocument? = nil) -> ActivityDocument {
         var body: [String: JSONValue] = [
             "type": .string("write"),
             "prompt": .object(["text": .string(content.title)]),
             "responseRequired": .bool(content.responseRequired)
         ]
         if !content.description.isEmpty { body["description"] = .object(["text": .string(content.description)]) }
-        return ActivityDocument(raw: .object([
+        return carrying(previous, over: [
             "schemaVersion": .number(1),
             "kind": .string("write"),
             "background": .object(["color": .string(background)]),
             "chrome": .object(["topAction": .string("none")]),
             "fallback": .object(["title": .string("Write"), "body": .string(content.title)]),
             "content": .object(body)
-        ]))
+        ])
+    }
+
+    /// D45: `built` plus every top-level key of `previous` that `built` does not write (`style`, `lessonTheme`, …).
+    private static func carrying(_ previous: ActivityDocument?, over built: [String: JSONValue]) -> ActivityDocument {
+        var fields = built
+        if case .object(let kept)? = previous?.raw {
+            for (key, value) in kept where fields[key] == nil { fields[key] = value }
+        }
+        return ActivityDocument(raw: .object(fields))
     }
 
     /// youtube-activity D11: the standard youtube envelope. `startSeconds` is omitted when nil; `endSeconds`
@@ -533,14 +542,14 @@ struct ActivityDocument: Codable, Hashable {
         ]
         if let startSeconds { body["startSeconds"] = .number(Double(startSeconds)) }
         if let end = previous?.raw[path: [.key("content"), .key("endSeconds")]] { body["endSeconds"] = end }
-        return ActivityDocument(raw: .object([
+        return carrying(previous, over: [
             "schemaVersion": .number(1),
             "kind": .string("youtube"),
             "background": .object(["color": .string(background)]),
             "chrome": .object(["topAction": .string("none")]),
             "fallback": .object(["title": .string("YouTube"), "body": .string(videoTitle)]),
             "content": .object(body)
-        ]))
+        ])
     }
 
     /// D18: the cover activity's own title — never shown on the page, which shows the lesson's (D8).
@@ -599,6 +608,26 @@ struct ActivityDocument: Codable, Hashable {
             }
             self = updating { $0[path: ["content", "objects"]] = .array(items) }
         }
+    }
+
+    /// lesson-theme-picker D43: the poll or write page's `style`; nil unless ink, accent and font are all there.
+    var pageStyle: ActivityPageStyle? {
+        guard case .string(let ink)? = raw[path: ["style", "ink"]], case .string(let accent)? = raw[path: ["style", "accent"]],
+              case .string(let font)? = raw[path: ["style", "font"]] else { return nil }
+        return ActivityPageStyle(ink: ink, accent: accent, font: font)
+    }
+
+    /// D44: the colour a poll, write or YouTube page draws as its ground, `background.color` as stored; nil when the
+    /// document stores none, so the view keeps `Token.backgroundAlt`.
+    var storedGround: String? {
+        guard case .string(let color)? = raw[path: ["background", "color"]] else { return nil }
+        return color
+    }
+
+    /// The lesson theme the page was made from, `lessonTheme` at the envelope; nil when absent.
+    var lessonTheme: String? {
+        guard case .string(let id)? = raw[path: ["lessonTheme"]] else { return nil }
+        return id
     }
 
     /// text-themes D2: the page's theme, `theme.id` at the envelope; nil = unthemed. Assigning nil removes the `theme` key.

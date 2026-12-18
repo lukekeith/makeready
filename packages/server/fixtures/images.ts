@@ -27,7 +27,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { extractImageMetadata } from '../src/services/media-metadata.js'
+import { ensureMakeReadyOrg, fromWireCollection, MAKEREADY_ORG_ID, MAKEREADY_SYSTEM_USER_ID } from '../src/services/makeready-library.js'
 import { importBackgrounds, importFromCatalog } from '../src/services/makeready-media.js'
+import { STOCK_BACKGROUND_KEYS } from '../src/services/stock-photos.js'
 import { getPublicUrl, objectExists, r2BucketName, uploadImageVariants, uploadToR2 } from '../src/services/storage.js'
 import { FIXTURE_BACKGROUNDS } from './images/backgrounds/index.js'
 import { type FixtureContext, FixtureError } from './context.js'
@@ -243,6 +245,69 @@ export function fixtureImagesOn(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.VITEST && flag !== 'on') return false
   if (flag !== 'on' && r2Unconfigured(env)) return false
   return true
+}
+
+/** The collectionKeys the stock ids resolve to that no FIXTURE_BACKGROUNDS entry already covers (03-fern-falls is both). */
+const extraStockKeys = (): string[] =>
+  Object.values(STOCK_BACKGROUND_KEYS).filter((key) => !FIXTURE_BACKGROUNDS.some((b) => b.key === key))
+
+/** "10-blue-ridge" → "Blue Ridge". */
+const stockTitle = (key: string): string =>
+  key.replace(/^\d+-/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')
+
+/**
+ * lesson-theme-picker D50: the stock Backgrounds the lesson themes name (STOCK_BACKGROUND_KEYS) that the six fixture
+ * Backgrounds don't already cover. The fixtures carry six pictures, so each stock key borrows one in turn; the rows are
+ * the stock ids' real collectionKeys, which is all `findStockBackground` reads.
+ */
+async function stockBackgroundItems() {
+  return Promise.all(
+    extraStockKeys().map(async (key, i) => {
+      const { file, altText, tags } = FIXTURE_BACKGROUNDS[i % FIXTURE_BACKGROUNDS.length]
+      return { key, title: stockTitle(key), altText, tags, file: await readFile(path.join(IMAGE_DIR, 'backgrounds', file)) }
+    }),
+  )
+}
+
+/**
+ * lesson-theme-picker D50: the nine stock Backgrounds, so `GET /api/media/stock` and `findStockBackground` answer on a
+ * fixtures database. Run after `seedBackgrounds`, before any lesson is written. With images on they are drawn into R2 like
+ * the six fixture Backgrounds; with images off (vitest, or no R2) the rows exist but their URLs name nothing in a bucket,
+ * so a walk that must draw them runs with images on.
+ */
+export async function seedStockBackgrounds(ctx: FixtureContext): Promise<void> {
+  if (fixtureImagesOn()) {
+    assertFixtureBucket()
+    const stock = await importBackgrounds(await stockBackgroundItems())
+    console.log(`fixtures: stock Backgrounds — ${stock.created} created, ${stock.repaired} repaired, ${stock.skipped} already there`)
+    return
+  }
+  await ensureMakeReadyOrg()
+  for (const collectionKey of Object.values(STOCK_BACKGROUND_KEYS)) {
+    const url = `https://images.makeready.org/makeready/fixture-${collectionKey}.jpeg`
+    const row = {
+      organizationId: MAKEREADY_ORG_ID,
+      collection: fromWireCollection('backgrounds'),
+      isActive: true,
+    }
+    // A key already there (an earlier run, another test on the same database) is made a usable stock Background again.
+    await ctx.prisma.media.upsert({
+      where: { collectionKey },
+      update: row,
+      create: {
+        ...row,
+        title: stockTitle(collectionKey),
+        url,
+        thumbnailUrl: url.replace('.jpeg', '-thumb.jpeg'),
+        type: 'photo',
+        mimeType: 'image/jpeg',
+        uploadedBy: MAKEREADY_SYSTEM_USER_ID,
+        source: 'import',
+        uploadStatus: 'ready',
+        collectionKey,
+      },
+    })
+  }
 }
 
 /**

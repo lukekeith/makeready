@@ -151,6 +151,7 @@ export async function openScheduledLessonVersion(userId: string, scheduledLesson
     return { version, locked }
   })
   if (!opened) return null
+  // `lessonTheme` rides along (lesson-theme-picker D40: every version read that returns it).
   return { ...(await payloadFor(prisma, opened.version)), locked: opened.locked }
 }
 

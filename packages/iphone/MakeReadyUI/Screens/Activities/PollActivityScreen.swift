@@ -27,6 +27,15 @@ struct PollActivityScreen: View {
         var choice: String
         /// §5 `answers`, 2–6 ordered strings. Empty together with `question` = §3 `zero`.
         var answers: [String]
+        /// §2 `ground: String?` — a hex. "The page ground is `ground` when set and
+        /// `Token.backgroundAlt` when nil" (D44).
+        var ground: String?
+        /// §2 `style: ActivityPageStyle?` — "With `style` nil the text colours, fonts and absence
+        /// of dividers are exactly as today" (D43).
+        var style: ActivityPageStyle?
+        /// §3 Themed rendering: the answer the themed review render draws selected — "a
+        /// preview-only input — the leader's live view still never selects". Nil = none.
+        var selectedIndex: Int?
     }
 
     let state: State
@@ -59,7 +68,8 @@ struct PollActivityScreen: View {
                 .padding(.horizontal, Token.Space.pageMargin)
         }
         .frame(maxWidth: .infinity)
-        .background(Token.backgroundAlt)
+        // §2: ground `color-background-alt` — "or the stored `ground` when one is passed" (D44).
+        .background(ActivityPageStyle.groundColor(state.ground))
     }
 
     @ViewBuilder
@@ -67,7 +77,7 @@ struct PollActivityScreen: View {
         if isZero {
             // §2 zero-state: "The stack is centred vertically and horizontally in the page. One
             // element: C-162 PollZeroState" — the glyph alone, 128 tall (owner 2026-12-12).
-            PollZeroState(onEdit: onEdit)
+            PollZeroState(ground: state.ground, style: state.style, onEdit: onEdit)
                 .ui2Element("C-162 PollZeroState")
         } else {
             // §2 filled: "Top-aligned stack, left-aligned, in C-163 PollActivityView". Its C-047
@@ -77,6 +87,8 @@ struct PollActivityScreen: View {
                 description: state.description.isEmpty ? nil : state.description,
                 choice: PollActivityView.Choice(rawValue: state.choice) ?? .one,
                 answers: state.answers,
+                style: state.style,
+                selectedIndex: state.selectedIndex,
                 onEdit: onEdit
             )
             .ui2Element("C-163 PollActivityView")
@@ -125,6 +137,21 @@ struct PollActivityScreen: View {
         description: "",
         choice: "one",
         answers: ["Genesis 1 — creation", "Psalm 23 — the shepherd", "John 1 — the Word", "Romans 8 — no condemnation"]
+    ))
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("themed") {
+    PollActivityScreen(state: .init(
+        question: "Which passage spoke to you most this week?",
+        description: "Think back over this week’s readings. Pick the one you keep coming back to.",
+        choice: "one",
+        answers: ["Genesis 1 — creation", "Psalm 23 — the shepherd", "John 1 — the Word", "Romans 8 — no condemnation"],
+        ground: "#2D5A50",
+        style: ActivityPageStyle(ink: "#F3EAD6", accent: "#C9A96A", font: "classic"),
+        selectedIndex: 1
     ))
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)

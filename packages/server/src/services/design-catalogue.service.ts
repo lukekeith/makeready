@@ -135,6 +135,32 @@ const coverDesignSchema = z.object({
   title: slotSchema,
   subtitle: slotSchema,
   lineArt: drawingSchema.nullable(),
+  /**
+   * Where the title block sits (D32), in the proof's cover units: the 393-wide page, as web `lineArtBlock`.
+   * `top` and `right` are in those units, not the 440-wide units the text themes use.
+   */
+  block: z.object({ top: z.number(), align: z.enum(['left', 'center']), right: z.number().optional() }).optional(),
+  /** Further drawings, drawn after `lineArt` in order (D33). */
+  lineArtMore: z.array(drawingSchema).max(4).optional(),
+})
+
+const hex6 = z.string().regex(/^#[0-9A-Fa-f]{6}$/)
+
+/** A lesson theme (D17): the one choice that sets a lesson's cover and each page kind's look. */
+const lessonThemeSchema = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]{1,36}$/),
+  name: z.string().min(1),
+  group: z.enum(['Church year', 'Topics', 'Scripture', 'People', 'Moods & places']),
+  look: z.enum(['light', 'dark', 'photo', 'bright']),
+  for: z.string().min(1),
+  tags: z.object({ topic: z.array(z.string()), season: z.array(z.string()), use: z.array(z.string()) }),
+  palette: z.object({ base: hex6, ink: hex6, accent: hex6, font: z.enum(['display', 'sans', 'serif', 'mono', 'classic']) }),
+  cover: z.object({ design: z.string().min(1), stockId: z.string().min(1).nullable(), tone: hex6.nullable() }),
+  text: z.string().min(1),
+  bible: z.string().min(1),
+  poll: z.object({ ground: hex6 }),
+  write: z.object({ ground: hex6 }),
+  youtube: z.object({ ground: hex6 }),
 })
 
 const uniqueIds = (items: { id: string }[], ctx: z.RefinementCtx) => {
@@ -150,12 +176,17 @@ export const designCatalogueSchema = z.object({
   textThemes: z.array(textThemeSchema).min(1).superRefine(uniqueIds),
   bibleThemes: z.array(bibleThemeSchema).min(1).superRefine(uniqueIds),
   coverDesigns: z.array(coverDesignSchema).min(1).superRefine(uniqueIds),
+  // Lesson-only entries (D17): own keys so released builds never list them; default [] so an older file still serves.
+  lessonThemes: z.array(lessonThemeSchema).default([]).superRefine(uniqueIds),
+  lessonTextThemes: z.array(textThemeSchema).default([]).superRefine(uniqueIds),
+  lessonBibleThemes: z.array(bibleThemeSchema).default([]).superRefine(uniqueIds),
 })
 
 export type DesignCatalogueFile = z.infer<typeof designCatalogueSchema>
 export type CatalogueTextTheme = DesignCatalogueFile['textThemes'][number]
 export type CatalogueBibleTheme = DesignCatalogueFile['bibleThemes'][number]
 export type CatalogueCoverDesign = DesignCatalogueFile['coverDesigns'][number]
+export type CatalogueLessonTheme = DesignCatalogueFile['lessonThemes'][number]
 
 /** C5's body: the file's content with `version` replaced by the etag's hash. */
 export type DesignCatalogue = Omit<DesignCatalogueFile, 'version'> & { version: string }
@@ -209,4 +240,14 @@ export function getDesignCatalogue(): LoadedCatalogue {
   const etag = createHash('sha256').update(source).digest('hex')
   cached = { etag, body: deepFreeze({ ...parsed.data, version: etag }) }
   return cached
+}
+
+/** The served `lessonThemes` entry for an id, or null: no id, no such theme, or an invalid catalogue. */
+export function getLessonTheme(id: string | null): CatalogueLessonTheme | null {
+  if (!id) return null
+  try {
+    return getDesignCatalogue().body.lessonThemes.find((t) => t.id === id) ?? null
+  } catch {
+    return null
+  }
 }

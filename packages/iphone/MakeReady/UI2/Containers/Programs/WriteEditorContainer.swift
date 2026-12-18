@@ -74,6 +74,8 @@ struct WriteEditorContainer: View {
         private let storedInADraft: Bool
         /// The page's background colour, kept on every Save.
         private var background: String
+        /// The document the editor opened, kept so a Save carries the keys it doesn't edit (`style`, `lessonTheme`: D45, D20).
+        private var opened: ActivityDocument?
 
         init(activityId: String, app: AppState? = nil, actions: ActivityActionsProtocol? = nil, report: ((Error) -> Void)? = nil) {
             let app = app ?? .shared
@@ -86,6 +88,7 @@ struct WriteEditorContainer: View {
             }
             responseCount = activity?.responseCount ?? 0
             background = activity?.document.background.color ?? ActivityBackground.default.color
+            opened = activity?.document
             activityKey = activity?.activityKey
             lessonId = activity.flatMap { app.lessonVersions[$0.lessonVersionId]?.lessonId }
             storedVersionId = activity?.lessonVersionId
@@ -132,7 +135,7 @@ struct WriteEditorContainer: View {
             defer { isSaving = false }
             let content = Self.content(from: write, previous: previous)
             do {
-                try await actions.save(activityId: activityId, title: nil, document: .write(content, background: background))
+                try await actions.save(activityId: activityId, title: nil, document: .write(content, background: background, previous: opened))
                 pop()
             } catch ActivityActionsError.writeLocked {
                 await showLocked()
@@ -155,7 +158,7 @@ struct WriteEditorContainer: View {
                     rows = try await actions.reloadDraft(lessonId: lessonId)
                 }
                 let row = rows.first { $0.activityKey == activityKey }
-                if case .write(let content)? = row?.document.renderable { previous = content }
+                if case .write(let content)? = row?.document.renderable { previous = content; opened = row?.document }
                 responseCount = max(row?.responseCount ?? responseCount, 1)
                 screenGeneration += 1
             } catch {

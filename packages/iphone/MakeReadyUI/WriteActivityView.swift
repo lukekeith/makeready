@@ -23,6 +23,12 @@ struct WriteActivityView: View {
     /// §4 `description: String?`. Nil or empty (after trimming whitespace) omits the line and
     /// its 8 gap. Required parameter, nullable (R-07).
     let description: String?
+    /// The page ground, a hex (write-activity §9, lesson-theme-picker D44). Nil — the default —
+    /// paints no background, as today; set, the view draws that ground behind itself.
+    var ground: String?
+    /// The page's style (write-activity §9, D43), default nil: "With no `style` the page draws
+    /// exactly as §2 specifies today".
+    var style: ActivityPageStyle?
     /// §4 `onEdit` (default `{}`) fires on a tap anywhere on the view, the placeholder included
     /// (R-03).
     var onEdit: () -> Void = {}
@@ -34,6 +40,8 @@ struct WriteActivityView: View {
             placeholderRow
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // §9 Ground: "The page ground is `ground` when set". Nil or unreadable: no background (§2).
+        .background(ground.flatMap(ActivityPageStyle.color) ?? Color.clear)
         .contentShape(Rectangle())
         // §4 onEdit: "Fired by a tap anywhere on the view". No pressed look is designed (§3), so
         // a tap gesture is used rather than a Button, whose plain style dims on press.
@@ -56,15 +64,17 @@ struct WriteActivityView: View {
         VStack(alignment: .leading, spacing: Token.Space.elementGap) {
             // §2 Title: "SF Pro Bold 26/32, `color-text-primary`, leading-aligned, wraps
             // without limit, full width."
+            // §9 (`style` set): "Title — style ink, theme font."
             wrapped(title, style: Self.titleStyle)
-                .foregroundStyle(Token.textPrimary)
+                .foregroundStyle(style?.inkColor ?? Token.textPrimary)
                 .ui2Element("Title")
             // §2 Description: "When `description` is nil or empty (after trimming whitespace),
             // the line and its 8 gap are omitted."
             if let shownDescription {
                 // "SF Pro Regular 16/22, `color-text-secondary`, wraps without limit".
+                // §9 (`style` set): "Description — style ink at 80%, theme font."
                 wrapped(shownDescription, style: Self.descriptionStyle)
-                    .foregroundStyle(Token.textSecondary)
+                    .foregroundStyle(themedInk(Self.themedDescriptionOpacity) ?? Token.textSecondary)
                     .ui2Element("Description")
             }
         }
@@ -79,8 +89,9 @@ struct WriteActivityView: View {
             // §2 Caret: "a 3×24 rectangle, `color-white-50`, square corners … Static — it does
             // not blink."
             // FLAGGED LITERAL — C-166 §2 FL-3: caret 3×24, no size token.
+            // §9 (`style` set): "Caret (drawn here, native when the member types) — style accent."
             Rectangle()
-                .fill(Token.white50)
+                .fill(style?.accentColor ?? Token.white50)
                 .frame(width: 3, height: 24)
                 .ui2Element("Caret")
             // §2 Placeholder: "\"Enter your thoughts\", `type-title-card` (Bold 14/20),
@@ -88,7 +99,8 @@ struct WriteActivityView: View {
             Text(Self.placeholderText)
                 .font(Token.TypeStyle.titleCard.font)
                 .tracking(Token.TypeStyle.titleCard.tracking)
-                .foregroundStyle(Token.white20)
+                // §9 (`style` set): "Placeholder ("Enter your thoughts") — style ink at 50%."
+                .foregroundStyle(themedInk(Self.themedPlaceholderOpacity) ?? Token.white20)
                 .lineLimit(1)
                 .ui2Element("Placeholder")
         }
@@ -106,12 +118,17 @@ struct WriteActivityView: View {
         return description
     }
 
+    /// The style's ink at an opacity, or nil on an unstyled page (§9).
+    private func themedInk(_ opacity: Double) -> Color? {
+        style.map { $0.inkColor.opacity(opacity) }
+    }
+
     /// A wrapping text run whose n lines are exactly n × the designed line height — the same
     /// construction as C-163's question block (§2: "same type, colour and spacing").
     private func wrapped(_ text: String, style: DesignTextStyle) -> some View {
-        let leading = Self.leading(style)
+        let leading = leading(style)
         return Text(text)
-            .font(style.font)
+            .font(self.style?.face(weight: Self.canvasWeight(style), size: style.size) ?? style.font)
             .tracking(style.tracking)
             .lineSpacing(leading)
             .padding(.vertical, leading / 2)
@@ -122,12 +139,24 @@ struct WriteActivityView: View {
     }
 
     /// The designed line box less the face's natural line height.
-    private static func leading(_ style: DesignTextStyle) -> CGFloat {
+    private func leading(_ style: DesignTextStyle) -> CGFloat {
         // The two styles here are FL-1 (bold) and FL-2 (regular).
         let weight: UIFont.Weight = style.weight == .bold ? .bold : .regular
-        let natural = UIFont.systemFont(ofSize: style.size, weight: weight).lineHeight
+        // A themed page measures the theme face (§9, D43), an unthemed one SF Pro as before.
+        let natural = self.style?.naturalLineHeight(weight: Self.canvasWeight(style), size: style.size)
+            ?? UIFont.systemFont(ofSize: style.size, weight: weight).lineHeight
         return max((style.lineHeight ?? style.size) - natural, 0)
     }
+
+    /// FL-1 is bold and FL-2 regular; the theme face takes the same weight.
+    private static func canvasWeight(_ style: DesignTextStyle) -> CanvasTextObject.Weight {
+        style.weight == .bold ? .bold : .regular
+    }
+
+    // FLAGGED LITERAL — write-activity §9 (D43): the proof's own values — description ink 80%,
+    // placeholder ink 50%. No opacity token.
+    private static let themedDescriptionOpacity: Double = 0.8
+    private static let themedPlaceholderOpacity: Double = 0.5
 
     // FLAGGED LITERAL — C-166 §2 FL-1: SF Pro Bold 26/32, no type token (OQ-poll-activity-004, D7).
     private static let titleStyle = DesignTextStyle(weight: .bold, size: 26, lineHeight: 32, tracking: 0)

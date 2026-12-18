@@ -92,6 +92,9 @@ describe.skipIf(!TEST_DB_URL)('enrollments-home + enrollment-home full scenario 
     expect(home!.group.leader?.name).toBe('Nathan Hughes')
     // Nathan's three members plus write-activity's 14 responders (write-activity D17).
     expect(home!.memberCount).toBe(17)
-    expect(home!.lessons[0].activities.map((a) => a.thumbnailUrl)).toEqual([null, YOUTUBE_THUMBNAIL_URL, READ_IMAGE_URL]) // the cover first: images are off under vitest
+    // The cover first: lesson 1 is in Evergreen (lesson-theme-picker D30), so its cover is drawn on the river stock Background.
+    const { findStockBackground } = await import('../../src/services/stock-photos.js')
+    const river = await findStockBackground('river')
+    expect(home!.lessons[0].activities.map((a) => a.thumbnailUrl)).toEqual([river!.url, YOUTUBE_THUMBNAIL_URL, READ_IMAGE_URL])
   })
 })

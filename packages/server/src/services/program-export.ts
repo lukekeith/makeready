@@ -18,6 +18,7 @@ import { ContentError } from './content-errors.js'
 import { assertDocumentMediaAllowed, syncActivityMediaUsage } from './content-media.service.js'
 import { sumEstimatedSeconds } from './lesson-estimate.service.js'
 import { canManageOrgContent } from './permission.js'
+import { getLessonTheme } from './design-catalogue.service.js'
 import { loadProgramPayload } from './program-lessons.service.js'
 
 export interface ProgramExportV2 {
@@ -31,6 +32,7 @@ export interface ProgramExportV2 {
   lessons: {
     position: number
     title: string | null
+    theme: string | null
     activities: { kind: string; title: string; document: unknown }[]
   }[]
 }
@@ -46,6 +48,8 @@ const manifestSchema = z.object({
   lessons: z.array(z.object({
     position: z.number().int(),
     title: z.string().nullable().optional(),
+    // Any string: a file from a newer server is never refused; import drops one it doesn't know (D37).
+    theme: z.string().nullable().optional(),
     activities: z.array(z.object({
       kind: z.enum(ACTIVITY_KINDS),
       title: z.string(),
@@ -108,6 +112,7 @@ export async function exportProgram(programId: string, userId: string): Promise<
     file.lessons.push({
       position: lesson.position ?? file.lessons.length + 1,
       title: version?.title ?? null,
+      theme: lesson.theme ?? null,
       activities: (version?.activities ?? []).filter((a) => a.kind !== 'cover').map((a) => ({ kind: a.kind, title: a.title, document: a.document })),
     })
   }
@@ -206,6 +211,7 @@ async function createZipBuffer(file: ProgramExportV2): Promise<Buffer> {
 
 interface PreparedLesson {
   title: string | null
+  theme: string | null
   activities: { kind: string; title: string; document: Prisma.InputJsonValue; estimatedSeconds: number | null }[]
 }
 
@@ -238,6 +244,7 @@ export async function importProgram(zipBuffer: Buffer, userId: string): Promise<
   const lessons = [...manifest.lessons].sort((a, b) => a.position - b.position)
   const refs = { mediaIds: [] as string[], videoIds: [] as string[] }
   const prepared: PreparedLesson[] = []
+  const warnings: string[] = []
   for (const lesson of lessons) {
     const activities: PreparedLesson['activities'] = []
     for (const [index, activity] of lesson.activities.entries()) {
@@ -258,7 +265,10 @@ export async function importProgram(zipBuffer: Buffer, userId: string): Promise<
         estimatedSeconds: estimateDocumentSeconds(checked.document),
       })
     }
-    prepared.push({ title: lesson.title ?? null, activities })
+    const theme = lesson.theme ?? null
+    const known = theme !== null && getLessonTheme(theme) !== null
+    if (theme !== null && !known) warnings.push(`Lesson ${lesson.position}: unknown theme "${theme}" was removed`)
+    prepared.push({ title: lesson.title ?? null, theme: known ? theme : null, activities })
   }
   try {
     await assertDocumentMediaAllowed(prisma, userId, refs)
@@ -284,7 +294,7 @@ export async function importProgram(zipBuffer: Buffer, userId: string): Promise<
       },
     })
     for (const [index, lesson] of prepared.entries()) {
-      const created = await tx.lesson.create({ data: { programId: program.id, position: index + 1 } })
+      const created = await tx.lesson.create({ data: { programId: program.id, position: index + 1, theme: lesson.theme } })
       const rows = lesson.activities.map((a, position) => ({ ...a, activityKey: randomUUID(), position }))
       await tx.lessonVersion.create({
         data: {
@@ -305,5 +315,5 @@ export async function importProgram(zipBuffer: Buffer, userId: string): Promise<
   }, { timeout: 30_000 })
 
   const loaded = await loadProgramPayload(programId)
-  return { success: true, program: loaded?.program ?? null, warnings: [] }
+  return { success: true, program: loaded?.program ?? null, warnings }
 }

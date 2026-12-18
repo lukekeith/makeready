@@ -4,12 +4,18 @@
  * activity (locked scripture + citation, one highlight, passage with offsets) and the legacy converter-shaped sample
  * with no `reference` (D23). `ids.bibleReader` names it. Reads only base ids, never touches ctx.rand, creates no org,
  * user or group.
+ *
+ * It also makes Psalm 23 readable in the KJV where there is no API.Bible key (lesson-theme-picker, agent walk round 1):
+ * the KJV's version row, so "KJV" resolves, and the chapter in the content cache, so the reader and a reference search
+ * serve it. Both are the rows the server itself writes after a real fetch, keyed by API.Bible's ids — upserted, so a
+ * reset never duplicates them and the wipe has nothing to delete.
  */
 import { bibleDocument, canvasBibleDocument, scriptureBlock, textBlock, textObject } from '../activity-documents.js'
 import { lessonId } from '../base.js'
 import type { FixtureContext } from '../context.js'
 import { BIBLE_READER_IDS as IDS, FIXTURE_ORG_ID, FIXTURE_USER_ID, fixtureId } from '../ids.js'
 import { writeVersions } from '../lesson-content.js'
+import { CHAPTER_CACHE_VERSION } from '../../src/services/bible-chapter.js'
 
 const ACTIVITY_BASE = 2_120_000
 
@@ -64,8 +70,57 @@ function legacyDocument() {
   )
 }
 
+/** API.Bible's id for the King James (Authorised) Version — the iPhone's built-in list names the same one. */
+export const BIBLE_READER_KJV_ID = 'de4e12af7f28f599-02'
+
+// Psalm 23, KJV (public domain), as the chapter cache holds a parsed chapter.
+const PSALM_23 = [
+  'The LORD is my shepherd; I shall not want.',
+  'He maketh me to lie down in green pastures: he leadeth me beside the still waters.',
+  "He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.",
+  'Yea, though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me; thy rod and thy staff they comfort me.',
+  'Thou preparest a table before me in the presence of mine enemies: thou anointest my head with oil; my cup runneth over.',
+  'Surely goodness and mercy shall follow me all the days of my life: and I will dwell in the house of the LORD for ever.',
+].map((text, i) => ({ verse: i + 1, text }))
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+async function seedPsalm23(ctx: FixtureContext): Promise<void> {
+  const { prisma } = ctx
+  const now = new Date()
+  // A row that is already there is the server's own and stays as it is. A new one is written already expired:
+  // translation codes resolve from expired rows too, and the versions list still refreshes from API.Bible where it can.
+  await prisma.apiBibleVersion.upsert({
+    where: { apiBibleId: BIBLE_READER_KJV_ID },
+    create: {
+      apiBibleId: BIBLE_READER_KJV_ID,
+      abbreviation: 'engKJV',
+      name: 'King James (Authorised) Version',
+      language: 'eng',
+      popularity: 80,
+      isActive: true,
+      cachedAt: now,
+      expiresAt: now,
+    },
+    update: {},
+  })
+  const chapter = {
+    responseJson: JSON.stringify(PSALM_23),
+    verseCount: PSALM_23.length,
+    cachedAt: now,
+    expiresAt: new Date(now.getTime() + 14 * DAY_MS),
+  }
+  const cacheKey = `chapter:${CHAPTER_CACHE_VERSION}:${BIBLE_READER_KJV_ID}:PSA.23`
+  await prisma.bibleContentCache.upsert({
+    where: { cacheKey },
+    create: { cacheKey, bibleId: BIBLE_READER_KJV_ID, contentType: 'chapter', copyright: null, ...chapter },
+    update: chapter,
+  })
+}
+
 export async function full(ctx: FixtureContext): Promise<void> {
   const { prisma } = ctx
+  await seedPsalm23(ctx)
   await prisma.studyProgram.create({
     data: {
       id: IDS.programId,

@@ -24,6 +24,12 @@ struct WriteActivityScreen: View {
         var title: String
         /// §5 `description` (optional). "" = §3 `filled-no-description`.
         var description: String
+        /// §9 `ground: String?` — a hex. "The page ground is `ground` when set and
+        /// `Token.backgroundAlt` (`color-background-alt`) when nil" (D44).
+        var ground: String?
+        /// §9 `style: ActivityPageStyle?` — "With no `style` the page draws exactly as §2 specifies
+        /// today" (D43).
+        var style: ActivityPageStyle?
     }
 
     let state: State
@@ -58,7 +64,8 @@ struct WriteActivityScreen: View {
                 .padding(.horizontal, Token.Space.pageMargin)
         }
         .frame(maxWidth: .infinity)
-        .background(Token.backgroundAlt)
+        // §9 Ground: `ground` when set, `color-background-alt` when nil (D44).
+        .background(ActivityPageStyle.groundColor(state.ground))
     }
 
     @ViewBuilder
@@ -66,7 +73,15 @@ struct WriteActivityScreen: View {
         if isZero {
             // §2 zero-state: "The stack is centred vertically and horizontally in the page. One
             // element: C-162 with `glyph: write`, `title: \"New Write\"` (D79)" — the glyph alone, 128 tall (owner 2026-12-12).
-            PollZeroState(glyph: .write, title: Self.zeroTitle, onEdit: onEdit)
+            // §9 Zero state (D44): "The `zero` branch passes the screen's `ground` and `style` to
+            // C-162" — the glyph tint follows the theme (OQ-poll-activity-7).
+            PollZeroState(
+                glyph: .write,
+                title: Self.zeroTitle,
+                ground: state.ground,
+                style: state.style,
+                onEdit: onEdit
+            )
                 .ui2Element("C-162 ActivityZeroState")
         } else {
             // §2 filled: "Top-aligned, leading-aligned stack in WriteActivityView". §3
@@ -74,6 +89,8 @@ struct WriteActivityScreen: View {
             WriteActivityView(
                 title: state.title,
                 description: state.description.isEmpty ? nil : state.description,
+                ground: state.ground,
+                style: state.style,
                 onEdit: onEdit
             )
             .ui2Element("C-166 WriteActivityView")
@@ -110,6 +127,25 @@ struct WriteActivityScreen: View {
         title: "How has God been at work in your life this week?",
         description: ""
     ))
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("themed") {
+    WriteActivityScreen(state: .init(
+        title: "How has God been at work in your life this week?",
+        description: "Write about one moment where you noticed Him. It doesn’t need to be long — a few honest sentences is enough.",
+        ground: "#1A2E25",
+        style: ActivityPageStyle(ink: "#F3EAD6", accent: "#C9A96A", font: "classic")
+    ))
+        .padding(.top, 59)
+        .frame(width: 440, alignment: .top)
+        .frame(minHeight: 956, alignment: .top)
+}
+
+#Preview("Zero on pale ground") {
+    WriteActivityScreen(state: .init(title: "", description: "", ground: "#DCEEF2"))
         .padding(.top, 59)
         .frame(width: 440, alignment: .top)
         .frame(minHeight: 956, alignment: .top)

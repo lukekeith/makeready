@@ -15,8 +15,8 @@ describe('stock ids resolve to Backgrounds (starters-from-backgrounds)', () => {
   beforeAll(async () => { w = await createContentWorld(); backgrounds = await seedMappedBackgrounds() })
   afterAll(async () => { await destroyContentWorld(w) })
 
-  it('the five ids come from their Backgrounds, in order', async () => {
-    expect(STOCK_IDS).toEqual(['ridge', 'river', 'lake', 'lake-wide', 'milkyway'])
+  it('the nine ids come from their Backgrounds, in order', async () => {
+    expect(STOCK_IDS).toEqual(['ridge', 'river', 'lake', 'lake-wide', 'milkyway', 'meadow', 'beam', 'redrock', 'falls'])
     expect(backgrounds.milkyway.collectionKey).toBe('41-star-trails')
     await seedStarter('ridge')
     try {
@@ -34,7 +34,7 @@ describe('stock ids resolve to Backgrounds (starters-from-backgrounds)', () => {
     await prisma.media.update({ where: { id: backgrounds.river.id }, data: { collection: null } })
     try {
       const res = await request(app).get('/api/media/stock').set('Authorization', bearer(w.leader.token))
-      expect(res.body.stock.map((s: any) => s.id)).toEqual(['ridge', 'lake-wide', 'milkyway'])
+      expect(res.body.stock.map((s: any) => s.id)).toEqual(['ridge', 'lake-wide', 'milkyway', 'meadow', 'beam', 'redrock', 'falls'])
       expect((await request(app).get('/api/media/stock')).status).toBe(401)
     } finally { await seedMappedBackgrounds() }
   })

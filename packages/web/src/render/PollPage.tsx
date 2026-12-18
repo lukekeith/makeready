@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import { pageStyle, type PageStyle } from './text-metrics'
 
 export interface PollDocument {
   background?: { color?: string }
+  /** The theme's resolved ink, accent and font; drawn only when present (D43). */
+  style?: PageStyle
   content: {
     prompt: { text: string }
     description?: { text: string }
@@ -21,11 +24,12 @@ export function PollPage({ document }: { document: PollDocument }) {
   const several = Boolean(content.multiple)
   const question = content.prompt.text.trim()
   const description = content.description?.text?.trim()
+  const styled = pageStyle(document.style)
   const choose = (id: string) => setChosen((prev) => several
     ? (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id])
     : [id])
   return (
-    <div className="poll-page" data-testid="poll-page" style={{ background: document.background?.color }}>
+    <div className={`poll-page${styled.className}`} data-testid="poll-page" style={{ background: document.background?.color, ...styled.vars }}>
       <div className="poll-body">
         <div className="poll-prompt">
           <h2 className="poll-question">{question}</h2>

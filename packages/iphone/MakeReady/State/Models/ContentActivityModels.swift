@@ -151,4 +151,6 @@ struct LessonVersionPayload: Codable, Hashable {
     let version: LessonVersion
     let activities: [ContentActivity]
     let media: [String: MediaMapEntry]
+    /// The owning lesson's theme id; nil when it has none (lesson-theme-picker D40).
+    let lessonTheme: String?
 }

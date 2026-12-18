@@ -2440,6 +2440,10 @@ models:
         type: datetime
         nullable: true
         description: "text-activity D36: set instead of a hard delete once any published version exists"
+      theme:
+        type: string
+        nullable: true
+        description: "lesson-theme-picker D14: a lessonThemes id; null = no theme"
     relations:
       program:
         type: many_to_one

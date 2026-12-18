@@ -56,13 +56,14 @@ final class ThemeArtworkDefaultsTests: XCTestCase {
         XCTAssertEqual(LineArtLibrary.quoteBox(textTop: 130).width, box.width)
     }
 
-    /// D6, F18: the eleven bundled drawings are the library file's — paths, sizes, names, opacity and fill.
+    /// D6, F18: the twenty-two bundled drawings are the library file's — paths, sizes, names, opacity and fill.
     func testTheBundledDrawingsAreTheLibraryFiles() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../server/data/line-art.json")
         let file = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         guard case .array(let art)? = file[path: ["art"]] else { return XCTFail("no art") }
         XCTAssertEqual(Set(LineArtLibrary.drawings.keys),
-                       ["mountain", "waves", "trail", "doorway", "vine", "star", "ring", "rings", "horizon", "quote", "plaincross"])
+                       ["mountain", "waves", "trail", "doorway", "vine", "star", "ring", "rings", "horizon", "quote", "plaincross",
+                        "chalice", "wheat", "spring", "lighthouse", "crook", "hills", "anchor", "oillamp", "cairn", "dove", "rainbow"])
         for (key, drawing) in LineArtLibrary.drawings {
             let entry = try XCTUnwrap(art.first { $0[path: ["id"]] == .string(key) }, key)
             guard case .array(let strokes)? = entry[path: ["strokes"]] else { return XCTFail(key) }

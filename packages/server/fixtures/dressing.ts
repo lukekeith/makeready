@@ -3,7 +3,7 @@
  * and a theme on each text canvas page and Bible flow page, unless it opts out. Pure - no database call, randomness or
  * clock - so a reset always writes the same lessons (D7, D15).
  */
-import { COVER_ACTIVITY_TITLE, getCoverDesigns, coverDocumentForDesign, designNeedsPhoto } from '../src/services/lesson-cover-document.js'
+import { COVER_ACTIVITY_TITLE, coverDocumentForDesign, designNeedsPhoto } from '../src/services/lesson-cover-document.js'
 import { fixtureId } from './ids.js'
 import type { ActivitySeed, VersionSeed } from './lesson-content.js'
 import { applyBibleTheme, applyTextTheme, eligibleBibleThemes, eligibleTextThemes } from './themes.js'
@@ -24,10 +24,19 @@ export function stableHash(s: string): number {
 /** The integer in a fixture id's last twelve hex digits. */
 export const fixtureNumber = (id: string): number => parseInt(id.slice(-12), 16)
 
+/**
+ * The covers fixtures pick from (D50): the 24 designs that predate the lesson themes, by an explicit list, so a cover
+ * the catalogue gains later never changes which design a fixture lesson gets.
+ */
+export const FIXTURE_COVER_IDS: readonly string[] = [
+  'middle', 'center', 'poster', 'viewfinder', 'whisper', 'band', 'split', 'arch', 'polaroid', 'porthole', 'tint', 'horizon',
+  'halo', 'evergreen', 'frame', 'numeral', 'stack', 'notebook', 'summit', 'stillwaters', 'pathway', 'doorway', 'vine', 'northstar',
+]
+
 function coverFor(v: VersionSeed, backgrounds: readonly string[]): ActivitySeed {
   const h = stableHash(v.lessonId)
-  const eligible = backgrounds.length > 0 ? getCoverDesigns() : getCoverDesigns().filter((d) => !designNeedsPhoto(d.id))
-  const designId = eligible[h % eligible.length].id
+  const eligible = backgrounds.length > 0 ? FIXTURE_COVER_IDS : FIXTURE_COVER_IDS.filter((id) => !designNeedsPhoto(id))
+  const designId = eligible[h % eligible.length]
   const mediaId = designNeedsPhoto(designId) ? backgrounds[h % backgrounds.length] : null
   const document = coverDocumentForDesign({ designId, mediaId, title: v.title })
   document.content.subtitle.text = (v.coverSubtitle ?? '').slice(0, COVER_SUBTITLE_MAX)

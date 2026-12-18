@@ -198,4 +198,16 @@ final class StudyProgramHomeMapperTests: XCTestCase {
         }
         return Lesson(id: id, position: 1, title: id, activities: activities)
     }
+
+    private func baseInput() -> StudyProgramHomeMapper.Input { input(program()) }
+
+    /// D13, D39, D49: a themed lesson's card carries the theme's name and base colour; an unthemed or unknown one, none.
+    func testTheCardLabelsAndTheExamplePages() throws {
+        let cat = try DesignCatalogueTests.servedCatalogue()
+        var input = baseInput()
+        input.catalogue = cat
+        input.lessons = [.fixture(id: "a", position: 1, theme: "evergreen"), .fixture(id: "b", position: 2, theme: nil), .fixture(id: "c", position: 3, theme: "retired-theme")]
+        let state = StudyProgramHomeMapper.state(input, timeZone: .gmt)
+        XCTAssertEqual(state.lessonThemeNames, ["Evergreen", "", ""]); XCTAssertEqual(state.lessonThemeColors, ["#1F3B2F", "", ""])
+    }
 }

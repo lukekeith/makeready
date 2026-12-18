@@ -215,6 +215,7 @@ struct ActivityActions {
         state.activities.upsertMany(payload.activities)
         state.lessonVersions.upsert(payload.version)
         state.mergeMedia(payload.media)
+        state.versionLessonThemes[payload.version.id] = payload.lessonTheme
         settle(versionId: payload.version.id)
     }
 

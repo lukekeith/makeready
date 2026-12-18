@@ -76,6 +76,12 @@ struct LessonCard: View {
     /// lesson-polish D5: `false` draws the sort glyph at 20% white and makes it inert. It means
     /// nothing without `onSort`.
     var sortEnabled: Bool = true
+    /// lesson-theme-picker D13/D49: the lesson theme's display name. `nil` (the default) → no
+    /// theme label (today's look). The label draws only with `themeColor` set too.
+    var themeName: String? = nil
+    /// lesson-theme-picker D13/D49: the lesson theme's colour as a `#RRGGBB` hex — the label's dot.
+    /// `nil` (the default) → no theme label.
+    var themeColor: String? = nil
 
     /// The slide under a finger that may still become a touch-and-hold — it draws the 0.6
     /// press dim. Ephemeral gesture state, owned by the card (R-02).
@@ -110,6 +116,7 @@ struct LessonCard: View {
             SwiftUI.Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: Token.Space.elementGap) {
                     titleRow
+                    themeLabel
                     secondLine
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -218,6 +225,35 @@ struct LessonCard: View {
                 ? Token.TypeStyle.titleCard.lineHeight : Self.titleRowHeightWithActions
         )
         .ui2Element("Title row")
+    }
+
+    /// lesson-theme-picker D13 (Figma `4946:13039`, owner ruling OQ-study-program-home-21): a
+    /// read-only pill 8 under the title row — a dot in the theme's colour, then the theme's name.
+    /// Drawn only when `themeName` and `themeColor` are both set. It sits inside the title block's
+    /// button and has no action of its own.
+    @ViewBuilder
+    private var themeLabel: some View {
+        if let themeName, let dot = themeColor.flatMap(ActivityPageStyle.color) {
+            HStack(alignment: .center, spacing: Self.themeLabelGap) {
+                // OQ-study-program-home-22 (ruled): "A solid dot in themeColor with a 1pt
+                // color-white-20 ring, so dark themes like Evergreen stay visible."
+                Circle()
+                    .fill(dot)
+                    .overlay(Circle().strokeBorder(Token.white20, lineWidth: Self.themeDotRing))
+                    .frame(width: Self.themeDotSize, height: Self.themeDotSize)
+                    .ui2Element("Theme dot")
+                Text(themeName)
+                    .designTextStyle(Self.themeLabelType)
+                    .foregroundStyle(Token.white100.opacity(Self.themeLabelTextOpacity))
+                    .lineLimit(1)
+                    .ui2Element("Theme name")
+            }
+            .padding(.leading, Self.themeLabelLeading)
+            .padding(.trailing, Self.themeLabelTrailing)
+            .padding(.vertical, Self.themeLabelInsetY)
+            .background(Capsule().fill(Token.white100.opacity(Self.themeLabelFillOpacity)))
+            .ui2Element("Theme label")
+        }
     }
 
     /// lesson-polish D9: true when a `.numbered` card's trimmed title is empty or only repeats its
@@ -435,6 +471,20 @@ struct LessonCard: View {
 
     // GAP — lesson-polish D5: "20 between the two glyphs", no spacing token (as C-020's glyph pair).
     private static let titleGlyphGap: CGFloat = 20
+
+    // FLAGGED LITERALS — theme label, Figma `4946:13039`, no tokens (owner ruling
+    // OQ-study-program-home-21, 2026-12-17: "Match Figma exactly … kept in LessonCard as flagged
+    // literals"): pill white 8%, name white 85% in SF Pro Medium 12, padding 6 / 10 / 4, gap 6,
+    // 12 dot. The 1 ring is OQ-study-program-home-22's.
+    private static let themeLabelFillOpacity: Double = 0.08
+    private static let themeLabelTextOpacity: Double = 0.85
+    private static let themeLabelType = DesignTextStyle(weight: .medium, size: 12, lineHeight: nil, tracking: 0)
+    private static let themeLabelLeading: CGFloat = 6
+    private static let themeLabelTrailing: CGFloat = 10
+    private static let themeLabelInsetY: CGFloat = 4
+    private static let themeLabelGap: CGFloat = 6
+    private static let themeDotSize: CGFloat = 12
+    private static let themeDotRing: CGFloat = 1
 
     /// A title-row glyph's hit area: the 24 glyph grown by `glyphHitInset` above and below (48
     /// high) and by its own inset on each side.

@@ -1,10 +1,11 @@
 /**
  * write-activity layer (write-activity Task 6, D17): "Write Samples" (program 214, published) has one lesson. Its draft
- * (version 2) holds four writes — a filled one, an empty one (D8 empty document), a legacy-shaped one (a canvas
- * `textObject` prompt, as scripts/content-convert.ts writes them, D9) and one answered by 14 members, which is why the
+ * (version 2) holds five writes — a filled one, an empty one (D8 empty document), a legacy-shaped one (a canvas
+ * `textObject` prompt, as scripts/content-convert.ts writes them, D9), a styled one and one answered by 14 members, which is why the
  * editor opens it locked. The answered write is also in published version 1 with identical content, and the Prayer Team's
  * enrollment uses that version as a ScheduledLesson's `currentVersion`, so publish is not blocked by a changed
- * write (D2). The 14 responders are layer-owned members (wipe.ts deletes them) in that group. The `write-editor`
+ * write (D2). A fifth write is styled (lesson-theme-picker D30: Evergreen's ink, accent and font, marked `lessonTheme`).
+ * The 14 responders are layer-owned members (wipe.ts deletes them) in that group. The `write-editor`
  * screen reads this same world (screens/write-editor.ts).
  * Reads only base ids, never touches ctx.rand, creates no org, user or group.
  */
@@ -32,6 +33,12 @@ const legacyDocument = () =>
     fallbackTitle: 'Prayer journal',
     fallbackBody: 'Prayer journal\nWrite one thing you are thankful for.',
   })
+// lesson-theme-picker D30: a write page made in the Evergreen lesson theme, as the iPhone's themed creation leaves it.
+const styledDocument = () =>
+  writeDocument(
+    { title: 'Where has steady faith held you this season?' },
+    { color: '#1A2E25', style: { ink: '#F3EAD6', accent: '#C9A96A', font: 'classic' }, lessonTheme: 'evergreen' },
+  )
 const answeredDocument = () => writeDocument({ title: 'What is one thing you will do this week?', description: 'Be specific.' })
 
 const answeredSeed = (base: number): ActivitySeed => ({
@@ -88,6 +95,7 @@ export async function full(ctx: FixtureContext): Promise<void> {
           { id: fixtureId('contentActivity', DRAFT_ACTIVITY_BASE + 2), activityKey: 'fixture-write-empty', kind: 'write', title: 'Write', document: emptyDocument() },
           { id: fixtureId('contentActivity', DRAFT_ACTIVITY_BASE + 4), activityKey: 'fixture-write-legacy', kind: 'write', title: 'Prayer journal', document: legacyDocument() },
           answeredSeed(DRAFT_ACTIVITY_BASE),
+          { id: fixtureId('contentActivity', DRAFT_ACTIVITY_BASE + 5), activityKey: 'fixture-write-styled', kind: 'write', title: 'Write', document: styledDocument() },
         ],
       },
     ],

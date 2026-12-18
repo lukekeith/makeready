@@ -1263,9 +1263,16 @@ router.post('/programs/:id/cover-image', requireAuth, async (req, res) => {
  *                 type: string
  *                 maxLength: 200
  *                 nullable: true
+ *               theme:
+ *                 type: string
+ *                 minLength: 1
+ *                 nullable: true
+ *                 description: A lesson theme id from the design catalogue; the cover is built from it
  *     responses:
  *       200:
  *         description: Lesson created with activities
+ *       400:
+ *         description: Unknown lesson theme
  *       404:
  *         description: Program not found or not owned by user
  */
@@ -1273,7 +1280,7 @@ router.post('/programs/:id/lessons', requireAuth, async (req, res) => {
   try {
     const { id } = req.params
     const userId = (req.user as any).id
-    const body = parseContentBody(z.object({ title: z.string().max(200).nullable().optional() }), req.body ?? {})
+    const body = parseContentBody(z.object({ title: z.string().max(200).nullable().optional(), theme: z.string().min(1).nullable().optional() }), req.body ?? {})
 
     const { lesson, media, program } = await createLesson(userId, id, body)
 

@@ -11,6 +11,15 @@ import type { CSSProperties } from 'react'
 /** The font keys of `02` §6, each the families `fonts.css` declares. */
 export const FAMILY: Record<string, string> = { display: 'MR Display', sans: 'MR Sans', serif: 'MR Serif', mono: 'MR Mono', classic: 'MR Classic' }
 
+/** A poll or write page's resolved theme colours and font key (D43). */
+export type PageStyle = { ink: string; accent: string; font: string }
+
+/** The page's root class and variables for a `style`; nothing without one, so the page draws as before (D43). */
+export function pageStyle(style?: PageStyle): { className: string; vars: CSSProperties } {
+  if (!style) return { className: '', vars: {} }
+  return { className: ' is-styled', vars: { '--page-ink': style.ink, '--page-accent': style.accent, '--page-font': FAMILY[style.font] ?? FAMILY.sans } as CSSProperties }
+}
+
 /**
  * A face's natural line height as a multiple of its size: hhea ascent + descent + line gap over
  * unitsPerEm. This is what CoreText gives the canvas (ascent + descent + leading) and what the engine's

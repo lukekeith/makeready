@@ -152,7 +152,7 @@ enum ActivityThumbnail {
                 continue
             }
             if case .poll(let content) = activity.document.renderable {
-                guard let image = renderPoll(content, width: width) else { continue }
+                guard let image = renderPoll(content, ground: activity.document.storedGround, style: activity.document.pageStyle, width: width) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -170,14 +170,15 @@ enum ActivityThumbnail {
                     }
                 }
                 let state = YoutubeActivityMapper.state(videoId: content.youtubeVideoId, summary: activity.youtube,
-                                                        activityTitle: activity.title)
+                                                        activityTitle: activity.title,
+                                                        ground: activity.document.storedGround)
                 guard let image = renderYouTube(state, width: width) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
             }
             if case .write(let content) = activity.document.renderable {
-                guard let image = renderWrite(content, width: width) else { continue }
+                guard let image = renderWrite(content, ground: activity.document.storedGround, style: activity.document.pageStyle, width: width) else { continue }
                 cache.seed(image, for: url)
                 seeded = true
                 continue
@@ -203,14 +204,15 @@ enum ActivityThumbnail {
     /// The poll page at the slide's size, as the editor's poll page draws it (`PollActivityMapper`): C-163 with the
     /// poll's question and answers, or C-162 when it is empty — 440 wide at the top of the 440:956 slide.
     @MainActor
-    static func renderPoll(_ content: PollContent, width: CGFloat = railWidth) -> UIImage? {
+    static func renderPoll(_ content: PollContent, ground: String? = nil, style: ActivityPageStyle? = nil,
+                           width: CGFloat = railWidth) -> UIImage? {
         let size = size(width: width)
         let scale = size.width / referenceWidth
-        let page = PollActivityScreen(state: PollActivityMapper.state(content))
+        let page = PollActivityScreen(state: PollActivityMapper.state(content, ground: ground, style: style))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
             // Owner 2026-12-03: one solid ground — the poll page paints its 775pt page, so the rest of the 956pt
             // slide takes the same `color-background-alt` instead of showing the card behind it.
-            .background(Token.backgroundAlt)
+            .background(ActivityPageStyle.groundColor(ground))
             .clipped()
             .scaleEffect(scale)
             .frame(width: size.width, height: size.height)
@@ -223,12 +225,13 @@ enum ActivityThumbnail {
     /// The write page at the slide's size, as the editor's write page draws it (`WriteActivityMapper`): C-166 with the
     /// write's title and description, or C-162 when untitled — on one solid ground, as `renderPoll` (D3, D19).
     @MainActor
-    static func renderWrite(_ content: WriteContent, width: CGFloat = railWidth) -> UIImage? {
+    static func renderWrite(_ content: WriteContent, ground: String? = nil, style: ActivityPageStyle? = nil,
+                            width: CGFloat = railWidth) -> UIImage? {
         let size = size(width: width)
         let scale = size.width / referenceWidth
-        let page = WriteActivityScreen(state: WriteActivityMapper.state(content))
+        let page = WriteActivityScreen(state: WriteActivityMapper.state(content, ground: ground, style: style))
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
-            .background(Token.backgroundAlt)
+            .background(ActivityPageStyle.groundColor(ground))
             .clipped()
             .scaleEffect(scale)
             .frame(width: size.width, height: size.height)
@@ -277,7 +280,7 @@ enum ActivityThumbnail {
         let scale = size.width / referenceWidth
         let page = YoutubeActivityScreen(state: state)
             .frame(width: referenceWidth, height: referenceHeight, alignment: .top)
-            .background(Token.backgroundAlt)
+            .background(ActivityPageStyle.groundColor(state.ground))
             .clipped()
             .scaleEffect(scale)
             .frame(width: size.width, height: size.height)

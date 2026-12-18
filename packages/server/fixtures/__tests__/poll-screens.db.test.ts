@@ -20,11 +20,11 @@ describe.skipIf(!TEST_DB_URL)('poll screens (poll-activity Task 6)', () => {
     if (db) await db.close()
   })
 
-  it('full seeds three polls, one answered by 14 members', async () => {
+  it('full seeds four polls, one answered by 14 members', async () => {
     await runScenario('poll-activity', 'full')
     const polls = await db.prisma.contentActivity.findMany({ where: { kind: 'poll', lessonVersion: { status: 'DRAFT', lesson: { programId: POLL_ACTIVITY_IDS.programId } } } })
     const counts = await Promise.all(polls.map((p) => db.prisma.pollResponse.count({ where: { activityKey: p.activityKey } })))
-    expect(counts.sort((a, b) => a - b)).toEqual([0, 0, 14])
+    expect(counts.sort((a, b) => a - b)).toEqual([0, 0, 0, 14])
     expect(polls.some((p) => (p.document as any).content.options.length === 0)).toBe(true)
   }, 180_000)
 

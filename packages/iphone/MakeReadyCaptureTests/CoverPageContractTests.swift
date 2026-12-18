@@ -49,22 +49,45 @@ final class CoverPageContractTests: XCTestCase {
         XCTAssertEqual(editing, ["font", "colour"])
     }
 
-    /// cover-designs D1, D21, D22: 24 designs; an id the build doesn't know draws as Middle and keeps its id.
-    func testTheCatalogueHasTwentyFourDesignsAndUnknownIdsDrawAsMiddle() {
-        XCTAssertEqual(CoverTheme.catalogue.count, 24)
-        XCTAssertEqual(CoverTheme.catalogue.suffix(6).map(\.rawValue), ["summit", "stillwaters", "pathway", "doorway", "vine", "northstar"])
-        let unknown = CoverTheme(rawValue: "lighthouse")
-        XCTAssertEqual(unknown.rawValue, "lighthouse")
+    /// cover-designs D1, D21, D22; lesson-theme-picker D21: 34 designs; an id the build doesn't know draws as
+    /// Middle and keeps its id.
+    func testTheCatalogueHasThirtyFourDesignsAndUnknownIdsDrawAsMiddle() {
+        XCTAssertEqual(CoverTheme.catalogue.count, 34)
+        XCTAssertEqual(CoverTheme.catalogue[18..<24].map(\.rawValue), ["summit", "stillwaters", "pathway", "doorway", "vine", "northstar"])
+        XCTAssertEqual(CoverTheme.catalogue.suffix(10).map(\.rawValue),
+                       ["lighthouse", "cairn", "shepherd", "livingwater", "covenant", "dove", "lamp", "harvest", "cup", "anchor"])
+        let unknown = CoverTheme(rawValue: "zz-unknown")
+        XCTAssertEqual(unknown.rawValue, "zz-unknown")
         XCTAssertEqual(CoverDesign.of(unknown).family, CoverDesign.of(.middle).family)
         XCTAssertEqual(CoverDesign.of(.vine).family, .lineArt)
         XCTAssertNil(CoverDesign.of(.pathway).starterStockId)
     }
 
+    /// lesson-theme-picker D32: a cover with `block` places its title block from it; the 24 earlier designs
+    /// have none and keep the per-id table. D33: `shepherd` draws `crook`, then `hills` after it.
+    func testACoverWithABlockCarriesItsPlacementAndTheOldOnesHaveNone() {
+        let shepherd = CoverDesign.of(.shepherd)
+        XCTAssertEqual(shepherd.block?.top, 400)
+        XCTAssertEqual(shepherd.block?.align, .left)
+        XCTAssertEqual(shepherd.block?.right, 120)
+        XCTAssertEqual(shepherd.lineArt?.artKey, "crook")
+        XCTAssertEqual(shepherd.lineArtMore.map(\.artKey), ["hills"])
+        XCTAssertNil(CoverDesign.of(.northstar).block)
+        XCTAssertTrue(CoverDesign.of(.northstar).lineArtMore.isEmpty)
+        for theme in CoverTheme.catalogue.prefix(24) {
+            XCTAssertNil(CoverDesign.of(theme).block, theme.rawValue)
+        }
+        for theme in CoverTheme.catalogue.suffix(10) {
+            XCTAssertNotNil(CoverDesign.of(theme).block, theme.rawValue)
+        }
+    }
+
     /// cover-designs D17, D11, D5: every design has a recipe; starters are the server's five stock ids.
     func testEveryDesignHasARecipe() {
-        XCTAssertEqual(CoverTheme.catalogue.count, 24)
+        XCTAssertEqual(CoverTheme.catalogue.count, 34)
         let starters = Set(CoverTheme.catalogue.compactMap { CoverDesign.of($0).starterStockId })
-        XCTAssertTrue(starters.isSubset(of: ["ridge", "river", "lake", "lake-wide", "milkyway"]))
+        XCTAssertTrue(starters.isSubset(of: ["ridge", "river", "lake", "lake-wide", "milkyway",
+                                             "beam", "redrock", "meadow", "falls"]))
         XCTAssertNil(CoverDesign.of(.frame).starterStockId)
         XCTAssertEqual(CoverDesign.of(.tint).wash?.opacity, 0.80)
         XCTAssertEqual(CoverDesign.of(.halo).wash?.opacity, 0.82)

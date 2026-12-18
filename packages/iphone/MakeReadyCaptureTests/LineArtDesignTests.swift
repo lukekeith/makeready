@@ -8,7 +8,11 @@ final class LineArtDesignTests: XCTestCase {
     func testEveryDesignWithArtworkNamesItsLibraryDrawing() {
         let expected: [CoverTheme: String] = [.summit: "mountain", .stillwaters: "waves", .pathway: "trail", .doorway: "doorway",
                                               .vine: "vine", .northstar: "star", .horizon: "horizon", .halo: "rings",
-                                              .evergreen: "plaincross"]
+                                              .evergreen: "plaincross",
+                                              // lesson-theme-picker D21: the ten added line-art covers.
+                                              .lighthouse: "lighthouse", .cairn: "cairn", .shepherd: "crook",
+                                              .livingwater: "spring", .covenant: "rainbow", .dove: "dove",
+                                              .lamp: "oillamp", .harvest: "wheat", .cup: "chalice", .anchor: "anchor"]
         for theme in CoverTheme.catalogue {
             let art = CoverDesign.of(theme).lineArt
             XCTAssertEqual(art?.artKey, expected[theme], theme.rawValue)
