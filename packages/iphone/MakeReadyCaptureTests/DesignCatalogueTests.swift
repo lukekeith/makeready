@@ -183,6 +183,38 @@ final class DesignCatalogueTests: XCTestCase {
         }
     }
 
+    /// Nothing but this ties the hand-copied `CoverDesign.of` literals to the served file: every design, field by field
+    /// (boxes within a hundredth of a unit, since the literals are rounded to two places).
+    func testEveryBuiltInCoverDesignMatchesTheServedFile() throws {
+        let served = try Self.servedCatalogue()
+        let builtIn = DesignCatalogue.builtIn
+        XCTAssertEqual(builtIn.drawableCoverDesigns.count, 34)
+        func assertSame(_ a: DesignCatalogue.Drawing?, _ b: DesignCatalogue.Drawing?, _ label: String) {
+            XCTAssertEqual(a?.artKey, b?.artKey, label)
+            XCTAssertEqual(a?.color, b?.color, label)
+            XCTAssertEqual(a?.tones, b?.tones, label)
+            XCTAssertEqual(a?.rotation ?? 0, b?.rotation ?? 0, accuracy: 0.01, label)
+            XCTAssertEqual(a?.x ?? 0, b?.x ?? 0, accuracy: 0.01, label)
+            XCTAssertEqual(a?.y ?? 0, b?.y ?? 0, accuracy: 0.01, label)
+            XCTAssertEqual(a?.width ?? 0, b?.width ?? 0, accuracy: 0.01, label)
+        }
+        for file in served.coverDesigns {
+            let mine = try XCTUnwrap(builtIn.coverDesigns.first { $0.id == file.id }, file.id)
+            XCTAssertEqual(mine.family, file.family, file.id)
+            XCTAssertEqual(mine.solidColor, file.solidColor, file.id)
+            XCTAssertEqual(mine.wash, file.wash, file.id)
+            XCTAssertEqual(mine.starterStockId, file.starterStockId, file.id)
+            XCTAssertEqual(mine.baseColor, file.baseColor, file.id)
+            XCTAssertEqual(mine.eyebrow, file.eyebrow, file.id)
+            XCTAssertEqual(mine.title, file.title, file.id)
+            XCTAssertEqual(mine.subtitle, file.subtitle, file.id)
+            XCTAssertEqual(mine.block, file.block, file.id)
+            assertSame(mine.lineArt, file.lineArt, file.id)
+            XCTAssertEqual(mine.lineArtMore?.count, file.lineArtMore?.count, file.id)
+            for (a, b) in zip(mine.lineArtMore ?? [], file.lineArtMore ?? []) { assertSame(a, b, file.id) }
+        }
+    }
+
     func testCatalogueRoundTripsThroughTheCacheFile() throws {
         let served = try JSONDecoder().decode(DesignCatalogue.self, from: Self.servedFile(version: "abc"))
         try cache.write(served, environment: .staging)
