@@ -66,6 +66,21 @@ final class PollEditorContainerTests: XCTestCase {
         XCTAssertEqual(spy.savedDocuments.first?.background.color, "#112233")
     }
 
+    func testAPollSaveKeepsTheStyleTheMarkerAndTheGround() async {
+        let opened = ActivityDocument.poll(filled, background: "#2D5A50").updating { raw in
+            raw[path: ["style"]] = .object(["ink": .string("#F3EAD6"), "accent": .string("#C9A96A"), "font": .string("classic")])
+            raw[path: ["lessonTheme"]] = .string("evergreen")
+        }
+        AppState.shared.activities.upsert(ContentActivity(id: "p", lessonVersionId: "v1", activityKey: "k", position: 0, kind: "poll",
+                                                          title: "Poll", document: opened, estimatedSeconds: nil))
+        let spy = PollActionsSpy()
+        let model = PollEditorContainer.Model(activityId: "p", actions: spy.actions, report: { _ in XCTFail("banner") })
+        await model.save(samplePoll)
+        let saved = spy.savedDocuments.first
+        XCTAssertEqual(saved?.pageStyle, ActivityPageStyle(ink: "#F3EAD6", accent: "#C9A96A", font: "classic"))
+        XCTAssertEqual([saved?.lessonTheme, saved?.background.color], ["evergreen", "#2D5A50"])
+    }
+
     func testSavePopsToThePollPage() async {
         let spy = PollActionsSpy()
         let model = PollEditorContainer.Model(activityId: "p", actions: spy.actions, report: { _ in XCTFail("banner") })

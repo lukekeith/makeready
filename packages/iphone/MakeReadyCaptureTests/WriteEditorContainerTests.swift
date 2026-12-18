@@ -36,6 +36,21 @@ final class WriteEditorContainerTests: XCTestCase {
         XCTAssertEqual(w.title, "T"); XCTAssertEqual(spy.savedDocument?.background.color, "#123456"); XCTAssertTrue(popped)
     }
 
+    func testAWriteSaveKeepsTheStyleTheMarkerAndTheGround() async {
+        let app = appWithWrite(background: "#1A2E25")
+        let opened = ActivityDocument.write(WriteContent(title: "Old"), background: "#1A2E25").updating { raw in
+            raw[path: ["style"]] = .object(["ink": .string("#F3EAD6"), "accent": .string("#C9A96A"), "font": .string("classic")])
+            raw[path: ["lessonTheme"]] = .string("evergreen")
+        }
+        app.activities.upsert(ContentActivity(id: "w", lessonVersionId: "v1", activityKey: "k", position: 0, kind: "write",
+                                              title: "Write", document: opened, estimatedSeconds: nil))
+        let spy = WriteActionsSpy()
+        let model = WriteEditorContainer.Model(activityId: "w", app: app, actions: spy, report: { _ in XCTFail("banner") })
+        await model.save(.init(title: "T", description: "", required: true))
+        XCTAssertEqual(spy.savedDocument?.pageStyle, ActivityPageStyle(ink: "#F3EAD6", accent: "#C9A96A", font: "classic"))
+        XCTAssertEqual([spy.savedDocument?.lessonTheme, spy.savedDocument?.background.color], ["evergreen", "#1A2E25"])
+    }
+
     func testWriteLockedOnSaveReloadsWithoutBanner() async {
         let spy = WriteActionsSpy(saveError: ActivityActionsError.writeLocked)
         let model = WriteEditorContainer.Model(activityId: "w", app: appWithWrite(background: "#123456"), actions: spy, report: { _ in XCTFail("banner") })

@@ -103,6 +103,9 @@ enum ActivitiesEditorMapper {
         // D20: a canvas page sits at its stored anchor, as the player places it — no longer a hardcoded `.center`.
         if case .canvas(let canvas) = document.renderable { state.verticalAnchor = canvas.verticalAnchor == "top" ? .top : .center }
         // D35: text and bible activities pick the tool bar tone from the page background; recomputed on every state build.
+        if kind == "poll" || kind == "write" || kind == "youtube" {
+            state.toolbarTone = toolbarTone(forKind: kind, background: background, in: catalogue)
+        }
         if kind == "text" || kind == "bible" {
             let themeId = kind == "text" && isThemedTextPage(document) ? document.themeId : nil
             state.toolbarTone = toolbarTone(for: background, themeId: themeId, in: catalogue)
@@ -207,6 +210,14 @@ enum ActivitiesEditorMapper {
         let luminances = colours.compactMap(relativeLuminance)
         guard !luminances.isEmpty else { return .light }
         return luminances.reduce(0, +) / Double(luminances.count) >= 0.5 ? .dark : .light
+    }
+
+    /// D44: a poll, write or YouTube page draws its `background.color` as a flat ground, so the header and chips rail take the
+    /// tone that contrasts with it (a page with no background reads as `.light`); every other kind keeps `toolbarTone(for:)`.
+    static func toolbarTone(forKind kind: String, background: ActivityBackground?, in catalogue: DesignCatalogue) -> ToolbarTone {
+        guard kind == "poll" || kind == "write" || kind == "youtube" else { return toolbarTone(for: background, in: catalogue) }
+        guard let background else { return .light }
+        return ActivityPageStyle.tone(onGround: background.color) == .dark ? .dark : .light
     }
 
     /// The wash opacity from which the wash, not the photo under it, is what the controls sit on.

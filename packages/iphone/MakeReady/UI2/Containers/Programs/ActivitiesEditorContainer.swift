@@ -664,9 +664,9 @@ struct ActivitiesEditorContainer: View {
                            onEdit: @escaping () -> Void) -> some View {
         switch kind {
         case .poll:
-            ScrollView { PollActivityScreen(state: PollActivityMapper.state(pollContent(of: document)), onEdit: onEdit) }
+            ScrollView { PollActivityScreen(state: PollActivityMapper.state(pollContent(of: document), ground: document.storedGround, style: document.pageStyle), onEdit: onEdit) }
         case .write:
-            ScrollView { WriteActivityScreen(state: WriteActivityMapper.state(writeContent(of: document)), onEdit: onEdit) }
+            ScrollView { WriteActivityScreen(state: WriteActivityMapper.state(writeContent(of: document), ground: document.storedGround, style: document.pageStyle), onEdit: onEdit) }
         case .youtube:
             let state = youtubeState(activityId: activityId, fallback: document, app: app)
             // Owner walk 2026-12-12: a new YouTube activity (no video yet, C-162) never scrolls; a filled one (C-167)
@@ -676,7 +676,7 @@ struct ActivitiesEditorContainer: View {
             } else {
                 // editor-thumb-and-bar: the zero state draws a fixed 775-tall page; laid over the room the screen
                 // gives (never sizing it), it stays centred there and can never push the chips rail down.
-                Token.backgroundAlt
+                ActivityPageStyle.groundColor(state.ground)
                     .overlay { YoutubeActivityScreen(state: state, onEdit: onEdit) }
                     .clipped()
             }
@@ -715,8 +715,10 @@ struct ActivitiesEditorContainer: View {
                              app: AppState) -> YoutubeActivityScreen.State {
         let activity = app.activities[activityId]
         var videoId = ""
-        if case .youtube(let clip) = (activity?.document ?? fallback).renderable { videoId = clip.youtubeVideoId }
-        return YoutubeActivityMapper.state(videoId: videoId, summary: activity?.youtube, activityTitle: activity?.title ?? "")
+        let document = activity?.document ?? fallback
+        if case .youtube(let clip) = document.renderable { videoId = clip.youtubeVideoId }
+        return YoutubeActivityMapper.state(videoId: videoId, summary: activity?.youtube, activityTitle: activity?.title ?? "",
+                                           ground: document.storedGround)
     }
 
     /// The write a document holds; an empty one when it holds none.
