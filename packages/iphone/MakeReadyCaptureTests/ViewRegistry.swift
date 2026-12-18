@@ -5218,12 +5218,14 @@ private func buildScreenLessonThemeSheet(_ fixture: CaptureFixture) throws -> An
     // below the DEVICE's top, as the frames draw it. CaptureRunner's `screen.*` canvas insets its
     // content by the top safe area and proposes no height, so this case hands the screen the
     // device's own frame and takes that inset back.
-    let device = fixture.devices.first.flatMap(CaptureDevice.init(rawValue:))?.config
-    let size = device?.size ?? CGSize(width: 440, height: 956)
+    // `FixtureDeviceMetrics`, never `CaptureDevice`: this file also compiles into the MakeReadyCapture
+    // app, which doesn't link SnapshotTesting.
+    let device = FixtureDeviceMetrics(fixture.devices.first)
+    let size = device.size ?? CGSize(width: 440, height: 956)
     return AnyView(
         screen
             .frame(width: size.width, height: size.height)
-            .padding(.top, -(device?.safeArea.top ?? 59))
+            .padding(.top, -device.safeArea.top)
     )
 }
 
