@@ -178,6 +178,35 @@ final class CoverEditModelTests: XCTestCase {
         XCTAssertEqual(LineArtDocument.prepared(designed(.middle), in: .builtIn), designed(.middle))
     }
 
+    /// lesson-theme-picker D33: writing the default out also writes the design's `lineArtMore`, in order, marked alike.
+    func testMaterialisingAShepherdCoverKeepsBothDrawingsInOrderAndIsIdempotent() throws {
+        let once = LineArtDocument.prepared(designed(.shepherd), in: .builtIn)
+        let entries = try XCTUnwrap(once.lineArt)
+        XCTAssertEqual(entries.map(\.artKey), ["crook", "hills"])
+        XCTAssertEqual(entries.map(\.fromTheme), ["shepherd", "shepherd"])
+        XCTAssertEqual(Set(entries.map(\.id)).count, 2)
+        XCTAssertFalse(entries.map(\.id).contains("design"))
+        XCTAssertEqual(LineArtDocument.prepared(once, in: .builtIn), once)
+        // Drawn once each: the stored entries are not the implicit default, so nothing is added to them.
+        let items = LineArtMapper.items(for: once, in: .builtIn)
+        XCTAssertEqual(items.map(\.name), entries.map(\.name))
+        // Editing the crook keeps the hills.
+        let edited = LineArtDocument.recoloring(id: entries[0].id, hex: "#FF0000", in: once)
+        XCTAssertEqual(LineArtMapper.items(for: edited, in: .builtIn).count, 2)
+        XCTAssertEqual(edited.lineArt?.map(\.fromTheme), [nil, "shepherd"])
+    }
+
+    /// The id the edit targets is the default's own, never the hills'.
+    func testEditingTheImplicitDefaultOfAShepherdCoverTargetsTheCrook() throws {
+        let ready = LineArtDocument.prepared(designed(.shepherd), editing: LineArtMapper.defaultID, in: .builtIn)
+        XCTAssertEqual(ready.document.lineArt?.first { $0.id == ready.id }?.artKey, "crook")
+    }
+
+    /// A design without `lineArtMore` writes out only its default, as before.
+    func testMaterialisingADesignWithoutASecondDrawingWritesOnlyTheDefault() {
+        XCTAssertEqual(LineArtDocument.prepared(designed(.summit), in: .builtIn).lineArt?.map(\.artKey), ["mountain"])
+    }
+
     /// theme-artwork D12, D16 (supersedes line-art-editing D15): a switch takes the untouched default and keeps an edited one.
     func testChangingDesignTakesTheUntouchedShapeAndKeepsAnEditedOne() {
         let m = model(designed(.summit))

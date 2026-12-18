@@ -70,6 +70,13 @@ enum LineArtMapper {
                                      default: defaultPlacement(for: document, in: catalogue))
     }
 
+    /// lesson-theme-picker D33: a cover design's `lineArtMore` as placements (id `design`, unmarked) — what
+    /// `LineArtDocument.materialized` writes out after the default. Empty for any page but a cover.
+    static func secondPlacements(for document: ActivityDocument, in catalogue: DesignCatalogue) -> [LineArtPlacement] {
+        guard case .cover(let content) = document.renderable else { return [] }
+        return CoverDesign.resolve(id: content.theme.rawValue, in: catalogue).lineArtMore.map { placement(artKey: $0.artKey, item: $0.item) }
+    }
+
     /// D14, D7: a cover's drawings, by the same rule, from its decoded content.
     static func items(for content: CoverContent, in catalogue: DesignCatalogue) -> [LineArtLayer.Item] {
         let drawn = LineArtDocument.drawn(entries: content.lineArt, themeId: content.theme.rawValue,

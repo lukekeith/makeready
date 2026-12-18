@@ -254,6 +254,19 @@ final class DesignCatalogueTests: XCTestCase {
         XCTAssertThrowsError(try JSONDecoder().decode(DesignCatalogue.self, from: Data(old.utf8)))
     }
 
+    /// lesson-theme-picker D40: the calendar's scheduled-version read carries `lessonTheme` too, and `apply` records it.
+    func testAScheduledVersionReadRecordsItsLessonsTheme() async throws {
+        let state = AppState()
+        let api = StubAPIClient()
+        let version = #"{"id":"v9","lessonId":"l1","enrollmentId":"e1","number":2,"status":"PUBLISHED","title":null,"estimatedSeconds":0,"publishedAt":null}"#
+        api.stub("GET", "/api/scheduled-lessons/s1/version",
+                 json: #"{"version":"# + version + #","activities":[],"media":{},"lessonTheme":"evergreen","locked":false}"#)
+        let opened = try await EnrollmentActions(api: api, state: state).openScheduledLessonVersion(scheduleId: "s1")
+        XCTAssertEqual(opened.id, "v9")
+        XCTAssertEqual(state.versionLessonThemes["v9"], "evergreen")
+        XCTAssertEqual(state.lessonThemeId(forLesson: "l1", versionId: "v9"), "evergreen")
+    }
+
     /// lesson-theme-picker D40, D46.
     func testAVersionReadRecordsItsLessonsThemeAndAnOldCacheIsDeleted() async throws {
         let state = AppState()
