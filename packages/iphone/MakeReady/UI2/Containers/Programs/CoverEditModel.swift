@@ -103,9 +103,20 @@ final class CoverEditModel {
         document = LineArtDocument.switched(ActivityDocument(raw: raw), from: before, in: catalogue)
     }
 
-    /// lesson-theme-picker D42: the lesson's own card — the cover as D31 builds it (design, photo, tone, marker), whole.
+    /// lesson-theme-picker D42: the lesson's own card — only the look comes back: the design, the D31 background (photo,
+    /// tone, wash), cleared text-style overrides and the marker. The leader's words, the date line's format, visibility
+    /// and own drawings stay, as `applyDesign` keeps them.
     func applyLessonTheme(_ theme: LessonThemeCreation.Theme, stock: [StockPhoto]) {
-        document = LessonThemeCreation.cover(theme: theme, stock: stock, in: catalogue)
+        let before = document
+        let lessons = LessonThemeCreation.cover(theme: theme, stock: stock, in: catalogue).raw
+        var raw = document.raw
+        raw[path: ["content", "theme"]] = lessons[path: ["content", "theme"]]
+        raw[path: ["lessonTheme"]] = lessons[path: ["lessonTheme"]]
+        raw[path: ["background"]] = lessons[path: ["background"]]
+        for slot in ["eyebrow", "title", "subtitle"] {
+            for key in ["font", "color", "size"] { raw[path: ["content", .key(slot), .key(key)]] = nil }
+        }
+        document = LineArtDocument.switched(ActivityDocument(raw: raw), from: before, in: catalogue)
     }
 
     /// line-art-editing D14, theme-artwork D11: a line-art edit; the document is prepared first (the reading rule, then

@@ -3115,17 +3115,22 @@ struct ActivitiesEditorContainer: View {
         private func selectLessonTheme(app: AppState) async {
             guard let lesson = lessonThemeEntry else { return }
             if canvasContent == .cover {
-                guard phase == .ready, coverPageMode == .edit else { return }
+                guard phase == .ready, coverPageMode == .edit else { WatchLog.note("editor: lesson card refused (cover not in Edit)"); return }
                 await loadStockForSheet(app: app)
                 editCover { $0.applyLessonTheme(lesson, stock: Array(app.stockPhotos.values)) }
             } else if document.flow != nil {
-                guard takesBibleThemes else { return }
+                guard takesBibleThemes else { WatchLog.note("editor: lesson card refused (page takes no Bible themes)"); return }
                 document = LessonThemeCreation.themed(document, kind: "bible", theme: lesson, stock: Array(app.stockPhotos.values), in: designCatalogue)
                 refreshBibleThemeCards()
             } else {
-                guard takesTextThemes else { return }
+                guard takesTextThemes else { WatchLog.note("editor: lesson card refused (page takes no text themes)"); return }
                 document = LessonThemeCreation.themed(document, kind: "text", theme: lesson, stock: Array(app.stockPhotos.values), in: designCatalogue)
                 refreshTextThemeCards()
+                // Same starter step as picking the theme's own card (D14): a photo theme whose stock list isn't loaded yet.
+                if let theme = TextTheme.named(lesson.text, in: designCatalogue),
+                   Self.starterStockID(of: theme) != nil, document.background.image == nil {
+                    await placeTextStarter(for: theme, app: app)
+                }
             }
         }
 

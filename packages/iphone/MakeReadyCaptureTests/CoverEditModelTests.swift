@@ -213,7 +213,12 @@ final class CoverEditModelTests: XCTestCase {
         let model = CoverEditModel(document: cover, lessonTitle: "G", catalogue: cat)
         model.applyDesign(.middle, starterMediaId: nil)
         XCTAssertNil(model.document.lessonTheme)
+        model.setSubtitle("A typed subtitle"); model.setTitle("Typed title")
+        model.setEyebrowFormat(.weekday)
         model.applyLessonTheme(theme, stock: [])
-        XCTAssertEqual(model.document, cover)
+        XCTAssertEqual(model.document.raw[path: ["content", "eyebrow", "format"]], .string("weekday"))
+        XCTAssertEqual(model.text(of: .subtitle), "A typed subtitle"); XCTAssertEqual(model.text(of: .title), "Typed title")
+        XCTAssertEqual(model.document.lessonTheme, theme.id); XCTAssertEqual(model.theme.rawValue, theme.cover.design)
+        XCTAssertTrue(ActivitiesEditorContainer.lessonCardIsChecked(document: model.document, kind: "cover", theme: theme))
     }
 }
