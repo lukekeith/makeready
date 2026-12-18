@@ -34,6 +34,9 @@ struct StudyProgramHomeContainer: View {
     @State private var addingLesson = false
     /// lesson-theme-picker D1: the Lesson theme sheet's part of the page; made on the first **+**.
     @State private var themeFlow: ThemeSheetFlow?
+    /// lesson-add-scroll-to-new (owner 2026-12-18): the day number of the lesson **Select** just added, until the
+    /// scroll reader brings its card into view.
+    @State private var addedLessonDay: Int?
     /// program-lesson-add-activity D15: one delete in flight.
     @State private var deletingLesson = false
     /// D16: the lesson the chevron was tapped on — held so a background reload can't retarget the action.
@@ -176,6 +179,14 @@ struct StudyProgramHomeContainer: View {
                 }
                 .scrollIndicators(.hidden)
                 .pullDownRefresh { await reload() }
+                // lesson-add-scroll-to-new (owner 2026-12-18): after Select adds a lesson, select its day and bring
+                // its card into view — exactly what a DayChip tap does (D7/OQ-11).
+                .onChange(of: addedLessonDay) { _, day in
+                    guard let day else { return }
+                    addedLessonDay = nil
+                    activeDay = day
+                    withAnimation { proxy.scrollTo(StudyProgramHomeScreen.lessonScrollID(day), anchor: .top) }
+                }
             }
         }
         .background(Token.layoutBackground.ignoresSafeArea())
@@ -409,8 +420,10 @@ struct StudyProgramHomeContainer: View {
         guard !addingLesson, AppState.shared.programs[programId] != nil else { return }
         addingLesson = true
         defer { addingLesson = false }
-        _ = try await ProgramActions().addLesson(programId: programId, theme: theme)
+        let lesson = try await ProgramActions().addLesson(programId: programId, theme: theme)
         await reload()
+        // lesson-add-scroll-to-new: the reloaded page holds the new card; the scroll reader takes it from here.
+        addedLessonDay = lesson.position
     }
 
     /// D47: a failed add shows the banner; its Retry re-posts with the same theme, the sheet staying closed.
