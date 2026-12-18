@@ -1,12 +1,12 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/lesson-theme-picker
-head: 976a0e86
+head: a9d143d0
 ticket: none
 branch: builder/lesson-theme-picker
 pr: none
 apps: server+iphone+web
-contract: open
+contract: frozen 2026-12-17
 hold: none
 go-ahead: auto (recommended) 2026-12-17
 tests: walk=risk review=slice
