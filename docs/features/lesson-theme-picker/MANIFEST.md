@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:agent-walk --path docs/features/lesson-theme-picker
-head: 587be13b
+state: signed-off
+next: /builder:resume --path docs/features/lesson-theme-picker
+head: 4168c983
 ticket: none
 branch: builder/lesson-theme-picker
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-17
 tests: walk=risk review=slice
 target: main
-walk: none
+walk: agent-pass 2026-12-18 4168c983
 verify: none
 ready: yes 2026-12-18 587be13b
 ui2: none
