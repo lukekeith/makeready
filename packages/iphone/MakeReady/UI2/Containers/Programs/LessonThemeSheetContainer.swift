@@ -76,7 +76,11 @@ struct LessonThemeSheetContainer: View {
     @ViewBuilder private var menuLayer: some View {
         ZStack {
             if let openMenu {
-                menu(openMenu).transition(.opacity)
+                // The backdrop every filter menu has (C-036 §4): the blur and dim under the menu, inside the sheet's
+                // own layer (D48). The fade is this layer's.
+                menu(openMenu)
+                    .filterMenuPresentation(isPresented: true, onDismiss: { self.openMenu = nil })
+                    .transition(.opacity)
             }
         }
         .animation(openMenu == nil ? Token.Motion.menuFadeOut : Token.Motion.menuFadeIn, value: openMenu)
