@@ -204,4 +204,16 @@ final class CoverEditModelTests: XCTestCase {
         m.applyDesign(.northstar, starterMediaId: nil)
         XCTAssertNil(m.document.raw[path: ["content", "lineArt"]]); XCTAssertEqual(LineArtMapper.items(for: m.document, in: .builtIn).count, 1)
     }
+
+    // MARK: lesson-theme-picker D42 — the lesson's card on the cover sheet
+
+    func testPickingAnyDesignClearsTheLessonThemeAndTheLessonCardRestoresIt() throws {
+        let cat = try DesignCatalogueTests.servedCatalogue(); let theme = try XCTUnwrap(cat.lessonTheme("evergreen"))
+        let cover = LessonThemeCreation.cover(theme: theme, stock: [], in: cat)
+        let model = CoverEditModel(document: cover, lessonTitle: "G", catalogue: cat)
+        model.applyDesign(.middle, starterMediaId: nil)
+        XCTAssertNil(model.document.lessonTheme)
+        model.applyLessonTheme(theme, stock: [])
+        XCTAssertEqual(model.document, cover)
+    }
 }

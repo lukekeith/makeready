@@ -81,6 +81,7 @@ final class CoverEditModel {
         let before = document
         var raw = document.raw
         raw[path: ["content", "theme"]] = .string(theme.rawValue)
+        raw[path: ["lessonTheme"]] = nil   // lesson-theme-picker D42: any design but the lesson's own leaves the lesson's piece
         Self.clearTextOverrides(&raw)
         let design = CoverDesign.resolve(id: theme.rawValue, in: catalogue)
         if let solid = design.solidColor {
@@ -100,6 +101,11 @@ final class CoverEditModel {
         // theme-artwork D12 (supersedes line-art-editing D15): the old design's untouched drawing goes, the leader's stay,
         // and the new design's default comes — absent when nothing is left, appended marked otherwise.
         document = LineArtDocument.switched(ActivityDocument(raw: raw), from: before, in: catalogue)
+    }
+
+    /// lesson-theme-picker D42: the lesson's own card — the cover as D31 builds it (design, photo, tone, marker), whole.
+    func applyLessonTheme(_ theme: LessonThemeCreation.Theme, stock: [StockPhoto]) {
+        document = LessonThemeCreation.cover(theme: theme, stock: stock, in: catalogue)
     }
 
     /// line-art-editing D14, theme-artwork D11: a line-art edit; the document is prepared first (the reading rule, then
