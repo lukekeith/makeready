@@ -663,6 +663,47 @@
   content: '';
 }
 
+/* A themed poll page (D43): drawn only with `style` — ink and theme font on the question, description and titles, the hint
+   at ink 55 % in the UI font, the ring at ink 55 % (ink once chosen) with a 12 px accent dot, a 1 px ink 14 % divider. */
+.poll-page.is-styled .poll-question {
+  color: var(--page-ink);
+  font-family: var(--page-font);
+}
+
+.poll-page.is-styled .poll-description {
+  color: color-mix(in srgb, var(--page-ink) 80%, transparent);
+  font-family: var(--page-font);
+}
+
+.poll-page.is-styled .poll-hint {
+  color: color-mix(in srgb, var(--page-ink) 55%, transparent);
+}
+
+.poll-page.is-styled .poll-option {
+  border-bottom: 1px solid color-mix(in srgb, var(--page-ink) 14%, transparent);
+  color: var(--page-ink);
+}
+
+.poll-page.is-styled .poll-option-title {
+  font-family: var(--page-font);
+}
+
+.poll-page.is-styled .poll-option-glyph {
+  border-color: color-mix(in srgb, var(--page-ink) 55%, transparent);
+}
+
+.poll-page.is-styled .poll-option[aria-checked='true'] .poll-option-glyph {
+  border-color: var(--page-ink);
+}
+
+.poll-page.is-styled .poll-option[aria-checked='true'] .poll-option-glyph::after {
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  background: var(--page-accent);
+}
+
 /* The write page: C-166 as the iPhone draws it (WriteActivityScreen) — top-aligned below the host's close button (the
    top inset, its 44 circle, then space-section-gap), the title and description, then the caret and placeholder row. */
 .write-page {
@@ -742,4 +783,29 @@
 .write-field::placeholder {
   color: var(--color-white-20);
   opacity: 1;
+}
+
+/* A themed write page (D43): drawn only with `style` — title and typed text in ink and the theme font, the description at
+   ink 80 %, the caret (drawn and native) in the accent, the placeholder at ink 50 %. */
+.write-page.is-styled .write-title {
+  color: var(--page-ink);
+  font-family: var(--page-font);
+}
+
+.write-page.is-styled .write-description {
+  color: color-mix(in srgb, var(--page-ink) 80%, transparent);
+}
+
+.write-page.is-styled .write-caret {
+  background: var(--page-accent);
+}
+
+.write-page.is-styled .write-field {
+  color: var(--page-ink);
+  caret-color: var(--page-accent);
+  font-family: var(--page-font);
+}
+
+.write-page.is-styled .write-field::placeholder {
+  color: color-mix(in srgb, var(--page-ink) 50%, transparent);
 }

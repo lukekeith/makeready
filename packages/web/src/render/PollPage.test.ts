@@ -5,6 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { PollPage, type PollDocument } from './PollPage'
+import { WritePage, type WriteDocument } from './WritePage'
 
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../viewer/viewer.css'), 'utf8')
 
@@ -66,5 +67,27 @@ describe('the poll page (C-163)', () => {
     expect(glyph).toContain('border: 2px solid var(--color-text-secondary)')
     expect(rule(".poll-option[aria-checked='true'] .poll-option-glyph")).toContain('border-color: var(--color-text-primary)')
     expect(rule(".poll-option[aria-checked='true'] .poll-option-glyph::after")).toContain('background: var(--color-text-primary)')
+  })
+})
+
+// D43: a poll or write page with a `style` draws in the theme's ink, accent and font; without it, exactly as today.
+describe('a styled page (D43)', () => {
+  const style = { ink: '#F3EAD6', accent: '#C9A96A', font: 'classic' }
+  const poll = (s?: object) => renderToStaticMarkup(createElement(PollPage, { document: { background: { color: '#2D5A50' }, style: s,
+    content: { prompt: { text: 'Where did you notice God this week?' }, options: [{ id: 'a', label: 'At work' }] } } as PollDocument }))
+  const write = (s?: object) => renderToStaticMarkup(createElement(WritePage, { document: { background: { color: '#1A2E25' }, style: s,
+    content: { prompt: { text: 'What is one step you can take this week?' } } } as WriteDocument }))
+
+  it("a styled poll and a styled write page set their variables and the rules read them; unstyled is today's", () => {
+    expect(poll(style)).toContain('class="poll-page is-styled"')
+    for (const part of ['--page-ink:#F3EAD6', '--page-accent:#C9A96A', '--page-font:', 'background:#2D5A50']) expect(poll(style)).toContain(part)
+    expect(poll()).toContain('class="poll-page"'); expect(poll()).not.toContain('--page-ink')
+    expect(write(style)).toContain('is-styled'); expect(write(style)).toContain('--page-accent:#C9A96A'); expect(write()).not.toContain('is-styled')
+    const p = (selector: string) => rule(`.poll-page.is-styled ${selector}`), w = (selector: string) => rule(`.write-page.is-styled ${selector}`)
+    expect(p('.poll-question')).toMatch(/color:\s*var\(--page-ink\)/); expect(p('.poll-question')).toMatch(/font-family:\s*var\(--page-font\)/)
+    expect(p('.poll-option')).toMatch(/border-bottom:\s*1px solid color-mix\(in srgb, var\(--page-ink\) 14%, transparent\)/)
+    expect(p(".poll-option[aria-checked='true'] .poll-option-glyph::after")).toMatch(/background:\s*var\(--page-accent\);?\s*width:\s*12px|width:\s*12px[^}]*background:\s*var\(--page-accent\)/)
+    expect(w('.write-caret')).toMatch(/background:\s*var\(--page-accent\)/)
+    expect(w('.write-field::placeholder')).toMatch(/var\(--page-ink\) 50%/)
   })
 })
