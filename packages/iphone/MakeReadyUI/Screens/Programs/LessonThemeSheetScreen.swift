@@ -31,6 +31,10 @@ private enum LessonThemeSheetGeometry {
     static let cancelStyle = DesignTextStyle(weight: .regular, size: 16, lineHeight: 21, tracking: 0)
     // FLAGGED LITERAL — lesson-theme-sheet §1 deviation 8: the example page's ring is 1pt, no token.
     static let ringWidth: CGFloat = 1
+    // FLAGGED LITERAL — lesson-theme-sheet §2 (owner 2026-12-18): the marked row's example pages
+    // take a 2pt `color-accent` ring — C-174's marked-ring width — drawn inside the frame so the
+    // rail never clips it; no token.
+    static let markedRingWidth: CGFloat = 2
 
     /// §2 None row: its id — what `onMark` reports and `markedID` matches.
     static let noneID = "lesson-theme-none"
@@ -411,6 +415,7 @@ struct LessonThemeSheetScreen<Page: View>: View {
             head(title: row.title, subtitle: row.subtitle, marked: marked)
             LessonThemePages(
                 rowID: row.id,
+                marked: marked,
                 page: page,
                 openOn: posed?.rowID == row.id ? posed?.kind : nil
             )
@@ -523,6 +528,8 @@ private struct RowButton: ViewModifier {
 /// this row's own ephemeral state (§3 state 5, D43): other rows do not move.
 private struct LessonThemePages<Page: View>: View {
     let rowID: String
+    /// The row is the marked one: every page takes the 2pt `color-accent` ring (owner 2026-12-18).
+    let marked: Bool
     let page: (String, String) -> Page
 
     /// The kind the rail opens scrolled to (a pose); nil = at its leading edge. After that the
@@ -552,7 +559,8 @@ private struct LessonThemePages<Page: View>: View {
     }
 
     /// §2 Cell: the page frame (FL-3) — `page` fills it, clipped by `radius-card`, under a 1pt
-    /// `color-white-10` ring — then FL-5 and its label.
+    /// `color-white-10` ring, or a 2pt `color-accent` ring on the marked row (owner 2026-12-18; it
+    /// appears without animation, as the check does) — then FL-5 and its label.
     private func cell(kind: String, label: String) -> some View {
         VStack(alignment: .leading, spacing: LessonThemeSheetGeometry.labelGap) {
             Color.clear
@@ -561,7 +569,9 @@ private struct LessonThemePages<Page: View>: View {
                 .clipShape(RoundedRectangle(cornerRadius: Token.Radius.card, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: Token.Radius.card, style: .continuous)
-                        .strokeBorder(Token.white10, lineWidth: LessonThemeSheetGeometry.ringWidth)
+                        .strokeBorder(marked ? Token.accent : Token.white10,
+                                      lineWidth: marked ? LessonThemeSheetGeometry.markedRingWidth
+                                                        : LessonThemeSheetGeometry.ringWidth)
                 }
             Text(label)
                 .designTextStyle(Token.TypeStyle.caption)
