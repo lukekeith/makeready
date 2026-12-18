@@ -5030,7 +5030,7 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
         // C-173 §4 (R-07): `theme`, `eyebrow`, `title`, `subtitle`, `background` and `mode` are
         // required — a nil or an unknown value is a fixture bug, not a value to guess. The three
         // styles default to an empty `TextStyle` (§4); `onTapText` is the view's no-op default.
-        // cover-designs D1, D21, D22: any design id — one outside the 24-design catalogue draws as
+        // cover-designs D1, D21, D22: any design id — one outside the 34-design catalogue draws as
         // `middle`; a retired `top` / `bottom` preview reads as `numeral` / `band`, exactly as the
         // app decodes a stored cover.
         let ui2C173Legacy: [String: MakeReadyUI.CoverTheme] = ["top": .numeral, "bottom": .band]
@@ -5078,9 +5078,9 @@ private func buildCaptureViewPart14(_ fixture: CaptureFixture, authManager: Auth
                 subtitleStyle: ui2C173TextStyle(c.subtitleStyle),
                 background: try ui2C173Background(ui2C173Ground),
                 // §4 `lineArt` (line-art-editing D14): absent = the design's default drawing (none
-                // outside the six line-art designs), as the app reads a stored cover; [] = none.
-                lineArt: try c.lineArt.map(ui2C173LineArt)
-                    ?? MakeReadyUI.CoverDesign.of(ui2C173Theme).lineArt.map { [$0.item] } ?? [],
+                // outside the nineteen designs that have one), its `lineArtMore` after it
+                // (lesson-theme-picker D33); [] = none.
+                lineArt: try c.lineArt.map(ui2C173LineArt) ?? ui2C173DefaultLineArt(ui2C173Theme),
                 mode: ui2C173Mode,
                 editingSlot: ui2C173EditingSlot
             )),
@@ -5170,6 +5170,15 @@ private func buildComponentC180(_ fixture: CaptureFixture) throws -> AnyView {
         // own ground), full screen — 440 × 956 with no margin.
         PreviewFrame(width: 440, height: 956, margin: 0)
     )
+}
+
+/// C-173 §4 `lineArt` — a design's default drawing, then its second drawing (`lineArtMore`,
+/// lesson-theme-picker D33); none for a design without a default drawing.
+@MainActor
+private func ui2C173DefaultLineArt(_ theme: MakeReadyUI.CoverTheme) -> [MakeReadyUI.LineArtLayer.Item] {
+    let design = MakeReadyUI.CoverDesign.of(theme)
+    guard let first = design.lineArt else { return [] }
+    return [first.item] + design.lineArtMore.map(\.item)
 }
 
 /// C-173 §4 `lineArt` — the fixture's rows as `LineArtLayer.Item`s (the type is C-179's). Every

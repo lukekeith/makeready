@@ -49,12 +49,15 @@ final class CoverPageContractTests: XCTestCase {
         XCTAssertEqual(editing, ["font", "colour"])
     }
 
-    /// cover-designs D1, D21, D22: 24 designs; an id the build doesn't know draws as Middle and keeps its id.
+    /// cover-designs D1, D21, D22; lesson-theme-picker D21: 34 designs; an id the build doesn't know draws as
+    /// Middle and keeps its id.
     func testTheCatalogueHasTwentyFourDesignsAndUnknownIdsDrawAsMiddle() {
-        XCTAssertEqual(CoverTheme.catalogue.count, 24)
-        XCTAssertEqual(CoverTheme.catalogue.suffix(6).map(\.rawValue), ["summit", "stillwaters", "pathway", "doorway", "vine", "northstar"])
-        let unknown = CoverTheme(rawValue: "lighthouse")
-        XCTAssertEqual(unknown.rawValue, "lighthouse")
+        XCTAssertEqual(CoverTheme.catalogue.count, 34)
+        XCTAssertEqual(CoverTheme.catalogue[18..<24].map(\.rawValue), ["summit", "stillwaters", "pathway", "doorway", "vine", "northstar"])
+        XCTAssertEqual(CoverTheme.catalogue.suffix(10).map(\.rawValue),
+                       ["lighthouse", "cairn", "shepherd", "livingwater", "covenant", "dove", "lamp", "harvest", "cup", "anchor"])
+        let unknown = CoverTheme(rawValue: "zz-unknown")
+        XCTAssertEqual(unknown.rawValue, "zz-unknown")
         XCTAssertEqual(CoverDesign.of(unknown).family, CoverDesign.of(.middle).family)
         XCTAssertEqual(CoverDesign.of(.vine).family, .lineArt)
         XCTAssertNil(CoverDesign.of(.pathway).starterStockId)
@@ -62,9 +65,10 @@ final class CoverPageContractTests: XCTestCase {
 
     /// cover-designs D17, D11, D5: every design has a recipe; starters are the server's five stock ids.
     func testEveryDesignHasARecipe() {
-        XCTAssertEqual(CoverTheme.catalogue.count, 24)
+        XCTAssertEqual(CoverTheme.catalogue.count, 34)
         let starters = Set(CoverTheme.catalogue.compactMap { CoverDesign.of($0).starterStockId })
-        XCTAssertTrue(starters.isSubset(of: ["ridge", "river", "lake", "lake-wide", "milkyway"]))
+        XCTAssertTrue(starters.isSubset(of: ["ridge", "river", "lake", "lake-wide", "milkyway",
+                                             "beam", "redrock", "meadow", "falls"]))
         XCTAssertNil(CoverDesign.of(.frame).starterStockId)
         XCTAssertEqual(CoverDesign.of(.tint).wash?.opacity, 0.80)
         XCTAssertEqual(CoverDesign.of(.halo).wash?.opacity, 0.82)

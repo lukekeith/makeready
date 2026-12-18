@@ -121,8 +121,11 @@ struct TextTheme: Equatable, Identifiable, Decodable {
 
     /// member-preview D11: the theme `id` in a served (or the built-in) catalogue; nil for an id it does not hold,
     /// `blank` included. An entry carrying a value this build cannot draw still answers — without that element.
+    /// lesson-theme-picker D17: its own list first, then the lesson-only text list (never the Bible one — text and
+    /// Bible share `lt-` ids).
     static func named(_ id: String, in designs: DesignCatalogue) -> TextTheme? {
-        designs.textThemes.first { $0.id == id }.map(TextTheme.init(entry:))
+        (designs.textThemes.first { $0.id == id } ?? designs.lessonTextThemes.first { $0.id == id })
+            .map(TextTheme.init(entry:))
     }
 
     private static func index(_ tier: Tier) -> Int {

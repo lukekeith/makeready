@@ -133,15 +133,19 @@ extension BibleTheme {
     /// into stored styles and a `FlowThemeStyle`; nil for an id the catalogue does not hold. Blank slate is not a
     /// served theme (D5): `blank` is always the built-in one. A verse style, cite placement, decoration or
     /// background this build cannot draw is left out, so the page draws its stored styles without it.
+    /// lesson-theme-picker D17: its own list first, then the lesson-only Bible list (never the text one — text and
+    /// Bible share `lt-` ids).
     static func named(_ id: String, in catalogue: DesignCatalogue) -> BibleTheme? {
         if id == "blank" { return BibleThemeCatalog.theme(id: id) }
-        return catalogue.bibleThemes.first { $0.id == id }.map(BibleTheme.init(entry:))
+        return (catalogue.bibleThemes.first { $0.id == id } ?? catalogue.lessonBibleThemes.first { $0.id == id })
+            .map(BibleTheme.init(entry:))
     }
 
     /// The entry's default drawing (theme-artwork D4, D5, D7) as data; nil when it has none or its key is one this
-    /// build cannot draw.
+    /// build cannot draw. Its own list first, then the lesson-only Bible list — the order `named(_:in:)` reads.
     static func lineArt(_ id: String, in catalogue: DesignCatalogue) -> (artKey: String, item: LineArtLayer.Item)? {
-        guard let drawing = catalogue.bibleThemes.first(where: { $0.id == id })?.lineArt,
+        let entry = catalogue.bibleThemes.first { $0.id == id } ?? catalogue.lessonBibleThemes.first { $0.id == id }
+        guard let drawing = entry?.lineArt,
               DesignCatalogue.Known.drawable(drawing) else { return nil }
         return (drawing.artKey, drawing.item)
     }

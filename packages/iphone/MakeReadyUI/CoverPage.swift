@@ -49,14 +49,27 @@ struct CoverTheme: RawRepresentable, Hashable {
     static let doorway = CoverTheme(rawValue: "doorway")
     static let vine = CoverTheme(rawValue: "vine")
     static let northstar = CoverTheme(rawValue: "northstar")
+    // Line art, added by lesson-theme-picker (D21)
+    static let lighthouse = CoverTheme(rawValue: "lighthouse")
+    static let cairn = CoverTheme(rawValue: "cairn")
+    static let shepherd = CoverTheme(rawValue: "shepherd")
+    static let livingwater = CoverTheme(rawValue: "livingwater")
+    static let covenant = CoverTheme(rawValue: "covenant")
+    static let dove = CoverTheme(rawValue: "dove")
+    static let lamp = CoverTheme(rawValue: "lamp")
+    static let harvest = CoverTheme(rawValue: "harvest")
+    static let cup = CoverTheme(rawValue: "cup")
+    static let anchor = CoverTheme(rawValue: "anchor")
 
-    /// §4 (D21): the 24 designs in the proof's family order — every list of designs reads this.
+    /// §4 (D21; lesson-theme-picker D21): the 34 designs in order — the proof's family order, then
+    /// the ten added line-art covers — every list of designs reads this.
     static let catalogue: [CoverTheme] = [
         .middle, .center, .poster, .viewfinder, .whisper,
         .band, .split, .arch, .polaroid, .porthole,
         .tint, .horizon, .halo, .evergreen,
         .frame, .numeral, .stack, .notebook,
-        .summit, .stillwaters, .pathway, .doorway, .vine, .northstar
+        .summit, .stillwaters, .pathway, .doorway, .vine, .northstar,
+        .lighthouse, .cairn, .shepherd, .livingwater, .covenant, .dove, .lamp, .harvest, .cup, .anchor
     ]
 }
 
@@ -76,6 +89,11 @@ struct CoverDesign {
     /// §4 — where a slot sits on the page. Raw values are the served catalogue's (member-preview D11).
     enum Anchor: String {
         case top, centre, bottom
+    }
+
+    /// §4 — how a design's own title block (`block`) is aligned. Raw values are the served catalogue's.
+    enum Align: String {
+        case left, center
     }
 
     /// §4 `SlotStyle` — one text's default look. `font` is one of C-092's five keys (D13); the
@@ -104,12 +122,20 @@ struct CoverDesign {
     let solidColor: String?
     /// D20a: the colour under a shaped design's image window.
     let baseColor: String?
-    /// §4 (line-art-editing D13, D14; theme-artwork D5): nil except for nine designs — the six
-    /// line-art designs, `horizon`, `halo` and `evergreen` — the library drawing the design names
+    /// §4 (line-art-editing D13, D14; theme-artwork D5): nil except for nineteen designs — the six
+    /// line-art designs, `horizon`, `halo`, `evergreen` and the ten added covers — the library drawing the design names
     /// and a copy of it from `LineArtLibrary` in its default box, `rotation` 0, in the design's
     /// line colour. The page draws it only when the caller passes `item` as `lineArt`.
     private(set) var lineArt: (artKey: String, item: LineArtLayer.Item)?
-    /// §4: the design's line colour as `#RRGGBB`; non-nil for the same nine designs, nil elsewhere.
+    /// §4 `block` (lesson-theme-picker D32): the design's own title-block placement — its `top`
+    /// and optional `right` inset in the proof's 393-wide cover units, and its alignment. Nil for
+    /// the 24 earlier designs, which the page places from its per-id table; set for the ten added
+    /// covers, whose block the page places from it and never from `anchor` or the `middle` layout.
+    private(set) var block: (top: CGFloat, align: Align, right: CGFloat?)?
+    /// §4 `lineArtMore` (lesson-theme-picker D33): the design's further drawings, in order, each
+    /// like `lineArt`; empty but for `shepherd`. The caller passes them after `lineArt`.
+    private(set) var lineArtMore: [(artKey: String, item: LineArtLayer.Item)] = []
+    /// §4: the design's line colour as `#RRGGBB`; non-nil for the same nineteen designs, nil elsewhere.
     var lineColor: String? { lineArt?.item.color }
 
     /// §4: the slot's default look.
@@ -138,9 +164,9 @@ struct CoverDesign {
     /// §2 `lineArt` (theme-artwork D5, D7): the bundled drawing `key` in its default box, given in
     /// wu. FLAGGED LITERALS — `centre` and `width` are §2's defaults table for `horizon`, `halo`
     /// and `evergreen`, the box that puts the drawing's line where the painted shape's line was.
-    private static func art(_ key: String, centre: CGPoint, width: CGFloat,
-                            color: String) -> (artKey: String, item: LineArtLayer.Item)? {
-        guard let item = LineArtLibrary.item(key: key, centre: centre, width: width, color: color) else {
+    private static func art(_ key: String, centre: CGPoint, width: CGFloat, color: String,
+                            tones: [String] = []) -> (artKey: String, item: LineArtLayer.Item)? {
+        guard let item = LineArtLibrary.item(key: key, centre: centre, width: width, color: color, tones: tones) else {
             return nil
         }
         return (key, item)
@@ -336,6 +362,102 @@ struct CoverDesign {
                 subtitle: s("sans", .medium, 14, "#D9DCF2", .bottom),
                 wash: ("#0E122C", 0.86), starterStockId: "milkyway", solidColor: nil, baseColor: nil,
                 lineArt: art("star", x: 51.5, y: 111.5, w: 299.1, color: "#FFD98A"))
+        // The ten added line-art covers (lesson-theme-picker D21, D32, D33). FLAGGED LITERALS — every
+        // value is the served entry's (`coverDesigns[24…33]` of `GET /api/design-catalogue`): sizes
+        // and `block` in the proof's units, each drawing's box centre and width in wu.
+        case .lighthouse:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#F6D9A6", .bottom),
+                title: s("serif", .medium, 38, white, .bottom, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#E4D8F0", .bottom),
+                wash: ("#221442", 0.84), starterStockId: "beam", solidColor: nil, baseColor: nil,
+                lineArt: art("lighthouse", centre: CGPoint(x: 220.06, y: 419.87), width: 414.81, color: "#F6D9A6"),
+                block: (590, Align.center, nil))
+        case .cairn:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#F3DDBF", .bottom),
+                title: s("display", .bold, 36, white, .bottom, lh: 1.05),
+                subtitle: s("mono", .regular, 15, "#F0D2BC", .bottom),
+                wash: ("#5C2616", 0.82), starterStockId: "redrock", solidColor: nil, baseColor: nil,
+                lineArt: art("cairn", centre: CGPoint(x: 220.00, y: 484.75), width: 300.27, color: "#F3DDBF"),
+                block: (566, Align.center, nil))
+        case .shepherd:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#E9E2C8", .bottom),
+                title: s("serif", .medium, 38, white, .bottom, lh: 1.05),
+                subtitle: s("serif", .regular, 15, "#D6DEC9", .bottom, italic: true),
+                wash: ("#1E3028", 0.82), starterStockId: "meadow", solidColor: nil, baseColor: nil,
+                lineArt: art("crook", centre: CGPoint(x: 305.65, y: 545.44), width: 114.65, color: "#E9E2C8"),
+                block: (400, Align.left, 120),
+                lineArtMore: [art("hills", centre: CGPoint(x: 220.00, y: 807.25), width: 466.42, color: "#E9E2C8")]
+                    .compactMap { $0 })
+        case .livingwater:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#BDEBDD", .bottom),
+                title: s("classic", .medium, 40, white, .bottom, italic: true, lh: 1.02),
+                subtitle: s("sans", .medium, 13, "#D3EEE7", .bottom),
+                wash: ("#08383A", 0.84), starterStockId: "falls", solidColor: nil, baseColor: nil,
+                lineArt: art("spring", centre: CGPoint(x: 219.38, y: 403.56), width: 299.04, color: "#BDEBDD"),
+                block: (520, Align.center, nil))
+        case .covenant:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#F4DC9A", .bottom),
+                title: s("display", .bold, 36, white, .bottom, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#DCD8F2", .bottom),
+                wash: ("#282260", 0.82), starterStockId: "ridge", solidColor: nil, baseColor: nil,
+                lineArt: art("rainbow", centre: CGPoint(x: 220.06, y: 442.23), width: 409.44, color: "#F2B8A0",
+                             tones: ["#F4DC9A", "#A9D6C8"]),
+                block: (520, Align.center, nil))
+        case .dove:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#3D5A80", .bottom),
+                title: s("classic", .medium, 38, "#22324A", .bottom, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#4F6482", .bottom),
+                wash: nil, starterStockId: nil, solidColor: "#E6EDF3", baseColor: nil,
+                lineArt: art("dove", centre: CGPoint(x: 218.15, y: 280.99), width: 267.92, color: "#3D5A80"),
+                block: (480, Align.center, nil))
+        case .lamp:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#F2B65A", .bottom),
+                title: s("serif", .medium, 40, "#F5EEDF", .bottom, lh: 1.05),
+                subtitle: s("serif", .regular, 15, "#D9CBB0", .bottom, italic: true),
+                wash: nil, starterStockId: nil, solidColor: "#1B1830", baseColor: nil,
+                lineArt: art("oillamp", centre: CGPoint(x: 263.44, y: 415.40), width: 329.38, color: "#F2B65A"),
+                block: (500, Align.center, nil))
+        case .harvest:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#9A6B2E", .bottom),
+                title: s("display", .bold, 38, "#3A2A14", .bottom, lh: 1.05),
+                subtitle: s("serif", .regular, 15, "#6B5532", .bottom, italic: true),
+                wash: nil, starterStockId: nil, solidColor: "#F1E6CC", baseColor: nil,
+                lineArt: art("wheat", centre: CGPoint(x: 274.47, y: 602.49), width: 228.06, color: "#9A6B2E"),
+                block: (130, Align.left, nil))
+        case .cup:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#E2B66E", .bottom),
+                title: s("classic", .medium, 40, "#F6E9D6", .bottom, italic: true, lh: 1.02),
+                subtitle: s("sans", .medium, 14, "#E3C9C3", .bottom),
+                wash: nil, starterStockId: nil, solidColor: "#3A1220", baseColor: nil,
+                lineArt: art("chalice", centre: CGPoint(x: 219.44, y: 442.20), width: 139.50, color: "#E2B66E"),
+                block: (550, Align.center, nil))
+        case .anchor:
+            return CoverDesign(
+                family: .lineArt,
+                eyebrow: s("sans", .bold, 12, "#9FD8D0", .bottom),
+                title: s("serif", .medium, 38, "#EAF6F3", .bottom, lh: 1.05),
+                subtitle: s("sans", .medium, 14, "#BFDDD8", .bottom),
+                wash: nil, starterStockId: nil, solidColor: "#0F2A3A", baseColor: nil,
+                lineArt: art("anchor", centre: CGPoint(x: 219.38, y: 415.25), width: 226.27, color: "#9FD8D0"),
+                block: (580, Align.center, nil))
         default:
             // D22: an id this build does not know draws exactly as `middle`.
             return of(.middle)
@@ -374,7 +496,11 @@ extension CoverDesign {
             family: family, eyebrow: slot(entry.eyebrow), title: slot(entry.title), subtitle: slot(entry.subtitle),
             wash: entry.wash.map { ($0.color, $0.opacity) }, starterStockId: entry.starterStockId,
             solidColor: entry.solidColor, baseColor: entry.baseColor,
-            lineArt: entry.lineArt.flatMap { DesignCatalogue.Known.drawable($0) ? ($0.artKey, $0.item) : nil })
+            lineArt: entry.lineArt.flatMap { DesignCatalogue.Known.drawable($0) ? ($0.artKey, $0.item) : nil },
+            block: entry.block.map { (CGFloat($0.top), Align(rawValue: $0.align) ?? .center, $0.right.map { CGFloat($0) }) },
+            lineArtMore: (entry.lineArtMore ?? []).compactMap {
+                DesignCatalogue.Known.drawable($0) ? ($0.artKey, $0.item) : nil
+            })
     }
 
     /// The served weight (400 · 500 · 700) of a slot weight, and back; any other number reads as the nearest.
@@ -395,7 +521,7 @@ extension CoverDesign {
     }
 }
 
-/// C-173 CoverPage — the lesson cover page, drawn by one of the 24 catalogue `CoverDesign`s (any
+/// C-173 CoverPage — the lesson cover page, drawn by one of the 34 catalogue `CoverDesign`s (any
 /// other id as `middle`, D22).
 ///
 /// §2 Units: a page of the activity pager, so it composes in C-091's 440-wide reference space of
@@ -676,8 +802,19 @@ struct CoverPage: View {
         AnyView(designSwitch(height: height))
     }
 
+    /// §2 `block` (lesson-theme-picker D32): a design that carries its own title block is placed
+    /// from it — never from the per-id table, the `middle` layout or `anchor`.
     @ViewBuilder
     private func designSwitch(height: CGFloat) -> some View {
+        if let block = design.block {
+            blockLayout(block)
+        } else {
+            tableSwitch(height: height)
+        }
+    }
+
+    @ViewBuilder
+    private func tableSwitch(height: CGFloat) -> some View {
         switch state.theme {
         case .middle: middleLayout
         case .center: centerLayout
@@ -1050,6 +1187,20 @@ struct CoverPage: View {
             titleBlock(alignment, gap: u(12))
         }, left: u(block.left), right: u(28), top: block.top.map(u), bottom: block.bottom.map(u),
             align: block.alignsLeft ? .leading : .center)
+    }
+
+    /// §2 A design's own title block (lesson-theme-picker D32): the date line, title and subtitle
+    /// as one block with the line-art family's 12 gap, its top at `block.top`, aligned by
+    /// `block.align`, its right inset `block.right` where the design gives one — every value in the
+    /// proof's units, scaled as the per-id table scales (× 440/393). FLAGGED LITERAL — 28 is the
+    /// proof's `TX` side inset, the one `lineArtLayout` uses.
+    private func blockLayout(_ block: (top: CGFloat, align: CoverDesign.Align, right: CGFloat?)) -> some View {
+        let alignsLeft = block.align == .left
+        let alignment: CanvasTextObject.Alignment = alignsLeft ? .left : .center
+        return pin(VStack(alignment: alignsLeft ? .leading : .center, spacing: u(12)) {
+            eyebrowText(alignment)
+            titleBlock(alignment, gap: u(12))
+        }, left: u(28), right: u(block.right ?? 28), top: u(block.top), align: alignsLeft ? .leading : .center)
     }
 
     // MARK: - §2 placement and shapes

@@ -27,13 +27,23 @@ public struct DesignCatalogue: Codable, Equatable {
     public var textThemes: [TextThemeEntry]
     public var bibleThemes: [BibleThemeEntry]
     public var coverDesigns: [CoverDesignEntry]
+    /// lesson-theme-picker D17, D46: the lesson themes and their lesson-only text and Bible entries (ids
+    /// `lt-<theme>`). REQUIRED when decoding, so a catalogue JSON without them fails to decode; never listed in a
+    /// picker.
+    public var lessonThemes: [LessonThemeEntry]
+    public var lessonTextThemes: [TextThemeEntry]
+    public var lessonBibleThemes: [BibleThemeEntry]
 
     public init(version: String, textThemes: [TextThemeEntry], bibleThemes: [BibleThemeEntry],
-                coverDesigns: [CoverDesignEntry]) {
+                coverDesigns: [CoverDesignEntry], lessonThemes: [LessonThemeEntry] = [],
+                lessonTextThemes: [TextThemeEntry] = [], lessonBibleThemes: [BibleThemeEntry] = []) {
         self.version = version
         self.textThemes = textThemes
         self.bibleThemes = bibleThemes
         self.coverDesigns = coverDesigns
+        self.lessonThemes = lessonThemes
+        self.lessonTextThemes = lessonTextThemes
+        self.lessonBibleThemes = lessonBibleThemes
     }
 
     /// The version of `builtIn`; never a served ETag, so a conditional request is never sent for it.
@@ -43,6 +53,12 @@ public struct DesignCatalogue: Codable, Equatable {
     public var drawableTextThemes: [TextThemeEntry] { textThemes.filter(\.drawable) }
     public var drawableBibleThemes: [BibleThemeEntry] { bibleThemes.filter(\.drawable) }
     public var drawableCoverDesigns: [CoverDesignEntry] { coverDesigns.filter(\.drawable) }
+
+    /// lesson-theme-picker D39: the lesson theme `id`; nil for nil or an id this catalogue does not hold.
+    public func lessonTheme(_ id: String?) -> LessonThemeEntry? {
+        guard let id else { return nil }
+        return lessonThemes.first { $0.id == id }
+    }
 }
 
 // MARK: - What this build can draw
@@ -72,7 +88,11 @@ extension DesignCatalogue {
     static let builtInKinds: [String: String] = [
         "mountain": "object", "doorway": "object", "star": "object",
         "waves": "edge", "trail": "edge", "vine": "edge",
-        "ring": "object", "rings": "object", "horizon": "object", "quote": "object", "plaincross": "object"
+        "ring": "object", "rings": "object", "horizon": "object", "quote": "object", "plaincross": "object",
+        // lesson-theme-picker D21, D33: the eleven drawings of the ten added covers.
+        "chalice": "object", "wheat": "object", "spring": "object", "lighthouse": "object", "crook": "object",
+        "hills": "edge", "anchor": "object", "oillamp": "object", "cairn": "object", "dove": "object",
+        "rainbow": "object"
     ]
 }
 
@@ -382,6 +402,20 @@ extension DesignCatalogue {
         }
     }
 
+    /// A cover design's own title block (lesson-theme-picker D32): `top` and the optional `right` inset in the
+    /// proof's 393-wide cover units, `align` `left` or `center`.
+    public struct CoverBlock: Codable, Equatable {
+        public var top: Double
+        public var align: String
+        public var right: Double?
+
+        public init(top: Double, align: String, right: Double? = nil) {
+            self.top = top
+            self.align = align
+            self.right = right
+        }
+    }
+
     public struct CoverDesignEntry: Codable, Equatable, Identifiable {
         public var id: String
         public var family: String
@@ -393,9 +427,14 @@ extension DesignCatalogue {
         public var title: CoverSlot
         public var subtitle: CoverSlot
         public var lineArt: Drawing?
+        /// lesson-theme-picker D32: the design's own title block; absent on the wire for a design without one.
+        public var block: CoverBlock?
+        /// lesson-theme-picker D33: further drawings after `lineArt`, in order; absent for a design without them.
+        public var lineArtMore: [Drawing]?
 
         public init(id: String, family: String, solidColor: String?, wash: CoverWash?, starterStockId: String?,
-                    baseColor: String?, eyebrow: CoverSlot, title: CoverSlot, subtitle: CoverSlot, lineArt: Drawing?) {
+                    baseColor: String?, eyebrow: CoverSlot, title: CoverSlot, subtitle: CoverSlot, lineArt: Drawing?,
+                    block: CoverBlock? = nil, lineArtMore: [Drawing]? = nil) {
             self.id = id
             self.family = family
             self.solidColor = solidColor
@@ -406,12 +445,105 @@ extension DesignCatalogue {
             self.title = title
             self.subtitle = subtitle
             self.lineArt = lineArt
+            self.block = block
+            self.lineArtMore = lineArtMore
         }
 
-        /// D11: false when its family or line-art key is one this build can't draw. (An unknown cover id is not
-        /// this: a page naming it draws as `middle`.)
+        /// D11: false when its family or a line-art key (in `lineArt` or `lineArtMore`) is one this build can't
+        /// draw. (An unknown cover id is not this: a page naming it draws as `middle`.)
         public var drawable: Bool {
             Known.coverFamilies.contains(family) && Known.drawable(lineArt)
+                && (lineArtMore ?? []).allSatisfy { Known.drawable($0) }
+        }
+    }
+
+    /// One lesson theme (lesson-theme-picker D17): its palette, its cover and the ids of its lesson-only text and
+    /// Bible entries (`lessonTextThemes`, `lessonBibleThemes`), plus the ground of its poll, write and YouTube pages.
+    public struct LessonThemeEntry: Codable, Equatable, Identifiable {
+        public struct Tags: Codable, Equatable {
+            public var topic: [String]
+            public var season: [String]
+            public var use: [String]
+
+            public init(topic: [String], season: [String], use: [String]) {
+                self.topic = topic
+                self.season = season
+                self.use = use
+            }
+        }
+
+        public struct Palette: Codable, Equatable {
+            public var base: String
+            public var ink: String
+            public var accent: String
+            public var font: String
+
+            public init(base: String, ink: String, accent: String, font: String) {
+                self.base = base
+                self.ink = ink
+                self.accent = accent
+                self.font = font
+            }
+        }
+
+        public struct Cover: Codable, Equatable {
+            public var design: String
+            public var stockId: String?
+            public var tone: String?
+
+            public init(design: String, stockId: String? = nil, tone: String? = nil) {
+                self.design = design
+                self.stockId = stockId
+                self.tone = tone
+            }
+        }
+
+        public struct Ground: Codable, Equatable {
+            public var ground: String
+
+            public init(ground: String) {
+                self.ground = ground
+            }
+        }
+
+        public var id: String
+        public var name: String
+        public var group: String
+        public var look: String
+        /// What the theme suits; `for` on the wire.
+        public var purpose: String
+        public var tags: Tags
+        public var palette: Palette
+        public var cover: Cover
+        /// The id of its `lessonTextThemes` entry.
+        public var text: String
+        /// The id of its `lessonBibleThemes` entry.
+        public var bible: String
+        public var poll: Ground
+        public var write: Ground
+        public var youtube: Ground
+
+        private enum CodingKeys: String, CodingKey {
+            case id, name, group, look, tags, palette, cover, text, bible, poll, write, youtube
+            case purpose = "for"
+        }
+
+        public init(id: String, name: String, group: String, look: String, purpose: String, tags: Tags,
+                    palette: Palette, cover: Cover, text: String, bible: String, poll: Ground, write: Ground,
+                    youtube: Ground) {
+            self.id = id
+            self.name = name
+            self.group = group
+            self.look = look
+            self.purpose = purpose
+            self.tags = tags
+            self.palette = palette
+            self.cover = cover
+            self.text = text
+            self.bible = bible
+            self.poll = poll
+            self.write = write
+            self.youtube = youtube
         }
     }
 }
@@ -537,7 +669,10 @@ private extension DesignCatalogue.CoverDesignEntry {
             wash: design.wash.map { .init(color: $0.color, opacity: $0.opacity) },
             starterStockId: design.starterStockId, baseColor: design.baseColor,
             eyebrow: Self.slot(design.slot(.eyebrow)), title: Self.slot(design.slot(.title)),
-            subtitle: Self.slot(design.slot(.subtitle)), lineArt: .init(design.lineArt))
+            subtitle: Self.slot(design.slot(.subtitle)), lineArt: .init(design.lineArt),
+            block: design.block.map { .init(top: Double($0.top), align: $0.align.rawValue, right: $0.right.map { Double($0) }) },
+            lineArtMore: design.lineArtMore.isEmpty
+                ? nil : design.lineArtMore.map { .init(artKey: $0.artKey, item: $0.item) })
     }
 
     private static func slot(_ style: CoverDesign.SlotStyle) -> DesignCatalogue.CoverSlot {

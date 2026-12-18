@@ -162,7 +162,7 @@ final class DesignCatalogueTests: XCTestCase {
         }
         let c = try JSONDecoder().decode(DesignCatalogue.self, from: data)
         XCTAssertFalse(c.coverDesigns.first { $0.id == "hologram" }!.drawable)
-        XCTAssertEqual(c.drawableCoverDesigns.count, 24)
+        XCTAssertEqual(c.drawableCoverDesigns.count, 34)
     }
 
     /// The committed file and today's Swift catalogues describe the same set, and this build draws all of it.
@@ -187,5 +187,38 @@ final class DesignCatalogueTests: XCTestCase {
         let served = try JSONDecoder().decode(DesignCatalogue.self, from: Self.servedFile(version: "abc"))
         try cache.write(served, environment: .staging)
         XCTAssertEqual(try cache.read(environment: .staging), served)
+    }
+
+    /// The server's committed catalogue, decoded.
+    static func servedCatalogue() throws -> DesignCatalogue {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../server/data/design-catalogue.json")
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        object["version"] = "test"
+        return try JSONDecoder().decode(DesignCatalogue.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    /// lesson-theme-picker D17, D21, D32, D33.
+    func testTheServedCatalogueDecodesItsLessonLists() throws {
+        let catalogue = try Self.servedCatalogue()
+        XCTAssertEqual([catalogue.lessonThemes.count, catalogue.lessonTextThemes.count, catalogue.lessonBibleThemes.count], [100, 100, 100])
+        let evergreen = try XCTUnwrap(catalogue.lessonTheme("evergreen"))
+        XCTAssertEqual([evergreen.name, evergreen.group, evergreen.look, evergreen.purpose], ["Evergreen", "Church year", "dark", "Advent, steady faith, Psalm 1"])
+        XCTAssertEqual([evergreen.cover.design, evergreen.cover.stockId, evergreen.cover.tone], ["evergreen", "river", nil])
+        XCTAssertEqual([evergreen.text, evergreen.bible, evergreen.poll.ground, evergreen.write.ground, evergreen.youtube.ground],
+                       ["lt-evergreen", "lt-evergreen", "#2D5A50", "#1A2E25", "#1F3B2F"])
+        XCTAssertEqual(catalogue.drawableCoverDesigns.count, 34)
+        let shepherd = try XCTUnwrap(catalogue.coverDesigns.first { $0.id == "shepherd" })
+        XCTAssertEqual(shepherd.block?.top, 400); XCTAssertEqual(shepherd.block?.align, "left"); XCTAssertEqual(shepherd.block?.right, 120)
+        XCTAssertEqual(shepherd.lineArtMore?.map(\.artKey), ["hills"])
+        XCTAssertNil(catalogue.coverDesigns.first { $0.id == "northstar" }?.block)
+    }
+
+    /// D17, D39, D46.
+    func testAnLtIdIsFoundPerKindAndAnOldShapeDoesNotDecode() throws {
+        let catalogue = try Self.servedCatalogue()
+        XCTAssertEqual(TextTheme.named("lt-evergreen", in: catalogue)?.id, "lt-evergreen")
+        XCTAssertEqual(BibleTheme.named("lt-evergreen", in: catalogue)?.id, "lt-evergreen")
+        let old = #"{"version":"v","textThemes":[],"bibleThemes":[],"coverDesigns":[]}"#
+        XCTAssertThrowsError(try JSONDecoder().decode(DesignCatalogue.self, from: Data(old.utf8)))
     }
 }
