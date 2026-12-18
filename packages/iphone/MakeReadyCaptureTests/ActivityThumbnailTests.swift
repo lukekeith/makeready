@@ -211,6 +211,41 @@ final class ActivityThumbnailTests: XCTestCase {
         XCTAssertNotNil(ActivityThumbnail.renderWrite(.empty))
     }
 
+    /// lesson-theme-picker D44: a poll, write or YouTube slide is painted with its document's own ground, from `renderX` and
+    /// from the seed pass alike, and a ground change gives the slide a new key.
+    @MainActor
+    func testPollWriteAndYoutubeSlidesDrawTheirStoredGround() async throws {
+        let ground = "#2D5A50"
+        func assertGround(_ image: UIImage?, _ label: String) throws {
+            let cg = try XCTUnwrap(image?.cgImage, label)
+            let bottom = try pixel(cg, x: 2, y: cg.height - 3)
+            XCTAssertEqual(Int(bottom.r), 0x2D, accuracy: 3, label)
+            XCTAssertEqual(Int(bottom.g), 0x5A, accuracy: 3, label)
+            XCTAssertEqual(Int(bottom.b), 0x50, accuracy: 3, label)
+        }
+        try assertGround(ActivityThumbnail.renderPoll(.empty, ground: ground), "renderPoll")
+        try assertGround(ActivityThumbnail.renderWrite(.empty, ground: ground), "renderWrite")
+        try assertGround(ActivityThumbnail.renderYouTube(YoutubeActivityMapper.state(videoId: "", summary: nil, activityTitle: "", ground: ground)), "renderYouTube")
+
+        let poll = ActivitySummary(id: "p-\(UUID().uuidString)", activityKey: "pk", position: 0, kind: "poll", title: "Poll",
+                                   document: .poll(.empty, background: ground))
+        let write = ActivitySummary(id: "w-\(UUID().uuidString)", activityKey: "wk", position: 0, kind: "write", title: "Write",
+                                    document: .write(.empty, background: ground))
+        let youtube = ActivitySummary(id: "y-\(UUID().uuidString)", activityKey: "yk", position: 0, kind: "youtube", title: "YouTube",
+                                      document: .youtube(videoId: "", startSeconds: nil, previous: nil, background: ground, videoTitle: ""))
+        let cover = Self.pixel
+        for (activity, label) in [(poll, "seed poll"), (write, "seed write"), (youtube, "seed youtube")] {
+            let seeded = await ActivityThumbnail.seed([activity], media: [:], fetch: { _, _ in cover })
+            XCTAssertTrue(seeded, label)
+            let url = try XCTUnwrap(URL(string: ActivityThumbnail.key(in: .builtIn, for: activity)))
+            try assertGround(Ui2ImageCache.shared.image(for: url), label)
+        }
+
+        let other = ActivitySummary(id: poll.id, activityKey: "pk", position: 0, kind: "poll", title: "Poll",
+                                    document: .poll(.empty, background: "#EBE7C6"))
+        XCTAssertNotEqual(ActivityThumbnail.key(in: .builtIn, for: poll), ActivityThumbnail.key(in: .builtIn, for: other))
+    }
+
     private func pixel(_ image: CGImage, x: Int, y: Int) throws -> (r: UInt8, g: UInt8, b: UInt8, a: UInt8) {
         var data = [UInt8](repeating: 0, count: 4)
         let context = try XCTUnwrap(CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,

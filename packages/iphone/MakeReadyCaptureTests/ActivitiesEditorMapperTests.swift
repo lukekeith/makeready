@@ -265,6 +265,20 @@ final class ActivitiesEditorMapperTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorMapper.state(document: white, media: [:], slides: [], activeID: "a", kind: "video", catalogue: .builtIn).toolbarTone, .light)
     }
 
+    /// lesson-theme-picker D44: the editor state of a poll, write or YouTube page takes its tone from the page's ground, and
+    /// a dark ground keeps light controls; a kind that draws its own ground (video) keeps `.light`.
+    func testThePollWriteAndYoutubeStateTakesItsToneFromTheGround() {
+        func tone(_ document: ActivityDocument, kind: String) -> ToolbarTone {
+            ActivitiesEditorMapper.state(document: document, media: [:], slides: [], activeID: "a", kind: kind, catalogue: .builtIn).toolbarTone
+        }
+        let pale = "#EBE7C6", dark = "#1A2E25"
+        XCTAssertEqual(tone(.poll(.empty, background: pale), kind: "poll"), .dark)
+        XCTAssertEqual(tone(.write(.empty, background: pale), kind: "write"), .dark)
+        XCTAssertEqual(tone(.youtube(videoId: "abc", startSeconds: nil, previous: nil, background: pale, videoTitle: "T"), kind: "youtube"), .dark)
+        XCTAssertEqual(tone(.poll(.empty, background: dark), kind: "poll"), .light)
+        XCTAssertEqual(tone(.poll(.empty, background: pale), kind: "video"), .light)
+    }
+
     // MARK: - text-activity-v2: the Background rail's state (D13, D14, D22)
 
     func testStateDerivesTheBackgroundRail() throws {

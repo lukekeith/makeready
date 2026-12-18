@@ -11,6 +11,17 @@ final class PollActivityMapperTests: XCTestCase {
         XCTAssertEqual(PollActivityMapper.state(.empty).answers, [])
     }
 
+    /// lesson-theme-picker D44: the stored ground and `style` reach the poll page's state; none draws today's page.
+    func testTheStateCarriesTheGroundAndStyle() {
+        let style = ActivityPageStyle(ink: "#F3EAD6", accent: "#C9A96A", font: "classic")
+        let themed = PollActivityMapper.state(.empty, ground: "#2D5A50", style: style)
+        XCTAssertEqual(themed.ground, "#2D5A50")
+        XCTAssertEqual(themed.style, style)
+        let plain = PollActivityMapper.state(.empty)
+        XCTAssertNil(plain.ground)
+        XCTAssertNil(plain.style)
+    }
+
     func testSingleChoiceAndDescription() {
         let s = PollActivityMapper.state(PollContent(question: "Q", description: "D", options: [.init(id: "a", label: "A")]))
         XCTAssertEqual(s.choice, "one")

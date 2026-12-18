@@ -664,9 +664,11 @@ struct ActivitiesEditorContainer: View {
                            onEdit: @escaping () -> Void) -> some View {
         switch kind {
         case .poll:
-            ScrollView { PollActivityScreen(state: PollActivityMapper.state(pollContent(of: document), ground: document.storedGround, style: document.pageStyle), onEdit: onEdit) }
+            let state = PollActivityMapper.state(pollContent(of: document), ground: document.storedGround, style: document.pageStyle)
+            ScrollView { PollActivityScreen(state: state, onEdit: onEdit) }
         case .write:
-            ScrollView { WriteActivityScreen(state: WriteActivityMapper.state(writeContent(of: document), ground: document.storedGround, style: document.pageStyle), onEdit: onEdit) }
+            let state = WriteActivityMapper.state(writeContent(of: document), ground: document.storedGround, style: document.pageStyle)
+            ScrollView { WriteActivityScreen(state: state, onEdit: onEdit) }
         case .youtube:
             let state = youtubeState(activityId: activityId, fallback: document, app: app)
             // Owner walk 2026-12-12: a new YouTube activity (no video yet, C-162) never scrolls; a filled one (C-167)
