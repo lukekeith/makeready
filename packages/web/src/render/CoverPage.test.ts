@@ -42,3 +42,15 @@ it("a design's block places its title; lineArtMore follows the design's drawing"
   expect(coverDrawings({}, design('shepherd')).map((d: any) => d.artKey)).toEqual(['crook', 'hills'])
   expect(coverDrawings({ lineArt: [] }, design('shepherd'))).toEqual([])
 })
+
+it('a cover whose lineArt holds the crook and the hills entries draws both, in order (D33)', () => {
+  const entry = (artKey: string, d: Record<string, any>) => ({
+    id: `a-${artKey}`, artKey, w: d.w, h: d.h, strokes: d.strokes, color: d.color, tones: d.tones,
+    transform: { x: d.x, y: d.y, width: d.width, rotation: d.rotation }, fromTheme: 'shepherd',
+  })
+  const shepherd = design('shepherd')
+  const stored = [entry('crook', shepherd.lineArt), entry('hills', shepherd.lineArtMore[0])]
+  const drawn = coverDrawings({ lineArt: stored as any }, shepherd) as Record<string, any>[]
+  expect(drawn.map((d) => d.artKey)).toEqual(['crook', 'hills'])
+  expect(drawn.map((d) => [d.x, d.y, d.width])).toEqual([shepherd.lineArt, shepherd.lineArtMore[0]].map((d: any) => [d.x, d.y, d.width]))
+})
