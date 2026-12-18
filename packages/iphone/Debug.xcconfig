@@ -17,7 +17,7 @@ PRODUCT_NAME = MakeReady-Debug
 APP_DISPLAY_NAME = MakeReady
 
 // Version Configuration
-MARKETING_VERSION = 2.4.0
+MARKETING_VERSION = 2.4.1
 
 // Developer Mode (enables environment switcher in user profile)
 DEV_MODE = YES
