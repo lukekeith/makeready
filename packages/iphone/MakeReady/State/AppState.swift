@@ -113,6 +113,16 @@ final class AppState {
     /// cover-designs D11: the licensed starter photos from the MakeReady media library, keyed by stock id
     /// (`GET /api/media/stock`); a photo design names its starter by stock id. Cleared with the session.
     var stockPhotos: [String: StockPhoto] = [:]
+    /// Version id -> the owning lesson's theme id, from each version read (lesson-theme-picker D40). A
+    /// version of an unthemed lesson has no key. Session-only: every editor open reads the version again.
+    var versionLessonThemes: [String: String] = [:]
+
+    /// The theme id of a lesson as the editor sees it: the loaded version's recorded theme, else the lesson's
+    /// own from `lessons`, else nil (lesson-theme-picker D40: a calendar open has the version, not the lesson).
+    func lessonThemeId(forLesson lessonId: String, versionId: String?) -> String? {
+        if let versionId, let theme = versionLessonThemes[versionId] { return theme }
+        return lessons[lessonId]?.theme
+    }
 
     /// line-art-editing D27: the line-art library (`GET /api/line-art`), server order. Memory only — never
     /// persisted — loaded by `LineArtActions.loadLibrary()` and cleared with the session.
@@ -1120,6 +1130,7 @@ final class AppState {
         scheduledLessons.clear()
         mediaMap = [:]
         stockPhotos = [:]
+        versionLessonThemes = [:]
         lineArt = []
         designCatalogue = .builtIn
         programEnrollments.clear()

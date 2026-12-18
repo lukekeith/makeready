@@ -253,4 +253,29 @@ final class DesignCatalogueTests: XCTestCase {
         let old = #"{"version":"v","textThemes":[],"bibleThemes":[],"coverDesigns":[]}"#
         XCTAssertThrowsError(try JSONDecoder().decode(DesignCatalogue.self, from: Data(old.utf8)))
     }
+
+    /// lesson-theme-picker D40, D46.
+    func testAVersionReadRecordsItsLessonsThemeAndAnOldCacheIsDeleted() async throws {
+        let state = AppState()
+        let api = StubAPIClient()
+        let version = #"{"id":"v1","lessonId":"l1","enrollmentId":null,"number":1,"status":"DRAFT","title":null,"estimatedSeconds":0,"publishedAt":null}"#
+        api.stub("GET", "/api/lesson-versions/v1", json: #"{"version":"# + version + #","activities":[],"media":{},"lessonTheme":"evergreen"}"#)
+        try await ActivityActions(api: api, state: state).loadVersion(id: "v1")
+        XCTAssertEqual(state.lessonThemeId(forLesson: "l1", versionId: "v1"), "evergreen")
+        state.lessons.upsert(.fixture(id: "l2", position: 1, theme: "garden"))
+        XCTAssertEqual(state.lessonThemeId(forLesson: "l2", versionId: nil), "garden")
+        api.stub("GET", "/api/lesson-versions/v1", json: #"{"version":"# + version + #","activities":[],"media":{}}"#)
+        try await ActivityActions(api: api, state: state).loadVersion(id: "v1")
+        XCTAssertNil(state.versionLessonThemes["v1"])
+        let file = directory.appendingPathComponent("design_catalogue_Local.json")
+        try Data(#"{"version":"etag-1","textThemes":[],"bibleThemes":[],"coverDesigns":[]}"#.utf8).write(to: file)
+        XCTAssertNil(try cache.read(environment: .local)); XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+}
+
+extension Lesson {
+    /// A lesson for tests: only what a test names.
+    static func fixture(id: String, position: Int, theme: String? = nil) -> Lesson {
+        Lesson(id: id, position: position, theme: theme)
+    }
 }

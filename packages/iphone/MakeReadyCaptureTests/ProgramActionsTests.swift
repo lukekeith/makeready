@@ -32,6 +32,24 @@ final class ProgramActionsTests: XCTestCase {
         #"{"id":"p1","title":"Walk","createdAt":"2026-10-28T00:00:00Z","updatedAt":"2026-10-28T00:00:00Z""# + extra + "}"
     }
 
+    // MARK: - The lesson's theme (lesson-theme-picker D14)
+
+    private func lessonJSON(_ extra: String) -> String {
+        #"{"id":"l9","programId":"p1","position":4,"dayNumber":4,"title":null,"activities":[],"createdAt":"2026-12-17T00:00:00Z","updatedAt":"2026-12-17T00:00:00Z""# + extra + "}"
+    }
+
+    func testALessonCarriesItsThemeAndAddLessonPostsIt() async throws {
+        let decode = { (extra: String) in try JSONDecoder.apiDecoder.decode(Lesson.self, from: Data(self.lessonJSON(extra).utf8)) }
+        XCTAssertEqual(try decode(#","theme":"evergreen""#).theme, "evergreen")
+        XCTAssertNil(try decode(#","theme":null"#).theme); XCTAssertNil(try decode("").theme)
+        api.stub("POST", "/api/programs/p1/lessons", json: #"{"success":true,"lesson":"# + lessonJSON(#","theme":"evergreen""#) + #","media":{}}"#)
+        _ = try await actions.addLesson(programId: "p1", theme: "evergreen")
+        XCTAssertEqual(state.lessons["l9"]?.theme, "evergreen")
+        XCTAssertEqual(api.recordedCalls(method: "POST").last?.body?["theme"] as? String, "evergreen")
+        _ = try await actions.addLesson(programId: "p1")
+        XCTAssertEqual(api.recordedCalls(method: "POST").last?.body?.isEmpty, true)
+    }
+
     // MARK: - ProgramPatch (D10)
 
     func testEachPatchEncodesOneKeyWithExplicitNulls() throws {

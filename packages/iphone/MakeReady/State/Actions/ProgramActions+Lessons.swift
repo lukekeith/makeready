@@ -75,9 +75,10 @@ extension ProgramActions {
         state.persist()
     }
 
-    /// Add a new lesson (day) to a program
+    /// Add a new lesson (day) to a program. A theme posts as `{theme}`; none posts an empty body, never
+    /// `"theme": null` (lesson-theme-picker D14).
     @MainActor
-    func addLesson(programId: String) async throws -> Lesson {
+    func addLesson(programId: String, theme: String? = nil) async throws -> Lesson {
         struct Response: Decodable {
             let success: Bool
             let lesson: Lesson?
@@ -87,7 +88,7 @@ extension ProgramActions {
 
         let response: Response = try await api.post(
             "/api/programs/\(programId)/lessons",
-            body: [:],
+            body: theme.map { ["theme": $0] } ?? [:],
             responseType: Response.self
         )
 
