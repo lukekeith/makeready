@@ -259,6 +259,23 @@
   text-align: center;
 }
 
+/* D44: the title and channel take a light or dark tone by contrast with the page's ground (the ground's tone is `light` when the mark is light). */
+.youtube-page[data-tone='dark'] .youtube-presenter-name {
+  color: #000000;
+}
+
+.youtube-page[data-tone='dark'] .youtube-presenter-subtitle {
+  color: rgba(0, 0, 0, 0.8);
+}
+
+.youtube-page[data-tone='light'] .youtube-presenter-name {
+  color: #ffffff;
+}
+
+.youtube-page[data-tone='light'] .youtube-presenter-subtitle {
+  color: rgba(255, 255, 255, 0.8);
+}
+
 /* The video page: C-135 VideoPage (01 §9, measured from the recording's first seconds on its 440 × 956 screen, in
    MakeReady's style). Layers bottom to top: black ground, the video full bleed, a gradient over 25 % of the height into
    a solid band of bottomInset + 140, the caption box centred at 68.4 %, the presenter row, the control row. Sizes and

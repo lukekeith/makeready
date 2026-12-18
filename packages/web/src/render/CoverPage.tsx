@@ -134,6 +134,19 @@ const lineArtBlock: Record<string, { top?: number; bottom?: number; left?: numbe
   northstar: { top: 440 },
 }
 
+/** D32: where a line-art-family design places its title block: its own `block`, else the per-id table, else undefined. */
+export function coverBlock(design: CatalogueEntry): { top?: number; bottom?: number; left?: number; right?: number; alignsLeft?: boolean } | undefined {
+  const block = design.block as { top: number; align?: string; right?: number } | undefined
+  if (block) return { top: block.top, right: block.right ?? 28, alignsLeft: block.align === 'left' }
+  return lineArtBlock[design.id]
+}
+
+/** D33: a page's own drawings replace the design's; otherwise the design's `lineArt`, then its `lineArtMore`, in order. */
+export function coverDrawings(content: Pick<CoverContent, 'lineArt'>, design: CatalogueEntry): LineArtDrawing[] {
+  if (content.lineArt) return content.lineArt.map(drawingFromEntry)
+  return [design.lineArt, ...(design.lineArtMore ?? [])].filter(Boolean) as LineArtDrawing[]
+}
+
 export function CoverPage({ document, lesson, catalogue, media, width, height }: {
   document: CoverDocument
   lesson: CoverLesson
@@ -437,28 +450,22 @@ export function CoverPage({ document, lesson, catalogue, media, width, height }:
             <Pin left={u(72)} right={u(28)} top={u(320)}>{titleBlock('left', u(14))}</Pin>
           </>
         )
-      case 'summit':
-      case 'stillwaters':
-      case 'pathway':
-      case 'doorway':
-      case 'vine':
-      case 'northstar': {
-        const block = lineArtBlock[design.id]
+      default: {
+        // The line-art family's branch for any design `coverBlock` answers for (D32); else `middle`, and any layout this build does not know (D37).
+        const block = coverBlock(design)
+        if (!block) return <Pin left={24} right={24} gap={8}>{stacked('left', 8)}</Pin>
         const align: Align = block.alignsLeft ? 'left' : 'center'
         return (
-          <Pin left={u(block.left ?? 28)} right={u(28)} top={block.top === undefined ? undefined : u(block.top)} bottom={block.bottom === undefined ? undefined : u(block.bottom)} align={align} gap={u(12)}>
+          <Pin left={u(block.left ?? 28)} right={u(block.right ?? 28)} top={block.top === undefined ? undefined : u(block.top)} bottom={block.bottom === undefined ? undefined : u(block.bottom)} align={align} gap={u(12)}>
             {stacked(align, u(12))}
           </Pin>
         )
       }
-      default:
-        // `middle`, and any layout this build does not know (D37).
-        return <Pin left={24} right={24} gap={8}>{stacked('left', 8)}</Pin>
     }
   }
 
   // The page's own drawings; a page that carries none draws the design's default (D9). An empty list is a page that has none on purpose.
-  const drawings: LineArtDrawing[] = content.lineArt ? content.lineArt.map(drawingFromEntry) : design.lineArt ? [design.lineArt as LineArtDrawing] : []
+  const drawings = coverDrawings(content, design)
 
   return (
     <div data-testid="cover-page" data-design={design.id} style={{ position: 'relative', width, height, overflow: 'hidden' }}>
