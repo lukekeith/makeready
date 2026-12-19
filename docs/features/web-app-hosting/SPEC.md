@@ -94,7 +94,7 @@ flowchart LR
 
 | App | In scope | What changes | Section |
 |---|---|---|---|
-| server | ✅ | `MEMBER_APP_URL` becomes the app host on each environment (setting only), so links follow. The image stops building the viewer. `/preview/*` on the API host redirects to `MEMBER_APP_URL`. `trust proxy` counts the Web hop | §server |
+| server | ✅ | `MEMBER_APP_URL` becomes the app host on each environment (setting only), so links follow. `/preview/*` and `/viewer/*` on the API host redirect to `MEMBER_APP_URL` once it points elsewhere; until then the API serves the viewer as today. `trust proxy` counts the Web hop | §server |
 | web | ✅ | A Node server and Dockerfile for the new Web service: the routing table, the API and legacy proxies, the ported marketing pages and assets, and the viewer served as today. Plus a deploy workflow and promote option | §web |
 | iphone | ⬜ | No change. Preview and Copy desktop link open the `url` the API returns, and the WebView has no host check (LessonPreviewWebView.swift:72-76). Invite links come from the server's `CLIENT_URL`, which stays as it is | — |
 
@@ -102,8 +102,8 @@ flowchart LR
 1. The contract is settled.
 2. web phase: the Web service is built, deployed to staging, and checked on its Railway address.
 3. The owner moves `staging.app.makeready.org` to it and sets staging's `MEMBER_APP_URL`.
-4. server phase: the API drops the viewer and redirects `/preview/*`. This must land after step 3,
-   or staging previews break.
+4. server phase: the API's redirect guard (D18). It does nothing until an environment's
+   `MEMBER_APP_URL` is switched, so the two phases can merge and deploy in either order.
 5. The E2E walk on staging.
 6. Promote both, with the owner's production cutover steps (D22).
 
@@ -149,7 +149,7 @@ flowchart LR
 | D6 | preview-hosting D1/D4 superseded | The viewer moves from the API origin to the Web service, and `MEMBER_APP_URL` becomes the app host (D2). Rejected: keeping links on `api.makeready.org` (the owner's goal is app-host links, and the viewer would stay coupled to API deploys) | (assumed at brainstorm) 2026-12-18 |
 | D7 | Legacy's functional pages | The domain is shared. The Web service serves only D14's owned paths, sends `/api/*` and `/auth/*` to the API, and passes every other path to the legacy Laravel service, unchanged, on its internal Railway address. SMS invite links, the A2P URLs and the `/join-beta` and `/admin` Google callbacks stay as they are. Rejected: moving legacy to its own host (visible URL changes, new OAuth URIs, A2P opt-in URL changes); rebuilding the flows in React now (largest; retires the leader web app) | Luke 2026-12-18 |
 | D8 | Signed-in legacy areas | `/member/*`, `/admin/*` and `/admin-legacy/*` stay reachable through the pass-through, frozen and unchanged. Rejected: retiring them now (the leader web app would stop) | Luke 2026-12-18 |
-| D9 | Its own service | A new Railway service, **Web**, in the API's project, one per environment, runs the image built from `packages/web` (D19). The API image stops building the viewer (D18). Rejected: the API answering on `app.makeready.org` (the site ships only with the API; the API becomes a Laravel proxy) | Luke 2026-12-18 |
+| D9 | Its own service | A new Railway service, **Web**, in the API's project, one per environment, runs the image built from `packages/web` (D19). The API hands the viewer over by redirect once each environment switches (D18). Rejected: the API answering on `app.makeready.org` (the site ships only with the API; the API becomes a Laravel proxy) | Luke 2026-12-18 |
 | D10 | How identical is reached | The marketing pages are ported, not rebuilt: (1) each Blade template becomes a Nunjucks template, tag for tag, with `@extends`/`@section`/`@include`/components mapped to `extends`/`block`/`include`/macros; (2) it reads the same YAML copy files, copied unchanged; (3) the stylesheet the marketing layout loads is compiled from the same SCSS, copied unchanged (`app.scss` with the partials it imports, `marketing.scss` among them); (4) the inline nav script is copied verbatim. No React on these pages. Rejected: rebuilding them in React (drift, needs prerendering) | Luke 2026-12-18 |
 | D11 | Staging | Every push to `main` touching `packages/web`, `packages/document`, `packages/viewer-core` or the lock file builds the Web image and deploys it to the staging Web service. `promote.yml` gains a `Web (app.makeready.org)` option that promotes staging's image to production, as it does for the API. Rejected: a separate staging pipeline (the API's flow is the house pattern) | Luke 2026-12-18 (Build it now — my recommendation) |
 | D12 | The cutover | D22's owner steps, staging first, then production after the E2E walk passes on staging. Rollback is moving the custom domain back to the legacy service, which this feature never changes. Rejected: a big-bang production switch (no rehearsal) | Luke 2026-12-18 (Build it now — my recommendation) |
@@ -158,7 +158,7 @@ flowchart LR
 | D15 | Rendering and the FAQ | The Web server renders the D14 marketing pages per request from the compiled templates. It fetches the FAQ from the API's `GET /public/faqs/<page scope>` (`home`, `for-leaders`, `for-members`, `about`), caches each scope for 5 minutes, and omits the FAQ block when the call fails, exactly as legacy does. `og:url` is the request's URL, as legacy's `url()->current()`. Rejected: a build-time FAQ snapshot (stale until the next deploy); a client-side fetch (the FAQ would need JavaScript) | (assumed at spec) 2026-12-18 |
 | D16 | Where the code lives | `packages/web/site/` holds the templates, YAML, SCSS and assets. `packages/web/server/` holds the Node 20 Express server: the routing table, `http-proxy-middleware` proxies and the page renderer. `packages/web/Dockerfile` builds from the repo root (the viewer needs `packages/document` and `packages/viewer-core`). The viewer build stays at `base: '/viewer/'`. Rejected: a separate package for the site (one service, one image) | (assumed at spec) 2026-12-18 |
 | D17 | The identity check | Before cutover, Playwright captures each D14 marketing page from the live `https://app.makeready.org` at 1440, 900 and 390 wide, full page, with the FAQ section masked (it changes), and the reference PNGs are committed. A Web test renders the same pages from the new server and fails on more than 0.1% differing pixels per page, or on any `<head>` difference other than the asset URL hashes. Rejected: eyeballing (the owner asked for identical) | (assumed at spec) 2026-12-18 |
-| D18 | The API drops the viewer | `packages/server/Dockerfile` stops building and copying `packages/web` (lines 34-37 and 96), and `mountMemberViewer` is removed. In its place, `GET /preview/*` and `GET /viewer/*` on the API answer **301** to `<MEMBER_APP_URL><path><query>` whenever `MEMBER_APP_URL`'s origin differs from the request's. With no `MEMBER_APP_URL` (Local) nothing changes: Local keeps the Vite viewer on :5180 (preview-hosting D11). Rejected: keeping a second copy of the viewer in the API (two deploys of one app); a 404 (bookmarked desktop links would break) | (assumed at spec) 2026-12-18 |
+| D18 | The API hands the viewer over, deploy-safe | `mountMemberViewer` gains a guard: when `MEMBER_APP_URL` parses and its origin differs from the request's (`req.protocol + '://' + req.get('host')`), `GET /preview/*` and `GET /viewer/*` on the API answer **301** to `new URL(req.originalUrl, MEMBER_APP_URL)`; otherwise (unset, or the API's own origin) the API keeps serving the viewer exactly as today. So merging and pushing this feature changes nothing on an environment until the owner switches its `MEMBER_APP_URL` (D22 step 5), in whatever order the pieces deploy. The API image keeps building the viewer in this feature; removing it is a follow-up once production has cut over (Out of scope). Superseded 2026-12-18 before the go-ahead: the first ruling removed the viewer from the API image here, which would have broken Preview on any environment pushed before its cutover. Rejected: removing the viewer in this feature (deploy-order hazard); a 404 for old links (bookmarked desktop links would break) | (assumed at spec) 2026-12-18 |
 | D19 | The Web image | `packages/web/Dockerfile` (node:20-slim) runs `npm ci`, builds `packages/document`, the viewer (`vite build`) and the site CSS (`sass`), then runs `node server/index.js` on `$PORT`. Environment: `API_UPSTREAM` (the API's internal Railway URL), `LEGACY_UPSTREAM` (legacy's internal Railway URL), `PORT`. Health: `GET /_web/health` → 200 `{ ok: true }`. Rejected: nginx with a static build (the FAQ and `og:url` need a request-time render) | (assumed at spec) 2026-12-18 |
 | D20 | Proxy headers | Both proxies preserve the incoming `Host` (legacy builds its URLs and its Google redirect URIs from it), set `X-Forwarded-Proto: https`, and append the client to `X-Forwarded-For`. Upstream `Set-Cookie` headers pass through unchanged, so `connect.sid` lands host-only on the app host. The API's `trust proxy` is raised to count the Web hop, so `req.ip` (rate limits, logs) is the visitor's IP. The value is proven on staging by a request-log check (D23 step 4). An upstream that doesn't answer gets a plain 502 page. Rejected: rewriting `Host` to the upstream's (breaks legacy's URL generation) | (assumed at spec) 2026-12-18 |
 | D21 | Editing the public site from now on | The site's source of truth is `packages/web/site/`. The legacy copy of those templates is never edited again. Copy changes are edits to the YAML there. Rejected: editing legacy and re-porting (legacy is frozen) | (assumed at spec) 2026-12-18 |
@@ -170,7 +170,7 @@ flowchart LR
 | Contract | Producer | Consumers | Auth | Request | Response | Errors |
 |---|---|---|---|---|---|---|
 | C1 Preview and desktop link `url` (existing `POST /api/lessons/:id/preview-token`, `…/desktop-link`) | server | iphone, web | session | unchanged | unchanged shape; `url` = `<MEMBER_APP_URL>/preview/<token>` or `/preview/lessons/<id>`, where `MEMBER_APP_URL` is the app host per environment (D2) | unchanged |
-| C2 `GET /preview/*` and `GET /viewer/*` on the API host | server | web (old desktop links held by browsers), iphone (token links issued before the switch) | none | path + query | **301** `Location: <MEMBER_APP_URL><path><query>` when `MEMBER_APP_URL`'s origin differs from the request's (D18) | 404 when `MEMBER_APP_URL` is unset (Local, unchanged) |
+| C2 `GET /preview/*` and `GET /viewer/*` on the API host | server | web (old desktop links held by browsers), iphone (token links issued before the switch) | none | path + query | **301** `Location: <MEMBER_APP_URL><path><query>` when `MEMBER_APP_URL`'s origin differs from the request's; otherwise the viewer as today (D18) | unchanged |
 | C3 The Web routing table on `app.makeready.org` / `staging.app.makeready.org` | web | iphone (Preview WebView), server (invite and join links it builds on `CLIENT_URL`), web (viewer and marketing pages) | as each upstream | any method, path | D14: owned paths served by Web; `/api/*`, `/auth/*` → API (except `/api/bible/*`, `/api/member-session` → legacy); everything else → legacy, with Host, cookies and body passed unchanged (D20) | 502 page when an upstream doesn't answer |
 | C4 `GET /_web/health` | web | web (Railway health check) | none | — | 200 `{ "ok": true }` | — |
 
@@ -178,8 +178,8 @@ flowchart LR
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | EDIT | — (no model) | `GET /preview/*`, `GET /viewer/*` on the API: viewer page → 301 to `MEMBER_APP_URL` (C2) | the viewer moves to the Web service (D18) | planned |
-| SC2 | REMOVE | — (no model) | the API image's `/viewer` build (Dockerfile lines 34-37, 96) and `mountMemberViewer` | one deploy of the viewer, on Web (D9, D18) | planned |
+| SC1 | EDIT | — (no model) | `GET /preview/*`, `GET /viewer/*` on the API: 301 to `MEMBER_APP_URL` when its origin differs from the request's; served as today otherwise (C2) | the viewer moves to the Web service, deploy-safe (D18) | planned |
+| SC2 | EDIT | — (no model) | `mountMemberViewer` takes the D18 guard; the API image still builds the viewer (removal is a follow-up) | deploy-safe handover (D18) | planned |
 | SC3 | EDIT | — (no model) | `app.set('trust proxy', …)` counts the Web hop | `req.ip` stays the visitor's (D20) | planned |
 
 No database schema change (established 2026-12-18).
@@ -188,13 +188,13 @@ No database schema change (established 2026-12-18).
 
 ## server
 
-- **`Dockerfile`:** stop building and copying `packages/web`, and drop it from the copied manifests
-  if nothing else needs it. `.dockerignore` may then exclude `packages/web` again.
-- **`src/lib/member-viewer.ts`:** replace `mountMemberViewer` with `mountViewerRedirect(app)`, mounted
-  at the same position (`src/index.ts:254`). When `MEMBER_APP_URL` parses and its origin differs from
-  `req.protocol + '://' + req.get('host')`, it redirects with **301** to
-  `new URL(req.originalUrl, MEMBER_APP_URL)` for `/preview/*` and `/viewer/*`. Otherwise it calls
-  `next()`.
+- **`Dockerfile`:** unchanged in this feature. The API keeps building the viewer until production has
+  cut over; removing it is a follow-up (D18).
+- **`src/lib/member-viewer.ts`:** `mountMemberViewer` registers a guard for `/preview/*` and
+  `/viewer/*`, before its static and page routes. When `MEMBER_APP_URL` parses and its origin differs
+  from `req.protocol + '://' + req.get('host')`, it redirects with **301** to
+  `new URL(req.originalUrl, MEMBER_APP_URL)`. Otherwise it calls `next()` into today's serving. The
+  guard is mounted even when the image has no viewer build, so it always redirects.
 - **`src/index.ts:137`:** `trust proxy` takes the hop count proven on staging (D20). It is read from
   `TRUST_PROXY_HOPS` (default `1`, today's value), so the setting can change without a code change.
 - **No change to:**
@@ -202,8 +202,8 @@ No database schema change (established 2026-12-18).
   - `CLIENT_URL` and the invite links;
   - `desktop-sign-in.ts` (it already follows `MEMBER_APP_URL`).
 - **Tests:**
-  - request tests for C2: a redirect with path and query kept; no redirect when the origins match or
-    `MEMBER_APP_URL` is unset;
+  - request tests for C2: a redirect with path and query kept; no redirect, and the viewer served, when
+    the origins match or `MEMBER_APP_URL` is unset;
   - a unit test that `TRUST_PROXY_HOPS` sets `trust proxy`.
 
 ## web
@@ -279,6 +279,7 @@ No database schema change (established 2026-12-18).
 - SEO changes such as a sitemap, canonical links or a new OG image (identical means identical).
 - Changing `CLIENT_URL`, invite links, the SMS HELP text or any A2P registration.
 - The legacy service worker (`/sw.js` stays legacy's, network-first for HTML).
+- Removing the viewer build from the API image — a follow-up once production has cut over (D18).
 
 ## Findings & risks
 
