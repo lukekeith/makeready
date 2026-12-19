@@ -1,7 +1,7 @@
 size: lg
-state: built
-next: /builder:agent-walk --path docs/features/web-app-hosting
-head: b52fcb23
+state: signed-off
+next: /builder:resume --path docs/features/web-app-hosting
+head: 024cc71d
 ticket: none
 branch: builder/web-app-hosting
 pr: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2026-12-18
 tests: walk=risk review=slice
 target: main
-walk: none
+walk: agent-pass 2026-12-18 024cc71d
 verify: none
 ready: yes 2026-12-18 b52fcb23
 ui2: none
