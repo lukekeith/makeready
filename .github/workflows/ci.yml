@@ -55,6 +55,14 @@ jobs:
         run: npm run build
         working-directory: packages/web
 
+      - name: Build site
+        run: npm run build:site
+        working-directory: packages/web
+
+      - name: Build server
+        run: npm run build:server
+        working-directory: packages/web
+
   # ─── Server ──────────────────────────────────────────────────────────────────
 
   server-typecheck:
