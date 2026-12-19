@@ -334,3 +334,16 @@ No database schema change (established 2026-12-18).
 | F10 | The legacy CSS chunk from `app.js` (primeicons, a `:root{--primary-…}` block) is dropped (D10 (5)); some marketing rule may depend on it | build-time risk — the D17 task: a pixel diff traced to it adds that chunk's CSS byte for byte (D10 (5)) |
 | F11 | The Web image's `npm ci` runs the root postinstall (`scripts/restore-workspace-deps.mjs`), which needs every workspace manifest present | build-time risk — the Dockerfile task: copy the manifests as `packages/server/Dockerfile:18-23` (D19) and prove with a local `docker build` |
 | F12 | Existing `member-viewer.test.ts:71-90` stub `MEMBER_APP_URL=https://api.makeready.org` and send supertest's `127.0.0.1` Host, so the D18 guard would redirect them | build-time risk — the server guard task adds the Host header (§server Tests) |
+
+## Plan
+
+The plan, task by task: `docs/features/web-app-hosting/PLAN.md` (§PLAN.md).
+
+- Phase 1 · Task 1 · The API's deploy-safe viewer redirect guard
+- Phase 2 · Task 2 · The web server's scaffold, type gate and routing table
+- Phase 2 · Task 3 · The Express app — proxies, viewer, health, 405 and the log
+- Phase 3 · Task 4 · The site's assets, copy and stylesheet build
+- Phase 3 · Task 5 · The ported templates and the per-request renderer
+- Phase 3 · Task 6 · The identity check against today's app.makeready.org
+- Phase 4 · Task 7 · The Web image
+- Phase 4 · Task 8 · The staging workflow, the promote option, the API trigger and CI
