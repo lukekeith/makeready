@@ -9,6 +9,8 @@ apps: web
 contract: none
 hold: none
 go-ahead: none
+tests: walk=risk review=slice
+target: main
 walk: none
 verify: none
 ui2: none
