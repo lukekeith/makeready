@@ -1,14 +1,14 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/features/web-app-hosting
-head: fde1ff78
+head: a5fb88a4
 ticket: none
 branch: builder/web-app-hosting
 pr: none
 apps: server+web
 contract: open
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2026-12-18
 tests: walk=risk review=slice
 target: main
 walk: none
