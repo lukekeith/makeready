@@ -68,7 +68,7 @@ import githubRoutes from './routes/github.js'
 import templatesRoutes from './routes/templates.js'
 import activitiesRoutes from './routes/activities.js'
 import { prisma } from './lib/prisma.js'
-import { mountMemberViewer } from './lib/member-viewer.js'
+import { mountMemberViewer, mountViewerRedirect } from './lib/member-viewer.js'
 import { setupSwagger } from './docs/swagger.js'
 import { authenticateApiKey } from './middleware/api-key.js'
 import { requireAuth } from './middleware/auth.js'
@@ -153,6 +153,7 @@ app.use(helmet({
 // ============================================================================
 import { botGuard } from './middleware/bot-guard.js'
 app.use(botGuard)
+mountViewerRedirect(app)
 
 // ============================================================================
 // Security Layer 3: Rate Limiting — tiered limits per endpoint group
