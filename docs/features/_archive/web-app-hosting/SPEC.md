@@ -1,5 +1,5 @@
 # web-app-hosting — spec
-> 🤖 AGENT SIGNED OFF 2026-12-18 — 024cc71d · agent walk round 1 · not human-tested · evidence: .builder/web-app-hosting/agent-walk/round-1/
+> ✅ SHIPPED 2026-12-18 — merged into main · no ticket · 🤖 agent signed off (walk round 1), not human-tested · quick-checked
 > lg · no ticket
 
 ## Idea
