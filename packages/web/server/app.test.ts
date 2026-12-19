@@ -112,6 +112,27 @@ describe('web app', () => {
     expect(res.body).toEqual({ ok: true })
   })
 
+  it('Web-served responses carry the security headers and no X-Powered-By', async () => {
+    for (const p of ['/_web/health', '/preview/tok123', '/viewer/assets/app-abc123.js', '/about']) {
+      const res = await request(web).get(p)
+      expect(res.headers['x-content-type-options'], p).toBe('nosniff')
+      expect(res.headers['x-frame-options'], p).toBe('SAMEORIGIN')
+      expect(res.headers['referrer-policy'], p).toBe('strict-origin-when-cross-origin')
+      expect(res.headers['strict-transport-security'], p).toBe('max-age=31536000; includeSubDomains')
+      expect(res.headers['x-powered-by'], p).toBeUndefined()
+    }
+  })
+
+  it('a proxied response keeps its upstream headers and gains none from Web (C3)', async () => {
+    for (const p of ['/api/lessons/1', '/login']) {
+      const res = await request(web).get(p).set('Host', 'app.makeready.org')
+      expect(res.headers['x-frame-options'], p).toBeUndefined()
+      expect(res.headers['x-content-type-options'], p).toBeUndefined()
+      expect(res.headers['strict-transport-security'], p).toBeUndefined()
+      expect(res.headers['x-powered-by'], p).toBeUndefined()
+    }
+  })
+
   it('the viewer is served as the API serves it today (D14, D16)', async () => {
     for (const p of ['/preview/tok123', '/preview/lessons/L1', '/preview/scheduled-lessons/S1']) {
       const res = await request(web).get(p)

@@ -25,5 +25,6 @@ const app = createApp({
   siteDirs: { public: path.join(siteDir, 'public'), css: cssDir },
 })
 app.listen(port, () => {
+  console.log(`upstreams: api=${apiUpstream} legacy=${legacyUpstream}`)
   console.log(`web listening on ${port}`)
 })

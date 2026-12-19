@@ -15,6 +15,7 @@ export function createApp(options: AppOptions): Express {
   const { apiUpstream, legacyUpstream, viewerDir, renderPage, siteDirs } = options
   const app = express()
   app.set('trust proxy', 1)
+  app.disable('x-powered-by')
 
   app.use((req, res, next) => {
     const started = Date.now()
@@ -25,10 +26,6 @@ export function createApp(options: AppOptions): Express {
     next()
   })
 
-  app.get('/_web/health', (_req, res) => {
-    res.json({ ok: true })
-  })
-
   const apiProxy = createUpstreamProxy(apiUpstream)
   const legacyProxy = createUpstreamProxy(legacyUpstream)
   app.use((req, res, next) => {
@@ -36,6 +33,19 @@ export function createApp(options: AppOptions): Express {
     if (target === 'api') return apiProxy(req, res, next)
     if (target === 'legacy') return legacyProxy(req, res, next)
     next()
+  })
+
+  // Reached only by responses Web serves itself; proxied ones keep their upstream's headers (C3).
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN')
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+    next()
+  })
+
+  app.get('/_web/health', (_req, res) => {
+    res.json({ ok: true })
   })
 
   const indexPath = path.join(viewerDir, 'index.html')
