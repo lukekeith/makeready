@@ -6,7 +6,7 @@ ticket: none
 branch: builder/web-app-hosting
 pr: none
 apps: server+web
-contract: open
+contract: frozen 2026-12-18
 hold: none
 go-ahead: auto (recommended) 2026-12-18
 tests: walk=risk review=slice
