@@ -125,7 +125,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       faqs,
       current: page,
       origin,
-      url: origin + page,
+      url: page === '/' ? origin : origin + page, // legacy's url()->current() has no trailing slash, home included (D15)
       css: `/site/${cssManifest['site.css']}`,
       ...metaFor(def, content),
     })

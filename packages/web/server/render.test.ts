@@ -108,7 +108,7 @@ describe('marketing pages', () => {
   it('og:url is origin and path, without query or trailing slash (D15)', async () => {
     expect(await render('/about/', 'app.makeready.org', '?utm=x')).toContain('<meta property="og:url" content="https://app.makeready.org/about">')
     expect(await render('/', 'staging.app.makeready.org')).toContain('<meta property="og:image" content="https://staging.app.makeready.org/social-share.png">')
-    expect(await render('/', 'staging.app.makeready.org')).toContain('<meta property="og:url" content="https://staging.app.makeready.org/">')
+    expect(await render('/', 'staging.app.makeready.org')).toContain('<meta property="og:url" content="https://staging.app.makeready.org">')
   })
 
   it('is-active marks only the current nav link (D10)', async () => {
