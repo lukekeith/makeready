@@ -1,0 +1,33 @@
+{% extends "layouts/marketing.njk" %}
+{% from "components/hero.njk" import hero %}
+{% from "components/faq.njk" import faq %}
+
+{% block content %}
+<main class="MarketingPage">
+    {{ hero(
+        label=content.hero.label,
+        title=content.hero.title,
+        body=content.hero.body,
+        cta=content.hero.cta.text,
+        href=content.hero.cta.href,
+        secondary=content.hero.secondary.text,
+        secondaryHref=content.hero.secondary.href
+    ) }}
+
+    <section class="MarketingBand MarketingBand--three">
+        {% for item in content.band %}
+        <article><span>{{ item.label }}</span><h3>{{ item.title }}</h3><p>{{ item.caption }}</p></article>
+        {% endfor %}
+    </section>
+
+    <section class="MarketingSplit">
+        <div>
+            <h5 class="Eyebrow">{{ content.split.eyebrow }}</h5>
+            <h2>{{ content.split.title }}</h2>
+        </div>
+        <p>{{ content.split.body }}</p>
+    </section>
+
+    {{ faq(faqs) }}
+</main>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "layouts/marketing.njk" %}
+{% from "components/hero.njk" import hero %}
+{% from "components/faq.njk" import faq %}
+
+{% block content %}
+<main class="MarketingPage">
+    {{ hero(
+        label=content.hero.label,
+        title=content.hero.title,
+        body=content.hero.body,
+        secondary=content.hero.secondary.text,
+        secondaryHref=content.hero.secondary.href
+    ) }}
+
+    <section class="MarketingSplit MarketingSplit--reverse">
+        <div>
+            <h5 class="Eyebrow">{{ content.split.eyebrow }}</h5>
+            <h2>{{ content.split.title }}</h2>
+        </div>
+        <p>{{ content.split.body }}</p>
+    </section>
+
+    <section class="MarketingFeatureGrid MarketingFeatureGrid--wide">
+        {% for feature in content.features['items'] %}
+        <article><h3>{{ feature.title }}</h3><p>{{ feature.description }}</p></article>
+        {% endfor %}
+    </section>
+
+    <section class="MarketingCtaPanel">
+        <h5 class="Eyebrow">{{ content.cta_panel.eyebrow }}</h5>
+        <h2>{{ content.cta_panel.title }}</h2>
+        <p>{{ content.cta_panel.body }}</p>
+        {% for button in content.cta_panel.buttons %}
+        <a class="MarketingButton MarketingButton--{{ button.style }}" href="{{ button.href }}">{{ button.text }}</a>
+        {% endfor %}
+    </section>
+
+    {{ faq(faqs) }}
+</main>
+{% endblock %}

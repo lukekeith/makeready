@@ -1,0 +1,70 @@
+{% extends "layouts/marketing.njk" %}
+{% from "components/hero.njk" import hero %}
+{% from "components/feature-card.njk" import featureCard %}
+{% from "components/iphone-shot.njk" import iphoneShot %}
+{% from "components/faq.njk" import faq %}
+
+{% block content %}
+<main class="MarketingPage">
+    {% call hero(
+        label=content.hero.label,
+        title=content.hero.title,
+        body=content.hero.body,
+        secondary=content.hero.secondary.text,
+        secondaryHref=content.hero.secondary.href
+    ) %}
+            <div class="HeroScreenshots">
+                {% for screenshot in content.hero.screenshots %}
+                <figure class="HeroScreenshots__item">
+                    <img src="{{ screenshot.src }}" alt="{{ screenshot.alt }}" loading="lazy">
+                </figure>
+                {% endfor %}
+            </div>
+    {% endcall %}
+
+    <section class="MarketingBand MarketingBand--three">
+        {% for item in content.band %}
+        <article>
+            <span>{{ item.number }}</span>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.caption }}</p>
+        </article>
+        {% endfor %}
+    </section>
+
+    <section class="MarketingSplit">
+        <div class="MarketingSplit__media">
+            {% for screenshot in content.split.screenshots %}
+            {{ iphoneShot(screenshot.src, screenshot.alt, screenshot.width) }}
+            {% endfor %}
+        </div>
+        <div class="MarketingSplit__text">
+            <h5 class="Eyebrow">{{ content.split.eyebrow }}</h5>
+            <h2>{{ content.split.title }}</h2>
+            <p>{{ content.split.body }}</p>
+        </div>
+    </section>
+
+    <section class="MarketingFeatureGrid">
+        {% for feature in content.features %}
+        {% call featureCard(feature.image) %}
+            <h3>{{ feature.title }}</h3>
+            <p>{{ feature.description }}</p>
+        {% endcall %}
+        {% endfor %}
+    </section>
+
+    <section class="MarketingCtaPanel">
+        <h5 class="Eyebrow">{{ content.cta_panel.eyebrow }}</h5>
+        <h2>{{ content.cta_panel.title }}</h2>
+        <p>{{ content.cta_panel.body }}</p>
+        <div class="MarketingHero__actions">
+            {% for button in content.cta_panel.buttons %}
+            <a class="MarketingButton MarketingButton--{{ button.style }}" href="{{ button.href }}">{{ button.text }}</a>
+            {% endfor %}
+        </div>
+    </section>
+
+    {{ faq(faqs) }}
+</main>
+{% endblock %}

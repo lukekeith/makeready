@@ -53,7 +53,9 @@ export function createApp(options: AppOptions): Express {
   })
 
   if (siteDirs) {
-    app.use('/site', express.static(siteDirs.css))
+    app.use('/site', express.static(siteDirs.css, {
+      setHeaders: (res) => { res.setHeader('Cache-Control', 'public, max-age=31536000, immutable') },
+    }))
     app.use(express.static(siteDirs.public))
   }
 

@@ -1,0 +1,16 @@
+{% macro faq(faqs=[]) %}
+{% if faqs | length %}
+<section class="MarketingFaq" aria-labelledby="faq-heading">
+    <h5 class="Eyebrow">Questions</h5>
+    <h2 id="faq-heading">A few things leaders ask first.</h2>
+    <div class="MarketingFaq__grid">
+        {% for faq in faqs %}
+            <details class="MarketingFaq__item">
+                <summary>{{ faq.question or '' }}</summary>
+                <p>{{ faq.answer or '' }}</p>
+            </details>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% endmacro %}
