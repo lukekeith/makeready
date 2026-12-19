@@ -22,3 +22,6 @@ node_modules
 **/.env.*
 *.log
 npm-debug.log*
+packages/web/site/reference
+packages/web/dist-site
+packages/web/server-dist
