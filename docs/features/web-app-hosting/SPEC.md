@@ -188,8 +188,8 @@ flowchart LR
 
 | # | ADD/EDIT/RENAME/REMOVE | Model.field | Wire | Reason | Status |
 |---|---|---|---|---|---|
-| SC1 | EDIT | — (no model) | `GET /preview/*`, `GET /viewer/*` on the API: 302 to `MEMBER_APP_URL`'s origin when its host differs from the request's; served as today otherwise (C2) | the viewer moves to the Web service, deploy-safe (D18) | planned |
-| SC2 | EDIT | — (no model) | the D18 guard (`mountViewerRedirect`) registered before `cors()`; `mountMemberViewer` unchanged and the API image still builds the viewer (removal is a follow-up) | deploy-safe handover (D18) | planned |
+| SC1 | EDIT | — (no model) | `GET /preview/*`, `GET /viewer/*` on the API: 302 to `MEMBER_APP_URL`'s origin when its host differs from the request's; served as today otherwise (C2) | the viewer moves to the Web service, deploy-safe (D18) | landed 6d62f47d (no migration) |
+| SC2 | EDIT | — (no model) | the D18 guard (`mountViewerRedirect`) registered before `cors()`; `mountMemberViewer` unchanged and the API image still builds the viewer (removal is a follow-up) | deploy-safe handover (D18) | landed 6d62f47d (no migration) |
 | SC3 | EDIT | — (no model) | `app.set('trust proxy', …)` counts the Web hop | `req.ip` stays the visitor's (D20) | dropped at audit 2026-12-18 — D20: Web replaces `X-Forwarded-For`, so the API keeps `trust proxy 1` |
 
 No database schema change (established 2026-12-18).
