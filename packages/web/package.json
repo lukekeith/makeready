@@ -9,6 +9,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check:chrome": "node scripts/check-chrome-tokens.mjs",
+    "build:site": "node scripts/build-site.mjs",
     "build:server": "tsc -p tsconfig.server.json",
     "start": "node server-dist/index.js"
   },

@@ -1,0 +1,476 @@
+// MakeReady — main stylesheet
+// BEM naming convention throughout: .Block__element--modifier
+
+// @use rules must come first
+@use 'styles/tokens';
+@use 'styles/palette';
+// Layer 2 dark semantic mapping — MUST come after palette so its :root
+// redefinitions override palette's light-biased --bg/--fg/--border/--badge.
+@use 'styles/semantic';
+@use 'layouts/auth' as layout-auth;
+@use 'card-depth';
+
+// Primitive components
+@use 'components/primitive/avatar';
+@use 'components/primitive/badge';
+@use 'components/primitive/bullet-text-input';
+@use 'components/primitive/button';
+@use 'components/primitive/card';
+@use 'components/primitive/checkbox';
+@use 'components/primitive/date-input';
+@use 'components/primitive/digit';
+@use 'components/primitive/divider';
+@use 'components/primitive/empty-state';
+@use 'components/primitive/gender-select';
+@use 'components/primitive/icon';
+@use 'components/primitive/icon-button';
+@use 'components/primitive/icon-circle';
+@use 'components/primitive/image';
+@use 'components/primitive/input';
+@use 'components/primitive/label';
+@use 'components/primitive/link';
+@use 'components/primitive/loading';
+@use 'components/primitive/loading-overlay';
+@use 'components/primitive/progress-bar';
+@use 'components/primitive/radio';
+@use 'components/primitive/skeleton';
+@use 'components/primitive/text';
+@use 'components/primitive/mobile-date';
+@use 'components/primitive/mobile-input';
+@use 'components/primitive/mobile-select';
+@use 'components/primitive/modal';
+@use 'components/primitive/qr-code';
+@use 'components/primitive/social-button';
+@use 'components/primitive/step-indicator';
+@use 'components/primitive/toggle';
+@use 'components/primitive/verify-code';
+
+// Form components
+@use 'components/form/age-range-input';
+@use 'components/form/date-picker-field';
+@use 'components/form/field-group';
+@use 'components/form/help-text';
+@use 'components/form/search-field';
+@use 'components/form/select';
+@use 'components/form/tag-input';
+@use 'components/form/text-input';
+@use 'components/form/textarea';
+@use 'components/form/toggle-control';
+
+// Domain components
+@use 'components/domain/account-link';
+@use 'components/domain/account-modal-content';
+@use 'components/domain/edit-profile-modal-content';
+@use 'components/domain/event-card';
+@use 'components/domain/group-card';
+// group-home component SCSS removed — page-level pages/group-home.scss is authoritative
+@use 'components/domain/group-home-header';
+@use 'components/domain/enrolled-study-card';
+@use 'components/domain/group-leader-info';
+@use 'components/domain/group-leader-note';
+@use 'components/domain/group-list-card';
+@use 'components/domain/group-post-card';
+@use 'components/domain/invite-header';
+@use 'components/domain/invite-modal';
+@use 'components/domain/join-code-page';
+@use 'components/domain/lesson-page-header';
+@use 'components/domain/member-card';
+@use 'components/domain/navigation';
+@use 'components/domain/navigation-menu-content';
+@use 'components/domain/organization-card';
+@use 'components/domain/phone-entry';
+@use 'components/domain/profile-form';
+@use 'components/domain/question-button';
+@use 'components/domain/question-modal';
+@use 'components/domain/read-passage-button';
+@use 'components/domain/read-verse-modal';
+@use 'components/domain/scripture-display';
+@use 'components/domain/study-card';
+@use 'components/domain/study-launcher';
+@use 'components/domain/study-schedule-card';
+@use 'components/domain/video-player';
+
+// Layout components
+@use 'components/layout/app-shell';
+@use 'components/layout/auth';
+@use 'components/layout/flow-layout';
+@use 'components/layout/grid';
+@use 'components/layout/home';
+@use 'components/layout/list';
+@use 'components/layout/list-item';
+@use 'components/layout/modal-provider';
+@use 'components/layout/page';
+@use 'components/layout/panel';
+@use 'components/layout/scoped-app-shell';
+@use 'components/layout/scroll-area';
+@use 'components/layout/searchable-list';
+@use 'components/layout/section';
+@use 'components/layout/sectioned-list';
+@use 'components/layout/site-navbar';
+@use 'components/layout/spacer';
+@use 'components/layout/stack';
+
+// Card components
+@use 'components/card/action-button';
+// Aliased: shares a basename with components/form/age-range-input (different
+// component — the compare twin uses block `.AgeRangeField`).
+@use 'components/card/age-range-input' as age-range-input-twin;
+@use 'components/card/background-source-menu';
+@use 'components/card/bible-passage-picker';
+@use 'components/card/box-button';
+@use 'components/card/calendar-bottom-bar';
+@use 'components/card/calendar-day-cell';
+@use 'components/card/calendar-event-list-content';
+@use 'components/card/calendar-weekday-header';
+@use 'components/card/card-activity';
+@use 'components/card/card-activity-type';
+@use 'components/card/card-bible-search-result';
+@use 'components/card/card-contact';
+@use 'components/card/card-enrolled';
+@use 'components/card/card-enrollment';
+@use 'components/card/card-spinner-overlay' as card-spinner-overlay-twin;
+@use 'components/card/shimmer-view' as shimmer-view-twin;
+@use 'components/card/enrollment-card';
+@use 'components/card/exegesis-verse-view' as exegesis-verse-view-twin;
+@use 'components/card/selectable-locked-block-view' as selectable-locked-block-view-twin;
+@use 'components/card/card-event';
+@use 'components/card/card-event-mini';
+@use 'components/card/card-group';
+@use 'components/card/card-group-mini';
+@use 'components/card/group-post-card' as group-post-card-twin;
+@use 'components/card/heat-map-chart' as heat-map-chart-twin;
+@use 'components/card/card-lesson';
+@use 'components/card/card-lesson-activity';
+@use 'components/card/card-media-full';
+@use 'components/card/card-member';
+@use 'components/card/card-post';
+@use 'components/card/card-program-full';
+@use 'components/card/card-search-result';
+@use 'components/card/scheduled-lesson-card';
+@use 'components/card/upcoming-lesson-card';
+@use 'components/card/skeleton-card-group';
+@use 'components/card/skeleton-card-lesson';
+@use 'components/card/skeleton-card-lesson-activity';
+@use 'components/card/skeleton-card-media-full';
+@use 'components/card/skeleton-card-program-full';
+@use 'components/card/skeleton-card-study';
+@use 'components/card/card-study';
+@use 'components/card/card-slide-button';
+@use 'components/card/card-study-mini';
+@use 'components/card/card-study-selectable';
+@use 'components/card/card-video';
+@use 'components/card/card-video-mini';
+@use 'components/card/swipeable-card';
+@use 'components/card/dragula-list';
+@use 'components/card/export-confirm-overlay';
+@use 'components/card/create-program' as create-program-twin;
+@use 'components/card/edit-day' as edit-day-twin;
+@use 'components/card/edit-exegesis-activity' as edit-exegesis-activity-twin;
+@use 'components/card/exegesis-highlight-menu' as exegesis-highlight-menu-twin;
+@use 'components/card/edit-read-activity' as edit-read-activity-twin;
+@use 'components/card/video-activity-picker' as video-activity-picker-twin;
+@use 'components/card/edit-user-input-activity' as edit-user-input-activity-twin;
+@use 'components/card/edit-scheduled-user-input' as edit-scheduled-user-input-twin;
+@use 'components/card/split-month-calendar' as split-month-calendar-twin;
+@use 'components/card/global-search' as global-search-twin;
+@use 'components/card/edit-youtube-activity' as edit-youtube-activity-twin;
+@use 'components/card/donut-chart' as donut-chart-twin;
+@use 'components/card/horizontal-bar-chart' as horizontal-bar-chart-twin;
+@use 'components/card/vertical-bar-chart' as vertical-bar-chart-twin;
+@use 'components/card/line-chart' as line-chart-twin;
+@use 'components/card/alert' as alert-twin;
+@use 'components/card/alphabet-scrubber' as alphabet-scrubber-twin;
+@use 'components/card/avatar' as avatar-twin;
+@use 'components/card/dialog-overlay' as dialog-overlay-twin;
+@use 'components/card/full-screen-image-viewer' as full-screen-image-viewer-twin;
+@use 'components/card/group-selector-sheet' as group-selector-sheet-twin;
+@use 'components/card/info-panel' as info-panel-twin;
+@use 'components/card/kpi' as kpi-twin;
+@use 'components/card/member-list-item' as member-list-item-twin;
+@use 'components/card/weekday-indicator' as weekday-indicator-twin;
+@use 'components/card/skeleton-enrollment-card' as skeleton-enrollment-card-twin;
+@use 'components/card/confirmation-overlay' as confirmation-overlay-twin;
+@use 'components/card/error-banner' as error-banner-twin;
+@use 'components/card/unenroll-confirmation' as unenroll-confirmation-twin;
+@use 'components/card/group-action-button' as group-action-button-twin;
+@use 'components/card/edit-group' as edit-group-twin;
+@use 'components/card/group-home-leader' as group-home-leader-twin;
+@use 'components/card/group-invite' as group-invite-twin;
+@use 'components/card/group-members-page' as group-members-page-twin;
+@use 'components/card/member-profile' as member-profile-twin;
+@use 'components/card/member-requests-page' as member-requests-page-twin;
+@use 'components/card/member-request-respond' as member-request-respond-twin;
+@use 'components/card/change-membership' as change-membership-twin;
+@use 'components/card/enroll-calendar' as enroll-calendar-twin;
+@use 'components/card/enrollment-flow' as enrollment-flow-twin;
+@use 'components/card/enrollment-schedule' as enrollment-schedule-twin;
+@use 'components/card/enrollment-action-menu' as enrollment-action-menu-twin;
+@use 'components/card/unenroll-options' as unenroll-options-twin;
+@use 'components/card/home-dashboard' as home-dashboard-twin;
+@use 'components/card/groups-leader' as groups-leader-twin;
+@use 'components/card/library-programs' as library-programs-twin;
+@use 'components/card/library-media' as library-media-twin;
+@use 'components/card/program-home' as program-home-twin;
+@use 'components/card/skeleton-post-card' as skeleton-post-card-twin;
+@use 'components/card/background-swatch' as background-swatch-twin;
+@use 'components/card/block-style-editor' as block-style-editor-twin;
+@use 'components/card/cover-image-picker' as cover-image-picker-twin;
+@use 'components/card/date-picker-field' as date-picker-field-twin;
+@use 'components/card/field-group' as field-group-twin;
+@use 'components/card/inline-font-size-picker' as inline-font-size-picker-twin;
+@use 'components/card/large-text-input' as large-text-input-twin;
+@use 'components/card/markdown-editor' as markdown-editor-twin;
+@use 'components/card/menu-input' as menu-input-twin;
+@use 'components/card/multiline-text-input' as multiline-text-input-twin;
+@use 'components/card/rich-text-input' as rich-text-input-twin;
+@use 'components/card/search-field' as search-field-twin;
+@use 'components/card/tag-input' as tag-input-twin;
+@use 'components/card/text-input' as text-input-twin;
+@use 'components/card/toggle-control' as toggle-control-twin;
+@use 'components/card/searchable-list' as searchable-list-twin;
+@use 'components/card/action-card-menu' as action-card-menu-twin;
+@use 'components/card/add-menu' as add-menu-twin;
+@use 'components/card/filter-chip-dropdown' as filter-chip-dropdown-twin;
+@use 'components/card/hamburger-menu' as hamburger-menu-twin;
+@use 'components/card/invite-menu' as invite-menu-twin;
+@use 'components/card/lesson-action-menu' as lesson-action-menu-twin;
+@use 'components/card/nav-bar' as nav-bar-twin;
+@use 'components/card/page-header' as page-header-twin;
+@use 'components/card/page-title' as page-title-twin;
+@use 'components/card/tab-slider' as tab-slider-twin;
+@use 'components/card/user-menu' as user-menu-twin;
+@use 'components/card/style-picker-menu' as style-picker-menu-twin;
+@use 'components/card/video-grid-item' as video-grid-item-twin;
+@use 'components/card/video-preview' as video-preview-twin;
+@use 'components/card/video-source-bar' as video-source-bar-twin;
+
+// Data display components
+@use 'components/data/bar-chart';
+@use 'components/data/calendar';
+@use 'components/data/data-component';
+@use 'components/data/donut-chart';
+@use 'components/data/heatmap-chart';
+@use 'components/data/kpi';
+@use 'components/data/line-chart';
+@use 'components/data/weekday-indicator';
+
+// Overlay components
+@use 'components/overlay/action-menu';
+@use 'components/overlay/alert';
+@use 'components/overlay/bottom-sheet';
+@use 'components/overlay/confirmation-overlay';
+@use 'components/overlay/dialog';
+@use 'components/overlay/popover';
+@use 'components/overlay/tooltip';
+
+// Invite / share / scope components (Feature 2)
+@use 'components/invite/accept-invite-card';
+@use 'components/invite/copy-link-field';
+@use 'components/invite/invite-scope-selector';
+@use 'components/invite/invite-sheet';
+@use 'components/invite/qr-code-display';
+@use 'components/invite/role-selector';
+@use 'components/invite/share-button';
+@use 'components/invite/shared-content-card';
+@use 'components/invite/shared-content-list';
+
+// Navigation components
+@use 'components/navigation/breadcrumb';
+@use 'components/navigation/fab';
+@use 'components/navigation/filter-chip-dropdown';
+@use 'components/navigation/page-header';
+@use 'components/navigation/slide-stack';
+@use 'components/navigation/tab-bar';
+@use 'components/navigation/tab-slider';
+
+// Panel components
+@use 'components/panel/confirmation';
+@use 'components/panel/group-info-card';
+@use 'components/panel/keypad';
+@use 'components/panel/page-title';
+@use 'components/panel/study-info-card';
+
+// Page styles
+@use 'pages/public-home' as page-public-home;
+@use 'pages/home' as page-home;
+@use 'pages/group-home' as page-group-home;
+@use 'pages/study-home' as page-study-home;
+@use 'pages/study-join' as page-study-join;
+@use 'pages/study-preview' as page-study-preview;
+@use 'pages/member-login' as page-member-login;
+@use 'pages/profile' as page-profile;
+@use 'pages/public-join' as page-public-join;
+@use 'pages/public-event-join' as page-public-event-join;
+@use 'pages/landing' as page-landing;
+@use 'pages/not-found' as page-not-found;
+@use 'pages/lesson-not-yet' as page-lesson-not-yet;
+@use 'pages/info-page' as page-info;
+@use 'pages/marketing' as page-marketing;
+
+@import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700;800&display=swap');
+
+// ─── CSS Reset (matches Tailwind preflight used by the React app) ──────────
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-style: solid;
+}
+
+html {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+}
+
+html {
+    background-color: #191919;
+}
+
+html:has(body.AdminBody) {
+    background-color: #ffffff;
+}
+
+body {
+    font-family: 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    background: linear-gradient(180deg, #191919 0%, #0B0B0A 100%);
+    background-attachment: fixed;
+    color: #ffffff;
+    min-height: 100vh;
+    line-height: inherit;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body.AdminBody {
+    background: #ffffff;
+    color: #1f2937;
+}
+
+/* New mobile leader app (the /admin surface). Full-bleed dark canvas, NO body
+   padding, and never any horizontal scroll — the LeaderApp column owns all of
+   its own spacing and internal scrolling. */
+html:has(body.LeaderBody) {
+    background-color: var(--color-canvas, #0d101a);
+    overflow-x: hidden;
+}
+body.LeaderBody {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    background: var(--color-canvas, #0d101a);
+    color: #fff;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+}
+
+/* PWA standalone polish — applies only when launched from the home screen, and
+   never to the admin surface. Locks the canvas, prevents rubber-band overscroll
+   that breaks fixed bars, and pads for safe areas. */
+@media (display-mode: standalone), (display-mode: minimal-ui) {
+    html:not(:has(body.AdminBody)) {
+        background-color: var(--bg-canvas, #0d101a);
+    }
+    body:not(.AdminBody) {
+        overscroll-behavior-y: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+}
+
+/* App-like behaviour on preview pages: no pinch-zoom, no body scroll,
+   no pull-to-refresh / rubber-band. Scrollable containers inside the
+   player handle their own overflow. */
+html:has(.LessonActivity),
+html:has(.LessonActivity) body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    height: 100%;
+}
+
+hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+a {
+    color: inherit;
+    text-decoration: inherit;
+}
+
+b, strong {
+    font-weight: bolder;
+}
+
+small {
+    font-size: 80%;
+}
+
+button, input, optgroup, select, textarea {
+    font-family: inherit;
+    font-size: 100%;
+    font-weight: inherit;
+    line-height: inherit;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+}
+
+button, [type='button'], [type='reset'], [type='submit'] {
+    -webkit-appearance: button;
+}
+
+button, select {
+    text-transform: none;
+}
+
+:-moz-focusring {
+    outline: auto;
+}
+
+img, svg, video, canvas, audio, iframe, embed, object {
+    display: block;
+    vertical-align: middle;
+}
+
+img, video {
+    max-width: 100%;
+    height: auto;
+}
+
+[hidden] {
+    display: none;
+}
+
+ol, ul {
+    list-style: none;
+}
+
+table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+}
+
+// Layout
+.AppLayout {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+
+    &__main {
+        flex: 1;
+    }
+}

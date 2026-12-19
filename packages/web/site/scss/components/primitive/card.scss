@@ -1,0 +1,110 @@
+// Card (base) — primitive. Tokenized to the dark design system. Legacy modifier
+// names (default/bordered/elevated/ghost + padding-*) retained; catalog aliases
+// (flat/frosted/selectable) added for the Vue <Card> component.
+.Card {
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  transition: background var(--motion-micro) var(--ease-standard),
+    box-shadow var(--motion-micro) var(--ease-standard),
+    border-color var(--motion-micro) var(--ease-standard);
+
+  /* Variants */
+  &--default,
+  &--flat {
+    border: 1px solid var(--border-default);
+  }
+
+  &--bordered {
+    border: 1px solid var(--border-strong);
+  }
+
+  &--elevated {
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-md);
+
+    &:hover {
+      box-shadow: var(--shadow-lg);
+    }
+  }
+
+  /* Frosted floating panel — sits over a blurred backdrop */
+  &--frosted {
+    background: var(--surface-overlay);
+    backdrop-filter: blur(var(--surface-overlay-blur));
+    -webkit-backdrop-filter: blur(var(--surface-overlay-blur));
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-overlay);
+  }
+
+  &--ghost {
+    border: none;
+    background: transparent;
+  }
+
+  /* Selectable — interactive, brand ring on selection */
+  &--selectable {
+    cursor: pointer;
+
+    &:hover { border-color: var(--border-strong); }
+
+    &.Card--is-selected {
+      border-color: var(--border-brand);
+      box-shadow: 0 0 0 1px var(--border-brand);
+    }
+  }
+
+  /* Padding variants */
+  &--padding-none { padding: 0; }
+  &--padding-sm { padding: var(--space-md); }
+  &--padding-default { padding: var(--space-xl); }
+  &--padding-lg { padding: var(--space-2xl); }
+
+  /* Subcomponents */
+  &__header {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+  }
+
+  &__title {
+    font-size: var(--text-subheading);
+    font-weight: var(--font-weight-semibold);
+    line-height: var(--leading-subheading);
+    letter-spacing: var(--tracking-tight);
+    margin: 0;
+  }
+
+  &__description {
+    font-size: var(--text-sm);
+    color: var(--fg-secondary);
+    line-height: var(--leading-sm);
+    margin: 0;
+  }
+
+  &__content {
+    padding-top: var(--space-lg);
+  }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    padding-top: var(--space-lg);
+    gap: var(--space-sm);
+  }
+}
+
+/* When Card has padding none, adjust subcomponent spacing */
+.Card--padding-none {
+  .Card__header {
+    padding: var(--space-xl) var(--space-xl) 0;
+  }
+
+  .Card__content {
+    padding: var(--space-lg) var(--space-xl);
+  }
+
+  .Card__footer {
+    padding: 0 var(--space-xl) var(--space-xl);
+  }
+}
