@@ -15,6 +15,8 @@ struct YoutubeEditorContainer: View {
     @Environment(\.ui2Navigator) private var navigator
     @Environment(\.openURL) private var openURL
     @State private var model: Model
+    /// Pure UI: whether the link field has the keyboard — the pinned header's done check.
+    @State private var linkFocused = false
 
     init(activityId: String) {
         route = .youtubeEditor(activityId: activityId)
@@ -22,18 +24,33 @@ struct YoutubeEditorContainer: View {
     }
 
     var body: some View {
-        YoutubeEditorScreen(
-            state: model.state,
-            onBack: { model.pop() },
-            onDone: { Task { await model.save() } },
-            onLinkChange: { model.linkChanged($0) },
-            onRemove: { model.remove() },
-            // Owner 2026-12-06: tapping the found video opens it in YouTube (the app when
-            // installed — iOS hands youtu.be links to it — otherwise Safari).
-            onPreviewTap: { if let url = model.watchURL { openURL(url) } }
-        )
-        // The screen seeds its field from `State` once, at init; Remove video re-seeds it (D24).
-        .id(model.screenGeneration)
+        // youtube-editor §2: the header is pinned under the status bar and the form scrolls beneath it, as the write and
+        // poll editors do. Monday 13549079680: hosted unscrolled, a found video with the keyboard up overflowed the page
+        // and slid Cancel / Save / the done check under the status bar, where no tap lands.
+        VStack(spacing: 0) {
+            YoutubeEditorScreen.header(state: model.state, linkFocused: linkFocused,
+                                       onBack: { model.pop() }, onDone: { Task { await model.save() } })
+                .animation(.default, value: linkFocused)
+            ScrollView(.vertical) {
+                YoutubeEditorScreen(
+                    state: model.state,
+                    showsHeader: false,
+                    onBack: { model.pop() },
+                    onDone: { Task { await model.save() } },
+                    onLinkChange: { model.linkChanged($0) },
+                    onRemove: { model.remove() },
+                    // Owner 2026-12-06: tapping the found video opens it in YouTube (the app when
+                    // installed — iOS hands youtu.be links to it — otherwise Safari).
+                    onPreviewTap: { if let url = model.watchURL { openURL(url) } },
+                    onFocusChange: { linkFocused = $0 }
+                )
+                // The screen seeds its field from `State` once, at init; Remove video re-seeds it (D24).
+                .id(model.screenGeneration)
+                // A re-seeded screen starts unfocused, so the pinned check goes with it.
+                .onChange(of: model.screenGeneration) { _, _ in linkFocused = false }
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
         .ui2PushedPageFill()
         .onAppear { model.pop = { [navigator, route] in navigator.popIfTop(route) } }
     }

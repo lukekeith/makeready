@@ -1410,10 +1410,12 @@ struct ActivitiesEditorContainer: View {
             document = ActivitiesEditorMapper.apply(edit, to: document, in: designCatalogue)
         }
 
-        /// Cancel restores only the edited object — an added one is removed, an existing one goes back
-        /// to how it was — and keeps every page edit made meanwhile, saving them if any (text-activity-v2 D19).
-        /// text-themes D19: on a themed page a re-resolve moved every object and the anchor, so Cancel restores the whole
-        /// document from the edit's start, theme included.
+        /// The header's Cancel. On a page with Preview and Edit it undoes the whole Edit session — the text being typed
+        /// included — and returns to Preview in one tap (editor-cancel-save; monday 13549079680, owner 2026-12-18:
+        /// closing only the open text and staying in Edit read as stuck). Elsewhere it restores only the edited
+        /// object — an added one is removed, an existing one goes back to how it was — and keeps every page edit made
+        /// meanwhile, saving them if any (text-activity-v2 D19). text-themes D19: on a themed page a re-resolve moved
+        /// every object and the anchor, so the object's restore takes the whole document from the edit's start.
         func cancel() async {
             if cancelBlockEdit() { return }
             if canvasContent == .cover, coverEditingSlot != nil { return cancelCoverTextEdit() }
@@ -1431,6 +1433,8 @@ struct ActivitiesEditorContainer: View {
                 }
             }
             endEditing()
+            // One Cancel, one restore: the session's start goes back and the page returns to Preview, saving once.
+            if hasPageModes, pageMode == .edit { return await cancelEditSession() }
             if document != savedDocument { _ = await saveIfChanged() }
         }
 

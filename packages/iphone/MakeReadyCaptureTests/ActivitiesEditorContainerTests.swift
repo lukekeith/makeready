@@ -72,7 +72,8 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(nav.pops, 1)
     }
 
-    /// The edit buffer: Done drops a new object left empty, Cancel restores the document from before the edit.
+    /// The edit buffer: Done drops a new object left empty; Cancel restores the document from before the edit and, in
+    /// one tap, returns to Preview (monday 13549079680).
     func testCancelRestoresAndDoneDropsAnEmptyNewObject() async {
         let actions = ScriptedActivityActions(save: [.success])
         let starter = ActivityNewContainer.textDocument(title: "Text")
@@ -83,7 +84,8 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         await model.cancel()
         XCTAssertEqual(model.document, starter)
         XCTAssertEqual(model.editingIndex, -1)
-        model.tapEmpty(at: CGPoint(x: 220, y: 400))
+        XCTAssertEqual(model.pageMode, .preview)
+        model.enterEdit(at: CGPoint(x: 220, y: 400))             // the empty page opens a box again
         await model.done()
         XCTAssertEqual(actions.savedDocuments, [starter])
         XCTAssertEqual(actions.savedTitles, [nil], "a text page never sends a title (activity-preview-edit D34)")
@@ -164,9 +166,9 @@ final class ActivitiesEditorContainerTests: XCTestCase {
     func testCancelInEditWithNoChangesOnlyLeavesEdit() async {
         let actions = ScriptedActivityActions()
         let model = starterModel(actions)
-        model.enterEdit(at: .zero)
-        if model.editingIndex >= 0 { await model.cancel() }   // an empty page opens a box: the first Cancel closes it
-        await model.cancel()
+        model.enterEdit(at: .zero)                          // an empty page opens a box
+        await model.cancel()                                // one Cancel closes it and leaves Edit (monday 13549079680)
+        XCTAssertEqual(model.editingIndex, -1)
         XCTAssertEqual(model.pageMode, .preview)
         XCTAssertTrue(actions.savedDocuments.isEmpty)
     }
@@ -367,19 +369,24 @@ final class ActivitiesEditorContainerTests: XCTestCase {
         XCTAssertEqual(ActivitiesEditorMapper.text(at: 1, in: actions.savedDocuments[1]), "Two")
     }
 
-    func testCancelRestoresOnlyTheObjectAndSavesPageEdits() async {
+    /// editor-cancel-save, monday 13549079680: Cancel with a text open undoes the whole Edit session — the open text,
+    /// the texts saved since Edit began and the other page edits — and returns to Preview in one tap.
+    func testCancelWithATextOpenUndoesTheWholeEditSession() async {
         let actions = ScriptedActivityActions()
         let model = starterModel(actions)
+        let starter = model.document
         model.enterEdit(at: .zero)
         model.tapEmpty(at: CGPoint(x: 220, y: 400)); model.edit(.init(index: 0, text: "Original"))
         await model.tapOff()                                            // saved 1
         await model.tapObject(0); model.edit(.init(index: 0, text: "Changed"))
         model.changeActions([.init(id: "x1", kind: .write, label: "Go", placement: .inline, value: "", body: "")])
-        await model.cancel()                                            // saved 2: the action, not the text
-        XCTAssertEqual(ActivitiesEditorMapper.text(at: 0, in: model.document), "Original")
+        await model.cancel()                                            // saved 2: the page as Edit found it
+        XCTAssertEqual(model.document, starter)
+        XCTAssertEqual(model.editingIndex, -1)
+        XCTAssertEqual(model.pageMode, .preview)
         XCTAssertEqual(actions.savedDocuments.count, 2)
-        XCTAssertEqual(actions.savedDocuments[1].actions.map(\.label), ["Go"])
-        XCTAssertEqual(ActivitiesEditorMapper.text(at: 0, in: actions.savedDocuments[1]), "Original")
+        XCTAssertEqual(actions.savedDocuments.last, starter)
+        XCTAssertFalse(model.editChanged)
     }
 
     func testActionEditsSaveWhenTheRailClosesAndEmptyOnesDrop() async {

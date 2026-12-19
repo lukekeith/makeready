@@ -57,6 +57,11 @@ struct YoutubeEditorScreen: View {
     }
 
     let state: State
+    /// §2 "C-040 … pinned (it does not scroll)": false when the host pins `header(…)` above its own
+    /// ScrollView (the write-editor / poll-editor precedent); true (the default) draws it in place, as every
+    /// preview and capture does. Monday 13549079680: hosted unscrolled, a found video with the keyboard up
+    /// overflowed the page and slid the header under the status bar.
+    var showsHeader: Bool = true
     /// §3: "Back (C-040 leading) pops to `youtube-activity` without saving."
     var onBack: () -> Void = {}
     /// §3: "Done fires `onDone` only in ready; it saves the activity and returns to
@@ -69,6 +74,9 @@ struct YoutubeEditorScreen: View {
     /// Owner 2026-12-06: tapping the ready-state preview card fires `onPreviewTap`; the container
     /// opens the video in YouTube (the editor itself plays nothing).
     var onPreviewTap: () -> Void = {}
+    /// Reports whether the link field has the keyboard, so a host that pins the header
+    /// (`showsHeader: false`) shows the done check too, as write-editor does. Defaulted no-op.
+    var onFocusChange: (Bool) -> Void = { _ in }
 
     // §3 UI-only rule: the field's local text, seeded from `State` and reported on every edit.
     @SwiftUI.State private var link: String
@@ -78,30 +86,36 @@ struct YoutubeEditorScreen: View {
 
     init(
         state: State,
+        showsHeader: Bool = true,
         onBack: @escaping () -> Void = {},
         onDone: @escaping () -> Void = {},
         onLinkChange: @escaping (String) -> Void = { _ in },
         onRemove: @escaping () -> Void = {},
-        onPreviewTap: @escaping () -> Void = {}
+        onPreviewTap: @escaping () -> Void = {},
+        onFocusChange: @escaping (Bool) -> Void = { _ in }
     ) {
         self.state = state
+        self.showsHeader = showsHeader
         self.onBack = onBack
         self.onDone = onDone
         self.onLinkChange = onLinkChange
         self.onRemove = onRemove
         self.onPreviewTap = onPreviewTap
+        self.onFocusChange = onFocusChange
         _link = SwiftUI.State(initialValue: state.link)
     }
 
     /// §3: Done is lit (`trailingEnabled: true`) only in ready.
-    private var doneEnabled: Bool { state.status == .found }
+    private static func isDoneEnabled(_ state: State) -> Bool { state.status == .found }
 
     var body: some View {
         // §2: top → bottom. The system status bar (§1 deviation 1) is the harness's, not drawn
         // here. The content lays out at full length (D22); the scroll under the pinned header is
         // the host's at run time.
         VStack(spacing: 0) {
-            header
+            if showsHeader {
+                Self.header(state: state, linkFocused: linkFocused, onBack: onBack, onDone: onDone)
+            }
 
             // §2.3: inset `space-page-margin` left/right, 16 below the header, 24 under the last
             // item. The status area is `space-section-gap` (32) below the field, `space-row-gap`
@@ -118,27 +132,31 @@ struct YoutubeEditorScreen: View {
         }
         .frame(maxWidth: .infinity, alignment: .top)
         .background(Token.layoutBackground)                    // §2: page ground — color-layout-background
+        .onChange(of: linkFocused) { _, focused in onFocusChange(focused) }
     }
 
     // MARK: - Header
 
     /// §2.2: C-040 `backAndLink`, "Edit YouTube", leading `back`, `rightButtons: []`, trailing
     /// "Done". While the field has the keyboard the check shows and Done is not tappable
-    /// (OQ-youtube-editor-002); C-040's one `onDone` then only drops the keyboard.
-    private var header: some View {
+    /// (OQ-youtube-editor-002); C-040's one `onDone` then only drops the keyboard. Shared with a host
+    /// that pins it (`showsHeader: false`), which passes the focus `onFocusChange` reported.
+    static func header(state: State, linkFocused: Bool, onBack: @escaping () -> Void,
+                       onDone: @escaping () -> Void) -> some View {
+        let doneEnabled = isDoneEnabled(state)
         // Owner 2026-12-14 (editor-cancel-save): Cancel replaces the back chevron (it leaves without saving, as back
         // did), and the trailing action reads "Done" until a found video differs from the saved one, then "Save".
-        PageHeader(
+        return PageHeader(
             style: .textButtons,
-            title: Self.headerTitle,
+            title: headerTitle,
             showTitle: true,
             showsDone: linkFocused,
             rightButtons: [],
-            trailingLabel: doneEnabled && state.changed ? Self.saveLabel : Self.doneLabel,
+            trailingLabel: doneEnabled && state.changed ? saveLabel : doneLabel,
             trailingEnabled: doneEnabled && !linkFocused,
             onCancel: onBack,
             onDone: {
-                if linkFocused { Self.dismissKeyboard() } else if doneEnabled { onDone() }
+                if linkFocused { dismissKeyboard() } else if doneEnabled { onDone() }
             }
         )
         .ui2Element("C-040 PageHeader")

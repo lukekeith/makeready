@@ -365,7 +365,20 @@ struct ActivityCanvas<Content: View>: View {
                     .scrollDisabled(range <= 0 || mode != .idle)
                     // A bar changing height resizes the column; the page stays where it was scrolled.
                     .onChange(of: column) {
-                        if range > 0 { reader.scrollTo(columnID, anchor: columnAnchor(scrolled: scrolled, range: range)) }
+                        if range > 0 {
+                            reader.scrollTo(columnID, anchor: columnAnchor(scrolled: scrolled, range: range))
+                        } else if isStranded(range: range) {
+                            clampStranded(reader: reader, range: range)
+                        }
+                    }
+                    // D51 offset clamp: an offset the range no longer holds — left by the editor's
+                    // reveal or the app's KeyboardScrollManager writing contentOffset directly —
+                    // goes back to rest (range 0) or the range's end, in every mode. Only while the
+                    // lock is on: an unlocked scroll springs back by itself, and its bounce is kept.
+                    .onChange(of: scrolled) {
+                        if (range <= 0 || mode != .idle), isStranded(range: range) {
+                            clampStranded(reader: reader, range: range)
+                        }
                     }
                     .background {
                         autoscrollClock(viewport: viewport, pageHeight: layout.height) { target in
@@ -404,6 +417,21 @@ struct ActivityCanvas<Content: View>: View {
     private func columnAnchor(scrolled: CGFloat, range: CGFloat) -> UnitPoint {
         guard range > 0 else { return UnitPoint(x: 0, y: 0) }
         return UnitPoint(x: 0, y: min(max((scrolled + scrollInsets.top) / range, 0), 1))
+    }
+
+    /// D51: the column offset (`scrolled` + top inset) lies past the range's end — the range shrank
+    /// under it. Half a unit of slack so layout rounding never counts as stranded.
+    private func isStranded(range: CGFloat) -> Bool {
+        scrolled + scrollInsets.top > max(range, 0) + 0.5
+    }
+
+    /// D51: move a stranded offset to the nearest valid position — rest when the range is 0,
+    /// otherwise the range's end. An offset inside the range is never touched (D49).
+    private func clampStranded(reader: ScrollViewProxy, range: CGFloat) {
+        let anchor = range > 0
+            ? UnitPoint(x: 0, y: 1)
+            : columnAnchor(scrolled: restAtInsetTop ? -scrollInsets.top : 0, range: range)
+        reader.scrollTo(columnID, anchor: anchor)
     }
 
     /// §2 Autoscroll: ticks only while a drag is in an edge band of a page taller than the viewport.

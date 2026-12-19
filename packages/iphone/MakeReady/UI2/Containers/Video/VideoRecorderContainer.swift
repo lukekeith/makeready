@@ -114,7 +114,13 @@ struct VideoRecorderContainer: View {
             onFilterChange: { model.pickFilter(named: $0) },
             onStrengthChange: model.setFilterStrength,
             onScriptChange: model.setScript,
-            onUseNote: model.openNotePicker,
+            // Monday 13549079680: the script field kept the keyboard, which then covered the note picker's only
+            // exit (its ✕ sits at the bottom, from the safe-area inset the recorder's keyboard-ignoring layout
+            // never grows). Drop it first, as the panel sheet's own close does.
+            onUseNote: {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                model.openNotePicker()
+            },
             onSpeedChange: model.setSpeed,
             onTextSizeChange: { model.setTextSize(named: $0) },
             onPreRollChange: { model.setPreRoll(PreRoll(panel: $0)) },
