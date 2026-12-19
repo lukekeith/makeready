@@ -1,0 +1,13 @@
+// Label — primitive (form field label). Tokenized to the dark design system.
+.Label {
+  display: inline-block;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 1;
+  color: var(--fg-primary);
+
+  &--disabled {
+    cursor: not-allowed;
+    opacity: var(--opacity-pressed);
+  }
+}

@@ -1,0 +1,13 @@
+{% macro featureCard(image=null) %}
+<article
+    class="MarketingFeatureCard {{ 'MarketingFeatureCard--has-image' if image else '' }}"
+    {% if image %} style="background-image: url('{{ image }}')" {% endif %}
+>
+    {% if image %}
+        <div class="MarketingFeatureCard__overlay"></div>
+    {% endif %}
+    <div class="MarketingFeatureCard__content">
+        {{ caller() }}
+    </div>
+</article>
+{% endmacro %}

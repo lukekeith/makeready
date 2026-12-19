@@ -7,6 +7,6 @@ export default defineConfig({
     alias: { '@makeready/document': fileURLToPath(new URL('../document/src/index.ts', import.meta.url)) },
   },
   test: {
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', '../viewer-core/src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'server/**/*.test.ts', '../viewer-core/src/**/*.test.ts'],
   },
 })

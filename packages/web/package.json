@@ -8,24 +8,37 @@
     "build": "vite build",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check:chrome": "node scripts/check-chrome-tokens.mjs"
+    "check:chrome": "node scripts/check-chrome-tokens.mjs",
+    "build:site": "node scripts/build-site.mjs",
+    "build:server": "tsc -p tsconfig.server.json",
+    "start": "node server-dist/index.js"
   },
   "dependencies": {
     "@makeready/document": "*",
     "@makeready/viewer-core": "*",
+    "express": "^4.21.1",
     "hls.js": "^1.5.17",
+    "http-proxy-middleware": "^3.0.3",
     "mobx": "^6.13.5",
     "mobx-react-lite": "^4.1.0",
+    "nunjucks": "^3.2.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0"
+    "react-router-dom": "^6.28.0",
+    "yaml": "^2.8.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.1",
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.17.0",
+    "@types/nunjucks": "^3.2.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "@types/supertest": "^6.0.2",
     "@vitejs/plugin-react": "^4.3.4",
     "happy-dom": "*",
+    "sass": "~1.98.0",
+    "supertest": "^7.1.4",
     "vite": "^5.4.11",
     "vitest": "^2.1.8"
   }

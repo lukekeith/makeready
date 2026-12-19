@@ -1,0 +1,100 @@
+// EnrolledStudyCard — enrolled study cover + current/next lesson card
+// Figma: Make-Ready-Mobile "Study home page" → EnrolledStudyCard (node 3120:29927)
+
+.EnrolledStudyCard {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  background: #0d101a;
+
+  &__cover {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  &__body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(to bottom, rgba(13, 16, 26, 0.5) 0%, rgba(13, 16, 26, 0.9) 100%);
+  }
+
+  // Top click target → study home (calendar + lessons)
+  &__main {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  &__details {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 128px 16px 16px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 22px;
+    color: #fff;
+  }
+
+  &__description {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  // Lesson-level completion bar (completed / total lessons in the study).
+  &__progress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  &__progress-track {
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.15);
+    overflow: hidden;
+  }
+
+  &__progress-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: #fff;
+    transition: width 300ms ease;
+  }
+
+  &__progress-label {
+    font-size: 12px;
+    line-height: 16px;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  // The embedded lesson is now rendered by the shared <LessonCard> component
+  // (see member-studies-island.vue / lesson-card.scss). When the lesson is open
+  // (available/complete) it's wrapped in this anchor so the whole card links
+  // straight to the lesson; upcoming lessons render a plain div (locked).
+  &__lesson-link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+
+    // The whole lesson card is a link here, even for upcoming (locked) lessons,
+    // so keep the pointer cursor (LessonCard sets cursor:default when unavailable).
+    .LessonCard { cursor: pointer; }
+  }
+}

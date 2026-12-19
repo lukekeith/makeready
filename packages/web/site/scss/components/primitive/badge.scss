@@ -1,0 +1,98 @@
+// Badge — primitive. Tokenized to the dark design system. Modifier names are
+// preserved from the legacy Blade component (badge.blade.php) so existing
+// consumers keep working; the Vue <Badge> CVA matches these names exactly.
+// Tones now resolve to the semantic --badge-* set (_semantic.scss).
+.Badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs);
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--font-weight-semibold);
+  font-family: 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  white-space: nowrap;
+  transition: background var(--motion-micro) var(--ease-standard);
+  border: 1px solid transparent;
+  user-select: none;
+
+  /* Optional leading status dot */
+  &__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-full);
+    flex-shrink: 0;
+  }
+
+  /* Tones (modifier names retained from legacy; values now tokenized) */
+  &--default {
+    background: var(--badge-bg-neutral);
+    color: var(--badge-fg-neutral);
+    .Badge__dot { background: var(--badge-dot-neutral); }
+  }
+
+  &--primary {
+    background: var(--badge-bg-brand);
+    color: var(--badge-fg-brand);
+    .Badge__dot { background: var(--badge-dot-brand); }
+  }
+
+  &--secondary {
+    background: var(--badge-bg-indigo);
+    color: var(--badge-fg-indigo);
+    .Badge__dot { background: var(--badge-dot-indigo); }
+  }
+
+  &--indigo {
+    background: var(--badge-bg-indigo);
+    color: var(--badge-fg-indigo);
+    .Badge__dot { background: var(--badge-dot-indigo); }
+  }
+
+  &--destructive,
+  &--error {
+    background: var(--badge-bg-error);
+    color: var(--badge-fg-error);
+    .Badge__dot { background: var(--badge-dot-error); }
+  }
+
+  &--success {
+    background: var(--badge-bg-success);
+    color: var(--badge-fg-success);
+    .Badge__dot { background: var(--badge-dot-success); }
+  }
+
+  &--warning {
+    background: var(--badge-bg-warning);
+    color: var(--badge-fg-warning);
+    .Badge__dot { background: var(--badge-dot-warning); }
+  }
+
+  &--outline {
+    background: transparent;
+    color: var(--fg-secondary);
+    border-color: var(--border-strong);
+    .Badge__dot { background: var(--fg-tertiary); }
+  }
+
+  /* Sizes (modifier names retained) */
+  &--size-sm {
+    padding: var(--space-2xs) var(--space-sm);
+    font-size: 10px;
+    line-height: var(--leading-xs);
+  }
+
+  &--size-default,
+  &--size-md {
+    padding: var(--space-2xs) var(--space-md);
+    font-size: var(--text-xs);
+    line-height: var(--leading-sm);
+  }
+
+  &--size-lg {
+    padding: var(--space-xs) var(--space-md);
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+  }
+}
