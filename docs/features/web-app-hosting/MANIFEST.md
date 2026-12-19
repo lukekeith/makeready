@@ -1,9 +1,9 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/features/web-app-hosting
-head: 56877b59
+head: aeb36595
 ticket: none
-branch: main
+branch: builder/web-app-hosting
 pr: none
 apps: server+web
 contract: open
@@ -14,4 +14,5 @@ target: main
 walk: none
 verify: none
 ui2: none
-auto: off
+auto: on 2026-12-18
+agent-walk: on 2026-12-18
